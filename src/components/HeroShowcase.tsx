@@ -1,0 +1,276 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Play,
+} from 'lucide-react';
+import { GameCoverImage } from './GameCoverImage';
+
+export interface HeroSlide {
+  id: string;
+  title: string;
+  imageSrc?: string | null;
+  fallbackSrc?: string | null;
+  genre?: string;
+  tags?: string[];
+  kicker: string;
+  tagline?: string;
+  metaSegments?: string[];
+  primaryLabel: string;
+  secondaryLabel?: string;
+  isVault?: boolean;
+  onPrimaryAction: () => void;
+  onSecondaryAction?: () => void;
+}
+
+export interface HeroShowcaseProps {
+  slides: HeroSlide[];
+  intervalMs?: number;
+  prevLabel?: string;
+  nextLabel?: string;
+}
+
+const DEFAULT_INTERVAL_MS = 6000;
+
+export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
+  slides,
+  intervalMs = DEFAULT_INTERVAL_MS,
+  prevLabel = 'Previous featured game',
+  nextLabel = 'Next featured game',
+}) => {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+
+  const count = slides.length;
+  const safeIndex = count > 0 ? activeIndex % count : 0;
+  const current = slides[safeIndex];
+
+  // Reset if slide list shrinks cleanly
+  useEffect(() => {
+    if (activeIndex >= count && count > 0) {
+      setActiveIndex(0);
+    }
+  }, [activeIndex, count]);
+
+  const goNext = useCallback(() => {
+    if (count <= 1) return;
+    setActiveIndex((prev) => (prev + 1) % count);
+  }, [count]);
+
+  const goPrev = useCallback(() => {
+    if (count <= 1) return;
+    setActiveIndex((prev) => (prev - 1 + count) % count);
+  }, [count]);
+
+  // Preload next slide image in memory so crossfade never flashes black/blank
+  useEffect(() => {
+    if (count <= 1 || typeof window === 'undefined') return;
+    const nextSlide = slides[(safeIndex + 1) % count];
+    const nextUrl = nextSlide?.imageSrc;
+    if (nextUrl && !nextUrl.startsWith('data:')) {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.src = nextUrl;
+    }
+  }, [safeIndex, count, slides]);
+
+  // Auto-rotate every 6s; pause on hover, tab hidden, or reduced-motion
+  useEffect(() => {
+    if (count <= 1 || isHovered) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setActiveIndex((prev) => (prev + 1) % count);
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [count, isHovered, intervalMs]);
+
+  if (!current) return null;
+
+  return (
+    <section
+      aria-label={current.title}
+      aria-roledescription="carousel"
+      className="mb-8 md:mb-10"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      <div className="group relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--surface-container)]">
+        {/* 16:9 Key Art Crossfade Stack */}
+        <div className="relative aspect-[16/9] max-h-[520px] min-h-[360px] w-full">
+          {slides.map((slide, idx) => {
+            const isActive = idx === safeIndex;
+            return (
+              <div
+                key={slide.id}
+                aria-hidden={!isActive}
+                className={`absolute inset-0 transition-all duration-700 ease-out ${
+                  isActive
+                    ? 'z-10 scale-100 opacity-100'
+                    : 'pointer-events-none z-0 scale-[1.02] opacity-0'
+                }`}
+              >
+                <GameCoverImage
+                  src={slide.imageSrc}
+                  fallbackSrc={slide.fallbackSrc}
+                  alt={slide.title}
+                  title={slide.title}
+                  description={slide.tagline}
+                  genre={slide.genre}
+                  tags={slide.tags}
+                  loading={idx === 0 || isActive ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 || isActive ? 'high' : 'auto'}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            );
+          })}
+
+          {/* Measured Dark Scrim for >= 4.5:1 Contrast in Both Dark & Light Themes */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-[#090B0E]/95 via-[#090B0E]/55 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-r from-[#090B0E]/90 via-[#090B0E]/35 to-transparent rtl:bg-gradient-to-l"
+          />
+        </div>
+
+        {/* Translucent Prev / Next Arrows */}
+        {count > 1 && (
+          <div className="pointer-events-none absolute inset-x-3 top-4 z-30 flex items-center justify-between md:inset-x-5 md:top-1/2 md:-translate-y-1/2">
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label={prevLabel}
+              className="pointer-events-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/65 text-[#F5F7FA] backdrop-blur-md transition-all duration-150 hover:border-white/40 hover:bg-[#090B0E]/90 md:h-10 md:w-10 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            >
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label={nextLabel}
+              className="pointer-events-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/65 text-[#F5F7FA] backdrop-blur-md transition-all duration-150 hover:border-white/40 hover:bg-[#090B0E]/90 md:h-10 md:w-10 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            >
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {/* Active Slide Content & Dynamic CTAs */}
+        <div
+          key={current.id}
+          className="pf-hero-fade-up absolute inset-x-0 bottom-0 z-30 flex max-w-2xl flex-col items-start gap-2.5 p-5 pb-12 md:p-10 md:pb-12"
+        >
+          <p className="text-xs font-medium tracking-wide text-[#CBD5E1]">{current.kicker}</p>
+
+          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-[#F5F7FA] sm:text-3xl md:text-[42px] md:leading-[1.15]">
+            <bdi dir="ltr">{current.title}</bdi>
+          </h1>
+
+          {current.tagline && (
+            <p className="max-w-prose text-xs leading-relaxed text-[#CBD5E1] line-clamp-2 sm:text-sm md:text-[15px]">
+              {current.tagline}
+            </p>
+          )}
+
+          {current.metaSegments && current.metaSegments.length > 0 && (
+            <div className="font-mono-tabular flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#CBD5E1]">
+              {current.metaSegments.map((seg, idx) => (
+                <React.Fragment key={`${current.id}-${seg}`}>
+                  {idx > 0 && (
+                    <span aria-hidden="true" className="text-[#64748B]">
+                      ·
+                    </span>
+                  )}
+                  <span>{seg}</span>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 pt-1.5">
+            <button
+              type="button"
+              onClick={current.onPrimaryAction}
+              className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+            >
+              {current.isVault ? (
+                <Download className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Play className="h-4 w-4 fill-current rtl:rotate-180" aria-hidden="true" />
+              )}
+              <span>{current.primaryLabel}</span>
+            </button>
+
+            {current.secondaryLabel && current.onSecondaryAction && (
+              <button
+                type="button"
+                onClick={current.onSecondaryAction}
+                className="btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/20 bg-[#0B0D10]/65 px-5 py-2.5 text-sm font-semibold text-[#F5F7FA] backdrop-blur-sm hover:border-white/40 hover:bg-[#0B0D10]/85"
+              >
+                <span>{current.secondaryLabel}</span>
+                <ArrowUpRight className="h-4 w-4 text-[#94A3B8] rtl:-scale-x-100" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Sleek Bottom Indicator Strip */}
+        {count > 1 && (
+          <div className="absolute inset-x-5 bottom-4 z-30 flex items-center justify-between gap-4 md:inset-x-10">
+            <div className="flex flex-1 items-center gap-1.5 sm:max-w-xs" role="tablist" aria-label="Featured games">
+              {slides.map((slide, idx) => {
+                const isActive = idx === safeIndex;
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={slide.title}
+                    title={slide.title}
+                    onClick={() => setActiveIndex(idx)}
+                    className={`relative h-1.5 overflow-hidden rounded-full transition-all duration-300 ${
+                      isActive
+                        ? 'flex-[2.4] bg-white/25'
+                        : 'flex-1 bg-white/20 hover:bg-white/40'
+                    }`}
+                  >
+                    {isActive && (
+                      <span
+                        key={`prog-${slide.id}-${safeIndex}`}
+                        style={{
+                          animation: `pf-hero-progress ${intervalMs}ms linear forwards`,
+                          animationPlayState: isHovered ? 'paused' : 'running',
+                          transformOrigin: 'left center',
+                        }}
+                        className="absolute inset-0 block bg-[var(--accent)]"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <span className="font-mono-tabular hidden text-[11px] font-medium text-[#CBD5E1] sm:inline">
+              {String(safeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+            </span>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

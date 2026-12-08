@@ -1,0 +1,313 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   PlayForge Hub — Design System Tokens
+   Modes:
+     - Default Dark (.dark)                     : Matte Obsidian (#0B0D10) + Violet (#8B5CF6)
+     - PC Vault Dark (.dark[data-accent="vault"]): Obsidian-Plum (#0B0B11) + Muted Indigo-Violet (#7C6BF2)
+     - Default Light (:root)                    : Alabaster (#F8FAFC) + Violet (#7C3AED)
+     - PC Vault Light ([data-accent="vault"])   : Soft Plum-Alabaster (#F6F5FB) + Indigo-Violet (#6352E8)
+   ========================================================================== */
+
+:root {
+  /* Surfaces (Light Mode Default) */
+  --bg-canvas: #F8FAFC;
+  --surface-container: #FFFFFF;
+  --surface-container-high: #F1F5F9;
+  --surface-elevated: #FFFFFF;
+  --surface-glass: rgba(255, 255, 255, 0.84);
+
+  /* Borders */
+  --border-hairline: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+
+  /* Typography */
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-tertiary: #64748B;
+
+  /* Single Active Accent (Violet) */
+  --accent: #7C3AED;
+  --accent-hover: #9333EA;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(124, 58, 237, 0.12);
+
+  /* Semantic Verification Token */
+  --verified: #059669;
+
+  /* Typography Families */
+  --font-display: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii Scale */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  /* Motion Timing */
+  --transition-theme: 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-ui: 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-accent="vault"] {
+  --bg-canvas: #F6F5FB;
+  --surface-container: #FFFFFF;
+  --surface-container-high: #EFEDF8;
+  --surface-elevated: #FFFFFF;
+  --surface-glass: rgba(255, 255, 255, 0.86);
+  --border-hairline: rgba(30, 27, 75, 0.09);
+  --border-strong: rgba(30, 27, 75, 0.18);
+  --accent: #6352E8;
+  --accent-hover: #5240DF;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(99, 82, 232, 0.10);
+}
+
+.dark {
+  /* Surfaces (Matte Obsidian Default) */
+  --bg-canvas: #0B0D10;
+  --surface-container: #13161C;
+  --surface-container-high: #1A1E26;
+  --surface-elevated: #1F242E;
+  --surface-glass: rgba(11, 13, 16, 0.78);
+
+  /* Borders */
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+
+  /* Typography */
+  --text-primary: #F5F7FA;
+  --text-secondary: #94A3B8;
+  --text-tertiary: #64748B;
+
+  /* Single Active Accent (Refined Violet) */
+  --accent: #8B5CF6;
+  --accent-hover: #A78BFA;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(139, 92, 246, 0.14);
+
+  /* Semantic Verification Token */
+  --verified: #10B981;
+}
+
+.dark[data-accent="vault"] {
+  /* Surfaces (Obsidian-Plum Undertone) */
+  --bg-canvas: #0B0B11;
+  --surface-container: #14131D;
+  --surface-container-high: #1B1A26;
+  --surface-elevated: #222030;
+  --surface-glass: rgba(11, 11, 17, 0.80);
+
+  /* Borders */
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(124, 107, 242, 0.24);
+
+  /* Single Active Accent (Refined Muted Indigo-Violet) */
+  --accent: #7C6BF2;
+  --accent-hover: #9182F7;
+  --on-accent: #0B0B11;
+  --accent-soft: rgba(124, 107, 242, 0.14);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    max-width: 100%;
+    overflow-x: hidden;
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition:
+      background-color var(--transition-theme),
+      color var(--transition-theme);
+  }
+
+  html[dir="rtl"] {
+    --font-display: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, sans-serif;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    line-height: 1.55;
+    overflow-x: hidden;
+  }
+
+  html[dir="rtl"] body {
+    line-height: 1.65;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+::selection {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  /* Smooth Surface Theme Morphing */
+  .theme-surface,
+  .accent-transition {
+    transition:
+      background-color var(--transition-theme),
+      border-color var(--transition-theme),
+      color var(--transition-ui);
+  }
+
+  /* Clean Matte Architectural Surface (shared by inner pages & modals) */
+  .glass-surface {
+    background-color: var(--surface-container);
+    border-color: var(--border-hairline);
+    transition:
+      background-color var(--transition-theme),
+      border-color var(--transition-theme);
+  }
+
+  .glass-card {
+    position: relative;
+    background-color: var(--surface-container);
+    border-color: var(--border-hairline);
+    transition:
+      transform var(--transition-ui),
+      background-color var(--transition-theme),
+      border-color var(--transition-ui);
+  }
+
+  .glass-card:hover {
+    border-color: var(--accent);
+  }
+
+  /* Tactile Button Utility (zero neon, sharp hover feedback) */
+  .btn-tactile {
+    transition:
+      transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .btn-tactile:is(button, [role="button"]),
+  button.bg-\[var\(--accent\)\] {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 8px 24px rgba(124, 58, 237, 0.16);
+  }
+
+  .btn-tactile:active {
+    transform: scale(0.985);
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Loading Shimmer Skeleton
+   ========================================================================== */
+
+@keyframes pf-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.pf-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-container-high);
+}
+
+.pf-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.05) 50%,
+    transparent 100%
+  );
+  animation: pf-shimmer 1.6s infinite;
+}
+
+:root:not(.dark) .pf-skeleton::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(15, 23, 42, 0.05) 50%,
+    transparent 100%
+  );
+}
+
+@keyframes pf-hero-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pf-hero-fade-up {
+  animation: pf-hero-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes pf-hero-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-hero-fade-up {
+    animation: none;
+  }
+  .pf-skeleton::after {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

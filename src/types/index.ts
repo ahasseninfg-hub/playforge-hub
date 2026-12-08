@@ -1,0 +1,150 @@
+export type Language = 'en' | 'ar';
+export type ThemeMode = 'dark' | 'light';
+
+export type ExternalPlatform = string;
+export type DifficultyLevel = 'Easy' | 'Medium' | 'Hard';
+
+export interface ControlBinding {
+  keys: string[];
+  actionEn: string;
+  actionAr: string;
+}
+
+export interface ExternalGame {
+  id: string;
+  slug: string;
+  title_ar: string;
+  title_en: string;
+  summary_ar: string;
+  summary_en: string;
+  guide_ar: string;
+  guide_en: string;
+  tips_ar: string[];
+  tips_en: string[];
+  controls_json: ControlBinding[];
+  external_url: string;
+  platform: ExternalPlatform;
+  genre: string;
+  genres?: string[];
+  difficulty: DifficultyLevel;
+  playtime_label: string;
+  cover_url: string;
+  screenshots: string[];
+  tags: string[];
+  created_at: string;
+  playMode?: 'external' | 'sandbox';
+  category?: 'browser' | 'pc-vault';
+  embeddable?: boolean;
+  rating?: number;
+  releaseYear?: string;
+  featured?: boolean;
+}
+
+export type PcVaultSource = 'ankergames' | 'fitgirl';
+
+export interface PcVaultCoverTheme {
+  bg1: string;
+  bg2: string;
+  accent1: string;
+  accent2: string;
+  motif: 'grid' | 'orbit' | 'prism' | 'dunes' | 'circuit' | 'rune';
+}
+
+export interface PcVaultGame {
+  id: string;
+  slug: string;
+  title_en: string;
+  title_ar: string;
+  summary_en: string;
+  summary_ar: string;
+  genre: string;
+  genres?: string[];
+  releaseYear: string;
+  tags: string[];
+  sizePreinstalled?: string;
+  sizeRepack?: string;
+  sizeGb?: number;
+  rating?: number;
+  featured?: boolean;
+  steamAppId?: number;
+  primarySource: PcVaultSource;
+  ankerUrl: string;
+  fitgirlUrl: string;
+  ankerSearchFallback: string;
+  fitgirlSearchFallback: string;
+  coverTheme: PcVaultCoverTheme;
+  heroUrl?: string;
+  posterUrl: string;
+  fallbackPosterUrl: string;
+}
+
+export interface Profile {
+  id: string;
+  username: string;
+  display_name: string;
+  bio: string;
+  avatar_url: string;
+  created_at: string;
+}
+
+export interface CommunityGame {
+  id: string;
+  slug: string;
+  creator_id: string;
+  creator?: Profile;
+  title: string;
+  description: string;
+  genre: string;
+  art_style: string;
+  game_language: 'en' | 'ar';
+  html_code: string;
+  cover_image: string;
+  tags: string[];
+  plays_count: number;
+  likes_count: number;
+  status: 'published' | 'flagged' | 'hidden';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GameComment {
+  id: string;
+  game_id: string;
+  user_id: string;
+  user?: Profile;
+  content: string;
+  created_at: string;
+}
+
+export interface GameReport {
+  id: string;
+  game_id: string;
+  reporter_id: string | null;
+  reason: string;
+  created_at: string;
+}
+
+export interface GameBlueprint {
+  genre: string;
+  visualStyle: string;
+  difficulty: string;
+  controls: string;
+  inGameLanguage: 'en' | 'ar';
+  customConcept: string;
+}
+
+export interface StudioBridgePrefill {
+  blueprint?: Partial<GameBlueprint>;
+  suggestedTitle?: string;
+  suggestedTags?: string[];
+}
+
+export interface SanitizeResult {
+  ok: boolean;
+  sanitizedHtml: string;
+  byteSize: number;
+  errors: string[];
+  warnings: string[];
+}
+
+export type AuthModalTriggerReason = 'default' | 'publish' | 'like' | 'bookmark' | 'comment' | 'follow';
