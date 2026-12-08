@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { supabase } from '../services/supabaseClient';
+import { getFriendlyAuthError } from '../utils/authErrors';
 
 export const AuthCallback: React.FC = () => {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ export const AuthCallback: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       const oauthError = params.get('error_description') || params.get('error');
       if (oauthError) {
-        if (active) setStatusError(oauthError);
+        if (active) setStatusError(getFriendlyAuthError(new Error(oauthError), lang));
         return;
       }
 
@@ -38,14 +39,14 @@ export const AuthCallback: React.FC = () => {
             // If detectSessionInUrl already exchanged the code automatically, confirm session exists
             const { data: existing } = await supabase.auth.getSession();
             if (!existing.session) {
-              if (active) setStatusError(error.message);
+              if (active) setStatusError(getFriendlyAuthError(error, lang));
               return;
             }
           }
         } else {
           const { data: sessionData, error } = await supabase.auth.getSession();
           if (error) {
-            if (active) setStatusError(error.message);
+            if (active) setStatusError(getFriendlyAuthError(error, lang));
             return;
           }
           if (!sessionData.session) {
@@ -58,7 +59,10 @@ export const AuthCallback: React.FC = () => {
         if (sessionError || !confirmedSession.session) {
           if (active) {
             setStatusError(
-              sessionError?.message ?? 'Authentication session could not be confirmed.'
+              getFriendlyAuthError(
+                sessionError ?? new Error('Authentication session could not be confirmed.'),
+                lang
+              )
             );
           }
           return;
@@ -73,7 +77,7 @@ export const AuthCallback: React.FC = () => {
         }, 400);
       } catch (err) {
         if (active) {
-          setStatusError(err instanceof Error ? err.message : 'OAuth sign-in failed.');
+          setStatusError(getFriendlyAuthError(err, lang));
         }
       }
     }

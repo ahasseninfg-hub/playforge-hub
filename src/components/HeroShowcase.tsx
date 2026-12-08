@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   ChevronLeft,
@@ -32,7 +32,7 @@ export interface HeroShowcaseProps {
   nextLabel?: string;
 }
 
-const DEFAULT_INTERVAL_MS = 6000;
+const DEFAULT_INTERVAL_MS = 4000;
 
 export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   slides,
@@ -42,6 +42,9 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const [isDocumentVisible, setIsDocumentVisible] = useState(true);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const count = slides.length;
   const safeIndex = count > 0 ? activeIndex % count : 0;
@@ -64,6 +67,41 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
     setActiveIndex((prev) => (prev - 1 + count) % count);
   }, [count]);
 
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      goPrev();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      goNext();
+    }
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') {
+      touchStart.current = { x: event.clientX, y: event.clientY };
+    }
+  };
+
+  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || event.pointerType !== 'touch') return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+    const isRtl = document.documentElement.dir === 'rtl';
+    if ((dx < 0) !== isRtl) goNext();
+    else goPrev();
+  };
+
+  useEffect(() => {
+    const updateVisibility = () => setIsDocumentVisible(!document.hidden);
+    updateVisibility();
+    document.addEventListener('visibilitychange', updateVisibility);
+    return () => document.removeEventListener('visibilitychange', updateVisibility);
+  }, []);
+
   // Preload next slide image in memory so crossfade never flashes black/blank
   useEffect(() => {
     if (count <= 1 || typeof window === 'undefined') return;
@@ -76,9 +114,9 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
     }
   }, [safeIndex, count, slides]);
 
-  // Auto-rotate every 6s; pause on hover, tab hidden, or reduced-motion
+  // Reset the countdown after each slide change; pause on hover/focus or reduced motion.
   useEffect(() => {
-    if (count <= 1 || isHovered) return;
+    if (count <= 1 || isHovered || isFocused || !isDocumentVisible) return;
     if (
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -86,13 +124,12 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
       return;
     }
 
-    const timer = window.setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
+    const timer = window.setTimeout(() => {
       setActiveIndex((prev) => (prev + 1) % count);
     }, intervalMs);
 
-    return () => window.clearInterval(timer);
-  }, [count, isHovered, intervalMs]);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, count, isDocumentVisible, isFocused, isHovered, intervalMs]);
 
   if (!current) return null;
 
@@ -103,17 +140,32 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
       className="mb-8 md:mb-10"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onFocusCapture={() => setIsFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setIsFocused(false);
+        }
+      }}
+      onKeyDown={handleKeyDown}
     >
       <div className="group relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--surface-container)]">
         {/* 16:9 Key Art Crossfade Stack */}
-        <div className="relative aspect-[16/9] max-h-[520px] min-h-[360px] w-full">
+        <div
+          className="relative h-[clamp(340px,34vw,440px)] min-h-[340px] max-h-[440px] w-full touch-pan-y"
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={() => {
+            touchStart.current = null;
+          }}
+        >
           {slides.map((slide, idx) => {
             const isActive = idx === safeIndex;
+            if (!isActive) return null;
             return (
               <div
                 key={slide.id}
                 aria-hidden={!isActive}
-                className={`absolute inset-0 transition-all duration-700 ease-out ${
+                className={`absolute inset-0 transition-all duration-300 ease-out ${
                   isActive
                     ? 'z-10 scale-100 opacity-100'
                     : 'pointer-events-none z-0 scale-[1.02] opacity-0'
@@ -127,8 +179,10 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                   description={slide.tagline}
                   genre={slide.genre}
                   tags={slide.tags}
-                  loading={idx === 0 || isActive ? 'eager' : 'lazy'}
-                  fetchPriority={idx === 0 || isActive ? 'high' : 'auto'}
+                  loading="eager"
+                  fetchPriority="high"
+                  imageWidth={1280}
+                  showPlaceholder
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -148,7 +202,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
 
         {/* Translucent Prev / Next Arrows */}
         {count > 1 && (
-          <div className="pointer-events-none absolute inset-x-3 top-4 z-30 flex items-center justify-between md:inset-x-5 md:top-1/2 md:-translate-y-1/2">
+          <div className="pointer-events-none absolute inset-x-3 top-4 z-30 flex items-center justify-between rtl:flex-row-reverse md:inset-x-5 md:top-1/2 md:-translate-y-1/2">
             <button
               type="button"
               onClick={goPrev}
@@ -231,7 +285,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
         {/* Sleek Bottom Indicator Strip */}
         {count > 1 && (
           <div className="absolute inset-x-5 bottom-4 z-30 flex items-center justify-between gap-4 md:inset-x-10">
-            <div className="flex flex-1 items-center gap-1.5 sm:max-w-xs" role="tablist" aria-label="Featured games">
+            <div className="flex max-w-[72vw] flex-1 items-center gap-1.5 overflow-x-auto sm:max-w-xs" role="tablist" aria-label="Featured games">
               {slides.map((slide, idx) => {
                 const isActive = idx === safeIndex;
                 return (
@@ -243,7 +297,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                     aria-label={slide.title}
                     title={slide.title}
                     onClick={() => setActiveIndex(idx)}
-                    className={`relative h-1.5 overflow-hidden rounded-full transition-all duration-300 ${
+                    className={`relative h-1.5 min-w-1.5 shrink-0 overflow-hidden rounded-full transition-all duration-300 ${
                       isActive
                         ? 'flex-[2.4] bg-white/25'
                         : 'flex-1 bg-white/20 hover:bg-white/40'
@@ -254,7 +308,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                         key={`prog-${slide.id}-${safeIndex}`}
                         style={{
                           animation: `pf-hero-progress ${intervalMs}ms linear forwards`,
-                          animationPlayState: isHovered ? 'paused' : 'running',
+                          animationPlayState: isHovered || isFocused ? 'paused' : 'running',
                           transformOrigin: 'left center',
                         }}
                         className="absolute inset-0 block bg-[var(--accent)]"

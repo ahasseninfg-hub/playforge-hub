@@ -50,11 +50,12 @@ import {
   buildMasterPrompt,
 } from '../utils/promptBuilder';
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
-import { compressCoverFile, generateSmartGameCover } from '../utils/smartGameCoverGenerator';
+import { generateSmartGameCover } from '../utils/smartGameCoverGenerator';
+import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
 
 const DRAFT_STORAGE_KEY = 'playforge_studio_draft_v1';
 const ALLOWED_COVER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const MAX_COVER_BYTES = 5 * 1024 * 1024;
+const MAX_COVER_BYTES = 20 * 1024 * 1024;
 
 interface StudioDraft {
   step: 1 | 2 | 3;
@@ -171,6 +172,7 @@ export const CreateGamePage: React.FC = () => {
   const [coverVariation, setCoverVariation] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverCompression, setCoverCompression] = useState<Omit<ImageCompressionResult, 'file'> | null>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const [inspireIndex, setInspireIndex] = useState(0);
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
@@ -354,9 +356,20 @@ export const CreateGamePage: React.FC = () => {
       return;
     }
     try {
-      const compressed = await compressCoverFile(file);
-      setCustomCoverFile(file);
-      setCoverImage(compressed.dataUrl);
+      const compressed = await compressImageToWebP(file, 'cover');
+      const preview = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Could not preview the compressed cover.'));
+        reader.readAsDataURL(compressed.file);
+      });
+      setCustomCoverFile(compressed.file);
+      setCoverCompression({
+        originalSize: compressed.originalSize,
+        compressedSize: compressed.compressedSize,
+        savingsPercent: compressed.savingsPercent,
+      });
+      setCoverImage(preview);
       setHasCustomCover(true);
       showToast(t.studio.sandbox.coverUploadReady, 'success');
     } catch (err) {
@@ -370,6 +383,7 @@ export const CreateGamePage: React.FC = () => {
   const clearCustomCover = () => {
     setHasCustomCover(false);
     setCustomCoverFile(null);
+    setCoverCompression(null);
     setCoverImage('');
     if (coverInputRef.current) coverInputRef.current.value = '';
   };
@@ -1001,6 +1015,7 @@ export const CreateGamePage: React.FC = () => {
                 onCaptureCover={(uri) => {
                   setCoverImage(uri);
                   setCustomCoverFile(null);
+                  setCoverCompression(null);
                   setHasCustomCover(true);
                 }}
                 heightClass="h-[430px]"
@@ -1060,6 +1075,7 @@ export const CreateGamePage: React.FC = () => {
                       onClick={() => {
                         setCoverImage(preset.dataUri);
                         setCustomCoverFile(null);
+                        setCoverCompression(null);
                         setHasCustomCover(true);
                       }}
                       className={`btn-tactile overflow-hidden rounded-xl border-2 ${
@@ -1282,6 +1298,13 @@ export const CreateGamePage: React.FC = () => {
               <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                 {t.studio.sandbox.coverUploadSubtitle}
               </p>
+              {coverCompression && (
+                <p className="mt-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  Compressed: {(coverCompression.originalSize / 1024 / 1024).toFixed(2)} MB →{' '}
+                  {(coverCompression.compressedSize / 1024).toFixed(0)} KB (
+                  -{coverCompression.savingsPercent.toFixed(0)}%)
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1318,6 +1341,7 @@ export const CreateGamePage: React.FC = () => {
                     })
                   );
                   setCustomCoverFile(null);
+                  setCoverCompression(null);
                   setHasCustomCover(true);
                 }}
                 className="btn-tactile inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:border-violet-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"

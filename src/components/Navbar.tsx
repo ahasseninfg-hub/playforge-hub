@@ -19,10 +19,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
-import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
-import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
-import { SEED_PC_VAULT_GAMES } from '../data/seedPcVaultGames';
-import { dataProvider } from '../services/dataProvider';
 import type { CommunityGame, ExternalGame, PcVaultGame } from '../types';
 import { searchAllGames } from '../utils/searchGames';
 import { GameCoverImage } from './GameCoverImage';
@@ -59,9 +55,9 @@ export const Navbar: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [extResults, setExtResults] = useState<ExternalGame[]>(SEED_EXTERNAL_GAMES);
-  const [commResults, setCommResults] = useState<CommunityGame[]>(SEED_COMMUNITY_GAMES);
-  const [vaultResults, setVaultResults] = useState<PcVaultGame[]>(SEED_PC_VAULT_GAMES);
+  const [extResults, setExtResults] = useState<ExternalGame[]>([]);
+  const [commResults, setCommResults] = useState<CommunityGame[]>([]);
+  const [vaultResults, setVaultResults] = useState<PcVaultGame[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -97,30 +93,22 @@ export const Navbar: React.FC = () => {
     let active = true;
     setSearchLoading(true);
 
-    const hydratedSeedComm = SEED_COMMUNITY_GAMES.map((g) => ({
-      ...g,
-      creator: g.creator ?? SEED_DEMO_PROFILES.find((p) => p.id === g.creator_id),
-    }));
-
-    Promise.allSettled([
-      dataProvider.listExternalGames(),
-      dataProvider.listCommunityGames(),
-      dataProvider.listPcVaultGames(),
-    ])
+    import('../services/dataProvider')
+      .then(({ dataProvider }) =>
+        Promise.allSettled([
+          dataProvider.listExternalGames(),
+          dataProvider.listCommunityGames(),
+          dataProvider.listPcVaultGames(),
+        ])
+      )
       .then(([extRes, commRes, vaultRes]) => {
         if (!active) return;
         setExtResults(
-          extRes.status === 'fulfilled' && extRes.value.length ? extRes.value : SEED_EXTERNAL_GAMES
+          extRes.status === 'fulfilled' ? extRes.value : []
         );
-        setCommResults(
-          commRes.status === 'fulfilled' && commRes.value.length
-            ? commRes.value
-            : hydratedSeedComm
-        );
+        setCommResults(commRes.status === 'fulfilled' ? commRes.value : []);
         setVaultResults(
-          vaultRes.status === 'fulfilled' && vaultRes.value.length
-            ? vaultRes.value
-            : SEED_PC_VAULT_GAMES
+          vaultRes.status === 'fulfilled' ? vaultRes.value : []
         );
       })
       .finally(() => {

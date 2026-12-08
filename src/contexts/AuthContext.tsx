@@ -1,6 +1,4 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { dataProvider } from '../services/dataProvider';
-import { supabase } from '../services/supabaseClient';
 import type { AuthModalTriggerReason, Profile } from '../types';
 
 interface AuthContextValue {
@@ -16,6 +14,12 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const hasSupabaseConfiguration = Boolean(
+  import.meta.env.VITE_SUPABASE_URL &&
+    (import.meta.env.VITE_SUPABASE_ANON_KEY ||
+      import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY)
+);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<Profile | null>(null);
@@ -25,8 +29,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshProfile = useCallback(async () => {
     try {
-      const profile = await dataProvider.getCurrentProfile();
-      setUser(profile);
+      if (hasSupabaseConfiguration) {
+        const { supabase } = await import('../services/supabaseClient');
+        if (!supabase) {
+          setUser(null);
+          return;
+        }
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) {
+          setUser(null);
+          return;
+        }
+      } else if (!localStorage.getItem('playforge_demo_auth_uid')) {
+        setUser(null);
+        return;
+      }
+      const { dataProvider } = await import('../services/dataProvider');
+      setUser(await dataProvider.getCurrentProfile());
     } catch {
       setUser(null);
     } finally {
@@ -35,14 +54,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
     refreshProfile();
-
-    if (supabase) {
-      const { data: subscription } = supabase.auth.onAuthStateChange(() => {
-        refreshProfile();
+    if (hasSupabaseConfiguration) {
+      import('../services/supabaseClient').then(({ supabase }) => {
+        if (!active || !supabase) return;
+        const { data } = supabase.auth.onAuthStateChange(() => {
+          void refreshProfile();
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
       });
-      return () => subscription.subscription.unsubscribe();
     }
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, [refreshProfile]);
 
   const openAuthModal = useCallback((reason: AuthModalTriggerReason = 'default') => {
@@ -55,6 +82,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signOut = useCallback(async () => {
+    const { dataProvider } = await import('../services/dataProvider');
     await dataProvider.signOut();
     setUser(null);
   }, []);

@@ -56,11 +56,17 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
 ## 5. Deploy to Vercel
 1. Import the GitHub repository into Vercel and keep the project root set to the repository root.
 2. Use `npm run build` as the build command and `dist` as the output directory.
-3. Add `VITE_SUPABASE_URL` and exactly one of `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY` under **Project Settings → Environment Variables** for each deployment environment. These are browser-visible public credentials; never add a Supabase service-role key as a `VITE_*` variable.
+3. Add `VITE_SUPABASE_URL`, exactly one of `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_ADMIN_EMAIL` under **Project Settings → Environment Variables** for each deployment environment. These Supabase browser keys are public credentials; never add a Supabase service-role key as a `VITE_*` variable.
 4. The root `vercel.json` provides SPA fallback routing for direct links and security response headers.
 5. In Supabase **Authentication → URL Configuration**, set the production site URL and add `https://<your-domain>/auth/callback` to **Redirect URLs**. If Google sign-in is enabled, keep Supabase's own callback URL (`https://<your-project-ref>.supabase.co/auth/v1/callback`) in Google's **Authorized Redirect URIs**.
 
-## 6. Security Architecture Highlights
+## 6. Admin Dashboard Setup
+1. Run [`supabase/admin_setup.sql`](./supabase/admin_setup.sql) in the Supabase SQL Editor.
+2. After creating and confirming your admin account, add the first admin row using the commented bootstrap SQL at the end of that migration, replacing `owner@example.com` with the account email. The database row is mandatory; `VITE_ADMIN_EMAIL` is an additional owner configuration, not a substitute for RLS.
+3. Sign in with that account and open `/forge-admin` directly. No public navigation link is provided.
+4. For ownership transfer, add the buyer's email, update `VITE_ADMIN_EMAIL` in Vercel, redeploy, then let the buyer sign in and remove the previous owner. The database prevents removing the last remaining administrator.
+
+## 7. Security Architecture Highlights
 - **Auto Profile Trigger:** `handle_new_user()` automatically creates a unique `@username` row in `public.profiles` on every sign-up.
 - **Safe Play Counter RPC:** `increment_game_plays(target_game_id uuid)` runs as `SECURITY DEFINER` so visitors can increment `plays_count` without exposing public `UPDATE` rights on `community_games`.
 - **HTML5 Payload Limit:** `community_games.html_code` enforces `octet_length(html_code) <= 512000` (500 KB) directly at the database level alongside client-side sanitization and strict `<iframe sandbox="allow-scripts">` isolation.

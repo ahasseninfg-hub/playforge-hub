@@ -307,7 +307,7 @@ export const en = {
       coverUploadTitle: 'Drag & drop or click to upload cover',
       coverUploadSubtitle: 'PNG, JPG, or WebP • Max 5 MB • Auto-compressed',
       coverUploadInvalidType: 'Please choose a PNG, JPG, or WebP image file.',
-      coverUploadTooLarge: 'Image must be 5 MB or smaller.',
+      coverUploadTooLarge: 'Image must be 20 MB or smaller.',
       coverUploadReady: 'Custom cover ready!',
       coverChangeBtn: 'Change Image',
       coverRemoveBtn: 'Remove Custom Image',
@@ -464,6 +464,9 @@ export const en = {
     switchToSignIn: 'Already have an account? Sign In',
     signedInToast: 'Signed in successfully!',
     signedOutToast: 'Signed out.',
+    authProviderDisabled: 'Google sign-in is not enabled for this project. Use email and password or enable Google in Supabase Authentication settings.',
+    authInvalidCredentials: 'Email or password is incorrect. Check your details and try again.',
+    authGenericError: 'We could not complete authentication. Please try again.',
     or: 'or',
   },
   pcVault: {

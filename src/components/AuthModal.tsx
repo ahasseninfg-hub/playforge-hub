@@ -3,13 +3,18 @@ import { Loader2, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
-import { dataProvider } from '../services/dataProvider';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
+import { getFriendlyAuthError } from '../utils/authErrors';
 
 export const AuthModal: React.FC = () => {
   const { authModalOpen, authModalReason, closeAuthModal, setUserProfile } = useAuth();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
+  const isDemoMode =
+    !import.meta.env.VITE_SUPABASE_URL ||
+    (!import.meta.env.VITE_SUPABASE_ANON_KEY &&
+      !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY &&
+      !import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY);
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
@@ -29,6 +34,7 @@ export const AuthModal: React.FC = () => {
     setError('');
     setSubmitting(true);
     try {
+      const { dataProvider } = await import('../services/dataProvider');
       const profile =
         mode === 'signin'
           ? await dataProvider.signInWithEmail(email, password)
@@ -37,7 +43,7 @@ export const AuthModal: React.FC = () => {
       showToast(t.auth.signedInToast, 'success');
       closeAuthModal();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      setError(getFriendlyAuthError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -47,9 +53,10 @@ export const AuthModal: React.FC = () => {
     setError('');
     setGoogleLoading(true);
     try {
+      const { dataProvider } = await import('../services/dataProvider');
       await dataProvider.signInWithGoogle();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in unavailable.';
+      const msg = getFriendlyAuthError(err, lang);
       setError(msg);
       showToast(msg, 'error');
       setGoogleLoading(false);
@@ -59,6 +66,7 @@ export const AuthModal: React.FC = () => {
   const handleDemoLogin = async () => {
     setSubmitting(true);
     try {
+      const { dataProvider } = await import('../services/dataProvider');
       const profile = await dataProvider.signInDemoQuick();
       setUserProfile(profile);
       showToast(t.auth.signedInToast, 'success');
@@ -100,7 +108,7 @@ export const AuthModal: React.FC = () => {
           </button>
         </div>
 
-        {dataProvider.isDemoMode && (
+        {isDemoMode && (
           <button
             type="button"
             onClick={handleDemoLogin}
@@ -112,7 +120,7 @@ export const AuthModal: React.FC = () => {
           </button>
         )}
 
-        {!dataProvider.isDemoMode && (
+        {!isDemoMode && (
           <>
             <button
               type="button"

@@ -21,11 +21,12 @@ import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
 import type { CommunityGame, ExternalGame, Profile } from '../types';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
+import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
 
 export const UserProfilePage: React.FC = () => {
   const { username } = useParams<{ username?: string }>();
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { user, openAuthModal, setUserProfile } = useAuth();
   const { showToast } = useToast();
 
@@ -45,6 +46,9 @@ export const UserProfilePage: React.FC = () => {
   const [editUsername, setEditUsername] = useState('');
   const [editBio, setEditBio] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState('');
+  const [avatarCompression, setAvatarCompression] = useState<Omit<ImageCompressionResult, 'file'> | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -140,7 +144,32 @@ export const UserProfilePage: React.FC = () => {
     setEditDisplay(profile.display_name);
     setEditUsername(profile.username);
     setEditBio(profile.bio);
+    setAvatarPreview(profile.avatar_url);
+    setAvatarFile(null);
+    setAvatarCompression(null);
     setEditOpen(true);
+  };
+
+  const handleAvatarSelect = async (file?: File) => {
+    if (!file) return;
+    try {
+      const result = await compressImageToWebP(file, 'avatar');
+      const preview = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Could not preview the compressed avatar.'));
+        reader.readAsDataURL(result.file);
+      });
+      setAvatarFile(result.file);
+      setAvatarPreview(preview);
+      setAvatarCompression({
+        originalSize: result.originalSize,
+        compressedSize: result.compressedSize,
+        savingsPercent: result.savingsPercent,
+      });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Avatar compression failed.', 'error');
+    }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -152,9 +181,14 @@ export const UserProfilePage: React.FC = () => {
         display_name: editDisplay,
         username: editUsername,
         bio: editBio,
+        ...(avatarFile
+          ? { avatar_url: (await dataProvider.uploadProfileAvatar(user.id, avatarFile)).url }
+          : {}),
       });
       setProfile(updated);
       setUserProfile(updated);
+      setAvatarFile(null);
+      setAvatarCompression(null);
       setEditOpen(false);
       showToast(t.profile.profileUpdated, 'success');
       if (username && updated.username !== username) {
@@ -460,6 +494,32 @@ export const UserProfilePage: React.FC = () => {
             </div>
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                  {lang === 'ar' ? 'الصورة الشخصية (WebP تلقائي)' : 'Profile image (auto WebP)'}
+                </label>
+                <div className="flex items-center gap-3">
+                  {avatarPreview ? (
+                    <img src={avatarPreview} alt="" className="h-14 w-14 rounded-full object-cover" />
+                  ) : (
+                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xl font-bold text-[var(--accent)]">
+                      {profile.display_name.slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(event) => void handleAvatarSelect(event.target.files?.[0])}
+                    className="min-w-0 text-xs"
+                  />
+                </div>
+                {avatarCompression && (
+                  <p className="mt-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
+                    Compressed: {(avatarCompression.originalSize / 1024 / 1024).toFixed(2)} MB →{' '}
+                    {(avatarCompression.compressedSize / 1024).toFixed(0)} KB (-{avatarCompression.savingsPercent.toFixed(0)}%)
+                  </p>
+                )}
+              </div>
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
                   {t.profile.displayName}

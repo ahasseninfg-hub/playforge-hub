@@ -309,7 +309,7 @@ export const ar: TranslationDict = {
       coverUploadTitle: 'اسحب الصورة وأفلتها هنا أو اضغط للرفع',
       coverUploadSubtitle: 'PNG أو JPG أو WebP • حد أقصى 5 ميجابايت • ضغط تلقائي',
       coverUploadInvalidType: 'يرجى اختيار صورة بصيغة PNG أو JPG أو WebP.',
-      coverUploadTooLarge: 'حجم الصورة يجب ألا يتجاوز 5 ميجابايت.',
+      coverUploadTooLarge: 'حجم الصورة يجب ألا يتجاوز 20 ميجابايت.',
       coverUploadReady: 'تم تجهيز الغلاف المخصص!',
       coverChangeBtn: 'تغيير الصورة',
       coverRemoveBtn: 'إزالة الصورة المخصصة',
@@ -466,6 +466,9 @@ export const ar: TranslationDict = {
     switchToSignIn: 'لديك حساب بالفعل؟ سجّل الدخول',
     signedInToast: 'تم تسجيل الدخول بنجاح!',
     signedOutToast: 'تم تسجيل الخروج.',
+    authProviderDisabled: 'تسجيل الدخول عبر Google غير مفعّل لهذا المشروع. استخدم البريد وكلمة المرور أو فعّل Google من إعدادات المصادقة في Supabase.',
+    authInvalidCredentials: 'البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقق من البيانات وحاول مجدداً.',
+    authGenericError: 'تعذر إكمال المصادقة. يرجى المحاولة مرة أخرى.',
     or: 'أو',
   },
   pcVault: {

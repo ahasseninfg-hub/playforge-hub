@@ -19,7 +19,7 @@ import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityG
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
 import { SEED_PC_VAULT_GAMES } from '../data/seedPcVaultGames';
 import { dataProvider } from '../services/dataProvider';
-import type { CommunityGame, DifficultyLevel, ExternalGame } from '../types';
+import type { CommunityGame, DifficultyLevel, ExternalGame, PcVaultGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { searchAllGames } from '../utils/searchGames';
 
@@ -65,6 +65,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [externalGames, setExternalGames] = useState<ExternalGame[]>(SEED_EXTERNAL_GAMES);
+  const [pcVaultGames, setPcVaultGames] = useState<PcVaultGame[]>(SEED_PC_VAULT_GAMES);
   const [communityGames, setCommunityGames] = useState<CommunityGame[]>(() =>
     SEED_COMMUNITY_GAMES.map((g) => ({
       ...g,
@@ -73,6 +74,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   );
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
 
   const urlQuery = searchParams.get('q') ?? '';
   const urlGenre = searchParams.get('genre') ?? 'ALL';
@@ -85,6 +87,16 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [sortBy, setSortBy] = useState<'featured' | 'rating' | 'newest' | 'title' | 'difficulty'>('featured');
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [homeCategory, setHomeCategory] = useState<HomeCategoryTab>('all');
+  const heroRotationSeed = useMemo(() => {
+    try {
+      const previous = Number(localStorage.getItem('playforge_hero_rotation_seed') || 0);
+      const next = previous + 1 + Math.floor(Math.random() * 997);
+      localStorage.setItem('playforge_hero_rotation_seed', String(next));
+      return String(next);
+    } catch {
+      return String(Date.now());
+    }
+  }, []);
 
   useEffect(() => {
     setSearch(urlQuery);
@@ -102,8 +114,13 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       creator: g.creator ?? SEED_DEMO_PROFILES.find((p) => p.id === g.creator_id),
     }));
 
-    Promise.allSettled([dataProvider.listExternalGames(), dataProvider.listCommunityGames()])
-      .then(([extRes, commRes]) => {
+    Promise.allSettled([
+      dataProvider.listExternalGames(),
+      dataProvider.listCommunityGames(),
+      dataProvider.listPcVaultGames(),
+      dataProvider.listSiteSettings(),
+    ])
+      .then(([extRes, commRes, vaultRes, settingsRes]) => {
         if (!active) return;
         setExternalGames(
           extRes.status === 'fulfilled' && extRes.value.length ? extRes.value : SEED_EXTERNAL_GAMES
@@ -113,6 +130,12 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
             ? commRes.value
             : hydratedSeedComm
         );
+        if (vaultRes.status === 'fulfilled' && vaultRes.value.length) {
+          setPcVaultGames(vaultRes.value);
+        }
+        if (settingsRes.status === 'fulfilled') {
+          setSiteSettings(Object.fromEntries(settingsRes.value.map((row) => [row.key, row.value])));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -353,10 +376,32 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const totalFilteredCount = filteredExternal.length + filteredCommunity.length;
   const globalMatchCount = searchMatches.all.length;
 
-  // Dynamic Rotating Hero Slides for Home (8 flagship mixed titles from Web Arcade + PC Vault)
+  // Session-specific ranking keeps admin-featured picks first and varies the remaining pool.
   const homeHeroSlides = useMemo<HeroSlide[]>(() => {
-    const topArcade = sortedExternalCatalog.filter((g) => g.cover_url?.startsWith('https://')).slice(0, 4);
-    const topVault = SEED_PC_VAULT_GAMES.filter((g) => g.featured && g.steamAppId).slice(0, 4);
+    const rank = (value: string) => {
+      let hash = Number(heroRotationSeed) >>> 0;
+      for (let i = 0; i < value.length; i += 1) {
+        hash = Math.imul(hash ^ value.charCodeAt(i), 16777619) >>> 0;
+      }
+      return hash;
+    };
+    const topArcade = [...externalGames]
+      .filter((game) => game.cover_url?.length > 0)
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+          (b.rating ?? 0) - (a.rating ?? 0) ||
+          rank(a.id) - rank(b.id)
+      )
+      .slice(0, 10);
+    const topVault = [...pcVaultGames]
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+          (b.rating ?? 0) - (a.rating ?? 0) ||
+          rank(a.id) - rank(b.id)
+      )
+      .slice(0, 10);
     const slides: HeroSlide[] = [];
 
     const maxLen = Math.max(topArcade.length, topVault.length);
@@ -408,13 +453,13 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       }
     }
     return slides;
-  }, [sortedExternalCatalog, lang, navigate, t]);
+  }, [externalGames, pcVaultGames, heroRotationSeed, lang, navigate, t]);
 
-  // Dynamic Rotating Hero Slides for /web-arcade (6 flagship browser games)
+  // Dynamic Web Arcade spotlight pool
   const arcadeHeroSlides = useMemo<HeroSlide[]>(() => {
-    return sortedExternalCatalog
-      .filter((g) => g.cover_url?.startsWith('https://'))
-      .slice(0, 6)
+    return [...sortedExternalCatalog]
+      .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
+      .slice(0, 20)
       .map((g) => ({
         id: `arcade-hero-${g.id}`,
         title: g.title_en,
@@ -438,13 +483,13 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const editorsPicksHome = useMemo(() => sortedExternalCatalog.slice(0, 12), [sortedExternalCatalog]);
 
   const featuredVaultHome = useMemo(() => {
-    const featured = SEED_PC_VAULT_GAMES.filter((g) => g.featured);
-    return (featured.length >= 8 ? featured : SEED_PC_VAULT_GAMES).slice(0, 12);
-  }, []);
+    const featured = pcVaultGames.filter((g) => g.featured);
+    return (featured.length >= 8 ? featured : pcVaultGames).slice(0, 12);
+  }, [pcVaultGames]);
 
   const lowEndVaultHome = useMemo(
-    () => SEED_PC_VAULT_GAMES.filter((g) => (g.sizeGb ?? 99) <= 15).slice(0, 12),
-    []
+    () => pcVaultGames.filter((g) => (g.sizeGb ?? 99) <= 15).slice(0, 12),
+    [pcVaultGames]
   );
 
   const homeCategoryTabs: Array<{ id: HomeCategoryTab; label: string }> = [
@@ -462,20 +507,31 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const matchingVaultForHomeCategory = useMemo(() => {
     if (homeCategory === 'all') return featuredVaultHome;
     if (homeCategory === 'lowend') return lowEndVaultHome;
-    const genreMatch = SEED_PC_VAULT_GAMES.filter(
+    const genreMatch = pcVaultGames.filter(
       (g) => g.genre === homeCategory || g.genres?.includes(homeCategory)
     );
     return (genreMatch.length ? genreMatch : featuredVaultHome).slice(0, 12);
-  }, [homeCategory, featuredVaultHome, lowEndVaultHome]);
+  }, [homeCategory, featuredVaultHome, lowEndVaultHome, pcVaultGames]);
 
   return (
     <main className="mx-auto max-w-7xl px-4 pt-8 pb-16 md:px-8">
+      {siteSettings.maintenance_banner && (
+        <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-800 dark:text-amber-200">
+          {siteSettings.maintenance_banner}
+        </div>
+      )}
+      {siteSettings.hero_announcement && (
+        <div aria-live="polite" className="mb-4 rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-4 py-3 text-sm font-semibold text-[var(--accent)]">
+          {siteSettings.hero_announcement}
+        </div>
+      )}
       {/* HOME EDITORIAL LANDING WITH ROTATING HERO + CATEGORY RECOMMENDATIONS */}
       {showHero && !hasActiveFilter ? (
         <div className="space-y-12">
           {homeHeroSlides.length > 0 && (
             <HeroShowcase
               slides={homeHeroSlides}
+              intervalMs={Number(siteSettings.hero_autoplay_ms) || 4000}
               prevLabel={t.home.heroPrevSlide}
               nextLabel={t.home.heroNextSlide}
             />
@@ -521,7 +577,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                     game={game}
                     bookmarked={bookmarkedIds.includes(game.id)}
                     onToggleBookmark={handleToggleBookmark}
-                    priority={index < 8}
+                    priority={index < 3}
                   />
                 </div>
               ))}
@@ -585,7 +641,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                         game={game}
                         bookmarked={bookmarkedIds.includes(game.id)}
                         onToggleBookmark={handleToggleBookmark}
-                        priority={index < 8}
+                        priority={index < 3}
                       />
                     </div>
                   ))}
@@ -667,6 +723,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           {!hasActiveFilter && arcadeHeroSlides.length > 0 && (
             <HeroShowcase
               slides={arcadeHeroSlides}
+              intervalMs={Number(siteSettings.hero_autoplay_ms) || 4000}
               prevLabel={t.home.heroPrevSlide}
               nextLabel={t.home.heroNextSlide}
             />
@@ -830,7 +887,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                         game={game}
                         bookmarked={bookmarkedIds.includes(game.id)}
                         onToggleBookmark={handleToggleBookmark}
-                        priority={index < 8}
+                        priority={index < 3}
                       />
                     ))}
                 </div>

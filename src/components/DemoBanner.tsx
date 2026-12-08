@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { Database, X } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
-import { dataProvider } from '../services/dataProvider';
 
 export const DemoBanner: React.FC = () => {
   const { t } = useLanguage();
+  const isDemoMode =
+    !import.meta.env.VITE_SUPABASE_URL ||
+    (!import.meta.env.VITE_SUPABASE_ANON_KEY &&
+      !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY &&
+      !import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY);
   const [dismissed, setDismissed] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem('playforge_demo_banner_dismissed') === '1';
@@ -13,7 +17,7 @@ export const DemoBanner: React.FC = () => {
     }
   });
 
-  if (!dataProvider.isDemoMode || dismissed) return null;
+  if (!isDemoMode || dismissed) return null;
 
   const handleDismiss = () => {
     setDismissed(true);

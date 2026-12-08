@@ -78,6 +78,34 @@ export interface PcVaultGame {
   fallbackPosterUrl: string;
 }
 
+export type ManagedGameCatalog = 'web_arcade' | 'pc_vault';
+
+export interface ManagedGame {
+  id?: string;
+  catalog: ManagedGameCatalog;
+  slug: string;
+  title_en: string;
+  title_ar: string;
+  summary_en: string;
+  summary_ar: string;
+  genre: string;
+  tags: string[];
+  screenshots?: string[];
+  rating: number;
+  play_url: string;
+  download_url: string;
+  cover_url: string;
+  featured_hero: boolean;
+  hidden: boolean;
+  payload?: Record<string, unknown>;
+  created_at?: string;
+}
+
+export interface SiteSetting {
+  key: string;
+  value: string;
+}
+
 export interface Profile {
   id: string;
   username: string;

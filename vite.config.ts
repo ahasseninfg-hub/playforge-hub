@@ -14,7 +14,7 @@ export default defineConfig({
             return undefined;
           }
           if (id.includes('@supabase')) return 'supabase';
-          if (id.includes('lucide-react')) return 'icons';
+          if (id.includes('lucide-react')) return 'lucide-icons';
           if (
             id.includes('/react/') ||
             id.includes('/react-dom/') ||

@@ -45,6 +45,7 @@ export const PcVaultPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [games, setGames] = useState<PcVaultGame[]>(SEED_PC_VAULT_GAMES);
+  const [heroInterval, setHeroInterval] = useState(4000);
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   const [presetFilter, setPresetFilter] = useState<VaultPresetFilter>(
     () => (searchParams.get('preset') as VaultPresetFilter) || 'all'
@@ -67,14 +68,22 @@ export const PcVaultPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    dataProvider
-      .listPcVaultGames()
-      .then((list) => {
-        if (active && list.length) setGames(list);
-      })
-      .catch(() => {
-        if (active) setGames(SEED_PC_VAULT_GAMES);
-      });
+    Promise.allSettled([dataProvider.listPcVaultGames(), dataProvider.listSiteSettings()]).then(
+      ([gamesResult, settingsResult]) => {
+        if (!active) return;
+        if (gamesResult.status === 'fulfilled' && gamesResult.value.length) {
+          setGames(gamesResult.value);
+        }
+        if (settingsResult.status === 'fulfilled') {
+          const interval = Number(
+            settingsResult.value.find((row) => row.key === 'hero_autoplay_ms')?.value
+          );
+          if (Number.isFinite(interval) && interval >= 1000 && interval <= 15000) {
+            setHeroInterval(interval);
+          }
+        }
+      }
+    );
     return () => {
       active = false;
     };
@@ -216,6 +225,7 @@ export const PcVaultPage: React.FC = () => {
       {!hasFilters && heroVaultSlides.length > 0 && (
         <HeroShowcase
           slides={heroVaultSlides}
+          intervalMs={heroInterval}
           prevLabel={t.home.heroPrevSlide}
           nextLabel={t.home.heroNextSlide}
         />

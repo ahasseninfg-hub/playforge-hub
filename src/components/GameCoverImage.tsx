@@ -12,6 +12,70 @@ interface GameCoverImageProps {
   className?: string;
   loading?: 'lazy' | 'eager';
   fetchPriority?: 'high' | 'low' | 'auto';
+  imageWidth?: number;
+  showPlaceholder?: boolean;
+}
+
+function isSaveDataEnabled(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  return (
+    connection?.saveData === true ||
+    connection?.effectiveType === '2g' ||
+    connection?.effectiveType === 'slow-2g'
+  );
+}
+
+function getOptimizedImageUrl(source: string, width: number): string {
+  if (source.startsWith('data:')) return source;
+  try {
+    const url = new URL(source);
+    const host = url.hostname.toLowerCase();
+    if (host === 'imgs.crazygames.com') {
+      const sourceWidth = Number(url.searchParams.get('width'));
+      const sourceHeight = Number(url.searchParams.get('height'));
+      url.searchParams.set('width', String(width));
+      if (sourceWidth > 0 && sourceHeight > 0) {
+        url.searchParams.set('height', String(Math.max(1, Math.round(width * sourceHeight / sourceWidth))));
+      }
+      url.searchParams.set('quality', '78');
+      url.searchParams.set('format', 'auto');
+    } else if (host === 'img.poki-cdn.com') {
+      const match = url.pathname.match(/^(.*\/cdn-cgi\/image\/)([^/]+)(\/.*)$/);
+      if (match) {
+        const options = new Map(
+          match[2].split(',').map((item) => {
+            const [key, value] = item.split('=');
+            return [key, value ?? ''];
+          })
+        );
+        const sourceWidth = Number(options.get('width'));
+        const sourceHeight = Number(options.get('height'));
+        options.set('q', '76');
+        options.set('width', String(width));
+        if (sourceWidth > 0 && sourceHeight > 0) {
+          options.set('height', String(Math.max(1, Math.round(width * sourceHeight / sourceWidth))));
+        }
+        options.set('f', 'auto');
+        url.pathname = `${match[1]}${Array.from(options, ([key, value]) => `${key}=${value}`).join(',')}${match[3]}`;
+      }
+    } else if (
+      host.endsWith('.supabase.co') &&
+      url.pathname.includes('/storage/v1/object/public/')
+    ) {
+      url.pathname = url.pathname.replace(
+        '/storage/v1/object/public/',
+        '/storage/v1/render/image/public/'
+      );
+      url.searchParams.set('width', String(width));
+      url.searchParams.set('quality', '78');
+    }
+    return url.toString();
+  } catch {
+    return source;
+  }
 }
 
 /**
@@ -31,6 +95,8 @@ export const GameCoverImage: React.FC<GameCoverImageProps> = ({
   className = 'h-full w-full object-cover',
   loading = 'lazy',
   fetchPriority = 'auto',
+  imageWidth = 640,
+  showPlaceholder = false,
 }) => {
   const smartFallback = useMemo(
     () =>
@@ -67,7 +133,11 @@ export const GameCoverImage: React.FC<GameCoverImageProps> = ({
       : tier <= 1 && fallbackSrc
       ? fallbackSrc
       : smartFallback;
-  const loaded = loadedSource === currentSrc;
+  const deliveredSrc = useMemo(
+    () => getOptimizedImageUrl(currentSrc, imageWidth),
+    [currentSrc, imageWidth]
+  );
+  const loaded = loadedSource === deliveredSrc;
 
   const handleError = () => {
     if (tier === 0 && fallbackSrc && fallbackSrc !== src) {
@@ -111,13 +181,13 @@ export const GameCoverImage: React.FC<GameCoverImageProps> = ({
 
   useEffect(() => {
     if (loaded || !inViewport) return;
-    if (currentSrc.startsWith('data:')) {
-      setLoadedSource(currentSrc);
+    if (deliveredSrc.startsWith('data:')) {
+      setLoadedSource(deliveredSrc);
       return;
     }
     const timeout = window.setTimeout(() => setTimedOut(true), 3500);
     return () => window.clearTimeout(timeout);
-  }, [currentSrc, inViewport, loaded]);
+  }, [deliveredSrc, inViewport, loaded]);
 
   const timeoutFallback =
     tier === 0 && fallbackSrc && fallbackSrc !== src ? fallbackSrc : smartFallback;
@@ -127,10 +197,23 @@ export const GameCoverImage: React.FC<GameCoverImageProps> = ({
       ref={containerRef}
       className="relative h-full w-full overflow-hidden bg-[var(--surface-container-high)]"
     >
-      {!loaded && !timedOut && !currentSrc.startsWith('data:') && (
-        <div aria-hidden="true" className="pf-skeleton absolute inset-0 z-0" />
+      {!loaded && !timedOut && !deliveredSrc.startsWith('data:') && (
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 z-0 ${
+            isSaveDataEnabled() ? 'bg-[var(--surface-container-high)]' : 'pf-skeleton'
+          }`}
+        />
       )}
-      {!loaded && timedOut && !currentSrc.startsWith('data:') && (
+      {showPlaceholder && !loaded && (
+        <img
+          src={smartFallback}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      {!loaded && timedOut && !deliveredSrc.startsWith('data:') && (
         <img
           src={timeoutFallback}
           alt=""
@@ -141,20 +224,21 @@ export const GameCoverImage: React.FC<GameCoverImageProps> = ({
         />
       )}
       <img
-        src={currentSrc}
+        src={deliveredSrc}
         alt={alt}
         referrerPolicy="no-referrer"
         loading={loading}
         {...fetchPriorityAttributes}
         decoding="async"
         onLoad={() => {
-          setLoadedSource(currentSrc);
+          setLoadedSource(deliveredSrc);
           setTimedOut(false);
         }}
         onError={handleError}
         className={`relative z-10 ${className} ${
-          currentSrc.startsWith('data:') || loaded ? 'opacity-100' : 'opacity-0'
+          deliveredSrc.startsWith('data:') || loaded ? 'opacity-100' : 'opacity-0'
         } transition-opacity duration-200`}
+        sizes={imageWidth >= 1000 ? '100vw' : '(max-width: 768px) 100vw, 33vw'}
       />
     </div>
   );

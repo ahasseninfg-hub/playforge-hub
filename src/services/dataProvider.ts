@@ -9,16 +9,137 @@ import type {
   CommunityGame,
   ExternalGame,
   GameComment,
+  ManagedGame,
   PcVaultGame,
   Profile,
+  SiteSetting,
 } from '../types';
 import { generateTitleCover } from '../utils/coverPresets';
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
-import { compressCoverFile } from '../utils/smartGameCoverGenerator';
+import { compressImageToWebP } from '../utils/imageCompressor';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
+const MANAGED_GAMES_CACHE_KEY = 'playforge_managed_games_v1';
+
+type ManagedGameRecord = ManagedGame & { id: string };
+
+function readManagedGamesCache(): ManagedGameRecord[] | null {
+  try {
+    const raw = localStorage.getItem(MANAGED_GAMES_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { expiresAt?: number; games?: ManagedGameRecord[] };
+    if (typeof parsed.expiresAt !== 'number' || parsed.expiresAt < Date.now()) return null;
+    return Array.isArray(parsed.games) ? parsed.games : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeManagedGamesCache(games: ManagedGameRecord[]): void {
+  try {
+    localStorage.setItem(
+      MANAGED_GAMES_CACHE_KEY,
+      JSON.stringify({ expiresAt: Date.now() + 5 * 60 * 1000, games })
+    );
+  } catch {
+    // Cached admin data is optional; the database remains authoritative.
+  }
+}
+
+function mergeExternalManagedGame(row: ManagedGameRecord): ExternalGame {
+  const payload = (row.payload ?? {}) as Partial<ExternalGame>;
+  return {
+    ...payload,
+    id: row.id,
+    slug: row.slug,
+    title_en: row.title_en,
+    title_ar: row.title_ar,
+    summary_en: row.summary_en,
+    summary_ar: row.summary_ar,
+    guide_en: payload.guide_en ?? '',
+    guide_ar: payload.guide_ar ?? '',
+    tips_en: payload.tips_en ?? [],
+    tips_ar: payload.tips_ar ?? [],
+    controls_json: payload.controls_json ?? [],
+    external_url: row.play_url,
+    platform: payload.platform ?? 'Web',
+    genre: row.genre,
+    genres: payload.genres ?? [row.genre],
+    difficulty: payload.difficulty ?? 'Medium',
+    playtime_label: payload.playtime_label ?? '10-20 min',
+    cover_url: row.cover_url,
+    screenshots: row.screenshots ?? payload.screenshots ?? [],
+    tags: row.tags,
+    created_at: row.created_at ?? new Date().toISOString(),
+    playMode: 'external',
+    category: 'browser',
+    embeddable: payload.embeddable ?? false,
+    rating: row.rating,
+    featured: row.featured_hero,
+  };
+}
+
+function mergePcManagedGame(row: ManagedGameRecord): PcVaultGame {
+  const payload = (row.payload ?? {}) as Partial<PcVaultGame>;
+  const isFitgirl = payload.primarySource === 'fitgirl';
+  return {
+    ...payload,
+    id: row.id,
+    slug: row.slug,
+    title_en: row.title_en,
+    title_ar: row.title_ar,
+    summary_en: row.summary_en,
+    summary_ar: row.summary_ar,
+    genre: row.genre,
+    genres: payload.genres ?? [row.genre],
+    releaseYear: payload.releaseYear ?? '2026',
+    tags: row.tags,
+    rating: row.rating,
+    featured: row.featured_hero,
+    primarySource: payload.primarySource ?? (isFitgirl ? 'fitgirl' : 'ankergames'),
+    ankerUrl: payload.ankerUrl ?? (isFitgirl ? '' : row.download_url),
+    fitgirlUrl: payload.fitgirlUrl ?? (isFitgirl ? row.download_url : ''),
+    ankerSearchFallback: payload.ankerSearchFallback ?? '',
+    fitgirlSearchFallback: payload.fitgirlSearchFallback ?? '',
+    coverTheme: payload.coverTheme ?? {
+      bg1: '#0B0D10',
+      bg2: '#24133D',
+      accent1: '#8B5CF6',
+      accent2: '#22D3EE',
+      motif: 'grid',
+    },
+    heroUrl: payload.heroUrl ?? row.cover_url,
+    posterUrl: row.cover_url,
+    fallbackPosterUrl: payload.fallbackPosterUrl ?? row.cover_url,
+  };
+}
+
+async function loadManagedGames(includeHidden = false): Promise<ManagedGameRecord[]> {
+  const cached = readManagedGamesCache();
+  if (!includeHidden && cached) return cached.filter((game) => !game.hidden);
+  if (!supabase) return [];
+  let query = supabase.from('managed_games').select('*');
+  if (!includeHidden) query = query.eq('hidden', false);
+  const { data, error } = await query.order('created_at', { ascending: false });
+  if (error) {
+    if (includeHidden) throw error;
+    return [];
+  }
+  const games = (data ?? []) as ManagedGameRecord[];
+  writeManagedGamesCache(games.filter((game) => !game.hidden));
+  return includeHidden ? games : games.filter((game) => !game.hidden);
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Could not read the compressed image.'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 interface DemoStore {
   profiles: Profile[];
@@ -336,15 +457,22 @@ export const dataProvider = {
   // EXTERNAL GAMES & BOOKMARKS (SIDE 1)
   // --------------------------------------------------------------------------
   async listExternalGames(): Promise<ExternalGame[]> {
+    const managedRows = await loadManagedGames();
+    const managed = managedRows
+      .filter((game) => game.catalog === 'web_arcade')
+      .map(mergeExternalManagedGame);
     if (!supabase) {
-      return readDemoStore().externalGames;
+      const base = readDemoStore().externalGames;
+      const slugs = new Set(base.map((game) => game.slug));
+      return [...base, ...managed.filter((game) => !slugs.has(game.slug))];
     }
     const { data, error } = await supabase
       .from('external_games')
       .select('*')
       .order('created_at', { ascending: false });
     if (error || !data || data.length === 0) {
-      return SEED_EXTERNAL_GAMES;
+      const slugs = new Set(SEED_EXTERNAL_GAMES.map((game) => game.slug));
+      return [...SEED_EXTERNAL_GAMES, ...managed.filter((game) => !slugs.has(game.slug))];
     }
     const dbGames = (data as ExternalGame[])
       .filter((g) => !isPaidExternalGame(g))
@@ -367,12 +495,17 @@ export const dataProvider = {
       });
     const dbSlugs = new Set(dbGames.map((g) => g.slug));
     const missingSeeds = SEED_EXTERNAL_GAMES.filter((s) => !dbSlugs.has(s.slug));
-    return [...missingSeeds, ...dbGames].sort((a, b) =>
-      b.created_at.localeCompare(a.created_at)
+    const slugs = new Set([...missingSeeds, ...dbGames].map((game) => game.slug));
+    return [...missingSeeds, ...dbGames, ...managed.filter((game) => !slugs.has(game.slug))].sort(
+      (a, b) => b.created_at.localeCompare(a.created_at)
     );
   },
 
   async getExternalGameBySlug(slug: string): Promise<ExternalGame | null> {
+    const managed = (await loadManagedGames()).find(
+      (game) => game.catalog === 'web_arcade' && game.slug === slug
+    );
+    if (managed) return mergeExternalManagedGame(managed);
     if (!supabase) {
       return readDemoStore().externalGames.find((g) => g.slug === slug) ?? null;
     }
@@ -406,7 +539,11 @@ export const dataProvider = {
   },
 
   async listPcVaultGames(): Promise<PcVaultGame[]> {
-    return SEED_PC_VAULT_GAMES;
+    const managed = (await loadManagedGames())
+      .filter((game) => game.catalog === 'pc_vault')
+      .map(mergePcManagedGame);
+    const seedSlugs = new Set(SEED_PC_VAULT_GAMES.map((game) => game.slug));
+    return [...SEED_PC_VAULT_GAMES, ...managed.filter((game) => !seedSlugs.has(game.slug))];
   },
 
   async getBookmarkedExternalIds(userId: string): Promise<string[]> {
@@ -795,7 +932,7 @@ export const dataProvider = {
 
   async updateProfile(
     userId: string,
-    patch: { display_name: string; username: string; bio: string }
+    patch: { display_name: string; username: string; bio: string; avatar_url?: string }
   ): Promise<Profile> {
     const cleanUsername = patch.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
     if (cleanUsername.length < 3) {
@@ -814,6 +951,7 @@ export const dataProvider = {
         display_name: patch.display_name.trim() || cleanUsername,
         username: cleanUsername,
         bio: patch.bio.trim(),
+        ...(patch.avatar_url !== undefined ? { avatar_url: patch.avatar_url } : {}),
       };
       writeDemoStore(store);
       return store.profiles[idx];
@@ -825,6 +963,7 @@ export const dataProvider = {
         display_name: patch.display_name.trim() || cleanUsername,
         username: cleanUsername,
         bio: patch.bio.trim(),
+        ...(patch.avatar_url !== undefined ? { avatar_url: patch.avatar_url } : {}),
       })
       .eq('id', userId)
       .select()
@@ -927,6 +1066,202 @@ export const dataProvider = {
     if (error) throw error;
   },
 
+  async getCurrentAdminEmail(): Promise<string | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase.auth.getUser();
+    if (error) throw error;
+    return data.user?.email?.trim().toLowerCase() ?? null;
+  },
+
+  async isAdmin(): Promise<boolean> {
+    if (!supabase) return false;
+    const email = await this.getCurrentAdminEmail();
+    if (!email) return false;
+    const configuredEmail = (import.meta.env.VITE_ADMIN_EMAIL as string | undefined)
+      ?.trim()
+      .toLowerCase();
+    const { data, error } = await supabase
+      .from('admin_users')
+      .select('email')
+      .eq('email', email)
+      .maybeSingle();
+    if (error) throw error;
+    return Boolean(data && (email === configuredEmail || data.email === email));
+  },
+
+  async listManagedGamesForAdmin(): Promise<ManagedGame[]> {
+    if (!(await this.isAdmin())) throw new Error('Administrator access is required.');
+    return loadManagedGames(true);
+  },
+
+  async saveManagedGame(input: ManagedGame): Promise<ManagedGame> {
+    if (!(await this.isAdmin()) || !supabase) {
+      throw new Error('Administrator access is required.');
+    }
+    const slug = input.slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80);
+    if (!slug || !input.title_en.trim() || !input.title_ar.trim()) {
+      throw new Error('A slug and both English and Arabic titles are required.');
+    }
+    if (input.catalog === 'web_arcade' && !input.play_url.trim()) {
+      throw new Error('Web Arcade games need a play URL.');
+    }
+    if (input.catalog === 'pc_vault' && !input.download_url.trim()) {
+      throw new Error('PC Vault games need a download URL.');
+    }
+    for (const [label, raw] of [
+      ['Play URL', input.play_url],
+      ['Download URL', input.download_url],
+      ['Cover URL', input.cover_url],
+    ]) {
+      if (!raw.trim()) continue;
+      let parsed: URL;
+      try {
+        parsed = new URL(raw);
+      } catch {
+        throw new Error(`${label} must be a complete HTTPS or HTTP URL.`);
+      }
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        throw new Error(`${label} must use HTTPS or HTTP.`);
+      }
+    }
+    for (const screenshot of input.screenshots ?? []) {
+      let parsed: URL;
+      try {
+        parsed = new URL(screenshot);
+      } catch {
+        throw new Error('Screenshot URLs must be complete HTTPS or HTTP URLs.');
+      }
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        throw new Error('Screenshot URLs must use HTTPS or HTTP.');
+      }
+    }
+    const record = {
+      ...input,
+      slug,
+      title_en: input.title_en.trim(),
+      title_ar: input.title_ar.trim(),
+      summary_en: input.summary_en.trim(),
+      summary_ar: input.summary_ar.trim(),
+      genre: input.genre.trim() || 'Arcade',
+      tags: input.tags.map((tag) => tag.trim()).filter(Boolean).slice(0, 12),
+      rating: Math.min(5, Math.max(0, Number(input.rating) || 0)),
+      payload: input.payload ?? {},
+    };
+    const { data, error } = await supabase
+      .from('managed_games')
+      .upsert(record, { onConflict: 'slug' })
+      .select('*')
+      .single();
+    if (error) throw error;
+    const games = await loadManagedGames(true);
+    writeManagedGamesCache(games.filter((game) => !game.hidden));
+    return data as ManagedGame;
+  },
+
+  async deleteManagedGame(id: string): Promise<void> {
+    if (!(await this.isAdmin()) || !supabase) {
+      throw new Error('Administrator access is required.');
+    }
+    const { error } = await supabase.from('managed_games').delete().eq('id', id);
+    if (error) throw error;
+    writeManagedGamesCache((await loadManagedGames(true)).filter((game) => !game.hidden));
+  },
+
+  async listSiteSettings(): Promise<SiteSetting[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase.from('site_settings').select('key, value');
+    if (error) throw error;
+    return (data ?? []) as SiteSetting[];
+  },
+
+  async saveSiteSettings(settings: SiteSetting[]): Promise<void> {
+    if (!(await this.isAdmin()) || !supabase) {
+      throw new Error('Administrator access is required.');
+    }
+    const { error } = await supabase.from('site_settings').upsert(settings, { onConflict: 'key' });
+    if (error) throw error;
+  },
+
+  async listAdminUsers(): Promise<Array<{ email: string; created_at: string }>> {
+    if (!(await this.isAdmin()) || !supabase) {
+      throw new Error('Administrator access is required.');
+    }
+    const { data, error } = await supabase
+      .from('admin_users')
+      .select('email, created_at')
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return data ?? [];
+  },
+
+  async addAdminUser(email: string): Promise<void> {
+    if (!(await this.isAdmin()) || !supabase) {
+      throw new Error('Administrator access is required.');
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      throw new Error('Enter a valid email address.');
+    }
+    const { error } = await supabase.from('admin_users').upsert(
+      { email: normalizedEmail },
+      { onConflict: 'email', ignoreDuplicates: true }
+    );
+    if (error) throw error;
+  },
+
+  async removeAdminUser(email: string): Promise<void> {
+    if (!(await this.isAdmin()) || !supabase) {
+      throw new Error('Administrator access is required.');
+    }
+    const { error } = await supabase.from('admin_users').delete().eq('email', email.toLowerCase());
+    if (error) throw error;
+  },
+
+  async uploadAdminGameAsset(file: File): Promise<{ url: string; compression: Omit<Awaited<ReturnType<typeof compressImageToWebP>>, 'file'> }> {
+    if (!(await this.isAdmin()) || !supabase) {
+      throw new Error('Administrator access is required.');
+    }
+    const compressed = await compressImageToWebP(file, 'cover');
+    const filePath = `${crypto.randomUUID()}.${compressed.file.name.split('.').pop() || 'webp'}`;
+    const { error } = await supabase.storage
+      .from('game-assets')
+      .upload(filePath, compressed.file, { contentType: compressed.file.type, upsert: false });
+    if (error) throw error;
+    const { data } = supabase.storage.from('game-assets').getPublicUrl(filePath);
+    return {
+      url: data.publicUrl,
+      compression: {
+        originalSize: compressed.originalSize,
+        compressedSize: compressed.compressedSize,
+        savingsPercent: compressed.savingsPercent,
+      },
+    };
+  },
+
+  async uploadProfileAvatar(userId: string, file: File): Promise<{ url: string; compression: Omit<Awaited<ReturnType<typeof compressImageToWebP>>, 'file'> }> {
+    const compressed = await compressImageToWebP(file, 'avatar');
+    const compression = {
+      originalSize: compressed.originalSize,
+      compressedSize: compressed.compressedSize,
+      savingsPercent: compressed.savingsPercent,
+    };
+    if (!supabase || !isUuid(userId)) {
+      return { url: await blobToDataUrl(compressed.file), compression };
+    }
+    const filePath = `${userId}/${crypto.randomUUID()}.${compressed.file.name.split('.').pop() || 'webp'}`;
+    const { error } = await supabase.storage
+      .from('profile-avatars')
+      .upload(filePath, compressed.file, { contentType: compressed.file.type, upsert: false });
+    if (error) throw error;
+    const { data } = supabase.storage.from('profile-avatars').getPublicUrl(filePath);
+    return { url: data.publicUrl, compression };
+  },
+
   /**
    * Compress and upload a user-selected cover image to Supabase Storage (`game-covers`),
    * falling back cleanly to a compact inline WebP/JPEG data URL when running in Local Demo
@@ -937,7 +1272,10 @@ export const dataProvider = {
     gameTitle: string,
     file: File
   ): Promise<{ url: string; usedFallback: boolean }> {
-    const { blob, dataUrl, ext } = await compressCoverFile(file);
+    const compressed = await compressImageToWebP(file, 'cover');
+    const blob = compressed.file;
+    const dataUrl = await blobToDataUrl(blob);
+    const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
 
     if (!supabase || !isUuid(userId)) {
       return { url: dataUrl, usedFallback: true };
@@ -950,7 +1288,7 @@ export const dataProvider = {
         .replace(/^-|-$/g, '')
         .slice(0, 40) || 'custom-game';
     const filePath = `${userId}/${safeSlug}-${Date.now()}.${ext}`;
-    const contentType = ext === 'webp' ? 'image/webp' : 'image/jpeg';
+    const contentType = blob.type;
 
     const { error } = await supabase.storage
       .from('game-covers')

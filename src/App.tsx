@@ -1,16 +1,17 @@
 import React, { Suspense, lazy, useEffect, useMemo } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AuthModal } from './components/AuthModal';
 import { DemoBanner } from './components/DemoBanner';
 import { Footer } from './components/Footer';
-import { Interactive3DBackground, type AccentMode } from './components/Interactive3DBackground';
 import { Navbar } from './components/Navbar';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
-import { SEED_PC_VAULT_GAMES } from './data/seedPcVaultGames';
 
+const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
+const Interactive3DBackground = lazy(() =>
+  import('./components/Interactive3DBackground').then((m) => ({ default: m.Interactive3DBackground }))
+);
 const AuthCallback = lazy(() => import('./pages/AuthCallback').then((m) => ({ default: m.AuthCallback })));
 const CommunityArcadePage = lazy(() =>
   import('./pages/CommunityArcadePage').then((m) => ({ default: m.CommunityArcadePage }))
@@ -33,8 +34,9 @@ const PlayGamePage = lazy(() =>
 const UserProfilePage = lazy(() =>
   import('./pages/UserProfilePage').then((m) => ({ default: m.UserProfilePage }))
 );
-
-const PC_VAULT_SLUGS = new Set(SEED_PC_VAULT_GAMES.map((g) => g.slug));
+const AdminDashboard = lazy(() =>
+  import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
 
 const AuthRouteGate: React.FC = () => {
   const { openAuthModal } = useAuth();
@@ -50,18 +52,67 @@ const RouteFallback: React.FC = () => (
   </div>
 );
 
+const DeferredBackground: React.FC<{
+  accentMode: 'default' | 'vault';
+  theme: 'dark' | 'light';
+}> = ({ accentMode, theme }) => {
+  const [enabled, setEnabled] = React.useState(false);
+
+  useEffect(() => {
+    type NetworkInformation = EventTarget & { saveData?: boolean; effectiveType?: string };
+    const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
+    const shouldSaveData = () =>
+      connection?.saveData === true ||
+      connection?.effectiveType === '2g' ||
+      connection?.effectiveType === 'slow-2g';
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    let timer = 0;
+    let idleHandle: number | undefined;
+
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (idleHandle !== undefined) idleWindow.cancelIdleCallback?.(idleHandle);
+      idleHandle = undefined;
+      if (shouldSaveData()) {
+        setEnabled(false);
+        return;
+      }
+      if (idleWindow.requestIdleCallback) {
+        idleHandle = idleWindow.requestIdleCallback(() => setEnabled(true), { timeout: 1200 });
+      } else {
+        timer = window.setTimeout(() => setEnabled(true), 500);
+      }
+    };
+
+    schedule();
+    connection?.addEventListener('change', schedule);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleHandle !== undefined) idleWindow.cancelIdleCallback?.(idleHandle);
+      connection?.removeEventListener('change', schedule);
+    };
+  }, []);
+
+  if (!enabled) return null;
+  return (
+    <React.Suspense fallback={null}>
+      <Interactive3DBackground accentMode={accentMode} theme={theme} />
+    </React.Suspense>
+  );
+};
+
 const AppShell: React.FC = () => {
   const location = useLocation();
   const { theme } = useTheme();
+  const { authModalOpen } = useAuth();
 
-  const accentMode: AccentMode = useMemo(() => {
-    if (location.pathname.startsWith('/pc-vault')) return 'vault';
-    if (location.pathname.startsWith('/game/')) {
-      const slug = decodeURIComponent(location.pathname.replace(/^\/game\//, '').split('/')[0] || '');
-      if (PC_VAULT_SLUGS.has(slug)) return 'vault';
-    }
-    return 'default';
-  }, [location.pathname]);
+  const accentMode = useMemo(
+    () => (location.pathname.startsWith('/pc-vault') ? 'vault' : 'default'),
+    [location.pathname]
+  );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -81,8 +132,7 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="relative flex min-h-screen w-full flex-col text-[var(--text-primary)]">
-      {/* WebGL2 Interactive 3D Mouse-Reactive Architectural Background */}
-      <Interactive3DBackground accentMode={accentMode} theme={theme} />
+      <DeferredBackground accentMode={accentMode} theme={theme} />
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <DemoBanner />
@@ -104,13 +154,18 @@ const AppShell: React.FC = () => {
               <Route path="/profile" element={<UserProfilePage />} />
               <Route path="/auth" element={<AuthRouteGate />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/forge-admin" element={<AdminDashboard />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         </main>
         <Footer />
       </div>
-      <AuthModal />
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal />
+        </Suspense>
+      )}
     </div>
   );
 };
