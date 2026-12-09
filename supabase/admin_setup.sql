@@ -94,6 +94,21 @@ create policy "Public can read visible managed games"
   on public.managed_games for select to anon, authenticated
   using (not hidden or public.is_platform_admin());
 
+create or replace function public.list_hidden_managed_game_slugs()
+returns table(catalog text, slug text)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select game.catalog, game.slug
+  from public.managed_games as game
+  where game.hidden = true;
+$$;
+
+revoke all on function public.list_hidden_managed_game_slugs() from public;
+grant execute on function public.list_hidden_managed_game_slugs() to anon, authenticated;
+
 drop policy if exists "Admins can insert managed games" on public.managed_games;
 create policy "Admins can insert managed games"
   on public.managed_games for insert to authenticated

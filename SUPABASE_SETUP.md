@@ -62,6 +62,7 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
 
 ## 6. Admin Dashboard Setup
 1. Run [`supabase/admin_setup.sql`](./supabase/admin_setup.sql) in the Supabase SQL Editor.
+   Re-run this idempotent setup after pulling updates that change admin catalog behavior.
 2. After creating and confirming your admin account, add the first admin row using the commented bootstrap SQL at the end of that migration, replacing `owner@example.com` with the account email. The database row is mandatory; `VITE_ADMIN_EMAIL` is an additional owner configuration, not a substitute for RLS.
 3. Sign in with that account and open `/forge-admin` directly. No public navigation link is provided.
 4. For ownership transfer, add the buyer's email, update `VITE_ADMIN_EMAIL` in Vercel, redeploy, then let the buyer sign in and remove the previous owner. The database prevents removing the last remaining administrator.

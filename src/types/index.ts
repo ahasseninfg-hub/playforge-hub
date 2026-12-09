@@ -101,6 +101,12 @@ export interface ManagedGame {
   created_at?: string;
 }
 
+export interface AdminCatalogGame {
+  game: ManagedGame;
+  source: 'built-in' | 'db';
+  isBuiltin: boolean;
+}
+
 export interface SiteSetting {
   key: string;
   value: string;

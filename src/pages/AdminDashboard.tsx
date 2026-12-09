@@ -1,13 +1,28 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Gamepad2, Loader2, Save, Settings, Shield, Trash2, Upload, Users } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  Gamepad2,
+  Loader2,
+  Save,
+  Search,
+  Settings,
+  Shield,
+  Star,
+  Trash2,
+  Upload,
+  Users,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
-import type { ManagedGame, ManagedGameCatalog, SiteSetting } from '../types';
+import type { AdminCatalogGame, ManagedGame, ManagedGameCatalog, SiteSetting } from '../types';
 
 type AdminTab = 'games' | 'settings' | 'ownership';
+type CatalogFilter = 'all' | ManagedGameCatalog;
+type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
 type CompressionStats = { originalSize: number; compressedSize: number; savingsPercent: number };
 
 function emptyGame(): ManagedGame {
@@ -46,7 +61,10 @@ export const AdminDashboard: React.FC = () => {
   const [authorized, setAuthorized] = useState(false);
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<AdminTab>('games');
-  const [games, setGames] = useState<ManagedGame[]>([]);
+  const [games, setGames] = useState<AdminCatalogGame[]>([]);
+  const [gameSearch, setGameSearch] = useState('');
+  const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
   const [admins, setAdmins] = useState<Array<{ email: string; created_at: string }>>([]);
   const [currentEmail, setCurrentEmail] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
@@ -56,10 +74,11 @@ export const AdminDashboard: React.FC = () => {
     hero_autoplay_ms: '4000',
   });
   const [form, setForm] = useState<ManagedGame>(emptyGame());
-  const [editing, setEditing] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<AdminCatalogGame | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [compression, setCompression] = useState<CompressionStats | null>(null);
+  const editorRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -90,7 +109,7 @@ export const AdminDashboard: React.FC = () => {
     if (!authorized) return;
     let active = true;
     Promise.all([
-      dataProvider.listManagedGamesForAdmin(),
+      dataProvider.listCatalogGamesForAdmin(),
       dataProvider.listAdminUsers(),
       dataProvider.listSiteSettings(),
       dataProvider.getCurrentAdminEmail(),
@@ -118,6 +137,19 @@ export const AdminDashboard: React.FC = () => {
     [isArabic]
   );
 
+  const filteredGames = useMemo(() => {
+    const query = gameSearch.trim().toLocaleLowerCase();
+    return games.filter(({ game, source, isBuiltin }) => {
+      if (catalogFilter !== 'all' && game.catalog !== catalogFilter) return false;
+      if (statusFilter === 'featured' && !game.featured_hero) return false;
+      if (statusFilter === 'hidden' && !game.hidden) return false;
+      if (statusFilter === 'custom-db' && (source !== 'db' || isBuiltin)) return false;
+      if (!query) return true;
+      return [game.title_en, game.title_ar, game.slug, game.genre]
+        .some((value) => value.toLocaleLowerCase().includes(query));
+    });
+  }, [catalogFilter, gameSearch, games, statusFilter]);
+
   if (authLoading || checking) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center" role="status">
@@ -130,16 +162,23 @@ export const AdminDashboard: React.FC = () => {
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
 
-  const editGame = (game: ManagedGame) => {
-    setForm({ ...game, tags: [...game.tags] });
-    setEditing(true);
+  const refreshGames = async () => {
+    setGames(await dataProvider.listCatalogGamesForAdmin());
+  };
+
+  const editGame = (entry: AdminCatalogGame) => {
+    setForm({ ...entry.game, tags: [...entry.game.tags] });
+    setEditingEntry(entry);
     setCompression(null);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    window.setTimeout(
+      () => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      0
+    );
   };
 
   const resetForm = () => {
     setForm(emptyGame());
-    setEditing(false);
+    setEditingEntry(null);
     setCompression(null);
   };
 
@@ -147,11 +186,8 @@ export const AdminDashboard: React.FC = () => {
     event.preventDefault();
     setSaving(true);
     try {
-      const saved = await dataProvider.saveManagedGame(form);
-      setGames((current) => [
-        saved,
-        ...current.filter((game) => game.id !== saved.id && game.slug !== saved.slug),
-      ]);
+      await dataProvider.saveManagedGame(form);
+      await refreshGames();
       resetForm();
       showToast(txt('تم حفظ اللعبة.', 'Game saved.'), 'success');
     } catch (error) {
@@ -193,15 +229,66 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const deleteGame = async (game: ManagedGame) => {
-    if (!game.id || !window.confirm(txt('هل تريد حذف هذه اللعبة نهائياً؟', 'Permanently delete this game?'))) return;
+  const deleteGame = async (entry: AdminCatalogGame) => {
+    const { game, isBuiltin } = entry;
+    const message = isBuiltin
+      ? game.hidden
+        ? txt(`استعادة اللعبة ${game.title_en} إلى الكتالوج؟`, `Restore ${game.title_en} to the catalog?`)
+        : txt(`إخفاء اللعبة ${game.title_en} عن الزوار؟`, `Hide ${game.title_en} from visitors?`)
+      : txt(`حذف اللعبة ${game.title_en} نهائياً؟`, `Permanently delete ${game.title_en}?`);
+    if (!window.confirm(message)) return;
     try {
-      await dataProvider.deleteManagedGame(game.id);
-      setGames((current) => current.filter((item) => item.id !== game.id));
-      if (form.id === game.id) resetForm();
-      showToast(txt('تم حذف اللعبة.', 'Game deleted.'), 'success');
+      if (isBuiltin) {
+        await dataProvider.saveManagedGame({ ...game, hidden: !game.hidden });
+        await refreshGames();
+        showToast(
+          game.hidden ? txt('تمت استعادة اللعبة.', 'Game restored.') : txt('تم إخفاء اللعبة.', 'Game hidden.'),
+          'success'
+        );
+      } else {
+        const result = await dataProvider.deleteManagedGame(game);
+        await refreshGames();
+        if (editingEntry?.game.id === game.id) resetForm();
+        showToast(
+          result.cleanupError
+            ? txt(`حُذفت اللعبة لكن تعذر تنظيف صورة: ${result.cleanupError}`, `Game deleted, but image cleanup failed: ${result.cleanupError}`)
+            : txt('تم حذف اللعبة وصورها غير المستخدمة.', 'Game and unused uploaded images deleted.'),
+          result.cleanupError ? 'error' : 'success'
+        );
+      }
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Delete failed.', 'error');
+    }
+  };
+
+  const toggleGameVisibility = async (entry: AdminCatalogGame) => {
+    try {
+      await dataProvider.saveManagedGame({ ...entry.game, hidden: !entry.game.hidden });
+      await refreshGames();
+      showToast(
+        entry.game.hidden ? txt('تم إظهار اللعبة.', 'Game is visible.') : txt('تم إخفاء اللعبة.', 'Game hidden.'),
+        'success'
+      );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not change game visibility.', 'error');
+    }
+  };
+
+  const toggleGameFeatured = async (entry: AdminCatalogGame) => {
+    try {
+      await dataProvider.saveManagedGame({
+        ...entry.game,
+        featured_hero: !entry.game.featured_hero,
+      });
+      await refreshGames();
+      showToast(
+        entry.game.featured_hero
+          ? txt('أزيل تمييز Hero.', 'Hero feature removed.')
+          : txt('تم تمييز اللعبة في Hero.', 'Game featured in Hero.'),
+        'success'
+      );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not update Hero status.', 'error');
     }
   };
 
@@ -284,33 +371,121 @@ export const AdminDashboard: React.FC = () => {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold">{txt('كتالوج الألعاب المُدارة', 'Managed game catalog')}</h2>
-              <span className="text-xs text-[var(--text-secondary)]">{games.length} {txt('لعبة', 'games')}</span>
+              <h2 className="font-display text-lg font-bold">{txt('كتالوج الألعاب الكامل', 'Unified game catalog')}</h2>
+              <span className="text-xs text-[var(--text-secondary)]">{filteredGames.length} / {games.length}</span>
             </div>
-            {games.map((game) => (
-              <article key={game.id} className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
-                {game.cover_url && <img src={game.cover_url} alt="" className="h-14 w-20 rounded-md object-cover" loading="lazy" />}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold" dir="ltr">{game.title_en}</p>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {game.catalog} · {game.hidden ? txt('مخفية', 'Hidden') : txt('منشورة', 'Published')}
-                    {game.featured_hero ? ` · ${txt('مميزة في الواجهة', 'Hero featured')}` : ''}
-                  </p>
-                </div>
-                <button type="button" onClick={() => editGame(game)} className="rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold">{txt('تعديل', 'Edit')}</button>
-                <button type="button" onClick={() => void deleteGame(game)} aria-label={txt('حذف اللعبة', 'Delete game')} className="rounded-md p-2 text-rose-500 hover:bg-rose-500/10"><Trash2 className="h-4 w-4" /></button>
-              </article>
-            ))}
+            <label className="relative block">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+              <input
+                type="search"
+                value={gameSearch}
+                onChange={(event) => setGameSearch(event.target.value)}
+                placeholder={txt('ابحث بالاسم أو الرابط أو النوع...', 'Search title, slug, or genre...')}
+                aria-label={txt('البحث في جميع الألعاب', 'Search all games')}
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] py-2.5 pe-3 ps-10 text-sm"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2" aria-label={txt('تصفية حسب القسم', 'Filter by catalog')}>
+              {([
+                ['all', txt('الكل', 'All')],
+                ['web_arcade', 'Web Arcade'],
+                ['pc_vault', 'PC Vault'],
+              ] as Array<[CatalogFilter, string]>).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={catalogFilter === value}
+                  onClick={() => setCatalogFilter(value)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${catalogFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2" aria-label={txt('تصفية حسب الحالة', 'Filter by status')}>
+              {([
+                ['all', txt('الكل', 'All')],
+                ['featured', txt('مميزة في Hero', 'Featured Hero')],
+                ['hidden', txt('مخفية', 'Hidden')],
+                ['custom-db', txt('ألعاب قاعدة البيانات', 'Custom DB')],
+              ] as Array<[GameStatusFilter, string]>).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${statusFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {filteredGames.length === 0 && (
+              <p className="rounded-xl border border-[var(--border-hairline)] p-5 text-sm text-[var(--text-secondary)]">
+                {txt('لا توجد ألعاب تطابق البحث أو عوامل التصفية.', 'No games match this search or filters.')}
+              </p>
+            )}
+            {filteredGames.map((entry) => {
+              const { game } = entry;
+              return (
+                <article key={`${game.catalog}:${game.slug}`} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {game.cover_url ? (
+                      <img src={game.cover_url} alt="" className="h-14 w-20 shrink-0 rounded-md bg-[var(--surface-container-high)] object-cover" loading="lazy" referrerPolicy="no-referrer" />
+                    ) : (
+                      <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-md bg-[var(--surface-container-high)] text-[var(--text-secondary)]"><Gamepad2 className="h-5 w-5" /></div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold" dir="ltr">{game.title_en}</p>
+                      <p className="truncate text-xs text-[var(--text-secondary)]">{game.title_ar} · {game.slug}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                    <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">{game.catalog === 'web_arcade' ? 'Web Arcade' : 'PC Vault'}</span>
+                    <span className={`rounded-full px-2 py-1 ${entry.source === 'db' ? 'bg-violet-500/15 text-violet-500' : 'bg-slate-500/15 text-[var(--text-secondary)]'}`}>
+                      {entry.source === 'db' ? 'DB' : txt('مدمجة', 'Built-in')}
+                    </span>
+                    {game.featured_hero && <span className="rounded-full bg-amber-500/15 px-2 py-1 text-amber-500">{txt('Hero', 'Hero')}</span>}
+                    {game.hidden && <span className="rounded-full bg-rose-500/15 px-2 py-1 text-rose-500">{txt('مخفية', 'Hidden')}</span>}
+                    {!entry.isBuiltin && <span className="rounded-full bg-sky-500/15 px-2 py-1 text-sky-500">{txt('مخصصة', 'Custom')}</span>}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => editGame(entry)} className="rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold">{txt('تعديل', 'Edit')}</button>
+                    <button type="button" onClick={() => void toggleGameVisibility(entry)} aria-label={`${game.hidden ? txt('إظهار', 'Show') : txt('إخفاء', 'Hide')} ${game.title_en}`} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold">
+                      {game.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                      {game.hidden ? txt('إظهار', 'Show') : txt('إخفاء', 'Hide')}
+                    </button>
+                    <button type="button" onClick={() => void toggleGameFeatured(entry)} aria-label={`${game.featured_hero ? txt('إزالة تمييز Hero', 'Unfeature') : txt('تمييز Hero', 'Feature in Hero')} ${game.title_en}`} className={`inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold ${game.featured_hero ? 'text-amber-500' : ''}`}>
+                      <Star className={`h-3.5 w-3.5 ${game.featured_hero ? 'fill-current' : ''}`} />
+                      {game.featured_hero ? txt('إزالة Hero', 'Unfeature') : txt('تمييز Hero', 'Feature')}
+                    </button>
+                    <button type="button" onClick={() => void deleteGame(entry)} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-rose-500 hover:bg-rose-500/10">
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {entry.isBuiltin
+                        ? game.hidden ? txt('استعادة', 'Restore') : txt('إزالة', 'Remove')
+                        : txt('حذف', 'Delete')}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </section>
 
-          <form onSubmit={saveGame} className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
+          <form ref={editorRef} onSubmit={saveGame} className="scroll-mt-6 space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">{editing ? txt('تعديل اللعبة', 'Edit game') : txt('إضافة لعبة', 'Add a game')}</h2>
-              {editing && <button type="button" onClick={resetForm} className="text-xs text-[var(--accent)]">{txt('إلغاء التعديل', 'Cancel edit')}</button>}
+              <h2 className="font-display text-lg font-bold">
+                {editingEntry ? txt('تعديل اللعبة', 'Edit game') : txt('إضافة لعبة', 'Add a game')}
+              </h2>
+              {editingEntry && <button type="button" onClick={resetForm} className="text-xs text-[var(--accent)]">{txt('إلغاء التعديل', 'Cancel edit')}</button>}
             </div>
+            {editingEntry && (
+              <p className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold">
+                {txt('تعديل اللعبة:', 'Editing:')} <bdi dir="ltr">{editingEntry.game.title_en}</bdi>
+              </p>
+            )}
             <label className="block text-xs font-semibold">
               {txt('القسم', 'Catalog')}
-              <select value={form.catalog} onChange={(event) => updateForm('catalog', event.target.value as ManagedGameCatalog)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm">
+              <select value={form.catalog} disabled={editingEntry?.isBuiltin} onChange={(event) => updateForm('catalog', event.target.value as ManagedGameCatalog)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm disabled:opacity-60">
                 <option value="web_arcade">Web Arcade</option><option value="pc_vault">PC Vault</option>
               </select>
             </label>
@@ -343,6 +518,14 @@ export const AdminDashboard: React.FC = () => {
               {txt('ارفع أو اسحب غلافاً (WebP تلقائي)', 'Upload or drop a cover (auto WebP)')}
               <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => void uploadCover(event.target.files?.[0])} className="sr-only" />
             </label>
+            {form.cover_url && (
+              <img
+                src={form.cover_url}
+                alt={txt('معاينة غلاف اللعبة', 'Game cover preview')}
+                className="max-h-48 w-full rounded-lg bg-[var(--surface-container-high)] object-contain"
+                referrerPolicy="no-referrer"
+              />
+            )}
             {compression && <p className="text-xs font-semibold text-emerald-500">Compressed: {readableSize(compression.originalSize)} → {readableSize(compression.compressedSize)} (-{compression.savingsPercent.toFixed(0)}%)</p>}
             <label className="block text-xs font-semibold">
               {txt('صور لقطات الشاشة (اختياري)', 'Screenshots (optional)')}

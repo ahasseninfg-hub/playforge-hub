@@ -9,6 +9,7 @@ import type {
   CommunityGame,
   ExternalGame,
   GameComment,
+  AdminCatalogGame,
   ManagedGame,
   PcVaultGame,
   Profile,
@@ -45,6 +46,22 @@ function writeManagedGamesCache(games: ManagedGameRecord[]): void {
     );
   } catch {
     // Cached admin data is optional; the database remains authoritative.
+  }
+}
+
+function getGameAssetPath(publicUrl: string): string | null {
+  const projectUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  if (!projectUrl) return null;
+  try {
+    const url = new URL(publicUrl);
+    if (url.origin !== new URL(projectUrl).origin) return null;
+    const prefix = '/storage/v1/object/public/game-assets/';
+    if (!url.pathname.startsWith(prefix)) return null;
+    const path = decodeURIComponent(url.pathname.slice(prefix.length));
+    if (!path || path.split('/').some((part) => part === '.' || part === '..')) return null;
+    return path;
+  } catch {
+    return null;
   }
 }
 
@@ -99,8 +116,8 @@ function mergePcManagedGame(row: ManagedGameRecord): PcVaultGame {
     rating: row.rating,
     featured: row.featured_hero,
     primarySource: payload.primarySource ?? (isFitgirl ? 'fitgirl' : 'ankergames'),
-    ankerUrl: payload.ankerUrl ?? (isFitgirl ? '' : row.download_url),
-    fitgirlUrl: payload.fitgirlUrl ?? (isFitgirl ? row.download_url : ''),
+    ankerUrl: isFitgirl ? payload.ankerUrl ?? '' : row.download_url || payload.ankerUrl || '',
+    fitgirlUrl: isFitgirl ? row.download_url || payload.fitgirlUrl || '' : payload.fitgirlUrl ?? '',
     ankerSearchFallback: payload.ankerSearchFallback ?? '',
     fitgirlSearchFallback: payload.fitgirlSearchFallback ?? '',
     coverTheme: payload.coverTheme ?? {
@@ -110,22 +127,132 @@ function mergePcManagedGame(row: ManagedGameRecord): PcVaultGame {
       accent2: '#22D3EE',
       motif: 'grid',
     },
-    heroUrl: payload.heroUrl ?? row.cover_url,
+    heroUrl: row.cover_url || payload.heroUrl,
     posterUrl: row.cover_url,
     fallbackPosterUrl: payload.fallbackPosterUrl ?? row.cover_url,
   };
 }
 
+function toManagedWebGame(game: ExternalGame): ManagedGame {
+  return {
+    catalog: 'web_arcade',
+    slug: game.slug,
+    title_en: game.title_en,
+    title_ar: game.title_ar,
+    summary_en: game.summary_en,
+    summary_ar: game.summary_ar,
+    genre: game.genre,
+    tags: [...(game.tags ?? [])],
+    screenshots: [...(game.screenshots ?? [])],
+    rating: game.rating ?? 4.5,
+    play_url: game.external_url,
+    download_url: '',
+    cover_url: game.cover_url,
+    featured_hero: Boolean(game.featured),
+    hidden: false,
+    payload: Object.fromEntries(Object.entries(game)),
+    created_at: game.created_at,
+  };
+}
+
+function toManagedPcGame(game: PcVaultGame): ManagedGame {
+  return {
+    catalog: 'pc_vault',
+    slug: game.slug,
+    title_en: game.title_en,
+    title_ar: game.title_ar,
+    summary_en: game.summary_en,
+    summary_ar: game.summary_ar,
+    genre: game.genre,
+    tags: [...(game.tags ?? [])],
+    screenshots: [],
+    rating: game.rating ?? 4.5,
+    play_url: '',
+    download_url: game.primarySource === 'fitgirl' ? game.fitgirlUrl : game.ankerUrl,
+    cover_url: game.posterUrl || game.heroUrl || '',
+    featured_hero: Boolean(game.featured),
+    hidden: false,
+    payload: Object.fromEntries(Object.entries(game)),
+  };
+}
+
+function mergeWebCatalog(
+  baseGames: ExternalGame[],
+  managedRows: ManagedGameRecord[],
+  hiddenSlugs: Set<string>
+): ExternalGame[] {
+  const managedBySlug = new Map(
+    managedRows
+      .filter((game) => game.catalog === 'web_arcade')
+      .map((game) => [game.slug, game])
+  );
+  const baseSlugs = new Set(baseGames.map((game) => game.slug));
+  const base = baseGames
+    .filter((game) => !hiddenSlugs.has(game.slug))
+    .map((game) => {
+      const managed = managedBySlug.get(game.slug);
+      if (!managed) return game;
+      return {
+        ...game,
+        ...mergeExternalManagedGame(managed),
+        id: game.id,
+        slug: game.slug,
+        created_at: game.created_at,
+      };
+    });
+  const custom = managedRows
+    .filter(
+      (game) =>
+        game.catalog === 'web_arcade' &&
+        !baseSlugs.has(game.slug) &&
+        !hiddenSlugs.has(game.slug)
+    )
+    .map(mergeExternalManagedGame);
+  return [...base, ...custom].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+function mergePcCatalog(
+  managedRows: ManagedGameRecord[],
+  hiddenSlugs: Set<string>
+): PcVaultGame[] {
+  const managedBySlug = new Map(
+    managedRows
+      .filter((game) => game.catalog === 'pc_vault')
+      .map((game) => [game.slug, game])
+  );
+  const baseSlugs = new Set(SEED_PC_VAULT_GAMES.map((game) => game.slug));
+  const base = SEED_PC_VAULT_GAMES
+    .filter((game) => !hiddenSlugs.has(game.slug))
+    .map((game) => {
+      const managed = managedBySlug.get(game.slug);
+      if (!managed) return game;
+      return {
+        ...game,
+        ...mergePcManagedGame(managed),
+        id: game.id,
+        slug: game.slug,
+      };
+    });
+  const custom = managedRows
+    .filter(
+      (game) =>
+        game.catalog === 'pc_vault' &&
+        !baseSlugs.has(game.slug) &&
+        !hiddenSlugs.has(game.slug)
+    )
+    .map(mergePcManagedGame);
+  return [...base, ...custom];
+}
+
 async function loadManagedGames(includeHidden = false): Promise<ManagedGameRecord[]> {
   const cached = readManagedGamesCache();
-  if (!includeHidden && cached) return cached.filter((game) => !game.hidden);
   if (!supabase) return [];
   let query = supabase.from('managed_games').select('*');
   if (!includeHidden) query = query.eq('hidden', false);
   const { data, error } = await query.order('created_at', { ascending: false });
   if (error) {
     if (includeHidden) throw error;
-    return [];
+    return cached?.filter((game) => !game.hidden) ?? [];
   }
   const games = (data ?? []) as ManagedGameRecord[];
   writeManagedGamesCache(games.filter((game) => !game.hidden));
@@ -460,22 +587,22 @@ export const dataProvider = {
   // EXTERNAL GAMES & BOOKMARKS (SIDE 1)
   // --------------------------------------------------------------------------
   async listExternalGames(): Promise<ExternalGame[]> {
-    const managedRows = await loadManagedGames();
-    const managed = managedRows
-      .filter((game) => game.catalog === 'web_arcade')
-      .map(mergeExternalManagedGame);
+    const [managedRows, hiddenRows] = await Promise.all([
+      loadManagedGames(),
+      this.listHiddenManagedGameSlugs(),
+    ]);
+    const hiddenSlugs = new Set(
+      hiddenRows.filter((row) => row.catalog === 'web_arcade').map((row) => row.slug)
+    );
     if (!supabase) {
-      const base = readDemoStore().externalGames;
-      const slugs = new Set(base.map((game) => game.slug));
-      return [...base, ...managed.filter((game) => !slugs.has(game.slug))];
+      return mergeWebCatalog(readDemoStore().externalGames, managedRows, hiddenSlugs);
     }
     const { data, error } = await supabase
       .from('external_games')
       .select('*')
       .order('created_at', { ascending: false });
     if (error || !data || data.length === 0) {
-      const slugs = new Set(SEED_EXTERNAL_GAMES.map((game) => game.slug));
-      return [...SEED_EXTERNAL_GAMES, ...managed.filter((game) => !slugs.has(game.slug))];
+      return mergeWebCatalog(SEED_EXTERNAL_GAMES, managedRows, hiddenSlugs);
     }
     const dbGames = (data as ExternalGame[])
       .filter((g) => !isPaidExternalGame(g))
@@ -498,55 +625,22 @@ export const dataProvider = {
       });
     const dbSlugs = new Set(dbGames.map((g) => g.slug));
     const missingSeeds = SEED_EXTERNAL_GAMES.filter((s) => !dbSlugs.has(s.slug));
-    const slugs = new Set([...missingSeeds, ...dbGames].map((game) => game.slug));
-    return [...missingSeeds, ...dbGames, ...managed.filter((game) => !slugs.has(game.slug))].sort(
-      (a, b) => b.created_at.localeCompare(a.created_at)
-    );
+    return mergeWebCatalog([...missingSeeds, ...dbGames], managedRows, hiddenSlugs);
   },
 
   async getExternalGameBySlug(slug: string): Promise<ExternalGame | null> {
-    const managed = (await loadManagedGames()).find(
-      (game) => game.catalog === 'web_arcade' && game.slug === slug
-    );
-    if (managed) return mergeExternalManagedGame(managed);
-    if (!supabase) {
-      return readDemoStore().externalGames.find((g) => g.slug === slug) ?? null;
-    }
-    const { data } = await supabase
-      .from('external_games')
-      .select('*')
-      .eq('slug', slug)
-      .maybeSingle();
-    if (!data) {
-      return SEED_EXTERNAL_GAMES.find((g) => g.slug === slug) ?? null;
-    }
-    const g = data as ExternalGame;
-    if (isPaidExternalGame(g)) {
-      return null;
-    }
-    const fallback = SEED_EXTERNAL_GAMES.find((s) => s.slug === g.slug);
-    return {
-      ...g,
-      external_url: fallback ? fallback.external_url : g.external_url,
-      platform: fallback ? fallback.platform : g.platform,
-      genres: fallback?.genres ?? g.genres ?? [g.genre],
-      embeddable: fallback?.embeddable ?? g.embeddable ?? false,
-      rating: fallback?.rating ?? g.rating ?? 4.7,
-      releaseYear: fallback?.releaseYear ?? g.releaseYear ?? '2025',
-      featured: fallback?.featured ?? g.featured ?? false,
-      cover_url: fallback?.cover_url || g.cover_url || generateTitleCover(g.title_en, g.genre),
-      screenshots: g.screenshots?.length ? g.screenshots : fallback?.screenshots ?? [],
-      playMode: 'external' as const,
-      category: 'browser' as const,
-    };
+    return (await this.listExternalGames()).find((game) => game.slug === slug) ?? null;
   },
 
   async listPcVaultGames(): Promise<PcVaultGame[]> {
-    const managed = (await loadManagedGames())
-      .filter((game) => game.catalog === 'pc_vault')
-      .map(mergePcManagedGame);
-    const seedSlugs = new Set(SEED_PC_VAULT_GAMES.map((game) => game.slug));
-    return [...SEED_PC_VAULT_GAMES, ...managed.filter((game) => !seedSlugs.has(game.slug))];
+    const [managedRows, hiddenRows] = await Promise.all([
+      loadManagedGames(),
+      this.listHiddenManagedGameSlugs(),
+    ]);
+    const hiddenSlugs = new Set(
+      hiddenRows.filter((row) => row.catalog === 'pc_vault').map((row) => row.slug)
+    );
+    return mergePcCatalog(managedRows, hiddenSlugs);
   },
 
   async getBookmarkedExternalIds(userId: string): Promise<string[]> {
@@ -1092,9 +1186,43 @@ export const dataProvider = {
     return Boolean(data && (email === configuredEmail || data.email === email));
   },
 
-  async listManagedGamesForAdmin(): Promise<ManagedGame[]> {
+  async listHiddenManagedGameSlugs(): Promise<Array<{ catalog: string; slug: string }>> {
+    if (!supabase) return [];
+    const { data, error } = await supabase.rpc('list_hidden_managed_game_slugs');
+    if (error) throw error;
+    return (data ?? []) as Array<{ catalog: string; slug: string }>;
+  },
+
+  async listCatalogGamesForAdmin(): Promise<AdminCatalogGame[]> {
     if (!(await this.isAdmin())) throw new Error('Administrator access is required.');
-    return loadManagedGames(true);
+    const managedRows = await loadManagedGames(true);
+    const managedByKey = new Map(
+      managedRows.map((game) => [`${game.catalog}:${game.slug}`, game])
+    );
+    const builtIns = [
+      ...SEED_EXTERNAL_GAMES.map((game) => ({
+        catalogGame: toManagedWebGame(game),
+        key: `web_arcade:${game.slug}`,
+      })),
+      ...SEED_PC_VAULT_GAMES.map((game) => ({
+        catalogGame: toManagedPcGame(game),
+        key: `pc_vault:${game.slug}`,
+      })),
+    ];
+    const builtInKeys = new Set(builtIns.map((entry) => entry.key));
+    return [
+      ...builtIns.map(({ catalogGame, key }) => {
+        const override = managedByKey.get(key);
+        return {
+          game: override ?? catalogGame,
+          source: override ? 'db' as const : 'built-in' as const,
+          isBuiltin: true,
+        };
+      }),
+      ...managedRows
+        .filter((game) => !builtInKeys.has(`${game.catalog}:${game.slug}`))
+        .map((game) => ({ game, source: 'db' as const, isBuiltin: false })),
+    ];
   },
 
   async saveManagedGame(input: ManagedGame): Promise<ManagedGame> {
@@ -1166,13 +1294,46 @@ export const dataProvider = {
     return data as ManagedGame;
   },
 
-  async deleteManagedGame(id: string): Promise<void> {
+  async deleteManagedGame(game: ManagedGame): Promise<{ cleanupError?: string }> {
     if (!(await this.isAdmin()) || !supabase) {
       throw new Error('Administrator access is required.');
     }
-    const { error } = await supabase.from('managed_games').delete().eq('id', id);
+    if (!game.id) throw new Error('A database game ID is required for deletion.');
+    const { data: removedGame, error: fetchError } = await supabase
+      .from('managed_games')
+      .select('cover_url, screenshots')
+      .eq('id', game.id)
+      .single();
+    if (fetchError) throw fetchError;
+    const { error } = await supabase.from('managed_games').delete().eq('id', game.id);
     if (error) throw error;
     writeManagedGamesCache((await loadManagedGames(true)).filter((game) => !game.hidden));
+
+    const candidates = [
+      removedGame.cover_url,
+      ...((removedGame.screenshots as string[] | null) ?? []),
+    ]
+      .map((url) => getGameAssetPath(url))
+      .filter((path): path is string => Boolean(path));
+    const candidatePaths = [...new Set(candidates)];
+    if (candidatePaths.length === 0) return {};
+
+    const { data: remainingGames, error: referenceError } = await supabase
+      .from('managed_games')
+      .select('cover_url, screenshots');
+    if (referenceError) return { cleanupError: referenceError.message };
+
+    const referencedPaths = new Set(
+      (remainingGames ?? []).flatMap((remaining) => [
+        remaining.cover_url,
+        ...((remaining.screenshots as string[] | null) ?? []),
+      ]).map((url) => getGameAssetPath(url)).filter((path): path is string => Boolean(path))
+    );
+    const unusedPaths = candidatePaths.filter((path) => !referencedPaths.has(path));
+    if (unusedPaths.length === 0) return {};
+
+    const { error: storageError } = await supabase.storage.from('game-assets').remove(unusedPaths);
+    return storageError ? { cleanupError: storageError.message } : {};
   },
 
   async listSiteSettings(): Promise<SiteSetting[]> {
