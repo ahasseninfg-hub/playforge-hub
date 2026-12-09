@@ -409,7 +409,7 @@ export const AdminDashboard: React.FC = () => {
       </nav>
 
       {tab === 'games' && (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-lg font-bold">{txt('كتالوج الألعاب الكامل', 'Unified game catalog')}</h2>
@@ -512,7 +512,7 @@ export const AdminDashboard: React.FC = () => {
             })}
           </section>
 
-          <form ref={editorRef} onSubmit={saveGame} className="scroll-mt-6 space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
+          <form ref={editorRef} onSubmit={saveGame} className="scroll-mt-6 self-start space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">
                 {editingEntry ? txt('تعديل اللعبة', 'Edit game') : txt('إضافة لعبة', 'Add a game')}
