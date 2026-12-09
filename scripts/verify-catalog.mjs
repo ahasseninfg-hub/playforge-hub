@@ -76,6 +76,9 @@ async function main() {
     if (!g.summary_en?.trim() || !g.summary_ar?.trim()) badWeb.push(`${g.slug}: missing summary`);
     if (!g.genre?.trim()) badWeb.push(`${g.slug}: missing genre`);
     if (!g.cover_url?.trim()) badWeb.push(`${g.slug}: missing cover_url`);
+    if (typeof (g.allow_iframe ?? g.embeddable) !== 'boolean') {
+      badWeb.push(`${g.slug}: missing iframe compatibility flag`);
+    }
     if (!g.external_url?.startsWith('https://')) badWeb.push(`${g.slug}: non-https external_url ${g.external_url}`);
     const lowerUrl = g.external_url.toLowerCase();
     if (
@@ -87,6 +90,8 @@ async function main() {
     }
   }
   assert.equal(badWeb.length, 0, `Invalid Web Arcade items: ${badWeb.join('; ')}`);
+  const krunker = WEB_ARCADE_GAMES.find((game) => game.slug === 'krunker-io');
+  assert.equal(krunker?.allow_iframe ?? krunker?.embeddable, true, 'Krunker.io must remain iframe-enabled by default');
 
   // Confirm Magic & Fantasy + 3D & RPG filter coverage
   const magicWeb = WEB_ARCADE_GAMES.filter(

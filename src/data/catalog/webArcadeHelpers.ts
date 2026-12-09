@@ -19,6 +19,7 @@ export interface CompactWebEntry {
   playtime_label?: string;
   tags: string[];
   embeddable: boolean;
+  allow_iframe?: boolean;
   rating?: number;
   releaseYear?: string;
   featured?: boolean;
@@ -63,6 +64,7 @@ export function hydrateWebArcadeEntries(
   baseTimestampMs = Date.parse('2026-06-01T12:00:00Z')
 ): ExternalGame[] {
   return entries.map((g, idx) => {
+    const allowIframe = g.allow_iframe ?? g.embeddable;
     const poster =
       g.cover_url ||
       generateSmartGameCover({
@@ -111,7 +113,8 @@ export function hydrateWebArcadeEntries(
       created_at: createdAt,
       playMode: 'external',
       category: 'browser',
-      embeddable: g.embeddable,
+      allow_iframe: allowIframe,
+      embeddable: allowIframe,
       rating: g.rating ?? 4.7,
       releaseYear: g.releaseYear ?? '2025',
       featured: Boolean(g.featured),

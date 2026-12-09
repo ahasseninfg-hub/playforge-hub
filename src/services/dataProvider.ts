@@ -67,6 +67,7 @@ function getGameAssetPath(publicUrl: string): string | null {
 
 function mergeExternalManagedGame(row: ManagedGameRecord): ExternalGame {
   const payload = (row.payload ?? {}) as Partial<ExternalGame>;
+  const allowIframe = row.allow_iframe ?? payload.allow_iframe ?? payload.embeddable ?? false;
   return {
     ...payload,
     id: row.id,
@@ -92,7 +93,8 @@ function mergeExternalManagedGame(row: ManagedGameRecord): ExternalGame {
     created_at: row.created_at ?? new Date().toISOString(),
     playMode: 'external',
     category: 'browser',
-    embeddable: payload.embeddable ?? false,
+    allow_iframe: allowIframe,
+    embeddable: allowIframe,
     rating: row.rating,
     featured: row.featured_hero,
   };
@@ -150,7 +152,11 @@ function toManagedWebGame(game: ExternalGame): ManagedGame {
     cover_url: game.cover_url,
     featured_hero: Boolean(game.featured),
     hidden: false,
-    payload: Object.fromEntries(Object.entries(game)),
+    allow_iframe: game.allow_iframe ?? game.embeddable ?? false,
+    payload: Object.fromEntries([
+      ...Object.entries(game),
+      ['allow_iframe', game.allow_iframe ?? game.embeddable ?? false],
+    ]),
     created_at: game.created_at,
   };
 }
@@ -172,6 +178,7 @@ function toManagedPcGame(game: PcVaultGame): ManagedGame {
     cover_url: game.posterUrl || game.heroUrl || '',
     featured_hero: Boolean(game.featured),
     hidden: false,
+    allow_iframe: false,
     payload: Object.fromEntries(Object.entries(game)),
   };
 }
@@ -608,12 +615,19 @@ export const dataProvider = {
       .filter((g) => !isPaidExternalGame(g))
       .map((g) => {
         const fallback = SEED_EXTERNAL_GAMES.find((s) => s.slug === g.slug);
+        const allowIframe =
+          fallback?.allow_iframe ??
+          fallback?.embeddable ??
+          g.allow_iframe ??
+          g.embeddable ??
+          false;
         return {
           ...g,
           external_url: fallback ? fallback.external_url : g.external_url,
           platform: fallback ? fallback.platform : g.platform,
           genres: fallback?.genres ?? g.genres ?? [g.genre],
-          embeddable: fallback?.embeddable ?? g.embeddable ?? false,
+          allow_iframe: allowIframe,
+          embeddable: allowIframe,
           rating: fallback?.rating ?? g.rating ?? 4.7,
           releaseYear: fallback?.releaseYear ?? g.releaseYear ?? '2025',
           featured: fallback?.featured ?? g.featured ?? false,
@@ -1273,6 +1287,7 @@ export const dataProvider = {
     }
     const record = {
       ...input,
+      allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
       slug,
       title_en: input.title_en.trim(),
       title_ar: input.title_ar.trim(),
@@ -1281,7 +1296,11 @@ export const dataProvider = {
       genre: input.genre.trim() || 'Arcade',
       tags: input.tags.map((tag) => tag.trim()).filter(Boolean).slice(0, 12),
       rating: Math.min(5, Math.max(0, Number(input.rating) || 0)),
-      payload: input.payload ?? {},
+      payload: {
+        ...(input.payload ?? {}),
+        allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
+        embeddable: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
+      },
     };
     const { data, error } = await supabase
       .from('managed_games')

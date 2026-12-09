@@ -42,6 +42,7 @@ function emptyGame(): ManagedGame {
     cover_url: '',
     featured_hero: false,
     hidden: false,
+    allow_iframe: false,
     payload: {},
   };
 }
@@ -78,6 +79,7 @@ export const AdminDashboard: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [compression, setCompression] = useState<CompressionStats | null>(null);
+  const [iframePreviewOpen, setIframePreviewOpen] = useState(false);
   const editorRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -150,6 +152,15 @@ export const AdminDashboard: React.FC = () => {
     });
   }, [catalogFilter, gameSearch, games, statusFilter]);
 
+  const iframeTestUrl = useMemo(() => {
+    try {
+      const url = new URL(form.play_url);
+      return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : '';
+    } catch {
+      return '';
+    }
+  }, [form.play_url]);
+
   if (authLoading || checking) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center" role="status">
@@ -170,6 +181,7 @@ export const AdminDashboard: React.FC = () => {
     setForm({ ...entry.game, tags: [...entry.game.tags] });
     setEditingEntry(entry);
     setCompression(null);
+    setIframePreviewOpen(false);
     window.setTimeout(
       () => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
       0
@@ -180,6 +192,7 @@ export const AdminDashboard: React.FC = () => {
     setForm(emptyGame());
     setEditingEntry(null);
     setCompression(null);
+    setIframePreviewOpen(false);
   };
 
   const saveGame = async (event: React.FormEvent) => {
@@ -498,9 +511,61 @@ export const AdminDashboard: React.FC = () => {
             <label className="block text-xs font-semibold">Description (English)<textarea rows={2} value={form.summary_en} onChange={(event) => updateForm('summary_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             <label className="block text-xs font-semibold">الوصف بالعربية<textarea rows={2} value={form.summary_ar} onChange={(event) => updateForm('summary_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold">{txt('رابط اللعب', 'Play URL')}<input type="url" value={form.play_url} onChange={(event) => updateForm('play_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+              <label className="block text-xs font-semibold">{txt('رابط اللعب', 'Play URL')}<input type="url" value={form.play_url} onChange={(event) => {
+                setIframePreviewOpen(false);
+                updateForm('play_url', event.target.value);
+              }} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
               <label className="block text-xs font-semibold">{txt('رابط التحميل', 'Download URL')}<input type="url" value={form.download_url} onChange={(event) => updateForm('download_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             </div>
+            {form.catalog === 'web_arcade' && iframeTestUrl && (
+              <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="inline-flex items-center gap-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={form.allow_iframe}
+                      onChange={(event) => updateForm('allow_iframe', event.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    <span>{txt('تفعيل اللعب داخل إطار الموقع', 'Play Inside Browser Frame')}</span>
+                  </label>
+                  {!iframePreviewOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => setIframePreviewOpen(true)}
+                      className="rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold hover:border-[var(--accent)]"
+                    >
+                      {txt('اختبار اللعب داخل الإطار الآن', 'Test Frame Compatibility')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIframePreviewOpen(false)}
+                      className="rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold hover:border-[var(--accent)]"
+                    >
+                      {txt('إغلاق الاختبار', 'Close test')}
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {txt(
+                    'إذا ظهرت اللعبة وعملت داخل هذا المربع، فعّل خيار اللعب داخل الإطار. أما إذا ظهرت شاشة فارغة أو رسالة رفض الاتصال، فأوقفه ليعمل بالنافذة المستقلة فقط.',
+                    'If the game appears and works in this box, enable Play Inside Browser Frame. If the box is blank or reports that the connection was refused, turn it off so the game opens in its own tab.'
+                  )}
+                </p>
+                {iframePreviewOpen && (
+                  <iframe
+                    src={iframeTestUrl}
+                    title={`${form.title_en || form.slug} compatibility test`}
+                    sandbox="allow-scripts allow-pointer-lock allow-forms"
+                    allow="fullscreen; autoplay; gamepad; pointer-lock"
+                    referrerPolicy="no-referrer"
+                    className="h-64 w-full rounded-lg border border-[var(--border-hairline)] bg-black"
+                  />
+                )}
+              </div>
+            )}
             <label className="block text-xs font-semibold">{txt('الوسوم مفصولة بفواصل', 'Tags, separated by commas')}<input value={form.tags.join(', ')} onChange={(event) => updateForm('tags', event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-xs font-semibold">{txt('التقييم من 5', 'Rating out of 5')}<input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(event) => updateForm('rating', Number(event.target.value))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>

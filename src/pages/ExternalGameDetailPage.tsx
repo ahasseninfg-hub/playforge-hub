@@ -481,6 +481,10 @@ export const ExternalGameDetailPage: React.FC = () => {
   const summary = lang === 'ar' ? externalGame.summary_ar : externalGame.summary_en;
   const guideText = lang === 'ar' ? externalGame.guide_ar : externalGame.guide_en;
   const tips = lang === 'ar' ? externalGame.tips_ar : externalGame.tips_en;
+  const allowIframe = Boolean(
+    externalGame.external_url?.trim() &&
+      (externalGame.allow_iframe ?? externalGame.embeddable ?? false)
+  );
   const galleryImages = [externalGame.cover_url, ...(externalGame.screenshots || [])].filter(Boolean);
   const favorited = isFavorite(externalGame.id);
 
@@ -555,7 +559,7 @@ export const ExternalGameDetailPage: React.FC = () => {
 
               {/* Action CTA Row */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                {externalGame.embeddable ? (
+                {allowIframe ? (
                   <button
                     type="button"
                     onClick={() => setInlinePlayerOpen((prev) => !prev)}
@@ -578,7 +582,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                   </a>
                 )}
 
-                {externalGame.embeddable && (
+                {allowIframe && (
                   <a
                     href={externalGame.external_url}
                     target="_blank"
@@ -632,7 +636,7 @@ export const ExternalGameDetailPage: React.FC = () => {
         </section>
 
         {/* Inline Embeddable Player */}
-        {inlinePlayerOpen && externalGame.embeddable && (
+        {inlinePlayerOpen && allowIframe && (
           <section className="mb-12 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-container)] p-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-2">
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
@@ -658,6 +662,14 @@ export const ExternalGameDetailPage: React.FC = () => {
                 className="h-full w-full border-0"
               />
             </div>
+            <a
+              href={externalGame.external_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex text-xs font-semibold text-[var(--accent)] underline underline-offset-2"
+            >
+              {t.guide.inlineFrameFallback}
+            </a>
           </section>
         )}
 

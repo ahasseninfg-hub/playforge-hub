@@ -34,6 +34,7 @@ export interface ExternalGame {
   created_at: string;
   playMode?: 'external' | 'sandbox';
   category?: 'browser' | 'pc-vault';
+  allow_iframe?: boolean;
   embeddable?: boolean;
   rating?: number;
   releaseYear?: string;
@@ -97,6 +98,7 @@ export interface ManagedGame {
   cover_url: string;
   featured_hero: boolean;
   hidden: boolean;
+  allow_iframe: boolean;
   payload?: Record<string, unknown>;
   created_at?: string;
 }

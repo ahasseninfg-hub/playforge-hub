@@ -28,6 +28,14 @@ create table if not exists public.managed_games (
   updated_at timestamptz not null default now()
 );
 
+alter table public.managed_games
+  add column if not exists allow_iframe boolean not null default false;
+
+update public.managed_games
+set allow_iframe = true
+where allow_iframe = false
+  and (payload ->> 'allow_iframe' = 'true' or payload ->> 'embeddable' = 'true');
+
 create index if not exists managed_games_catalog_visibility_idx
   on public.managed_games (catalog, hidden, featured_hero);
 

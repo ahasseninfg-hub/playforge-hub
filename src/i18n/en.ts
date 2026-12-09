@@ -199,6 +199,7 @@ export const en = {
     playOfficial: 'Play Instant Fullscreen (New Tab)',
     playInlineFrame: 'Play Inside Browser Frame',
     closeInlineFrame: 'Close Inline Frame',
+    inlineFrameFallback: 'Open in a separate window if the game does not work here',
     externalPortalNote: 'Hosted directly on its official portal (anti-iframe protection). Launches cleanly in a new fullscreen tab.',
     embedReadyBadge: 'Inline Frame Supported',
     bookmarkSave: 'Bookmark Guide',

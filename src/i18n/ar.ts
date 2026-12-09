@@ -201,6 +201,7 @@ export const ar: TranslationDict = {
     playOfficial: 'تشغيل فوري بملء الشاشة (نافذة جديدة)',
     playInlineFrame: 'تشغيل داخل الصفحة',
     closeInlineFrame: 'إغلاق الإطار',
+    inlineFrameFallback: 'فتح في نافذة مستقلة إذا لم تعمل اللعبة هنا',
     externalPortalNote: 'تعمل هذه اللعبة مباشرة على موقعها الرسمي دون حظر الإطار لضمان أفضل أداء.',
     embedReadyBadge: 'يدعم التشغيل المباشر بالصفحة',
     bookmarkSave: 'حفظ الدليل',

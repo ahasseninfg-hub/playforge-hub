@@ -1234,6 +1234,7 @@ const FEATURED_ORIGINALS = new Set([
 export const WEB_ARCADE_ORIGINAL_30: ExternalGame[] = RAW_WEB_ARCADE_ORIGINAL_30.map((g, idx) => ({
   ...g,
   embeddable: EMBEDDABLE_ORIGINALS.has(g.slug),
+  allow_iframe: EMBEDDABLE_ORIGINALS.has(g.slug),
   featured: FEATURED_ORIGINALS.has(g.slug),
   rating: Number((4.9 - (idx % 5) * 0.1).toFixed(1)),
   releaseYear: "2024",
