@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /forge-admin
+Disallow: /auth
+Disallow: /profile
+Disallow: /edit/
+
+Sitemap: https://www.playforgehub.me/sitemap.xml
