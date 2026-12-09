@@ -78,9 +78,15 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'touch') {
-      touchStart.current = { x: event.clientX, y: event.clientY };
+    touchStart.current = null;
+    if (event.pointerType !== 'touch') return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('button, a, input, [role="button"]')
+    ) {
+      return;
     }
+    touchStart.current = { x: event.clientX, y: event.clientY };
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -89,7 +95,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
     if (!start || event.pointerType !== 'touch') return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+    if (Math.abs(dx) <= 40 || Math.abs(dx) <= Math.abs(dy)) return;
     const isRtl = document.documentElement.dir === 'rtl';
     if ((dx < 0) !== isRtl) goNext();
     else goPrev();
@@ -207,7 +213,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
               type="button"
               onClick={goPrev}
               aria-label={prevLabel}
-              className="pointer-events-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/65 text-[#F5F7FA] backdrop-blur-md transition-all duration-150 hover:border-white/40 hover:bg-[#090B0E]/90 md:h-10 md:w-10 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+              className="z-30 pointer-events-auto inline-flex h-10 min-h-10 w-10 min-w-10 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/65 text-[#F5F7FA] backdrop-blur-md transition-colors duration-150 hover:border-white/40 hover:bg-[#090B0E]/90"
             >
               <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
             </button>
@@ -216,7 +222,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
               type="button"
               onClick={goNext}
               aria-label={nextLabel}
-              className="pointer-events-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/65 text-[#F5F7FA] backdrop-blur-md transition-all duration-150 hover:border-white/40 hover:bg-[#090B0E]/90 md:h-10 md:w-10 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+              className="z-30 pointer-events-auto inline-flex h-10 min-h-10 w-10 min-w-10 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/65 text-[#F5F7FA] backdrop-blur-md transition-colors duration-150 hover:border-white/40 hover:bg-[#090B0E]/90"
             >
               <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
             </button>
@@ -226,7 +232,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
         {/* Active Slide Content & Dynamic CTAs */}
         <div
           key={current.id}
-          className="pf-hero-fade-up absolute inset-x-0 bottom-0 z-30 flex max-w-2xl flex-col items-start gap-2.5 p-5 pb-12 md:p-10 md:pb-12"
+          className="pf-hero-fade-up pointer-events-none absolute inset-x-0 bottom-0 z-20 flex max-w-2xl flex-col items-start gap-2.5 px-12 py-5 pb-12 sm:px-16 md:px-16 md:py-10 md:pb-12"
         >
           <p className="text-xs font-medium tracking-wide text-[#CBD5E1]">{current.kicker}</p>
 
@@ -255,7 +261,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1.5">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-3 pt-1.5">
             <button
               type="button"
               onClick={current.onPrimaryAction}

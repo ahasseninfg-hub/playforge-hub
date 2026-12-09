@@ -375,7 +375,7 @@ export const dataProvider = {
     password: string;
     username?: string;
     displayName?: string;
-  }): Promise<Profile> {
+  }): Promise<Profile | null> {
     if (!supabase) {
       const store = readDemoStore();
       const base = (params.username || params.email.split('@')[0] || 'creator')
@@ -399,19 +399,22 @@ export const dataProvider = {
       return newProfile;
     }
 
+    const username = params.username?.trim();
+    const displayName = params.displayName?.trim();
     const { data, error } = await supabase.auth.signUp({
-      email: params.email,
+      email: params.email.trim(),
       password: params.password,
       options: {
         data: {
-          username: params.username?.trim() || undefined,
-          display_name: params.displayName?.trim() || undefined,
+          ...(username ? { username } : {}),
+          ...(displayName ? { display_name: displayName } : {}),
         },
       },
     });
     if (error) throw error;
     if (!data.session) {
-      throw new Error('Check your email to confirm your account before signing in.');
+      if (data.user) return null;
+      throw new Error('Sign-up completed without a user record.');
     }
     const profile = await this.getCurrentProfile();
     if (!profile) throw new Error('Account created, please try signing in.');

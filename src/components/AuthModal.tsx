@@ -24,6 +24,7 @@ export const AuthModal: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogAccessibility(authModalOpen, dialogRef, closeAuthModal);
 
@@ -32,16 +33,26 @@ export const AuthModal: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
     setSubmitting(true);
     try {
       const { dataProvider } = await import('../services/dataProvider');
-      const profile =
-        mode === 'signin'
-          ? await dataProvider.signInWithEmail(email, password)
-          : await dataProvider.signUpWithEmail({ email, password, username, displayName });
-      setUserProfile(profile);
-      showToast(t.auth.signedInToast, 'success');
-      closeAuthModal();
+      if (mode === 'signin') {
+        const profile = await dataProvider.signInWithEmail(email, password);
+        setUserProfile(profile);
+        showToast(t.auth.signedInToast, 'success');
+        closeAuthModal();
+      } else {
+        const profile = await dataProvider.signUpWithEmail({ email, password, username, displayName });
+        if (profile) {
+          setUserProfile(profile);
+          showToast(t.auth.signedInToast, 'success');
+          closeAuthModal();
+        } else {
+          setPassword('');
+          setSuccess(t.auth.authSignupConfirmation);
+        }
+      }
     } catch (err) {
       setError(getFriendlyAuthError(err, lang));
     } finally {
@@ -220,6 +231,11 @@ export const AuthModal: React.FC = () => {
               {error}
             </p>
           )}
+          {success && (
+            <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              {success}
+            </p>
+          )}
 
           <button
             type="submit"
@@ -236,6 +252,7 @@ export const AuthModal: React.FC = () => {
           onClick={() => {
             setMode((m) => (m === 'signin' ? 'signup' : 'signin'));
             setError('');
+            setSuccess('');
           }}
           className="mt-4 w-full text-center text-xs font-semibold text-[var(--accent)] hover:underline"
         >
