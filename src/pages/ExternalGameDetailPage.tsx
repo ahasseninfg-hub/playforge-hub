@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
-  Archive,
   ArrowLeft,
   ArrowRight,
   Bookmark,
   CheckCircle2,
-  Download,
   ExternalLink,
   Heart,
   Play,
@@ -24,6 +22,7 @@ import { GameCoverImage } from '../components/GameCoverImage';
 import { getPlatformLabel } from '../config/platforms';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
@@ -36,6 +35,7 @@ import { getSimilarGamesForExternal, type RecommendedGameItem } from '../utils/r
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { lang, t } = useLanguage();
+  const { pcVaultEnabled } = useSiteSettings();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -232,6 +232,8 @@ export const ExternalGameDetailPage: React.FC = () => {
     );
   }
 
+  if (vaultGame && !pcVaultEnabled) return <Navigate to="/web-arcade" replace />;
+
   /* ============================================================================
      PC VAULT DETAIL VIEW (3:4 Poster + AnkerGames / FitGirl Mirrors + Safety Info)
      ============================================================================ */
@@ -316,25 +318,28 @@ export const ExternalGameDetailPage: React.FC = () => {
                 </h1>
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <a
-                    href={vaultGame.ankerUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                    <span>{t.pcVault.downloadAnker}</span>
-                  </a>
-
-                  <a
-                    href={vaultGame.fitgirlUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
-                  >
-                    <Archive className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
-                    <span>{t.pcVault.downloadFitgirl}</span>
-                  </a>
+                  {vaultGame.primary_url && (
+                    <a
+                      href={vaultGame.primary_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
+                    >
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      <span>{t.pcVault.primaryLink}</span>
+                    </a>
+                  )}
+                  {vaultGame.secondary_url && (
+                    <a
+                      href={vaultGame.secondary_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
+                    >
+                      <ExternalLink className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+                      <span>{t.pcVault.secondaryLink}</span>
+                    </a>
+                  )}
 
                   <button
                     type="button"
@@ -363,6 +368,32 @@ export const ExternalGameDetailPage: React.FC = () => {
                 <p className="max-w-prose text-[15px] leading-relaxed text-[var(--text-secondary)]">
                   {summary}
                 </p>
+
+                {Object.values(vaultGame.minimum_requirements ?? {}).some(Boolean) && (
+                  <section className="mt-6 max-w-prose rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5">
+                    <h2 className="font-display mb-4 text-lg font-semibold text-[var(--text-primary)]">
+                      {t.pcVault.minimumRequirements}
+                    </h2>
+                    <dl className="grid gap-3 sm:grid-cols-2">
+                      {([
+                        ['os', t.pcVault.requirementOs],
+                        ['cpu', t.pcVault.requirementCpu],
+                        ['ram', t.pcVault.requirementRam],
+                        ['gpu', t.pcVault.requirementGpu],
+                        ['storage', t.pcVault.requirementStorage],
+                      ] as const)
+                        .filter(([key]) => vaultGame.minimum_requirements?.[key])
+                        .map(([key, label]) => (
+                          <div key={key}>
+                            <dt className="text-xs text-[var(--text-secondary)]">{label}</dt>
+                            <dd className="mt-1 text-sm font-medium text-[var(--text-primary)]">
+                              {vaultGame.minimum_requirements[key]}
+                            </dd>
+                          </div>
+                        ))}
+                    </dl>
+                  </section>
+                )}
 
                 <div className="mt-5 flex flex-wrap gap-2">
                   {vaultGame.tags.map((tag) => (
@@ -411,24 +442,6 @@ export const ExternalGameDetailPage: React.FC = () => {
                   <div className="flex items-center gap-1.5 font-medium text-[var(--verified)]">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{t.pcVault.integrityLabel}</span>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[var(--text-secondary)]">
-                    <a
-                      href={vaultGame.ankerSearchFallback}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-[var(--accent)]"
-                    >
-                      AnkerGames {t.pcVault.searchMirrorFallback} ↗
-                    </a>
-                    <a
-                      href={vaultGame.fitgirlSearchFallback}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-[var(--accent)]"
-                    >
-                      FitGirl {t.pcVault.searchMirrorFallback} ↗
-                    </a>
                   </div>
                 </div>
               </div>

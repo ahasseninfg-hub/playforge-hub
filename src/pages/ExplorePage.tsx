@@ -14,6 +14,7 @@ import { WebArcadeHeader } from '../components/WebArcadeHeader';
 import { GAME_PLATFORMS, getPlatformLabel } from '../config/platforms';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
@@ -58,6 +59,7 @@ function gameMatchesGenre(g: ExternalGame, targetGenre: string): boolean {
 
 export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => {
   const { lang, t } = useLanguage();
+  const { settings: siteSettings, pcVaultEnabled } = useSiteSettings();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { favoriteIds } = useFavorites();
@@ -74,7 +76,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   );
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
 
   const urlQuery = searchParams.get('q') ?? '';
   const urlGenre = searchParams.get('genre') ?? 'ALL';
@@ -118,9 +119,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       dataProvider.listExternalGames(),
       dataProvider.listCommunityGames(),
       dataProvider.listPcVaultGames(),
-      dataProvider.listSiteSettings(),
     ])
-      .then(([extRes, commRes, vaultRes, settingsRes]) => {
+      .then(([extRes, commRes, vaultRes]) => {
         if (!active) return;
         setExternalGames(
           extRes.status === 'fulfilled' && extRes.value.length ? extRes.value : SEED_EXTERNAL_GAMES
@@ -132,9 +132,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
         );
         if (vaultRes.status === 'fulfilled' && vaultRes.value.length) {
           setPcVaultGames(vaultRes.value);
-        }
-        if (settingsRes.status === 'fulfilled') {
-          setSiteSettings(Object.fromEntries(settingsRes.value.map((row) => [row.key, row.value])));
         }
       })
       .finally(() => {
@@ -394,7 +391,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           rank(a.id) - rank(b.id)
       )
       .slice(0, 10);
-    const topVault = [...pcVaultGames]
+    const topVault = (pcVaultEnabled ? [...pcVaultGames] : [])
       .sort(
         (a, b) =>
           Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
@@ -453,7 +450,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       }
     }
     return slides;
-  }, [externalGames, pcVaultGames, heroRotationSeed, lang, navigate, t]);
+  }, [externalGames, pcVaultGames, heroRotationSeed, lang, navigate, t, pcVaultEnabled]);
 
   // Dynamic Web Arcade spotlight pool
   const arcadeHeroSlides = useMemo<HeroSlide[]>(() => {
@@ -585,42 +582,43 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           )}
 
           {/* 2. Featured PC Vault Releases OR Filtered Vault Shelf (3:4 Vertical Posters) */}
-          {(homeCategory === 'all' || homeCategory === 'lowend' || matchingVaultForHomeCategory.length > 0) && (
-            <section aria-labelledby="home-vault-heading">
-              <div className="mb-6 flex items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
-                <div>
-                  <h2
-                    id="home-vault-heading"
-                    className="font-display text-xl font-semibold tracking-tight text-[var(--text-primary)] md:text-2xl"
+          {pcVaultEnabled &&
+            (homeCategory === 'all' || homeCategory === 'lowend' || matchingVaultForHomeCategory.length > 0) && (
+              <section aria-labelledby="home-vault-heading">
+                <div className="mb-6 flex items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+                  <div>
+                    <h2
+                      id="home-vault-heading"
+                      className="font-display text-xl font-semibold tracking-tight text-[var(--text-primary)] md:text-2xl"
+                    >
+                      {homeCategory === 'lowend' ? t.home.lowEndPcTitle : t.home.repacksTitle}
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                      {homeCategory === 'lowend' ? t.home.lowEndPcSub : t.home.repacksSub}
+                    </p>
+                  </div>
+                  <Link
+                    to={
+                      homeCategory === 'lowend'
+                        ? '/pc-vault?preset=lowend'
+                        : homeCategory !== 'all'
+                          ? `/pc-vault?genre=${encodeURIComponent(homeCategory)}`
+                          : '/pc-vault'
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
                   >
-                    {homeCategory === 'lowend' ? t.home.lowEndPcTitle : t.home.repacksTitle}
-                  </h2>
-                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                    {homeCategory === 'lowend' ? t.home.lowEndPcSub : t.home.repacksSub}
-                  </p>
+                    <span>{t.home.viewAll}</span>
+                    <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+                  </Link>
                 </div>
-                <Link
-                  to={
-                    homeCategory === 'lowend'
-                      ? '/pc-vault?preset=lowend'
-                      : homeCategory !== 'all'
-                      ? `/pc-vault?genre=${encodeURIComponent(homeCategory)}`
-                      : '/pc-vault'
-                  }
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
-                >
-                  <span>{t.home.viewAll}</span>
-                  <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-                </Link>
-              </div>
 
-              <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-                {matchingVaultForHomeCategory.slice(0, homeCategory === 'all' ? 4 : 8).map((game) => (
-                  <PcVaultGameCard key={game.id} game={game} />
-                ))}
-              </div>
-            </section>
-          )}
+                <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
+                  {matchingVaultForHomeCategory.slice(0, homeCategory === 'all' ? 4 : 8).map((game) => (
+                    <PcVaultGameCard key={game.id} game={game} />
+                  ))}
+                </div>
+              </section>
+            )}
 
           {/* 3. Category-Based Web Arcade Shelves (Filtered by homeCategory or showing all) */}
           {homeCategory !== 'lowend' &&
@@ -649,7 +647,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               ))}
 
           {/* 4. Low-End PC Gems Horizontal Shelf (Visible on "All") */}
-          {homeCategory === 'all' && lowEndVaultHome.length > 0 && (
+          {pcVaultEnabled && homeCategory === 'all' && lowEndVaultHome.length > 0 && (
             <GameCarouselShelf
               title={t.home.lowEndPcTitle}
               subtitle={t.home.lowEndPcSub}

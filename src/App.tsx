@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { SiteSettingsProvider } from './contexts/SiteSettingsContext';
 
 const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 const Interactive3DBackground = lazy(() =>
@@ -176,9 +177,11 @@ export const App: React.FC = () => {
       <LanguageProvider>
         <ToastProvider>
           <AuthProvider>
-            <BrowserRouter>
-              <AppShell />
-            </BrowserRouter>
+            <SiteSettingsProvider>
+              <BrowserRouter>
+                <AppShell />
+              </BrowserRouter>
+            </SiteSettingsProvider>
           </AuthProvider>
         </ToastProvider>
       </LanguageProvider>

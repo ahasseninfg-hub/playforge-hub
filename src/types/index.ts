@@ -51,6 +51,14 @@ export interface PcVaultCoverTheme {
   motif: 'grid' | 'orbit' | 'prism' | 'dunes' | 'circuit' | 'rune';
 }
 
+export interface PcVaultSystemRequirements {
+  os: string;
+  cpu: string;
+  ram: string;
+  gpu: string;
+  storage: string;
+}
+
 export interface PcVaultGame {
   id: string;
   slug: string;
@@ -69,6 +77,9 @@ export interface PcVaultGame {
   featured?: boolean;
   steamAppId?: number;
   primarySource: PcVaultSource;
+  primary_url: string;
+  secondary_url: string;
+  minimum_requirements: PcVaultSystemRequirements;
   ankerUrl: string;
   fitgirlUrl: string;
   ankerSearchFallback: string;
@@ -99,6 +110,9 @@ export interface ManagedGame {
   featured_hero: boolean;
   hidden: boolean;
   allow_iframe: boolean;
+  primary_url: string;
+  secondary_url: string;
+  minimum_requirements: PcVaultSystemRequirements;
   payload?: Record<string, unknown>;
   created_at?: string;
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, ExternalLink, HardDrive, Sparkles, X } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { PcVaultGameCard } from '../components/GameCard';
@@ -7,6 +7,7 @@ import { GameCoverImage } from '../components/GameCoverImage';
 import { HeroShowcase, type HeroSlide } from '../components/HeroShowcase';
 import { PCVaultHeader, type VaultPresetFilter } from '../components/PCVaultHeader';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { SEED_PC_VAULT_GAMES } from '../data/seedPcVaultGames';
 import { dataProvider } from '../services/dataProvider';
 import type { PcVaultGame } from '../types';
@@ -40,6 +41,7 @@ function getYearNumber(releaseYear: string): number {
 
 export const PcVaultPage: React.FC = () => {
   const { lang, t } = useLanguage();
+  const { settings, pcVaultEnabled } = useSiteSettings();
   const { favoriteIds } = useFavorites();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -68,26 +70,24 @@ export const PcVaultPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([dataProvider.listPcVaultGames(), dataProvider.listSiteSettings()]).then(
-      ([gamesResult, settingsResult]) => {
+    dataProvider
+      .listPcVaultGames()
+      .then((gamesResult) => {
         if (!active) return;
-        if (gamesResult.status === 'fulfilled' && gamesResult.value.length) {
-          setGames(gamesResult.value);
-        }
-        if (settingsResult.status === 'fulfilled') {
-          const interval = Number(
-            settingsResult.value.find((row) => row.key === 'hero_autoplay_ms')?.value
-          );
-          if (Number.isFinite(interval) && interval >= 1000 && interval <= 15000) {
-            setHeroInterval(interval);
-          }
-        }
-      }
-    );
+        if (gamesResult.length) setGames(gamesResult);
+      })
+      .catch((error: unknown) => console.error('Could not load PC Vault games.', error));
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const interval = Number(settings.hero_autoplay_ms);
+    if (Number.isFinite(interval) && interval >= 1000 && interval <= 15000) {
+      setHeroInterval(interval);
+    }
+  }, [settings.hero_autoplay_ms]);
 
   useEffect(() => {
     const slug = searchParams.get('game');
@@ -218,6 +218,8 @@ export const PcVaultPage: React.FC = () => {
   const hasFilters = Boolean(
     search.trim() || presetFilter !== 'all' || genreFilter !== 'ALL' || favoritesOnly
   );
+
+  if (!pcVaultEnabled) return <Navigate to="/web-arcade" replace />;
 
   return (
     <main className="mx-auto max-w-7xl px-4 pt-8 pb-16 md:px-8">
@@ -359,6 +361,30 @@ export const PcVaultPage: React.FC = () => {
                 {lang === 'ar' ? selectedGame.summary_ar : selectedGame.summary_en}
               </p>
 
+              {Object.values(selectedGame.minimum_requirements ?? {}).some(Boolean) && (
+                <section className="space-y-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container-high)] p-3">
+                  <h3 className="text-sm font-bold">{t.pcVault.minimumRequirements}</h3>
+                  <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                    {([
+                      ['os', t.pcVault.requirementOs],
+                      ['cpu', t.pcVault.requirementCpu],
+                      ['ram', t.pcVault.requirementRam],
+                      ['gpu', t.pcVault.requirementGpu],
+                      ['storage', t.pcVault.requirementStorage],
+                    ] as const)
+                      .filter(([key]) => selectedGame.minimum_requirements?.[key])
+                      .map(([key, label]) => (
+                        <div key={key}>
+                          <dt className="text-[var(--text-secondary)]">{label}</dt>
+                          <dd className="font-medium text-[var(--text-primary)]">
+                            {selectedGame.minimum_requirements[key]}
+                          </dd>
+                        </div>
+                      ))}
+                  </dl>
+                </section>
+              )}
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container-high)] p-3">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
@@ -381,25 +407,28 @@ export const PcVaultPage: React.FC = () => {
               </div>
 
               <div className="space-y-2.5 pt-2">
-                <a
-                  href={selectedGame.ankerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>{t.pcVault.downloadAnker}</span>
-                </a>
-
-                <a
-                  href={selectedGame.fitgirlUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container-high)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  <span>{t.pcVault.downloadFitgirl}</span>
-                </a>
+                {selectedGame.primary_url && (
+                  <a
+                    href={selectedGame.primary_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>{t.pcVault.primaryLink}</span>
+                  </a>
+                )}
+                {selectedGame.secondary_url && (
+                  <a
+                    href={selectedGame.secondary_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container-high)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    <span>{t.pcVault.secondaryLink}</span>
+                  </a>
+                )}
               </div>
             </div>
           </div>

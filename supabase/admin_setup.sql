@@ -31,6 +31,11 @@ create table if not exists public.managed_games (
 alter table public.managed_games
   add column if not exists allow_iframe boolean not null default false;
 
+alter table public.managed_games
+  add column if not exists primary_url text not null default '',
+  add column if not exists secondary_url text not null default '',
+  add column if not exists minimum_requirements jsonb not null default '{}'::jsonb;
+
 update public.managed_games
 set allow_iframe = true
 where allow_iframe = false
@@ -44,6 +49,10 @@ create table if not exists public.site_settings (
   value text not null default '',
   updated_at timestamptz not null default now()
 );
+
+insert into public.site_settings (key, value)
+values ('pc_vault_enabled', 'true')
+on conflict (key) do nothing;
 
 create or replace function public.is_platform_admin()
 returns boolean

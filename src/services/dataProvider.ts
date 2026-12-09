@@ -13,16 +13,25 @@ import type {
   ManagedGame,
   PcVaultGame,
   Profile,
+  PcVaultSystemRequirements,
   SiteSetting,
 } from '../types';
 import { generateTitleCover } from '../utils/coverPresets';
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
 import { compressImageToWebP } from '../utils/imageCompressor';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
+import { listSiteSettings } from './siteSettings';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
 const MANAGED_GAMES_CACHE_KEY = 'playforge_managed_games_v1';
+const EMPTY_PC_REQUIREMENTS: PcVaultSystemRequirements = {
+  os: '',
+  cpu: '',
+  ram: '',
+  gpu: '',
+  storage: '',
+};
 
 type ManagedGameRecord = ManagedGame & { id: string };
 
@@ -118,6 +127,13 @@ function mergePcManagedGame(row: ManagedGameRecord): PcVaultGame {
     rating: row.rating,
     featured: row.featured_hero,
     primarySource: payload.primarySource ?? (isFitgirl ? 'fitgirl' : 'ankergames'),
+    primary_url: row.primary_url ?? payload.primary_url ?? '',
+    secondary_url: row.secondary_url ?? payload.secondary_url ?? '',
+    minimum_requirements: {
+      ...EMPTY_PC_REQUIREMENTS,
+      ...(payload.minimum_requirements ?? {}),
+      ...(row.minimum_requirements ?? {}),
+    },
     ankerUrl: isFitgirl ? payload.ankerUrl ?? '' : row.download_url || payload.ankerUrl || '',
     fitgirlUrl: isFitgirl ? row.download_url || payload.fitgirlUrl || '' : payload.fitgirlUrl ?? '',
     ankerSearchFallback: payload.ankerSearchFallback ?? '',
@@ -153,6 +169,9 @@ function toManagedWebGame(game: ExternalGame): ManagedGame {
     featured_hero: Boolean(game.featured),
     hidden: false,
     allow_iframe: game.allow_iframe ?? game.embeddable ?? false,
+    primary_url: '',
+    secondary_url: '',
+    minimum_requirements: { ...EMPTY_PC_REQUIREMENTS },
     payload: Object.fromEntries([
       ...Object.entries(game),
       ['allow_iframe', game.allow_iframe ?? game.embeddable ?? false],
@@ -174,11 +193,17 @@ function toManagedPcGame(game: PcVaultGame): ManagedGame {
     screenshots: [],
     rating: game.rating ?? 4.5,
     play_url: '',
-    download_url: game.primarySource === 'fitgirl' ? game.fitgirlUrl : game.ankerUrl,
+    download_url: '',
     cover_url: game.posterUrl || game.heroUrl || '',
     featured_hero: Boolean(game.featured),
     hidden: false,
     allow_iframe: false,
+    primary_url: game.primary_url ?? '',
+    secondary_url: game.secondary_url ?? '',
+    minimum_requirements: {
+      ...EMPTY_PC_REQUIREMENTS,
+      ...(game.minimum_requirements ?? {}),
+    },
     payload: Object.fromEntries(Object.entries(game)),
   };
 }
@@ -1255,13 +1280,12 @@ export const dataProvider = {
     if (input.catalog === 'web_arcade' && !input.play_url.trim()) {
       throw new Error('Web Arcade games need a play URL.');
     }
-    if (input.catalog === 'pc_vault' && !input.download_url.trim()) {
-      throw new Error('PC Vault games need a download URL.');
-    }
     for (const [label, raw] of [
       ['Play URL', input.play_url],
       ['Download URL', input.download_url],
       ['Cover URL', input.cover_url],
+      ['Primary Link', input.catalog === 'pc_vault' ? input.primary_url : ''],
+      ['Secondary Link', input.catalog === 'pc_vault' ? input.secondary_url : ''],
     ]) {
       if (!raw.trim()) continue;
       let parsed: URL;
@@ -1288,6 +1312,19 @@ export const dataProvider = {
     const record = {
       ...input,
       allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
+      play_url: input.catalog === 'web_arcade' ? input.play_url.trim() : '',
+      download_url: input.catalog === 'web_arcade' ? input.download_url.trim() : '',
+      primary_url: input.catalog === 'pc_vault' ? input.primary_url.trim() : '',
+      secondary_url: input.catalog === 'pc_vault' ? input.secondary_url.trim() : '',
+      minimum_requirements:
+        input.catalog === 'pc_vault'
+          ? Object.fromEntries(
+              Object.entries({
+                ...EMPTY_PC_REQUIREMENTS,
+                ...input.minimum_requirements,
+              }).map(([key, value]) => [key, value.trim()])
+            )
+          : { ...EMPTY_PC_REQUIREMENTS },
       slug,
       title_en: input.title_en.trim(),
       title_ar: input.title_ar.trim(),
@@ -1300,6 +1337,15 @@ export const dataProvider = {
         ...(input.payload ?? {}),
         allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
         embeddable: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
+        primary_url: input.catalog === 'pc_vault' ? input.primary_url.trim() : '',
+        secondary_url: input.catalog === 'pc_vault' ? input.secondary_url.trim() : '',
+        minimum_requirements:
+          input.catalog === 'pc_vault'
+            ? {
+                ...EMPTY_PC_REQUIREMENTS,
+                ...input.minimum_requirements,
+              }
+            : { ...EMPTY_PC_REQUIREMENTS },
       },
     };
     const { data, error } = await supabase
@@ -1356,10 +1402,7 @@ export const dataProvider = {
   },
 
   async listSiteSettings(): Promise<SiteSetting[]> {
-    if (!supabase) return [];
-    const { data, error } = await supabase.from('site_settings').select('key, value');
-    if (error) throw error;
-    return (data ?? []) as SiteSetting[];
+    return listSiteSettings();
   },
 
   async saveSiteSettings(settings: SiteSetting[]): Promise<void> {

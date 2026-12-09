@@ -2,9 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 
 export const Footer: React.FC = () => {
   const { t } = useLanguage();
+  const { pcVaultEnabled } = useSiteSettings();
 
   return (
     <footer className="theme-surface border-t border-[var(--border-hairline)] bg-[var(--surface-glass)] backdrop-blur-md">
@@ -31,9 +33,11 @@ export const Footer: React.FC = () => {
           <Link to="/web-arcade" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.explore}
           </Link>
-          <Link to="/pc-vault" className="transition-colors hover:text-[var(--accent)]">
-            {t.nav.pcVault}
-          </Link>
+          {pcVaultEnabled && (
+            <Link to="/pc-vault" className="transition-colors hover:text-[var(--accent)]">
+              {t.nav.pcVault}
+            </Link>
+          )}
           <Link to="/community" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.community}
           </Link>

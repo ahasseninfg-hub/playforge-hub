@@ -17,6 +17,7 @@ import {
 import { getPlatformLabel } from '../config/platforms';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import type { CommunityGame, ExternalGame, PcVaultGame } from '../types';
@@ -43,6 +44,7 @@ type PaletteSelectableItem =
 
 export const Navbar: React.FC = () => {
   const { lang, t, toggleLanguage } = useLanguage();
+  const { pcVaultEnabled } = useSiteSettings();
   const { theme, toggleTheme } = useTheme();
   const { user, openAuthModal, signOut } = useAuth();
   const { showToast } = useToast();
@@ -140,7 +142,7 @@ export const Navbar: React.FC = () => {
         .sort((a, b) => b.plays_count - a.plays_count)
         .slice(0, 2);
       const popularExt = extResults.slice(0, 4);
-      const popularVault = vaultResults.slice(0, 2);
+      const popularVault = pcVaultEnabled ? vaultResults.slice(0, 2) : [];
       return {
         community: popularComm,
         external: popularExt,
@@ -150,9 +152,14 @@ export const Navbar: React.FC = () => {
     return {
       community: matched.community.slice(0, 4),
       external: matched.external.slice(0, 5),
-      pcVault: matched.pcVault.slice(0, 4),
+      pcVault: pcVaultEnabled ? matched.pcVault.slice(0, 4) : [],
     };
-  }, [trimmedQuery, matched, commResults, extResults, vaultResults]);
+  }, [trimmedQuery, matched, commResults, extResults, vaultResults, pcVaultEnabled]);
+
+  const visibleAllMatches = useMemo(
+    () => (pcVaultEnabled ? matched.all : matched.all.filter((item) => item.kind !== 'pc-vault')),
+    [matched.all, pcVaultEnabled]
+  );
 
   const selectableItems = useMemo<PaletteSelectableItem[]>(() => {
     const list: PaletteSelectableItem[] = [];
@@ -170,7 +177,7 @@ export const Navbar: React.FC = () => {
         list.push({ type: 'pc-vault', game: vg, path: `/game/${vg.slug}` });
       }
     } else {
-      for (const item of matched.all.slice(0, 12)) {
+      for (const item of visibleAllMatches.slice(0, 12)) {
         if (item.kind === 'community') {
           list.push({ type: 'community', game: item.game, path: `/play/${item.game.slug}` });
         } else if (item.kind === 'pc-vault') {
@@ -182,7 +189,7 @@ export const Navbar: React.FC = () => {
       list.push({ type: 'viewAll', path: `/web-arcade?q=${encodeURIComponent(trimmedQuery)}` });
     }
     return list;
-  }, [trimmedQuery, visibleMatches, matched.all]);
+  }, [trimmedQuery, visibleMatches, visibleAllMatches]);
 
   useEffect(() => {
     setActiveIndex(-1);
@@ -230,7 +237,9 @@ export const Navbar: React.FC = () => {
   const navItems: Array<{ to: string; label: string; matchPaths: string[] }> = [
     { to: '/', label: t.nav.home, matchPaths: ['/'] },
     { to: '/web-arcade', label: t.nav.explore, matchPaths: ['/web-arcade', '/explore'] },
-    { to: '/pc-vault', label: t.nav.pcVault, matchPaths: ['/pc-vault'] },
+    ...(pcVaultEnabled
+      ? [{ to: '/pc-vault', label: t.nav.pcVault, matchPaths: ['/pc-vault'] }]
+      : []),
     { to: '/community', label: t.nav.community, matchPaths: ['/community', '/play'] },
     { to: '/create', label: t.nav.create, matchPaths: ['/create', '/studio', '/edit'] },
   ];
@@ -700,7 +709,7 @@ export const Navbar: React.FC = () => {
                     </div>
                   </div>
                 </>
-              ) : matched.all.length === 0 ? (
+              ) : visibleAllMatches.length === 0 ? (
                 <div className="py-10 text-center">
                   <Search className="mx-auto mb-3 h-7 w-7 text-[var(--text-tertiary)]" />
                   <p className="font-display text-base font-semibold text-[var(--text-primary)]">
@@ -712,7 +721,7 @@ export const Navbar: React.FC = () => {
                 </div>
               ) : (
                 <div className="space-y-1">
-                  {matched.all.slice(0, 12).map((item) => {
+                  {visibleAllMatches.slice(0, 12).map((item) => {
                     if (item.kind === 'community') {
                       const g = item.game;
                       const idx = getSelectableIndex('community', g.id);

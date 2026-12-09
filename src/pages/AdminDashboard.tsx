@@ -17,8 +17,15 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { dataProvider } from '../services/dataProvider';
-import type { AdminCatalogGame, ManagedGame, ManagedGameCatalog, SiteSetting } from '../types';
+import type {
+  AdminCatalogGame,
+  ManagedGame,
+  ManagedGameCatalog,
+  PcVaultSystemRequirements,
+  SiteSetting,
+} from '../types';
 
 type AdminTab = 'games' | 'settings' | 'ownership';
 type CatalogFilter = 'all' | ManagedGameCatalog;
@@ -43,6 +50,9 @@ function emptyGame(): ManagedGame {
     featured_hero: false,
     hidden: false,
     allow_iframe: false,
+    primary_url: '',
+    secondary_url: '',
+    minimum_requirements: { os: '', cpu: '', ram: '', gpu: '', storage: '' },
     payload: {},
   };
 }
@@ -55,6 +65,7 @@ function readableSize(bytes: number): string {
 
 export const AdminDashboard: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
+  const { updateSettings: updateGlobalSettings } = useSiteSettings();
   const { lang } = useLanguage();
   const { showToast } = useToast();
   const isArabic = lang === 'ar';
@@ -73,6 +84,7 @@ export const AdminDashboard: React.FC = () => {
     hero_announcement: '',
     maintenance_banner: '',
     hero_autoplay_ms: '4000',
+    pc_vault_enabled: 'true',
   });
   const [form, setForm] = useState<ManagedGame>(emptyGame());
   const [editingEntry, setEditingEntry] = useState<AdminCatalogGame | null>(null);
@@ -172,13 +184,28 @@ export const AdminDashboard: React.FC = () => {
 
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
+  const updateMinimumRequirement = (key: keyof PcVaultSystemRequirements, value: string) =>
+    setForm((current) => ({
+      ...current,
+      minimum_requirements: { ...current.minimum_requirements, [key]: value },
+    }));
 
   const refreshGames = async () => {
     setGames(await dataProvider.listCatalogGamesForAdmin());
   };
 
   const editGame = (entry: AdminCatalogGame) => {
-    setForm({ ...entry.game, tags: [...entry.game.tags] });
+    setForm({
+      ...entry.game,
+      tags: [...entry.game.tags],
+      minimum_requirements: {
+        os: entry.game.minimum_requirements?.os ?? '',
+        cpu: entry.game.minimum_requirements?.cpu ?? '',
+        ram: entry.game.minimum_requirements?.ram ?? '',
+        gpu: entry.game.minimum_requirements?.gpu ?? '',
+        storage: entry.game.minimum_requirements?.storage ?? '',
+      },
+    });
     setEditingEntry(entry);
     setCompression(null);
     setIframePreviewOpen(false);
@@ -314,6 +341,7 @@ export const AdminDashboard: React.FC = () => {
     }).map(([key, value]) => ({ key, value }));
     try {
       await dataProvider.saveSiteSettings(rows);
+      updateGlobalSettings(rows);
       setSettings((current) => ({ ...current, hero_autoplay_ms: String(interval) }));
       showToast(txt('تم حفظ إعدادات الموقع.', 'Site settings saved.'), 'success');
     } catch (error) {
@@ -510,13 +538,47 @@ export const AdminDashboard: React.FC = () => {
             </div>
             <label className="block text-xs font-semibold">Description (English)<textarea rows={2} value={form.summary_en} onChange={(event) => updateForm('summary_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             <label className="block text-xs font-semibold">الوصف بالعربية<textarea rows={2} value={form.summary_ar} onChange={(event) => updateForm('summary_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold">{txt('رابط اللعب', 'Play URL')}<input type="url" value={form.play_url} onChange={(event) => {
-                setIframePreviewOpen(false);
-                updateForm('play_url', event.target.value);
-              }} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-              <label className="block text-xs font-semibold">{txt('رابط التحميل', 'Download URL')}<input type="url" value={form.download_url} onChange={(event) => updateForm('download_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-            </div>
+            {form.catalog === 'web_arcade' ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-semibold">{txt('رابط اللعب', 'Play URL')}<input type="url" value={form.play_url} onChange={(event) => {
+                  setIframePreviewOpen(false);
+                  updateForm('play_url', event.target.value);
+                }} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+                <label className="block text-xs font-semibold">{txt('رابط التحميل', 'Download URL')}<input type="url" value={form.download_url} onChange={(event) => updateForm('download_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+              </div>
+            ) : (
+              <section className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                <h3 className="text-sm font-bold">{txt('روابط المتجر أو التنزيل الرسمي', 'Authorized store or official download links')}</h3>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {txt('استخدم روابط المتاجر المعتمدة أو صفحات المطور الرسمية. الرابطان اختياريان.', 'Use authorized stores or official developer pages. Both links are optional.')}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-semibold">{txt('الرابط الأساسي', 'Primary Link')}<input type="url" value={form.primary_url} onChange={(event) => updateForm('primary_url', event.target.value)} placeholder="https://store.steampowered.com/..." className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2.5 text-sm" /></label>
+                  <label className="block text-xs font-semibold">{txt('الرابط الثانوي', 'Secondary Link')}<input type="url" value={form.secondary_url} onChange={(event) => updateForm('secondary_url', event.target.value)} placeholder="https://www.gog.com/..." className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2.5 text-sm" /></label>
+                </div>
+                <fieldset className="space-y-3">
+                  <legend className="text-sm font-bold">{txt('متطلبات التشغيل الدنيا', 'Minimum System Requirements')}</legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {([
+                      ['os', txt('نظام التشغيل', 'OS')],
+                      ['cpu', 'CPU'],
+                      ['ram', 'RAM'],
+                      ['gpu', 'GPU'],
+                      ['storage', txt('التخزين', 'Storage')],
+                    ] as Array<[keyof PcVaultSystemRequirements, string]>).map(([key, label]) => (
+                      <label key={key} className="block text-xs font-semibold">
+                        {label}
+                        <input
+                          value={form.minimum_requirements[key]}
+                          onChange={(event) => updateMinimumRequirement(key, event.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2.5 text-sm"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </section>
+            )}
             {form.catalog === 'web_arcade' && iframeTestUrl && (
               <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -620,6 +682,26 @@ export const AdminDashboard: React.FC = () => {
           <label className="block text-sm font-semibold">{txt('إعلان Hero', 'Hero announcement')}<textarea rows={2} value={settings.hero_announcement} onChange={(event) => setSettings({ ...settings, hero_announcement: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
           <label className="block text-sm font-semibold">{txt('شريط الصيانة', 'Maintenance banner')}<textarea rows={2} value={settings.maintenance_banner} onChange={(event) => setSettings({ ...settings, maintenance_banner: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
           <label className="block max-w-xs text-sm font-semibold">{txt('سرعة تبديل Hero بالمللي ثانية', 'Hero autoplay interval (ms)')}<input type="number" min="1000" max="15000" step="500" value={settings.hero_autoplay_ms} onChange={(event) => setSettings({ ...settings, hero_autoplay_ms: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
+          <label className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] p-4 text-sm font-semibold">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={settings.pc_vault_enabled !== 'false'}
+              onChange={(event) =>
+                setSettings({
+                  ...settings,
+                  pc_vault_enabled: String(event.target.checked),
+                })
+              }
+              className="h-4 w-4 accent-[var(--accent)]"
+            />
+            <span>
+              {txt('إظهار قسم PC Vault للزوار', 'Show PC Vault section to visitors')}
+              <span className="mt-1 block text-xs font-normal text-[var(--text-secondary)]">
+                {txt('عند إيقافه، سيختفي القسم وروابطه من الموقع العام.', 'When off, the section and its public links are hidden.')}
+              </span>
+            </span>
+          </label>
           <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]"><Save className="h-4 w-4" />{txt('حفظ الإعدادات', 'Save settings')}</button>
         </form>
       )}
