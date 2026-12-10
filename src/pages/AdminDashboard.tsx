@@ -93,6 +93,7 @@ export const AdminDashboard: React.FC = () => {
   const [editingEntry, setEditingEntry] = useState<AdminCatalogGame | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingScreenshots, setUploadingScreenshots] = useState(false);
   const [compression, setCompression] = useState<CompressionStats | null>(null);
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
   const [iframePreviewOpen, setIframePreviewOpen] = useState(false);
@@ -241,6 +242,7 @@ export const AdminDashboard: React.FC = () => {
 
   const saveGame = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (uploading || uploadingScreenshots) return;
     setSaving(true);
     try {
       await dataProvider.saveManagedGame(form);
@@ -274,18 +276,53 @@ export const AdminDashboard: React.FC = () => {
 
   const uploadScreenshots = async (files: FileList | null) => {
     if (!files?.length) return;
-    setUploading(true);
+    const selectedFiles = Array.from(files);
+    setUploadingScreenshots(true);
     try {
-      const results = await Promise.all(
-        Array.from(files).map((file) => dataProvider.uploadAdminGameAsset(file))
+      const results = await Promise.allSettled(
+        selectedFiles.map((file) => dataProvider.uploadAdminGameAsset(file))
       );
-      updateForm('screenshots', [...(form.screenshots ?? []), ...results.map((result) => result.url)]);
-      setCompression(results[0].compression);
-      showToast(txt('تم ضغط الصور ورفعها.', 'Screenshots compressed and uploaded.'), 'success');
+      const uploaded: Array<Awaited<ReturnType<typeof dataProvider.uploadAdminGameAsset>>> = [];
+      let firstError: string | null = null;
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          uploaded.push(result.value);
+        } else if (firstError === null) {
+          firstError =
+            result.reason instanceof Error ? result.reason.message : String(result.reason);
+        }
+      }
+
+      if (uploaded.length > 0) {
+        setForm((current) => ({
+          ...current,
+          screenshots: [...(current.screenshots ?? []), ...uploaded.map((result) => result.url)],
+        }));
+        setCompression(uploaded[0].compression);
+      }
+
+      const failedCount = results.length - uploaded.length;
+      if (failedCount > 0) {
+        showToast(
+          txt(
+            `فشل رفع ${failedCount} من لقطات الشاشة.${firstError ? ` ${firstError}` : ''}`,
+            `Failed to upload ${failedCount} screenshot${failedCount === 1 ? '' : 's'}.${firstError ? ` ${firstError}` : ''}`
+          ),
+          'error'
+        );
+      } else {
+        showToast(txt('تم ضغط الصور ورفعها.', 'Screenshots compressed and uploaded.'), 'success');
+      }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Screenshot upload failed.', 'error');
+      showToast(
+        txt(
+          `فشل رفع لقطات الشاشة: ${error instanceof Error ? error.message : 'خطأ غير معروف.'}`,
+          `Screenshot upload failed: ${error instanceof Error ? error.message : 'Unknown error.'}`
+        ),
+        'error'
+      );
     } finally {
-      setUploading(false);
+      setUploadingScreenshots(false);
     }
   };
 
@@ -711,12 +748,44 @@ export const AdminDashboard: React.FC = () => {
             {compression && <p className="text-xs font-semibold text-emerald-500">Compressed: {readableSize(compression.originalSize)} → {readableSize(compression.compressedSize)} (-{compression.savingsPercent.toFixed(0)}%)</p>}
             <label className="block text-xs font-semibold">
               {txt('صور لقطات الشاشة (اختياري)', 'Screenshots (optional)')}
-              <input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => void uploadScreenshots(event.target.files)} className="mt-1 block w-full text-xs" />
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp"
+                disabled={uploadingScreenshots}
+                onChange={(event) => {
+                  void uploadScreenshots(event.currentTarget.files);
+                  event.currentTarget.value = '';
+                }}
+                className="mt-1 block w-full text-xs"
+              />
             </label>
+            {uploadingScreenshots && (
+              <p className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]" role="status" aria-live="polite">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {txt('جارٍ رفع لقطات الشاشة إلى التخزين...', 'Uploading screenshots to storage...')}
+              </p>
+            )}
             {(form.screenshots ?? []).length > 0 && (
               <div className="flex gap-2 overflow-x-auto">
                 {(form.screenshots ?? []).map((url, index) => (
-                  <img key={`${url}-${index}`} src={url} alt="" className="h-14 w-20 shrink-0 rounded-md object-cover" loading="lazy" />
+                  <div key={`${url}-${index}`} className="group relative h-14 w-20 shrink-0">
+                    <img src={url} alt="" className="h-full w-full rounded-md object-cover" loading="lazy" />
+                    <button
+                      type="button"
+                      aria-label={txt('إزالة لقطة الشاشة', 'Remove screenshot')}
+                      title={txt('إزالة لقطة الشاشة', 'Remove screenshot')}
+                      onClick={() =>
+                        setForm((current) => ({
+                          ...current,
+                          screenshots: (current.screenshots ?? []).filter((_, itemIndex) => itemIndex !== index),
+                        }))
+                      }
+                      className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/80 text-sm leading-none text-white opacity-100 shadow-sm sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                    >
+                      ×
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -724,7 +793,7 @@ export const AdminDashboard: React.FC = () => {
               <label className="flex items-center gap-2"><input type="checkbox" checked={form.featured_hero} onChange={(event) => updateForm('featured_hero', event.target.checked)} />{txt('تمييز في Hero', 'Feature in Hero')}</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={form.hidden} onChange={(event) => updateForm('hidden', event.target.checked)} />{txt('إخفاء من الكتالوج', 'Hide from catalog')}</label>
             </div>
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] disabled:opacity-60">
+            <button type="submit" disabled={saving || uploading || uploadingScreenshots} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] disabled:opacity-60">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{txt('حفظ اللعبة', 'Save game')}
             </button>
           </form>

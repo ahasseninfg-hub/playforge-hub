@@ -19,6 +19,7 @@ import type {
 import { generateTitleCover } from '../utils/coverPresets';
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
 import { compressImageToWebP } from '../utils/imageCompressor';
+import { normalizeScreenshotUrls } from '../utils/screenshotUrls';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { listSiteSettings } from './siteSettings';
 
@@ -1298,7 +1299,8 @@ export const dataProvider = {
         throw new Error(`${label} must use HTTPS or HTTP.`);
       }
     }
-    for (const screenshot of input.screenshots ?? []) {
+    const screenshots = normalizeScreenshotUrls(input.screenshots);
+    for (const screenshot of screenshots) {
       let parsed: URL;
       try {
         parsed = new URL(screenshot);
@@ -1312,6 +1314,7 @@ export const dataProvider = {
     const record = {
       ...input,
       cover_url: input.cover_url.trim(),
+      screenshots,
       allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
       play_url: input.catalog === 'web_arcade' ? input.play_url.trim() : '',
       download_url: input.catalog === 'web_arcade' ? input.download_url.trim() : '',
@@ -1461,7 +1464,16 @@ export const dataProvider = {
       .upload(filePath, compressed.file, { contentType: compressed.file.type, upsert: false });
     if (error) throw error;
     const { data } = supabase.storage.from('game-assets').getPublicUrl(filePath);
-    if (!data.publicUrl) throw new Error('Supabase did not return a public cover URL.');
+    if (!data.publicUrl) throw new Error('Supabase did not return a public game asset URL.');
+    let publicUrl: URL;
+    try {
+      publicUrl = new URL(data.publicUrl);
+    } catch {
+      throw new Error('Supabase returned an invalid public game asset URL.');
+    }
+    if (publicUrl.protocol !== 'https:' && publicUrl.protocol !== 'http:') {
+      throw new Error('Supabase returned a game asset URL that is not HTTP or HTTPS.');
+    }
     return {
       url: data.publicUrl,
       compression: {
