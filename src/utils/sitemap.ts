@@ -1,0 +1,77 @@
+export type ManagedGameCatalog = 'web_arcade' | 'pc_vault';
+
+export interface ManagedGameSitemapEntry {
+  catalog: ManagedGameCatalog;
+  slug: string;
+}
+
+export interface SitemapCatalogSlugs {
+  webArcade: readonly string[];
+  pcVault: readonly string[];
+  community: readonly string[];
+  visibleManagedGames?: readonly ManagedGameSitemapEntry[];
+  hiddenManagedGames?: readonly ManagedGameSitemapEntry[];
+}
+
+const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-vault', '/community'];
+
+function gamePath(slug: string): string {
+  return `/game/${encodeURIComponent(slug)}`;
+}
+
+export function collectSitemapPaths({
+  webArcade,
+  pcVault,
+  community,
+  visibleManagedGames = [],
+  hiddenManagedGames = [],
+}: SitemapCatalogSlugs): string[] {
+  const paths = new Set(STATIC_PATHS);
+  const staticCatalogsBySlug = new Map<string, Set<ManagedGameCatalog>>();
+
+  const addStaticCatalogGames = (slugs: readonly string[], catalog: ManagedGameCatalog) => {
+    for (const slug of slugs) {
+      paths.add(gamePath(slug));
+      const catalogs = staticCatalogsBySlug.get(slug) ?? new Set<ManagedGameCatalog>();
+      catalogs.add(catalog);
+      staticCatalogsBySlug.set(slug, catalogs);
+    }
+  };
+
+  addStaticCatalogGames(webArcade, 'web_arcade');
+  addStaticCatalogGames(pcVault, 'pc_vault');
+  for (const slug of community) paths.add(`/play/${encodeURIComponent(slug)}`);
+
+  const hiddenCatalogsBySlug = new Map<string, Set<ManagedGameCatalog>>();
+  for (const game of hiddenManagedGames) {
+    const catalogs = hiddenCatalogsBySlug.get(game.slug) ?? new Set<ManagedGameCatalog>();
+    catalogs.add(game.catalog);
+    hiddenCatalogsBySlug.set(game.slug, catalogs);
+  }
+
+  for (const [slug, catalogs] of staticCatalogsBySlug) {
+    const hiddenCatalogs = hiddenCatalogsBySlug.get(slug);
+    if (hiddenCatalogs && [...catalogs].every((catalog) => hiddenCatalogs.has(catalog))) {
+      paths.delete(gamePath(slug));
+    }
+  }
+
+  for (const game of visibleManagedGames) paths.add(gamePath(game.slug));
+  return [...paths].sort();
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function renderSitemapXml(paths: readonly string[], origin: string): string {
+  const urls = paths
+    .map((pathname) => `  <url><loc>${escapeXml(new URL(pathname, `${origin}/`).href)}</loc></url>`)
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}

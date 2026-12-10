@@ -1,7 +1,11 @@
 {
   "rewrites": [
     {
-      "source": "/:path((?!robots\\.txt$|sitemap\\.xml$).*)",
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/:path((?!api/|robots\\.txt$|sitemap\\.xml$).*)",
       "destination": "/index.html"
     }
   ],
