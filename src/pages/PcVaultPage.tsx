@@ -41,7 +41,7 @@ function getYearNumber(releaseYear: string): number {
 
 export const PcVaultPage: React.FC = () => {
   const { lang, t } = useLanguage();
-  const { settings, pcVaultEnabled } = useSiteSettings();
+  const { settings, pcVaultEnabled, settingsLoaded } = useSiteSettings();
   const { favoriteIds } = useFavorites();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -219,6 +219,13 @@ export const PcVaultPage: React.FC = () => {
     search.trim() || presetFilter !== 'all' || genreFilter !== 'ALL' || favoritesOnly
   );
 
+  if (!settingsLoaded) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="pf-skeleton h-80 rounded-[var(--radius-lg)]" />
+      </div>
+    );
+  }
   if (!pcVaultEnabled) return <Navigate to="/web-arcade" replace />;
 
   return (

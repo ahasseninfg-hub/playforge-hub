@@ -259,18 +259,7 @@ export const Navbar: React.FC = () => {
             onClick={() => setMobileOpen(false)}
             className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-1 py-0.5 text-start"
           >
-            <svg
-              className="h-5 w-5 shrink-0 text-[var(--text-primary)]"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path d="M4 6H20L17 12H7L4 6Z" fill="currentColor" />
-              <path
-                d="M8 14H16L14.5 19H9.5L8 14Z"
-                style={{ fill: 'var(--accent)', transition: 'fill 450ms ease' }}
-              />
-            </svg>
+            <img src="/favicon.svg" alt="" aria-hidden="true" className="h-7 w-7 shrink-0" />
             <span className="font-display text-base font-semibold tracking-tight text-[var(--text-primary)]">
               {t.brand.name}
             </span>

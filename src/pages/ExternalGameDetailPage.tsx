@@ -35,7 +35,7 @@ import { getSimilarGamesForExternal, type RecommendedGameItem } from '../utils/r
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { lang, t } = useLanguage();
-  const { pcVaultEnabled } = useSiteSettings();
+  const { pcVaultEnabled, settingsLoaded } = useSiteSettings();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -225,6 +225,14 @@ export const ExternalGameDetailPage: React.FC = () => {
   };
 
   if (loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12 md:px-8">
+        <div className="pf-skeleton h-80 rounded-[var(--radius-lg)]" />
+      </div>
+    );
+  }
+
+  if (vaultGame && !settingsLoaded) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-12 md:px-8">
         <div className="pf-skeleton h-80 rounded-[var(--radius-lg)]" />

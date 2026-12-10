@@ -4,6 +4,7 @@ import type { SiteSetting } from '../types';
 interface SiteSettingsContextValue {
   settings: Record<string, string>;
   pcVaultEnabled: boolean;
+  settingsLoaded: boolean;
   updateSettings: (settings: SiteSetting[]) => void;
 }
 
@@ -13,6 +14,7 @@ export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [settings, setSettings] = useState<Record<string, string>>({
     pc_vault_enabled: 'true',
   });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   const updateSettings = useCallback((rows: SiteSetting[]) => {
     setSettings((current) => ({
@@ -26,10 +28,14 @@ export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     import('../services/siteSettings')
       .then(({ listSiteSettings }) => listSiteSettings())
       .then((rows) => {
-        if (active) updateSettings(rows);
+        if (active) {
+          updateSettings(rows);
+          setSettingsLoaded(true);
+        }
       })
       .catch((error: unknown) => {
         console.error('Could not load site settings.', error);
+        if (active) setSettingsLoaded(true);
       });
     return () => {
       active = false;
@@ -39,10 +45,11 @@ export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const value = useMemo(
     () => ({
       settings,
-      pcVaultEnabled: settings.pc_vault_enabled !== 'false',
+      pcVaultEnabled: settingsLoaded && settings.pc_vault_enabled !== 'false',
+      settingsLoaded,
       updateSettings,
     }),
-    [settings, updateSettings]
+    [settings, settingsLoaded, updateSettings]
   );
 
   return <SiteSettingsContext.Provider value={value}>{children}</SiteSettingsContext.Provider>;

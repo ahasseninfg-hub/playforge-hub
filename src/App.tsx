@@ -7,7 +7,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
-import { SiteSettingsProvider } from './contexts/SiteSettingsContext';
+import { SiteSettingsProvider, useSiteSettings } from './contexts/SiteSettingsContext';
 
 const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 const Interactive3DBackground = lazy(() =>
@@ -109,10 +109,14 @@ const AppShell: React.FC = () => {
   const location = useLocation();
   const { theme } = useTheme();
   const { authModalOpen } = useAuth();
+  const { pcVaultEnabled } = useSiteSettings();
 
   const accentMode = useMemo(
-    () => (location.pathname.startsWith('/pc-vault') ? 'vault' : 'default'),
-    [location.pathname]
+    () =>
+      pcVaultEnabled && location.pathname.startsWith('/pc-vault')
+        ? 'vault'
+        : 'default',
+    [location.pathname, pcVaultEnabled]
   );
 
   useEffect(() => {
@@ -123,6 +127,18 @@ const AppShell: React.FC = () => {
       root.removeAttribute('data-accent');
     }
   }, [accentMode]);
+
+  useEffect(() => {
+    document.title = pcVaultEnabled
+      ? 'PlayForge Hub — Instant Web Arcade & Curated PC Vault'
+      : 'PlayForge Hub — Instant Web Arcade';
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (description) {
+      description.content = pcVaultEnabled
+        ? 'Bilingual Arabic RTL and English LTR gaming platform featuring instant browser Web Arcade titles and curated PC Vault releases.'
+        : 'Bilingual Arabic RTL and English LTR gaming platform featuring instant browser Web Arcade titles and community-created games.';
+    }
+  }, [pcVaultEnabled]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });

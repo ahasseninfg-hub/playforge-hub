@@ -88,6 +88,13 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [sortBy, setSortBy] = useState<'featured' | 'rating' | 'newest' | 'title' | 'difficulty'>('featured');
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [homeCategory, setHomeCategory] = useState<HomeCategoryTab>('all');
+
+  useEffect(() => {
+    if (!pcVaultEnabled && homeCategory === 'lowend') {
+      setHomeCategory('all');
+    }
+  }, [homeCategory, pcVaultEnabled]);
+
   const heroRotationSeed = useMemo(() => {
     try {
       const previous = Number(localStorage.getItem('playforge_hero_rotation_seed') || 0);
@@ -371,7 +378,9 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     search.trim() || genre !== 'ALL' || platform !== 'ALL' || difficulty !== 'ALL' || favoritesOnly
   );
   const totalFilteredCount = filteredExternal.length + filteredCommunity.length;
-  const globalMatchCount = searchMatches.all.length;
+  const globalMatchCount = pcVaultEnabled
+    ? searchMatches.all.length
+    : searchMatches.all.filter((item) => item.kind !== 'pc-vault').length;
 
   // Session-specific ranking keeps admin-featured picks first and varies the remaining pool.
   const homeHeroSlides = useMemo<HeroSlide[]>(() => {
@@ -498,7 +507,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     { id: 'Puzzle', label: t.genres.Puzzle },
     { id: 'Strategy', label: t.genres.Strategy },
     { id: 'Sci-Fi', label: t.genres['Sci-Fi'] },
-    { id: 'lowend', label: t.home.categoryLowEnd },
+    ...(pcVaultEnabled ? [{ id: 'lowend' as const, label: t.home.categoryLowEnd }] : []),
   ];
 
   const matchingVaultForHomeCategory = useMemo(() => {
@@ -563,7 +572,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           {homeCategory === 'all' && (
             <GameCarouselShelf
               title={t.home.editorsPicksTitle}
-              subtitle={t.home.editorsPicksSub}
+              subtitle={pcVaultEnabled ? t.home.editorsPicksSub : t.home.arcadeSectionSub}
               count={externalGames.length}
               viewAllLabel={t.home.viewAll}
               viewAllTo="/web-arcade"
@@ -697,23 +706,25 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               >
                 {t.home.highlightsTitle}
               </h2>
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                {t.home.highlights.map((item) => (
-                  <div
-                    key={item.index}
-                    className="theme-surface rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6"
-                  >
-                    <span className="font-mono-tabular text-xs font-semibold text-[var(--accent)]">
-                      {item.index}
-                    </span>
-                    <h3 className="font-display mt-2 text-base font-semibold text-[var(--text-primary)]">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                      {item.desc}
-                    </p>
-                  </div>
-                ))}
+              <div className={`grid grid-cols-1 gap-6 ${pcVaultEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+                {t.home.highlights
+                  .filter((_, index) => pcVaultEnabled || index !== 1)
+                  .map((item, index) => (
+                    <div
+                      key={item.title}
+                      className="theme-surface rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6"
+                    >
+                      <span className="font-mono-tabular text-xs font-semibold text-[var(--accent)]">
+                        {String(index + 1).padStart(2, '0')}.
+                      </span>
+                      <h3 className="font-display mt-2 text-base font-semibold text-[var(--text-primary)]">
+                        {item.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {item.desc}
+                      </p>
+                    </div>
+                  ))}
               </div>
             </section>
           )}

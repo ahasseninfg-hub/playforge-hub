@@ -12,18 +12,7 @@ export const Footer: React.FC = () => {
     <footer className="theme-surface border-t border-[var(--border-hairline)] bg-[var(--surface-glass)] backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center md:px-8">
         <div className="flex items-center gap-2.5">
-          <svg
-            className="h-4 w-4 shrink-0 text-[var(--text-primary)]"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path d="M4 6H20L17 12H7L4 6Z" fill="currentColor" />
-            <path
-              d="M8 14H16L14.5 19H9.5L8 14Z"
-              style={{ fill: 'var(--accent)', transition: 'fill 450ms ease' }}
-            />
-          </svg>
+          <img src="/favicon.svg" alt="" aria-hidden="true" className="h-6 w-6 shrink-0" />
           <span className="font-medium text-[var(--text-primary)]">{t.brand.name}</span>
           <span aria-hidden="true">·</span>
           <span>{t.brand.footerNote}</span>
