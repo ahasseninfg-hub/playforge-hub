@@ -94,6 +94,7 @@ export const AdminDashboard: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [compression, setCompression] = useState<CompressionStats | null>(null);
+  const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
   const [iframePreviewOpen, setIframePreviewOpen] = useState(false);
   const editorRef = useRef<HTMLFormElement>(null);
 
@@ -222,6 +223,7 @@ export const AdminDashboard: React.FC = () => {
     });
     setEditingEntry(entry);
     setCompression(null);
+    setCoverUploadError(null);
     setIframePreviewOpen(false);
     window.setTimeout(
       () => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
@@ -233,6 +235,7 @@ export const AdminDashboard: React.FC = () => {
     setForm(emptyGame());
     setEditingEntry(null);
     setCompression(null);
+    setCoverUploadError(null);
     setIframePreviewOpen(false);
   };
 
@@ -254,13 +257,16 @@ export const AdminDashboard: React.FC = () => {
   const uploadCover = async (file?: File) => {
     if (!file) return;
     setUploading(true);
+    setCoverUploadError(null);
     try {
       const result = await dataProvider.uploadAdminGameAsset(file);
       updateForm('cover_url', result.url);
       setCompression(result.compression);
       showToast(txt('تم ضغط الغلاف ورفعه.', 'Cover compressed and uploaded.'), 'success');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Cover upload failed.', 'error');
+      const message = error instanceof Error ? error.message : 'Cover upload failed.';
+      setCoverUploadError(message);
+      showToast(message, 'error');
     } finally {
       setUploading(false);
     }
@@ -664,7 +670,18 @@ export const AdminDashboard: React.FC = () => {
             <label className="block text-xs font-semibold">{txt('الوسوم مفصولة بفواصل', 'Tags, separated by commas')}<input value={form.tags.join(', ')} onChange={(event) => updateForm('tags', event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-xs font-semibold">{txt('التقييم من 5', 'Rating out of 5')}<input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(event) => updateForm('rating', Number(event.target.value))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-              <label className="block text-xs font-semibold">{txt('رابط صورة الغلاف', 'Cover image URL')}<input type="url" value={form.cover_url} onChange={(event) => updateForm('cover_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+              <label className="block text-xs font-semibold">
+                {txt('رابط صورة الغلاف', 'Cover image URL')}
+                <input
+                  type="url"
+                  value={form.cover_url}
+                  onChange={(event) => {
+                    updateForm('cover_url', event.target.value);
+                    setCoverUploadError(null);
+                  }}
+                  className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm"
+                />
+              </label>
             </div>
             <label
               onDragOver={(event) => event.preventDefault()}
@@ -678,6 +695,11 @@ export const AdminDashboard: React.FC = () => {
               {txt('ارفع أو اسحب غلافاً (WebP تلقائي)', 'Upload or drop a cover (auto WebP)')}
               <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => void uploadCover(event.target.files?.[0])} className="sr-only" />
             </label>
+            {coverUploadError && (
+              <p role="alert" className="text-sm font-medium text-red-500">
+                {coverUploadError}
+              </p>
+            )}
             {form.cover_url && (
               <img
                 src={form.cover_url}

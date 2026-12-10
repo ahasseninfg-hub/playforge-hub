@@ -28,11 +28,14 @@ function isSaveDataEnabled(): boolean {
   );
 }
 
-function getOptimizedImageUrl(source: string, width: number): string {
+export function getOptimizedImageUrl(source: string, width: number): string {
   if (source.startsWith('data:')) return source;
   try {
     const url = new URL(source);
     const host = url.hostname.toLowerCase();
+    if (host.endsWith('.supabase.co')) {
+      return source;
+    }
     if (host === 'imgs.crazygames.com') {
       const sourceWidth = Number(url.searchParams.get('width'));
       const sourceHeight = Number(url.searchParams.get('height'));
@@ -61,16 +64,6 @@ function getOptimizedImageUrl(source: string, width: number): string {
         options.set('f', 'auto');
         url.pathname = `${match[1]}${Array.from(options, ([key, value]) => `${key}=${value}`).join(',')}${match[3]}`;
       }
-    } else if (
-      host.endsWith('.supabase.co') &&
-      url.pathname.includes('/storage/v1/object/public/')
-    ) {
-      url.pathname = url.pathname.replace(
-        '/storage/v1/object/public/',
-        '/storage/v1/render/image/public/'
-      );
-      url.searchParams.set('width', String(width));
-      url.searchParams.set('quality', '78');
     }
     return url.toString();
   } catch {

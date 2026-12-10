@@ -1311,6 +1311,7 @@ export const dataProvider = {
     }
     const record = {
       ...input,
+      cover_url: input.cover_url.trim(),
       allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
       play_url: input.catalog === 'web_arcade' ? input.play_url.trim() : '',
       download_url: input.catalog === 'web_arcade' ? input.download_url.trim() : '',
@@ -1453,12 +1454,14 @@ export const dataProvider = {
       throw new Error('Administrator access is required.');
     }
     const compressed = await compressImageToWebP(file, 'cover');
-    const filePath = `${crypto.randomUUID()}.${compressed.file.name.split('.').pop() || 'webp'}`;
+    const extension = compressed.file.type === 'image/webp' ? 'webp' : 'jpg';
+    const filePath = `${crypto.randomUUID()}.${extension}`;
     const { error } = await supabase.storage
       .from('game-assets')
       .upload(filePath, compressed.file, { contentType: compressed.file.type, upsert: false });
     if (error) throw error;
     const { data } = supabase.storage.from('game-assets').getPublicUrl(filePath);
+    if (!data.publicUrl) throw new Error('Supabase did not return a public cover URL.');
     return {
       url: data.publicUrl,
       compression: {
