@@ -31,6 +31,7 @@ import { dataProvider } from '../services/dataProvider';
 import type { CommunityGame, ExternalGame, PcVaultGame, StudioBridgePrefill } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { getSimilarGamesForExternal, type RecommendedGameItem } from '../utils/recommendations';
+import { DEFAULT_SEO_DESCRIPTION, updatePageMetadata } from '../utils/seo';
 
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -57,6 +58,23 @@ export const ExternalGameDetailPage: React.FC = () => {
   const [activeShot, setActiveShot] = useState(0);
   const [inlinePlayerOpen, setInlinePlayerOpen] = useState(false);
   const [loading, setLoading] = useState(!initialExternal && !initialVault);
+
+  useEffect(() => {
+    const game = externalGame ?? vaultGame;
+    const path = `/game/${encodeURIComponent(slug ?? '')}`;
+    const title = game
+      ? `${game.title_en} | ${game.title_ar} — PlayForge Hub`
+      : `${slug || 'Game'} — PlayForge Hub`;
+    const description = game
+      ? [game.summary_en, game.summary_ar].filter(Boolean).join(' — ')
+      : DEFAULT_SEO_DESCRIPTION;
+    updatePageMetadata({
+      path,
+      title,
+      description,
+      image: externalGame?.cover_url ?? vaultGame?.posterUrl,
+    });
+  }, [slug, externalGame, vaultGame]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });

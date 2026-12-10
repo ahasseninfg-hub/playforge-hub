@@ -8,6 +8,7 @@ import { LanguageProvider } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { SiteSettingsProvider, useSiteSettings } from './contexts/SiteSettingsContext';
+import { DEFAULT_SEO_DESCRIPTION, DEFAULT_SEO_TITLE, updatePageMetadata } from './utils/seo';
 
 const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 const Interactive3DBackground = lazy(() =>
@@ -129,16 +130,17 @@ const AppShell: React.FC = () => {
   }, [accentMode]);
 
   useEffect(() => {
-    document.title = pcVaultEnabled
-      ? 'PlayForge Hub — Instant Web Arcade & Curated PC Vault'
-      : 'PlayForge Hub — Instant Web Arcade';
-    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    if (description) {
-      description.content = pcVaultEnabled
-        ? 'Bilingual Arabic RTL and English LTR gaming platform featuring instant browser Web Arcade titles and curated PC Vault releases.'
-        : 'Bilingual Arabic RTL and English LTR gaming platform featuring instant browser Web Arcade titles and community-created games.';
-    }
-  }, [pcVaultEnabled]);
+    if (location.pathname.startsWith('/game/')) return;
+    updatePageMetadata({
+      path: location.pathname,
+      title: pcVaultEnabled
+        ? 'PlayForge Hub | Free Browser Games & PC Vault — ألعاب متصفح وخزنة الحاسوب'
+        : DEFAULT_SEO_TITLE,
+      description: pcVaultEnabled
+        ? 'العب ألعاب المتصفح واكتشف ألعاب PC Vault مع PlayForge Hub — Play free browser games, explore curated PC releases, and discover community-created games.'
+        : DEFAULT_SEO_DESCRIPTION,
+    });
+  }, [location.pathname, pcVaultEnabled]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
