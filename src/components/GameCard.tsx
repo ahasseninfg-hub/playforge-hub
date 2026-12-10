@@ -140,7 +140,7 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
 
       {/* Clean Artwork-First 2-Line Typography */}
       <div className="pt-2.5">
-        <h3 className="font-display line-clamp-1 text-[15px] font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
+        <h3 className="font-display line-clamp-1 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
           <bdi dir="ltr">{title}</bdi>
         </h3>
         <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
@@ -222,7 +222,7 @@ export const PcVaultGameCard: React.FC<PcVaultGameCardProps> = ({ game }) => {
 
       {/* Clean Typography Below Vertical Poster */}
       <div className="pt-2.5">
-        <h3 className="font-display line-clamp-1 text-[15px] font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
+        <h3 className="font-display line-clamp-1 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
           <bdi dir="ltr">{title}</bdi>
         </h3>
         <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
@@ -287,7 +287,7 @@ export const CommunityGameCard: React.FC<CommunityGameCardProps> = ({
       </div>
 
       <div className="pt-2.5">
-        <h3 className="font-display line-clamp-1 text-[15px] font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
+        <h3 className="font-display line-clamp-1 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
           {game.title}
         </h3>
         <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">

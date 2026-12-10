@@ -143,7 +143,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
     <section
       aria-label={current.title}
       aria-roledescription="carousel"
-      className="mb-8 md:mb-10"
+      className="mb-6 md:mb-8"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onFocusCapture={() => setIsFocused(true)}
@@ -157,7 +157,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
       <div className="group relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--surface-container)]">
         {/* 16:9 Key Art Crossfade Stack */}
         <div
-          className="relative h-[clamp(340px,34vw,440px)] min-h-[340px] max-h-[440px] w-full touch-pan-y"
+          className="relative h-[clamp(320px,31vw,380px)] min-h-[320px] max-h-[380px] w-full touch-pan-y md:h-[clamp(340px,31vw,410px)] md:min-h-[340px] md:max-h-[410px]"
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onPointerCancel={() => {
@@ -232,11 +232,11 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
         {/* Active Slide Content & Dynamic CTAs */}
         <div
           key={current.id}
-          className="pf-hero-fade-up pointer-events-none absolute inset-x-0 bottom-0 z-20 flex max-w-2xl flex-col items-start gap-2.5 px-12 py-5 pb-12 sm:px-16 md:px-16 md:py-10 md:pb-12"
+          className="pf-hero-fade-up pointer-events-none absolute inset-x-0 bottom-0 z-20 flex max-w-2xl flex-col items-start gap-2 px-12 py-4 pb-8 sm:px-16 md:px-16 md:py-7 md:pb-8"
         >
           <p className="text-xs font-medium tracking-wide text-[#CBD5E1]">{current.kicker}</p>
 
-          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-[#F5F7FA] sm:text-3xl md:text-[42px] md:leading-[1.15]">
+          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-[#F5F7FA] sm:text-3xl md:text-4xl md:leading-[1.15]">
             <bdi dir="ltr">{current.title}</bdi>
           </h1>
 

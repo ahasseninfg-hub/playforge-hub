@@ -511,7 +511,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   }, [homeCategory, featuredVaultHome, lowEndVaultHome, pcVaultGames]);
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pt-8 pb-16 md:px-8">
+    <main className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
       {siteSettings.maintenance_banner && (
         <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-800 dark:text-amber-200">
           {siteSettings.maintenance_banner}
@@ -524,7 +524,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       )}
       {/* HOME EDITORIAL LANDING WITH ROTATING HERO + CATEGORY RECOMMENDATIONS */}
       {showHero && !hasActiveFilter ? (
-        <div className="space-y-12">
+        <div className="space-y-8">
           {homeHeroSlides.length > 0 && (
             <HeroShowcase
               slides={homeHeroSlides}
@@ -537,7 +537,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           {/* Interactive Home Category / Recommendation Filter Strip */}
           <nav
             aria-label={t.explore.allGenres}
-            className="scrollbar-none flex items-center gap-2 overflow-x-auto border-b border-[var(--border-hairline)] pb-4"
+            className="scrollbar-none flex items-center gap-2 overflow-x-auto border-b border-[var(--border-hairline)] pb-3"
           >
             {homeCategoryTabs.map((tab) => {
               const isActive = homeCategory === tab.id;
@@ -547,7 +547,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => setHomeCategory(tab.id)}
-                  className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
+                  className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                     isActive
                       ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                       : 'border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -589,7 +589,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   <div>
                     <h2
                       id="home-vault-heading"
-                      className="font-display text-xl font-semibold tracking-tight text-[var(--text-primary)] md:text-2xl"
+                      className="font-display text-lg font-semibold tracking-tight text-[var(--text-primary)] md:text-xl"
                     >
                       {homeCategory === 'lowend' ? t.home.lowEndPcTitle : t.home.repacksTitle}
                     </h2>
@@ -612,7 +612,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   </Link>
                 </div>
 
-                <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
                   {matchingVaultForHomeCategory.slice(0, homeCategory === 'all' ? 4 : 8).map((game) => (
                     <PcVaultGameCard key={game.id} game={game} />
                   ))}
@@ -656,7 +656,10 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               viewAllTo="/pc-vault?preset=lowend"
             >
               {lowEndVaultHome.map((game) => (
-                <div key={game.id} className="w-[175px] shrink-0 snap-start sm:w-[210px]">
+                <div
+                  key={game.id}
+                  className="pf-carousel-keep-width w-[175px] shrink-0 snap-start sm:w-[210px]"
+                >
                   <PcVaultGameCard game={game} />
                 </div>
               ))}

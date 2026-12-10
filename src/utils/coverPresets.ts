@@ -164,11 +164,19 @@ export const COVER_PRESETS: CoverPreset[] = [
 ];
 
 export function generateTitleCover(title: string, genre: string): string {
-  return buildProceduralCover(title || 'AI FORGED GAME', `${genre.toUpperCase()} • PLAYFORGE HUB`, {
-    bg1: '#090D16',
-    bg2: '#221445',
-    accent1: '#7C3AED',
-    accent2: '#06B6D4',
-    motif: 'grid',
-  });
+  const cover = buildProceduralCover(
+    title || 'AI FORGED GAME',
+    `${genre.toUpperCase()} • PLAYFORGE HUB`,
+    {
+      bg1: '#090D16',
+      bg2: '#221445',
+      accent1: '#7C3AED',
+      accent2: '#06B6D4',
+      motif: 'grid',
+    }
+  );
+  return cover.replace(
+    '%3Csvg%20xmlns%3D',
+    '%3Csvg%20id%3D%22playforge-fallback-cover%22%20xmlns%3D'
+  );
 }

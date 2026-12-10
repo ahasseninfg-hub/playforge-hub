@@ -19,6 +19,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { dataProvider } from '../services/dataProvider';
+import { isMissingGameCover } from '../utils/gameCover';
 import type {
   AdminCatalogGame,
   ManagedGame,
@@ -30,6 +31,7 @@ import type {
 type AdminTab = 'games' | 'settings' | 'ownership';
 type CatalogFilter = 'all' | ManagedGameCatalog;
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
+type CoverFilter = 'all' | 'missing';
 type CompressionStats = { originalSize: number; compressedSize: number; savingsPercent: number };
 
 function emptyGame(): ManagedGame {
@@ -77,6 +79,7 @@ export const AdminDashboard: React.FC = () => {
   const [gameSearch, setGameSearch] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
   const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
+  const [coverFilter, setCoverFilter] = useState<CoverFilter>('all');
   const [admins, setAdmins] = useState<Array<{ email: string; created_at: string }>>([]);
   const [currentEmail, setCurrentEmail] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
@@ -158,11 +161,22 @@ export const AdminDashboard: React.FC = () => {
       if (statusFilter === 'featured' && !game.featured_hero) return false;
       if (statusFilter === 'hidden' && !game.hidden) return false;
       if (statusFilter === 'custom-db' && (source !== 'db' || isBuiltin)) return false;
+      if (coverFilter === 'missing' && !isMissingGameCover(game.cover_url)) return false;
       if (!query) return true;
       return [game.title_en, game.title_ar, game.slug, game.genre]
         .some((value) => value.toLocaleLowerCase().includes(query));
     });
-  }, [catalogFilter, gameSearch, games, statusFilter]);
+  }, [catalogFilter, coverFilter, gameSearch, games, statusFilter]);
+
+  const missingCoverCount = useMemo(
+    () =>
+      games.filter(
+        ({ game }) =>
+          (catalogFilter === 'all' || game.catalog === catalogFilter) &&
+          isMissingGameCover(game.cover_url)
+      ).length,
+    [catalogFilter, games]
+  );
 
   const iframeTestUrl = useMemo(() => {
     try {
@@ -456,6 +470,25 @@ export const AdminDashboard: React.FC = () => {
                   aria-pressed={statusFilter === value}
                   onClick={() => setStatusFilter(value)}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold ${statusFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div
+              className="flex flex-wrap gap-2"
+              aria-label={txt('تصفية حسب صورة الغلاف', 'Filter by cover image')}
+            >
+              {([
+                ['all', txt('كل الأغلفة', 'All covers')],
+                ['missing', `${txt('بدون صورة', 'Missing Cover Image')} (${missingCoverCount})`],
+              ] as Array<[CoverFilter, string]>).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={coverFilter === value}
+                  onClick={() => setCoverFilter(value)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${coverFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
                 >
                   {label}
                 </button>

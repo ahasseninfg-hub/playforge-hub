@@ -73,14 +73,14 @@ export const GameCarouselShelf: React.FC<GameCarouselShelfProps> = ({
   };
 
   return (
-    <section className="group/shelf space-y-5">
+    <section className="group/shelf space-y-4">
       {/* Shelf Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             {badge}
             {icon && <span className="shrink-0 text-[var(--accent)]">{icon}</span>}
-            <h2 className="font-display text-xl font-semibold tracking-tight text-[var(--text-primary)] md:text-2xl">
+            <h2 className="font-display text-lg font-semibold tracking-tight text-[var(--text-primary)] md:text-xl">
               {title}
             </h2>
             {typeof count === 'number' && (
@@ -143,7 +143,7 @@ export const GameCarouselShelf: React.FC<GameCarouselShelfProps> = ({
         <div
           ref={trackRef}
           onScroll={updateScrollEdges}
-          className="scrollbar-none flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-2 pt-1"
+          className="pf-carousel-track scrollbar-none flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-2 pt-1"
         >
           {children}
         </div>

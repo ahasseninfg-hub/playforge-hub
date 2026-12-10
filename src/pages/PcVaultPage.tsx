@@ -222,7 +222,7 @@ export const PcVaultPage: React.FC = () => {
   if (!pcVaultEnabled) return <Navigate to="/web-arcade" replace />;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pt-8 pb-16 md:px-8">
+    <main className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
       {/* PC Vault Rotating Featured Carousel */}
       {!hasFilters && heroVaultSlides.length > 0 && (
         <HeroShowcase
