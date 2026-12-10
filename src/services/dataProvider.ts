@@ -10,16 +10,23 @@ import type {
   ExternalGame,
   GameComment,
   AdminCatalogGame,
+  AdminAccess,
+  AdminPermissions,
+  AdminUser,
   ManagedGame,
   PcVaultGame,
   Profile,
   PcVaultSystemRequirements,
   SiteSetting,
+  SupportTicket,
+  SupportTicketStatus,
+  SupportTicketType,
 } from '../types';
 import { generateTitleCover } from '../utils/coverPresets';
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
 import { compressImageToWebP } from '../utils/imageCompressor';
 import { normalizeScreenshotUrls } from '../utils/screenshotUrls';
+import { normalizeAdminPermissions, resolveAdminAccess } from '../utils/adminAccess';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { listSiteSettings } from './siteSettings';
 
@@ -33,7 +40,6 @@ const EMPTY_PC_REQUIREMENTS: PcVaultSystemRequirements = {
   gpu: '',
   storage: '',
 };
-
 type ManagedGameRecord = ManagedGame & { id: string };
 
 function readManagedGamesCache(): ManagedGameRecord[] | null {
@@ -1210,20 +1216,35 @@ export const dataProvider = {
     return data.user?.email?.trim().toLowerCase() ?? null;
   },
 
-  async isAdmin(): Promise<boolean> {
-    if (!supabase) return false;
+  async getAdminAccess(): Promise<AdminAccess> {
+    if (!supabase) {
+      return resolveAdminAccess({ email: '' });
+    }
     const email = await this.getCurrentAdminEmail();
-    if (!email) return false;
-    const configuredEmail = (import.meta.env.VITE_ADMIN_EMAIL as string | undefined)
-      ?.trim()
-      .toLowerCase();
-    const { data, error } = await supabase
+    if (!email) return resolveAdminAccess({ email: '' });
+    const [settings, adminResult] = await Promise.all([
+      listSiteSettings(),
+      supabase
       .from('admin_users')
-      .select('email')
+      .select('*')
       .eq('email', email)
-      .maybeSingle();
-    if (error) throw error;
-    return Boolean(data && (email === configuredEmail || data.email === email));
+      .maybeSingle(),
+    ]);
+    if (adminResult.error) throw adminResult.error;
+    const settingsMap = Object.fromEntries(settings.map(({ key, value }) => [key, value]));
+    return resolveAdminAccess({
+      email,
+      configuredOwnerEmail: settingsMap.owner_email,
+      environmentOwnerEmail: import.meta.env.VITE_ADMIN_EMAIL,
+      supportEmail: settingsMap.support_email,
+      adminRow: adminResult.data as
+        | { role?: string; permissions?: unknown }
+        | null,
+    });
+  },
+
+  async isAdmin(): Promise<boolean> {
+    return (await this.getAdminAccess()).authorized;
   },
 
   async listHiddenManagedGameSlugs(): Promise<Array<{ catalog: string; slug: string }>> {
@@ -1234,7 +1255,15 @@ export const dataProvider = {
   },
 
   async listCatalogGamesForAdmin(): Promise<AdminCatalogGame[]> {
-    if (!(await this.isAdmin())) throw new Error('Administrator access is required.');
+    const access = await this.getAdminAccess();
+    if (
+      !access.isOwner &&
+      !access.permissions.can_add_games &&
+      !access.permissions.can_edit_games &&
+      !access.permissions.can_delete_games
+    ) {
+      throw new Error('Game management permission is required.');
+    }
     const managedRows = await loadManagedGames(true);
     const managedByKey = new Map(
       managedRows.map((game) => [`${game.catalog}:${game.slug}`, game])
@@ -1265,9 +1294,10 @@ export const dataProvider = {
     ];
   },
 
-  async saveManagedGame(input: ManagedGame): Promise<ManagedGame> {
-    if (!(await this.isAdmin()) || !supabase) {
-      throw new Error('Administrator access is required.');
+  async saveManagedGame(input: ManagedGame, mode: 'add' | 'edit' = 'add'): Promise<ManagedGame> {
+    const access = await this.getAdminAccess();
+    if (!supabase || (!access.isOwner && !access.permissions[mode === 'add' ? 'can_add_games' : 'can_edit_games'])) {
+      throw new Error(`Permission to ${mode} games is required.`);
     }
     const slug = input.slug
       .trim()
@@ -1277,6 +1307,14 @@ export const dataProvider = {
       .slice(0, 80);
     if (!slug || !input.title_en.trim() || !input.title_ar.trim()) {
       throw new Error('A slug and both English and Arabic titles are required.');
+    }
+    if (
+      mode === 'add' &&
+      ((input.catalog === 'web_arcade' &&
+        SEED_EXTERNAL_GAMES.some((game) => game.slug === slug)) ||
+        (input.catalog === 'pc_vault' && SEED_PC_VAULT_GAMES.some((game) => game.slug === slug)))
+    ) {
+      throw new Error('Built-in games require edit permission.');
     }
     if (input.catalog === 'web_arcade' && !input.play_url.trim()) {
       throw new Error('Web Arcade games need a play URL.');
@@ -1352,20 +1390,21 @@ export const dataProvider = {
             : { ...EMPTY_PC_REQUIREMENTS },
       },
     };
-    const { data, error } = await supabase
-      .from('managed_games')
-      .upsert(record, { onConflict: 'slug' })
-      .select('*')
-      .single();
+    const { data, error } = await supabase.rpc('save_managed_game', {
+      p_game: record,
+      p_mode: mode,
+    });
     if (error) throw error;
+    if (!data) throw new Error('The saved game record was not returned.');
     const games = await loadManagedGames(true);
     writeManagedGamesCache(games.filter((game) => !game.hidden));
     return data as ManagedGame;
   },
 
   async deleteManagedGame(game: ManagedGame): Promise<{ cleanupError?: string }> {
-    if (!(await this.isAdmin()) || !supabase) {
-      throw new Error('Administrator access is required.');
+    const access = await this.getAdminAccess();
+    if (!supabase || (!access.isOwner && !access.permissions.can_delete_games)) {
+      throw new Error('Permission to delete games is required.');
     }
     if (!game.id) throw new Error('A database game ID is required for deletion.');
     const { data: removedGame, error: fetchError } = await supabase
@@ -1410,51 +1449,155 @@ export const dataProvider = {
   },
 
   async saveSiteSettings(settings: SiteSetting[]): Promise<void> {
-    if (!(await this.isAdmin()) || !supabase) {
-      throw new Error('Administrator access is required.');
+    const access = await this.getAdminAccess();
+    if (!supabase || (!access.isOwner && !access.permissions.can_manage_settings)) {
+      throw new Error('Permission to manage site settings is required.');
+    }
+    if (settings.some(({ key }) => key === 'owner_email')) {
+      throw new Error('Ownership can only be changed using the ownership transfer action.');
     }
     const { error } = await supabase.from('site_settings').upsert(settings, { onConflict: 'key' });
     if (error) throw error;
   },
 
-  async listAdminUsers(): Promise<Array<{ email: string; created_at: string }>> {
-    if (!(await this.isAdmin()) || !supabase) {
-      throw new Error('Administrator access is required.');
+  async listAdminUsers(): Promise<AdminUser[]> {
+    const access = await this.getAdminAccess();
+    if (!supabase || !access.isOwner) {
+      throw new Error('Only the primary owner can manage moderators.');
     }
     const { data, error } = await supabase
       .from('admin_users')
-      .select('email, created_at')
+      .select('*')
       .order('created_at', { ascending: true });
     if (error) throw error;
-    return data ?? [];
+    return (data ?? []).map((row) => {
+      const record = row as {
+        email: string;
+        created_at: string;
+        role?: string;
+        permissions?: unknown;
+      };
+      return {
+        email: record.email,
+        created_at: record.created_at,
+        role: record.role === 'owner' ? 'owner' : 'moderator',
+        permissions: normalizeAdminPermissions(record.permissions, record.permissions == null),
+      };
+    });
   },
 
-  async addAdminUser(email: string): Promise<void> {
-    if (!(await this.isAdmin()) || !supabase) {
-      throw new Error('Administrator access is required.');
+  async addAdminUser(email: string, permissions: AdminPermissions): Promise<void> {
+    const access = await this.getAdminAccess();
+    if (!supabase || !access.isOwner) {
+      throw new Error('Only the primary owner can add moderators.');
     }
     const normalizedEmail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       throw new Error('Enter a valid email address.');
     }
-    const { error } = await supabase.from('admin_users').upsert(
-      { email: normalizedEmail },
-      { onConflict: 'email', ignoreDuplicates: true }
-    );
+    if (normalizedEmail === access.ownerEmail) throw new Error('The owner cannot be added as a moderator.');
+    const { error } = await supabase.from('admin_users').insert({
+      email: normalizedEmail,
+      role: 'moderator',
+      permissions: normalizeAdminPermissions(permissions),
+    });
+    if (error) throw error;
+  },
+
+  async updateAdminPermissions(email: string, permissions: AdminPermissions): Promise<void> {
+    const access = await this.getAdminAccess();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!supabase || !access.isOwner || normalizedEmail === access.ownerEmail) {
+      throw new Error('Only the primary owner can edit moderator permissions.');
+    }
+    const { error } = await supabase
+      .from('admin_users')
+      .update({ role: 'moderator', permissions: normalizeAdminPermissions(permissions) })
+      .eq('email', normalizedEmail);
     if (error) throw error;
   },
 
   async removeAdminUser(email: string): Promise<void> {
-    if (!(await this.isAdmin()) || !supabase) {
-      throw new Error('Administrator access is required.');
+    const access = await this.getAdminAccess();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!supabase || !access.isOwner || normalizedEmail === access.ownerEmail) {
+      throw new Error('Only the primary owner can remove moderators.');
     }
-    const { error } = await supabase.from('admin_users').delete().eq('email', email.toLowerCase());
+    const { error } = await supabase.from('admin_users').delete().eq('email', normalizedEmail);
+    if (error) throw error;
+  },
+
+  async transferOwnership(email: string): Promise<void> {
+    const access = await this.getAdminAccess();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!supabase || !access.isOwner) throw new Error('Only the primary owner can transfer ownership.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      throw new Error('Enter a valid buyer email address.');
+    }
+    if (normalizedEmail === access.ownerEmail) throw new Error('That email is already the owner.');
+    const { error } = await supabase.rpc('transfer_site_ownership', {
+      p_new_owner_email: normalizedEmail,
+    });
+    if (error) throw error;
+  },
+
+  async submitSupportTicket(ticket: {
+    name: string;
+    email: string;
+    type: SupportTicketType;
+    details: string;
+  }): Promise<void> {
+    if (!supabase) throw new Error('Support submissions are unavailable until Supabase is configured.');
+    const email = ticket.email.trim().toLowerCase();
+    const details = ticket.details.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
+    if (!details) throw new Error('Details are required.');
+    const { error } = await supabase.from('support_tickets').insert({
+      name: ticket.name.trim() || null,
+      email,
+      ticket_type: ticket.type,
+      details,
+    });
+    if (error) throw error;
+  },
+
+  async listSupportTickets(): Promise<SupportTicket[]> {
+    const access = await this.getAdminAccess();
+    if (!supabase || (!access.isOwner && !access.isSupportInbox)) {
+      throw new Error('Support inbox access is restricted to the owner and configured support email.');
+    }
+    const { data, error } = await supabase
+      .from('support_tickets')
+      .select('id, name, email, ticket_type, details, status, created_at')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      type: row.ticket_type as SupportTicketType,
+      details: row.details,
+      status: row.status as SupportTicketStatus,
+      created_at: row.created_at,
+    }));
+  },
+
+  async updateSupportTicketStatus(id: string, status: SupportTicketStatus): Promise<void> {
+    const access = await this.getAdminAccess();
+    if (!supabase || (!access.isOwner && !access.isSupportInbox)) {
+      throw new Error('Support inbox access is restricted to the owner and configured support email.');
+    }
+    const { error } = await supabase.from('support_tickets').update({ status }).eq('id', id);
     if (error) throw error;
   },
 
   async uploadAdminGameAsset(file: File): Promise<{ url: string; compression: Omit<Awaited<ReturnType<typeof compressImageToWebP>>, 'file'> }> {
-    if (!(await this.isAdmin()) || !supabase) {
-      throw new Error('Administrator access is required.');
+    const access = await this.getAdminAccess();
+    if (
+      !supabase ||
+      (!access.isOwner && !access.permissions.can_add_games && !access.permissions.can_edit_games)
+    ) {
+      throw new Error('Permission to upload game assets is required.');
     }
     const compressed = await compressImageToWebP(file, 'cover');
     const extension = compressed.file.type === 'image/webp' ? 'webp' : 'jpg';

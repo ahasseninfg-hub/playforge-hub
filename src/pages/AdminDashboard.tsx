@@ -5,10 +5,14 @@ import {
   EyeOff,
   Gamepad2,
   Loader2,
+  Mail,
+  MessageSquare,
+  Pencil,
   Save,
   Search,
   Settings,
   Shield,
+  ShieldCheck,
   Star,
   Trash2,
   Upload,
@@ -22,17 +26,40 @@ import { dataProvider } from '../services/dataProvider';
 import { isMissingGameCover } from '../utils/gameCover';
 import type {
   AdminCatalogGame,
+  AdminAccess,
+  AdminPermissionKey,
+  AdminPermissions,
+  AdminUser,
   ManagedGame,
   ManagedGameCatalog,
   PcVaultSystemRequirements,
   SiteSetting,
+  SupportTicket,
+  SupportTicketStatus,
+  SupportTicketType,
 } from '../types';
 
-type AdminTab = 'games' | 'settings' | 'ownership';
+type AdminTab = 'games' | 'settings' | 'ownership' | 'tickets';
 type CatalogFilter = 'all' | ManagedGameCatalog;
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
 type CoverFilter = 'all' | 'missing';
 type CompressionStats = { originalSize: number; compressedSize: number; savingsPercent: number };
+
+const EMPTY_PERMISSIONS: AdminPermissions = {
+  can_add_games: false,
+  can_edit_games: false,
+  can_delete_games: false,
+  can_manage_settings: false,
+  can_manage_tickets: false,
+};
+
+const PERMISSION_LABELS: Array<[AdminPermissionKey, string, string]> = [
+  ['can_add_games', 'إضافة ألعاب جديدة', 'Add games'],
+  ['can_edit_games', 'تعديل الألعاب والأغلفة', 'Edit games and covers'],
+  ['can_delete_games', 'حذف الألعاب', 'Delete games'],
+  ['can_manage_settings', 'تعديل إعدادات الموقع', 'Manage site settings'],
+  ['can_manage_tickets', 'الاطلاع على الشكاوى والرد عليها', 'Manage complaints'],
+];
 
 function emptyGame(): ManagedGame {
   return {
@@ -76,18 +103,27 @@ export const AdminDashboard: React.FC = () => {
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<AdminTab>('games');
   const [games, setGames] = useState<AdminCatalogGame[]>([]);
+  const [access, setAccess] = useState<AdminAccess | null>(null);
   const [gameSearch, setGameSearch] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
   const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
   const [coverFilter, setCoverFilter] = useState<CoverFilter>('all');
-  const [admins, setAdmins] = useState<Array<{ email: string; created_at: string }>>([]);
+  const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [currentEmail, setCurrentEmail] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [moderatorPermissions, setModeratorPermissions] = useState<AdminPermissions>(EMPTY_PERMISSIONS);
+  const [editingAdminEmail, setEditingAdminEmail] = useState<string | null>(null);
+  const [buyerEmail, setBuyerEmail] = useState('');
+  const [confirmTransfer, setConfirmTransfer] = useState(false);
+  const [transferComplete, setTransferComplete] = useState(false);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [ticketLoading, setTicketLoading] = useState(false);
   const [settings, setSettings] = useState({
     hero_announcement: '',
     maintenance_banner: '',
     hero_autoplay_ms: '4000',
     pc_vault_enabled: 'true',
+    support_email: '',
   });
   const [form, setForm] = useState<ManagedGame>(emptyGame());
   const [editingEntry, setEditingEntry] = useState<AdminCatalogGame | null>(null);
@@ -105,16 +141,31 @@ export const AdminDashboard: React.FC = () => {
     setChecking(true);
     if (!user) {
       setAuthorized(false);
+      setAccess(null);
+      setTickets([]);
+      setAdmins([]);
+      setGames([]);
       setChecking(false);
       return;
     }
     dataProvider
-      .isAdmin()
+      .getAdminAccess()
       .then((result) => {
-        if (active) setAuthorized(result);
+        if (!active) return;
+        setAccess(result);
+        setAuthorized(result.authorized);
+        if (!result.isOwner && !result.permissions.can_add_games && !result.permissions.can_edit_games && !result.permissions.can_delete_games) {
+          setTab(result.isSupportInbox ? 'tickets' : result.permissions.can_manage_settings ? 'settings' : 'tickets');
+        }
       })
       .catch(() => {
-        if (active) setAuthorized(false);
+        if (active) {
+          setAuthorized(false);
+          setAccess(null);
+          setTickets([]);
+          setAdmins([]);
+          setGames([]);
+        }
       })
       .finally(() => {
         if (active) setChecking(false);
@@ -125,31 +176,46 @@ export const AdminDashboard: React.FC = () => {
   }, [authLoading, user]);
 
   useEffect(() => {
-    if (!authorized) return;
+    if (!authorized || !access) return;
     let active = true;
+    const canViewGames =
+      access.isOwner ||
+      access.permissions.can_add_games ||
+      access.permissions.can_edit_games ||
+      access.permissions.can_delete_games;
+    const canViewTickets = access.isOwner || access.isSupportInbox;
+    setTicketLoading(canViewTickets);
     Promise.all([
-      dataProvider.listCatalogGamesForAdmin(),
-      dataProvider.listAdminUsers(),
+      canViewGames ? dataProvider.listCatalogGamesForAdmin() : Promise.resolve([]),
+      access.isOwner ? dataProvider.listAdminUsers() : Promise.resolve([]),
       dataProvider.listSiteSettings(),
       dataProvider.getCurrentAdminEmail(),
+      canViewTickets ? dataProvider.listSupportTickets() : Promise.resolve([]),
     ])
-      .then(([managed, adminUsers, rows, email]) => {
+      .then(([managed, adminUsers, rows, email, supportTickets]) => {
         if (!active) return;
         setGames(managed);
         setAdmins(adminUsers);
         setCurrentEmail(email ?? '');
+        setTickets(supportTickets);
+        const editableSettings = rows.filter(({ key }) =>
+          ['hero_announcement', 'maintenance_banner', 'hero_autoplay_ms', 'pc_vault_enabled', 'support_email'].includes(key)
+        );
         setSettings((current) => ({
           ...current,
-          ...Object.fromEntries(rows.map((row) => [row.key, row.value])),
+          ...Object.fromEntries(editableSettings.map((row) => [row.key, row.value])),
         }));
       })
       .catch((error: unknown) => {
         showToast(error instanceof Error ? error.message : 'Could not load admin data.', 'error');
+      })
+      .finally(() => {
+        if (active) setTicketLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [authorized, showToast]);
+  }, [access, authorized, showToast]);
 
   const pageTitle = useMemo(
     () => txt('لوحة إدارة PlayForge', 'PlayForge Administration'),
@@ -198,6 +264,14 @@ export const AdminDashboard: React.FC = () => {
   }
   if (!authorized) return <Navigate to="/" replace />;
 
+  const isOwner = access?.isOwner ?? false;
+  const canAddGames = isOwner || Boolean(access?.permissions.can_add_games);
+  const canEditGames = isOwner || Boolean(access?.permissions.can_edit_games);
+  const canDeleteGames = isOwner || Boolean(access?.permissions.can_delete_games);
+  const canManageSettings = isOwner || Boolean(access?.permissions.can_manage_settings);
+  const canViewTickets = isOwner || Boolean(access?.isSupportInbox);
+  const canViewGames = canAddGames || canEditGames || canDeleteGames;
+
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
   const updateMinimumRequirement = (key: keyof PcVaultSystemRequirements, value: string) =>
@@ -208,6 +282,9 @@ export const AdminDashboard: React.FC = () => {
 
   const refreshGames = async () => {
     setGames(await dataProvider.listCatalogGamesForAdmin());
+  };
+  const refreshTickets = async () => {
+    setTickets(await dataProvider.listSupportTickets());
   };
 
   const editGame = (entry: AdminCatalogGame) => {
@@ -245,7 +322,7 @@ export const AdminDashboard: React.FC = () => {
     if (uploading || uploadingScreenshots) return;
     setSaving(true);
     try {
-      await dataProvider.saveManagedGame(form);
+      await dataProvider.saveManagedGame(form, editingEntry ? 'edit' : 'add');
       await refreshGames();
       resetForm();
       showToast(txt('تم حفظ اللعبة.', 'Game saved.'), 'success');
@@ -336,7 +413,7 @@ export const AdminDashboard: React.FC = () => {
     if (!window.confirm(message)) return;
     try {
       if (isBuiltin) {
-        await dataProvider.saveManagedGame({ ...game, hidden: !game.hidden });
+        await dataProvider.saveManagedGame({ ...game, hidden: !game.hidden }, 'edit');
         await refreshGames();
         showToast(
           game.hidden ? txt('تمت استعادة اللعبة.', 'Game restored.') : txt('تم إخفاء اللعبة.', 'Game hidden.'),
@@ -360,7 +437,7 @@ export const AdminDashboard: React.FC = () => {
 
   const toggleGameVisibility = async (entry: AdminCatalogGame) => {
     try {
-      await dataProvider.saveManagedGame({ ...entry.game, hidden: !entry.game.hidden });
+      await dataProvider.saveManagedGame({ ...entry.game, hidden: !entry.game.hidden }, 'edit');
       await refreshGames();
       showToast(
         entry.game.hidden ? txt('تم إظهار اللعبة.', 'Game is visible.') : txt('تم إخفاء اللعبة.', 'Game hidden.'),
@@ -376,7 +453,7 @@ export const AdminDashboard: React.FC = () => {
       await dataProvider.saveManagedGame({
         ...entry.game,
         featured_hero: !entry.game.featured_hero,
-      });
+      }, 'edit');
       await refreshGames();
       showToast(
         entry.game.featured_hero
@@ -391,15 +468,28 @@ export const AdminDashboard: React.FC = () => {
 
   const saveSettings = async (event: React.FormEvent) => {
     event.preventDefault();
+    const supportEmail = settings.support_email.trim().toLowerCase();
+    if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
+      showToast(txt('أدخل بريدًا إلكترونيًا صالحًا للدعم.', 'Enter a valid support email.'), 'error');
+      return;
+    }
     const interval = Math.min(15000, Math.max(1000, Number(settings.hero_autoplay_ms) || 4000));
     const rows: SiteSetting[] = Object.entries({
       ...settings,
+      support_email: supportEmail,
       hero_autoplay_ms: String(interval),
     }).map(([key, value]) => ({ key, value }));
     try {
       await dataProvider.saveSiteSettings(rows);
       updateGlobalSettings(rows);
-      setSettings((current) => ({ ...current, hero_autoplay_ms: String(interval) }));
+      setSettings((current) => ({
+        ...current,
+        support_email: supportEmail,
+        hero_autoplay_ms: String(interval),
+      }));
+      const currentAccess = await dataProvider.getAdminAccess();
+      setAccess(currentAccess);
+      if (!currentAccess.isOwner && !currentAccess.isSupportInbox) setTickets([]);
       showToast(txt('تم حفظ إعدادات الموقع.', 'Site settings saved.'), 'success');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not save site settings.', 'error');
@@ -409,16 +499,28 @@ export const AdminDashboard: React.FC = () => {
   const addAdmin = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      await dataProvider.addAdminUser(newAdminEmail);
+      if (editingAdminEmail) {
+        await dataProvider.updateAdminPermissions(editingAdminEmail, moderatorPermissions);
+      } else {
+        await dataProvider.addAdminUser(newAdminEmail, moderatorPermissions);
+      }
       setAdmins(await dataProvider.listAdminUsers());
       setNewAdminEmail('');
-      showToast(txt('تمت إضافة مسؤول.', 'Administrator added.'), 'success');
+      setModeratorPermissions(EMPTY_PERMISSIONS);
+      setEditingAdminEmail(null);
+      showToast(
+        editingAdminEmail
+          ? txt('تم تحديث صلاحيات المشرف.', 'Moderator permissions updated.')
+          : txt('تمت إضافة مشرف.', 'Moderator added.'),
+        'success'
+      );
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Could not add administrator.', 'error');
+      showToast(error instanceof Error ? error.message : 'Could not save moderator.', 'error');
     }
   };
 
   const removeAdmin = async (email: string) => {
+    if (!isOwner || email === access?.ownerEmail) return;
     if (!window.confirm(txt(`إزالة صلاحية ${email}؟`, `Remove admin access for ${email}?`))) return;
     try {
       await dataProvider.removeAdminUser(email);
@@ -429,11 +531,63 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const startEditingAdmin = (admin: AdminUser) => {
+    if (!isOwner || admin.role === 'owner' || admin.email === access?.ownerEmail) return;
+    setNewAdminEmail(admin.email);
+    setModeratorPermissions({ ...admin.permissions });
+    setEditingAdminEmail(admin.email);
+  };
+
+  const transferOwnership = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!isOwner || !confirmTransfer) return;
+    if (!window.confirm(txt('هل أنت متأكد من نقل ملكية الموقع بالكامل؟ لا يمكن التراجع عن ذلك من هذه الشاشة.', 'Transfer full site ownership? This cannot be undone from this screen.'))) return;
+    try {
+      const ownerEmail = buyerEmail.trim().toLowerCase();
+      await dataProvider.transferOwnership(ownerEmail);
+      updateGlobalSettings([{ key: 'owner_email', value: ownerEmail }]);
+      setTransferComplete(true);
+      setBuyerEmail('');
+      setConfirmTransfer(false);
+      setAdmins([]);
+      setGames([]);
+      setTickets([]);
+      setAccess(await dataProvider.getAdminAccess());
+      showToast(txt('تم نقل الملكية. حدّث VITE_ADMIN_EMAIL في Vercel.', 'Ownership transferred. Update VITE_ADMIN_EMAIL in Vercel.'), 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not transfer ownership.', 'error');
+    }
+  };
+
+  const toggleTicketStatus = async (ticket: SupportTicket) => {
+    try {
+      const status: SupportTicketStatus = ticket.status === 'new' ? 'processed' : 'new';
+      await dataProvider.updateSupportTicketStatus(ticket.id, status);
+      await refreshTickets();
+      showToast(txt('تم تحديث حالة الرسالة.', 'Ticket status updated.'), 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not update ticket.', 'error');
+    }
+  };
+
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
-    { id: 'games', label: txt('الألعاب', 'Games'), icon: <Gamepad2 className="h-4 w-4" /> },
-    { id: 'settings', label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> },
-    { id: 'ownership', label: txt('الملكية والمسؤولون', 'Ownership & admins'), icon: <Users className="h-4 w-4" /> },
+    ...(canViewGames ? [{ id: 'games' as const, label: txt('الألعاب', 'Games'), icon: <Gamepad2 className="h-4 w-4" /> }] : []),
+    ...(canManageSettings ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
+    ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
+    ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" /> }] : []),
   ];
+  const displayedAdmins =
+    access?.ownerEmail && !admins.some((admin) => admin.email === access.ownerEmail)
+      ? [
+          {
+            email: access.ownerEmail,
+            created_at: '',
+            role: 'owner' as const,
+            permissions: EMPTY_PERMISSIONS,
+          },
+          ...admins,
+        ]
+      : admins;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6" dir={isArabic ? 'rtl' : 'ltr'}>
@@ -443,9 +597,31 @@ export const AdminDashboard: React.FC = () => {
         </span>
         <div>
           <h1 className="font-display text-2xl font-bold">{pageTitle}</h1>
-          <p className="text-sm text-[var(--text-secondary)]">{currentEmail}</p>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--text-secondary)]">
+            <span>{currentEmail}</span>
+            {isOwner && (
+              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-500">
+                {txt('المالك الرئيسي (Owner)', 'Primary Owner')}
+              </span>
+            )}
+          </div>
         </div>
       </header>
+
+      {transferComplete && (
+        <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+          {txt(
+            'اكتمل نقل الملكية. حدّث قيمة VITE_ADMIN_EMAIL في إعدادات Vercel إلى بريد المالك الجديد ثم أعد النشر.',
+            'Ownership transfer is complete. Update VITE_ADMIN_EMAIL in Vercel to the new owner’s email and redeploy.'
+          )}
+        </p>
+      )}
+
+      {tabs.length === 0 && (
+        <p className="rounded-xl border border-[var(--border-hairline)] p-4 text-sm text-[var(--text-secondary)]">
+          {txt('لا توجد صلاحيات إدارية مفعّلة لهذا الحساب.', 'No administrative permissions are enabled for this account.')}
+        </p>
+      )}
 
       <nav className="flex flex-wrap gap-2 border-b border-[var(--border-hairline)] pb-3" aria-label={pageTitle}>
         {tabs.map((item) => (
@@ -465,7 +641,7 @@ export const AdminDashboard: React.FC = () => {
         ))}
       </nav>
 
-      {tab === 'games' && (
+      {tab === 'games' && canViewGames && (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -567,27 +743,34 @@ export const AdminDashboard: React.FC = () => {
                     {!entry.isBuiltin && <span className="rounded-full bg-sky-500/15 px-2 py-1 text-sky-500">{txt('مخصصة', 'Custom')}</span>}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => editGame(entry)} className="rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold">{txt('تعديل', 'Edit')}</button>
-                    <button type="button" onClick={() => void toggleGameVisibility(entry)} aria-label={`${game.hidden ? txt('إظهار', 'Show') : txt('إخفاء', 'Hide')} ${game.title_en}`} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold">
-                      {game.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                      {game.hidden ? txt('إظهار', 'Show') : txt('إخفاء', 'Hide')}
-                    </button>
-                    <button type="button" onClick={() => void toggleGameFeatured(entry)} aria-label={`${game.featured_hero ? txt('إزالة تمييز Hero', 'Unfeature') : txt('تمييز Hero', 'Feature in Hero')} ${game.title_en}`} className={`inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold ${game.featured_hero ? 'text-amber-500' : ''}`}>
-                      <Star className={`h-3.5 w-3.5 ${game.featured_hero ? 'fill-current' : ''}`} />
-                      {game.featured_hero ? txt('إزالة Hero', 'Unfeature') : txt('تمييز Hero', 'Feature')}
-                    </button>
-                    <button type="button" onClick={() => void deleteGame(entry)} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-rose-500 hover:bg-rose-500/10">
-                      <Trash2 className="h-3.5 w-3.5" />
-                      {entry.isBuiltin
-                        ? game.hidden ? txt('استعادة', 'Restore') : txt('إزالة', 'Remove')
-                        : txt('حذف', 'Delete')}
-                    </button>
+                    {canEditGames && (
+                      <>
+                        <button type="button" onClick={() => editGame(entry)} className="rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold">{txt('تعديل', 'Edit')}</button>
+                        <button type="button" onClick={() => void toggleGameVisibility(entry)} aria-label={`${game.hidden ? txt('إظهار', 'Show') : txt('إخفاء', 'Hide')} ${game.title_en}`} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold">
+                          {game.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                          {game.hidden ? txt('إظهار', 'Show') : txt('إخفاء', 'Hide')}
+                        </button>
+                        <button type="button" onClick={() => void toggleGameFeatured(entry)} aria-label={`${game.featured_hero ? txt('إزالة تمييز Hero', 'Unfeature') : txt('تمييز Hero', 'Feature in Hero')} ${game.title_en}`} className={`inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold ${game.featured_hero ? 'text-amber-500' : ''}`}>
+                          <Star className={`h-3.5 w-3.5 ${game.featured_hero ? 'fill-current' : ''}`} />
+                          {game.featured_hero ? txt('إزالة Hero', 'Unfeature') : txt('تمييز Hero', 'Feature')}
+                        </button>
+                      </>
+                    )}
+                    {(entry.isBuiltin ? canEditGames : canDeleteGames) && (
+                      <button type="button" onClick={() => void deleteGame(entry)} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-rose-500 hover:bg-rose-500/10">
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {entry.isBuiltin
+                          ? game.hidden ? txt('استعادة', 'Restore') : txt('إزالة', 'Remove')
+                          : txt('حذف', 'Delete')}
+                      </button>
+                    )}
                   </div>
                 </article>
               );
             })}
           </section>
 
+          {(canAddGames || (editingEntry && canEditGames)) && (
           <form ref={editorRef} onSubmit={saveGame} className="scroll-mt-6 self-start space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">
@@ -797,15 +980,25 @@ export const AdminDashboard: React.FC = () => {
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{txt('حفظ اللعبة', 'Save game')}
             </button>
           </form>
+          )}
         </div>
       )}
 
-      {tab === 'settings' && (
+      {tab === 'settings' && canManageSettings && (
         <form onSubmit={saveSettings} className="max-w-3xl space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5">
           <h2 className="font-display text-lg font-bold">{txt('إعلانات الموقع وسرعة العرض', 'Announcements and display settings')}</h2>
           <label className="block text-sm font-semibold">{txt('إعلان Hero', 'Hero announcement')}<textarea rows={2} value={settings.hero_announcement} onChange={(event) => setSettings({ ...settings, hero_announcement: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
           <label className="block text-sm font-semibold">{txt('شريط الصيانة', 'Maintenance banner')}<textarea rows={2} value={settings.maintenance_banner} onChange={(event) => setSettings({ ...settings, maintenance_banner: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
           <label className="block max-w-xs text-sm font-semibold">{txt('سرعة تبديل Hero بالمللي ثانية', 'Hero autoplay interval (ms)')}<input type="number" min="1000" max="15000" step="500" value={settings.hero_autoplay_ms} onChange={(event) => setSettings({ ...settings, hero_autoplay_ms: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
+          <label className="block text-sm font-semibold">
+            {txt('البريد الإلكتروني لاستقبال الشكاوى وطلبات الصيانة', 'Email for complaints and maintenance requests')}
+            <input
+              type="email"
+              value={settings.support_email}
+              onChange={(event) => setSettings({ ...settings, support_email: event.target.value })}
+              className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3"
+            />
+          </label>
           <label className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] p-4 text-sm font-semibold">
             <input
               type="checkbox"
@@ -830,24 +1023,198 @@ export const AdminDashboard: React.FC = () => {
         </form>
       )}
 
-      {tab === 'ownership' && (
+      {tab === 'ownership' && isOwner && (
         <section className="max-w-3xl space-y-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5">
           <div>
-            <h2 className="font-display text-lg font-bold">{txt('نقل الملكية وصلاحيات المسؤولين', 'Ownership transfer & admin access')}</h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">{txt('أضف حساب المشتري أولاً، ثم حدّث VITE_ADMIN_EMAIL في إعدادات Vercel إلى بريده، أعد النشر، وبعدها يمكنه إزالة حسابك.', 'Add the buyer first, update VITE_ADMIN_EMAIL in Vercel to their email, redeploy, then they can remove your account.')}</p>
+            <h2 className="font-display text-lg font-bold">{txt('نقل الملكية وصلاحيات المسؤولين', 'Ownership transfer & moderator access')}</h2>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">{txt('المالك الرئيسي وحده يستطيع إضافة المشرفين أو تعديل صلاحياتهم أو إزالتهم.', 'Only the primary owner can add, edit, or remove moderators.')}</p>
           </div>
-          <form onSubmit={addAdmin} className="flex flex-wrap gap-2">
-            <input type="email" required value={newAdminEmail} onChange={(event) => setNewAdminEmail(event.target.value)} placeholder={txt('البريد الإلكتروني للمسؤول الجديد', 'New admin email')} className="min-w-60 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm" />
-            <button type="submit" className="rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]">{txt('إضافة مسؤول', 'Add admin')}</button>
-          </form>
           <div className="space-y-2">
-            {admins.map((admin) => (
-              <div key={admin.email} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-hairline)] p-3">
-                <span className="break-all text-sm">{admin.email}{admin.email === currentEmail ? ` (${txt('أنت', 'you')})` : ''}</span>
-                <button type="button" onClick={() => void removeAdmin(admin.email)} aria-label={`${txt('إزالة المسؤول', 'Remove admin')} ${admin.email}`} className="rounded-md p-2 text-rose-500 hover:bg-rose-500/10"><Trash2 className="h-4 w-4" /></button>
-              </div>
-            ))}
+            {displayedAdmins.map((admin) => {
+              const isProtectedOwner = admin.role === 'owner' || admin.email === access?.ownerEmail;
+              return (
+                <article key={admin.email} className="space-y-3 rounded-lg border border-[var(--border-hairline)] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="break-all text-sm font-medium">
+                      {admin.email}{admin.email === currentEmail ? ` (${txt('أنت', 'you')})` : ''}
+                    </span>
+                    {isProtectedOwner ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-500">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        {txt('المالك الرئيسي (Owner)', 'Primary Owner')}
+                      </span>
+                    ) : (
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => startEditingAdmin(admin)}
+                          aria-label={`${txt('تعديل الصلاحيات', 'Edit permissions')} ${admin.email}`}
+                          className="rounded-md p-2 text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeAdmin(admin.email)}
+                          aria-label={`${txt('إزالة مشرف', 'Remove moderator')} ${admin.email}`}
+                          className="rounded-md p-2 text-rose-500 hover:bg-rose-500/10"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {!isProtectedOwner && (
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {PERMISSION_LABELS.filter(([key]) => admin.permissions[key]).map(([, ar, en]) => txt(ar, en)).join(' · ') || txt('بدون صلاحيات', 'No permissions')}
+                    </p>
+                  )}
+                </article>
+              );
+            })}
           </div>
+
+          <form onSubmit={addAdmin} className="space-y-4 rounded-xl border border-[var(--border-hairline)] p-4">
+            <h3 className="font-semibold">{editingAdminEmail ? txt('تعديل صلاحيات المشرف', 'Edit moderator permissions') : txt('إضافة مشرف', 'Add moderator')}</h3>
+            <input
+              type="email"
+              required
+              disabled={Boolean(editingAdminEmail)}
+              value={newAdminEmail}
+              onChange={(event) => setNewAdminEmail(event.target.value)}
+              placeholder={txt('البريد الإلكتروني للمشرف', 'Moderator email')}
+              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm disabled:opacity-60"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setModeratorPermissions({
+                  can_add_games: true,
+                  can_edit_games: true,
+                  can_delete_games: true,
+                  can_manage_settings: true,
+                  can_manage_tickets: true,
+                })}
+                className="rounded-full border border-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)]"
+              >
+                {txt('تحكم كامل كمشرف', 'Full Moderator Control')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setModeratorPermissions(EMPTY_PERMISSIONS)}
+                className="rounded-full border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold"
+              >
+                {txt('إلغاء كل الصلاحيات', 'Clear permissions')}
+              </button>
+            </div>
+            <fieldset className="grid gap-3 sm:grid-cols-2">
+              <legend className="sr-only">{txt('صلاحيات المشرف', 'Moderator permissions')}</legend>
+              {PERMISSION_LABELS.map(([key, ar, en]) => (
+                <label key={key} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={moderatorPermissions[key]}
+                    onChange={(event) => setModeratorPermissions((current) => ({ ...current, [key]: event.target.checked }))}
+                    className="h-4 w-4 accent-[var(--accent)]"
+                  />
+                  {txt(ar, en)}
+                </label>
+              ))}
+            </fieldset>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {txt('الوصول إلى صندوق الشكاوى مقصور دائمًا على المالك وبريد الدعم المحدد، حتى للمشرف ذي التحكم الكامل.', 'The complaints inbox remains restricted to the owner and configured support email, even for full-control moderators.')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]">
+                {editingAdminEmail ? txt('حفظ الصلاحيات', 'Save permissions') : txt('إضافة مشرف', 'Add moderator')}
+              </button>
+              {editingAdminEmail && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingAdminEmail(null);
+                    setNewAdminEmail('');
+                    setModeratorPermissions(EMPTY_PERMISSIONS);
+                  }}
+                  className="rounded-lg border border-[var(--border-hairline)] px-4 py-2.5 text-sm font-semibold"
+                >
+                  {txt('إلغاء', 'Cancel')}
+                </button>
+              )}
+            </div>
+          </form>
+
+          <form onSubmit={transferOwnership} className="space-y-3 rounded-xl border border-rose-500/30 p-4">
+            <h3 className="font-semibold text-rose-500">{txt('نقل ملكية الموقع بالكامل', 'Transfer Full Site Ownership')}</h3>
+            <p className="text-sm text-[var(--text-secondary)]">{txt('سيصبح البريد الجديد المالك الوحيد، وستُزال صلاحيات حسابك الحالي.', 'The new email becomes the owner; your current account will lose owner permissions.')}</p>
+            <input
+              type="email"
+              required
+              value={buyerEmail}
+              onChange={(event) => setBuyerEmail(event.target.value)}
+              placeholder={txt('البريد الإلكتروني للمشتري', 'Buyer email')}
+              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm"
+            />
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" checked={confirmTransfer} onChange={(event) => setConfirmTransfer(event.target.checked)} className="mt-0.5 h-4 w-4 accent-rose-500" />
+              {txt('أؤكد نقل الملكية بالكامل إلى البريد المحدد.', 'I confirm the full ownership transfer to this email.')}
+            </label>
+            <button type="submit" disabled={!confirmTransfer} className="rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+              {txt('تأكيد نقل الملكية', 'Confirm ownership transfer')}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {tab === 'tickets' && canViewTickets && (
+        <section className="max-w-4xl space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold">{txt('الشكاوى والصيانة', 'Complaints & maintenance')}</h2>
+            {access?.isSupportInbox && !isOwner && (
+              <span className="text-xs text-[var(--text-secondary)]">{txt('وصول صندوق الدعم فقط', 'Support inbox access only')}</span>
+            )}
+          </div>
+          {ticketLoading ? (
+            <div className="flex items-center gap-2 text-sm" role="status"><Loader2 className="h-4 w-4 animate-spin" />{txt('جارٍ تحميل الرسائل...', 'Loading tickets...')}</div>
+          ) : tickets.length === 0 ? (
+            <p className="rounded-xl border border-[var(--border-hairline)] p-5 text-sm text-[var(--text-secondary)]">{txt('لا توجد شكاوى أو طلبات بعد.', 'No complaints or requests yet.')}</p>
+          ) : (
+            tickets.map((ticket) => {
+              const typeLabel: Record<SupportTicketType, [string, string]> = {
+                complaint: ['شكوى', 'Complaint'],
+                game_issue: ['مشكلة في لعبة', 'Game issue'],
+                maintenance: ['طلب صيانة أو اقتراح', 'Maintenance or suggestion'],
+              };
+              const subject = txt(`رسالة PlayForge: ${typeLabel[ticket.type][0]}`, `PlayForge: ${typeLabel[ticket.type][1]}`);
+              const body = `${ticket.name ?? ''}\n${ticket.details}`;
+              const replyHref = `mailto:${encodeURIComponent(ticket.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+              return (
+                <article key={ticket.id} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{txt(...typeLabel[ticket.type])}</p>
+                      <p className="mt-1 break-all text-xs text-[var(--text-secondary)]">
+                        {ticket.name || txt('بدون اسم', 'No name')} · {ticket.email} · {new Date(ticket.created_at).toLocaleString(isArabic ? 'ar' : 'en')}
+                      </p>
+                    </div>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ticket.status === 'new' ? 'bg-amber-500/15 text-amber-500' : 'bg-emerald-500/15 text-emerald-500'}`}>
+                      {ticket.status === 'new' ? txt('جديد', 'New') : txt('تمت المعالجة', 'Processed')}
+                    </span>
+                  </div>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{ticket.details}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void toggleTicketStatus(ticket)} className="rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold">
+                      {ticket.status === 'new' ? txt('تمت المعالجة', 'Mark processed') : txt('إعادة فتح', 'Reopen')}
+                    </button>
+                    <a href={replyHref} className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--on-accent)]">
+                      <Mail className="h-3.5 w-3.5" />
+                      {txt('رد عبر البريد', 'Reply by email')}
+                    </a>
+                  </div>
+                </article>
+              );
+            })
+          )}
         </section>
       )}
     </div>

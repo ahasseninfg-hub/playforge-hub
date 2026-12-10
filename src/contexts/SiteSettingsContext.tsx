@@ -13,6 +13,8 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue | null>(null)
 export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [settings, setSettings] = useState<Record<string, string>>({
     pc_vault_enabled: 'true',
+    owner_email: '',
+    support_email: '',
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 

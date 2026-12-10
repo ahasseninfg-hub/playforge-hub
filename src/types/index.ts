@@ -128,6 +128,47 @@ export interface SiteSetting {
   value: string;
 }
 
+export interface AdminPermissions {
+  can_add_games: boolean;
+  can_edit_games: boolean;
+  can_delete_games: boolean;
+  can_manage_settings: boolean;
+  can_manage_tickets: boolean;
+}
+
+export type AdminPermissionKey = keyof AdminPermissions;
+export type AdminRole = 'owner' | 'moderator';
+
+export interface AdminUser {
+  email: string;
+  created_at: string;
+  role: AdminRole;
+  permissions: AdminPermissions;
+}
+
+export interface AdminAccess {
+  email: string;
+  ownerEmail: string;
+  isOwner: boolean;
+  isModerator: boolean;
+  isSupportInbox: boolean;
+  authorized: boolean;
+  permissions: AdminPermissions;
+}
+
+export type SupportTicketType = 'complaint' | 'game_issue' | 'maintenance';
+export type SupportTicketStatus = 'new' | 'processed';
+
+export interface SupportTicket {
+  id: string;
+  name: string | null;
+  email: string;
+  type: SupportTicketType;
+  details: string;
+  status: SupportTicketStatus;
+  created_at: string;
+}
+
 export interface Profile {
   id: string;
   username: string;
