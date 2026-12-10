@@ -260,7 +260,7 @@ export const Navbar: React.FC = () => {
             className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-1 py-0.5 text-start"
           >
             <img
-              src="/logo.png"
+              src="/logo.png?v=20261210"
               alt=""
               aria-hidden="true"
               className="h-10 w-10 shrink-0 rounded-lg object-contain"

@@ -50,7 +50,7 @@ export const Footer: React.FC = () => {
       <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center md:px-8">
         <div className="flex items-center gap-2.5">
           <img
-            src="/logo.png"
+            src="/logo.png?v=20261210"
             alt=""
             aria-hidden="true"
             className="h-8 w-8 shrink-0 rounded-md object-contain"
