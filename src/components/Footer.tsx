@@ -12,7 +12,12 @@ export const Footer: React.FC = () => {
     <footer className="theme-surface border-t border-[var(--border-hairline)] bg-[var(--surface-glass)] backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center md:px-8">
         <div className="flex items-center gap-2.5">
-          <img src="/favicon.svg" alt="" aria-hidden="true" className="h-6 w-6 shrink-0" />
+          <img
+            src="/logo.png"
+            alt=""
+            aria-hidden="true"
+            className="h-8 w-8 shrink-0 rounded-md object-contain"
+          />
           <span className="font-medium text-[var(--text-primary)]">{t.brand.name}</span>
           <span aria-hidden="true">·</span>
           <span>{t.brand.footerNote}</span>

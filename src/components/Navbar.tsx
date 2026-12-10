@@ -253,13 +253,18 @@ export const Navbar: React.FC = () => {
     <>
       <header className="theme-surface sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--surface-glass)] backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 py-3.5 md:px-8">
-          {/* Zone 1: Geometric Emblem + Brand Wordmark */}
+          {/* Zone 1: Custom PlayForge logo + brand wordmark */}
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
             className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-1 py-0.5 text-start"
           >
-            <img src="/favicon.svg" alt="" aria-hidden="true" className="h-7 w-7 shrink-0" />
+            <img
+              src="/logo.png"
+              alt=""
+              aria-hidden="true"
+              className="h-10 w-10 shrink-0 rounded-lg object-contain"
+            />
             <span className="font-display text-base font-semibold tracking-tight text-[var(--text-primary)]">
               {t.brand.name}
             </span>
