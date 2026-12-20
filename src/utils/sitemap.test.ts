@@ -6,7 +6,11 @@ describe('dynamic sitemap paths', () => {
     const paths = collectSitemapPaths({
       webArcade: ['visible-web', 'hidden-web'],
       community: ['community-seed'],
-      visibleManagedGames: [{ catalog: 'web_arcade', slug: 'custom-game' }],
+      pcOfficial: ['seed-pc-game'],
+      visibleManagedGames: [
+        { catalog: 'web_arcade', slug: 'custom-game' },
+        { catalog: 'pc_official', slug: 'managed-pc-game' },
+      ],
       hiddenManagedGames: [
         { catalog: 'web_arcade', slug: 'hidden-web' },
       ],
@@ -16,6 +20,8 @@ describe('dynamic sitemap paths', () => {
     expect(paths).toContain('/free-games');
     expect(paths).toContain('/game/visible-web');
     expect(paths).toContain('/game/custom-game');
+    expect(paths).toContain('/pc-game/seed-pc-game');
+    expect(paths).toContain('/pc-game/managed-pc-game');
     expect(paths).toContain('/play/community-seed');
     expect(paths).not.toContain('/game/hidden-web');
   });

@@ -1,12 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowUpRight, CalendarClock, Gamepad2, Gift, RotateCw, Search, Sparkles, Tv } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { dataProvider } from '../services/dataProvider';
 import {
   getFreeGamesData,
   type FreeGameGiveaway,
   type FreeGamesData,
   type FreeToPlayPcGame,
 } from '../services/freeGamesService';
+import type { ManagedGame } from '../types';
+import { getFreeToGameSlug } from '../utils/pcGameCatalog';
 
 type FreeGamesTab = 'live' | 'upcoming' | 'library';
 const INITIAL_VISIBLE_GAMES = 12;
@@ -65,7 +69,7 @@ const GameArtwork: React.FC<{ src: string; title: string; eager: boolean }> = ({
       {src && !imageLoaded && !imageFailed && (
         <div aria-hidden="true" className="pf-skeleton absolute inset-0 z-0" />
       )}
-      {imageFailed && (
+      {(!src || imageFailed) && (
         <div aria-hidden="true" className="absolute inset-0 z-0 flex items-center justify-center">
           <Gamepad2 className="h-10 w-10 text-[var(--accent)] opacity-50" />
         </div>
@@ -135,31 +139,42 @@ const GiveawayCard: React.FC<{
   );
 };
 
-const FreeToPlayCard: React.FC<{ game: FreeToPlayPcGame; lang: 'ar' | 'en'; eager: boolean }> = ({ game, lang, eager }) => (
-  <article className="group overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:-translate-y-1 hover:border-[var(--accent)]">
-    <GameArtwork src={game.image} title={game.title} eager={eager} />
-    <div className="p-4">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[var(--text-primary)]">{game.title}</h2>
-        {game.lowEndFriendly && <span className="shrink-0 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--accent)]">{lang === 'ar' ? 'خفيفة' : 'Low-end'}</span>}
+interface PcLibraryEntry {
+  id: string;
+  slug: string;
+  title: string;
+  genre: string;
+  publisher: string;
+  releaseDate: string;
+  image: string;
+  description: string;
+  lowEndFriendly: boolean;
+  official: boolean;
+}
+
+const PcLibraryCard: React.FC<{ game: PcLibraryEntry; lang: 'ar' | 'en'; eager: boolean }> = ({ game, lang, eager }) => (
+  <Link to={`/pc-game/${encodeURIComponent(game.slug)}`} className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+    <article className="group h-full overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:-translate-y-1 hover:border-[var(--accent)]">
+      <GameArtwork src={game.image} title={game.title} eager={eager} />
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[var(--text-primary)]">{game.title}</h2>
+          {game.lowEndFriendly && <span className="shrink-0 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--accent)]">{lang === 'ar' ? 'خفيفة' : 'Low-end'}</span>}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+          {game.official && <span className="font-semibold text-[var(--accent)]">{lang === 'ar' ? 'كتالوج رسمي' : 'Official catalog'}</span>}
+          {game.genre && <span>{game.genre}</span>}
+          {game.publisher && <span className="truncate">· {game.publisher}</span>}
+          {game.releaseDate && <span>· {game.releaseDate.slice(0, 4)}</span>}
+        </div>
+        <p className="mt-3 line-clamp-2 min-h-10 text-xs leading-5 text-[var(--text-secondary)]">{game.description}</p>
+        <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)] transition group-hover:text-[var(--accent-hover)]">
+          {lang === 'ar' ? 'تفاصيل اللعبة' : 'Game details'}
+          <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" />
+        </span>
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-        {game.genre && <span>{game.genre}</span>}
-        {game.publisher && <span className="truncate">· {game.publisher}</span>}
-        {game.releaseDate && <span>· {game.releaseDate.slice(0, 4)}</span>}
-      </div>
-      <p className="mt-3 line-clamp-2 min-h-10 text-xs leading-5 text-[var(--text-secondary)]">{game.description}</p>
-      <a
-        href={game.gameUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)] transition hover:text-[var(--accent-hover)]"
-      >
-        {lang === 'ar' ? 'عرض اللعبة' : 'View game'}
-        <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" />
-      </a>
-    </div>
-  </article>
+    </article>
+  </Link>
 );
 
 const FreeGamesSkeleton: React.FC = () => (
@@ -182,6 +197,7 @@ export const FreeGamesPage: React.FC = () => {
   const { lang } = useLanguage();
   const isArabic = lang === 'ar';
   const [data, setData] = useState<FreeGamesData | null>(null);
+  const [officialPcGames, setOfficialPcGames] = useState<ManagedGame[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [activeTab, setActiveTab] = useState<FreeGamesTab>('live');
@@ -247,6 +263,13 @@ export const FreeGamesPage: React.FC = () => {
 
   useEffect(() => { void loadData(); }, [loadData]);
   useEffect(() => {
+    let active = true;
+    dataProvider.listVisibleOfficialPcGames()
+      .then((games) => { if (active) setOfficialPcGames(games); })
+      .catch(() => { if (active) setOfficialPcGames([]); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
     setVisibleCount(INITIAL_VISIBLE_GAMES);
   }, [activeTab, search, genre, lowEndOnly]);
   useEffect(() => {
@@ -254,22 +277,49 @@ export const FreeGamesPage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
+  const pcLibrary = useMemo<PcLibraryEntry[]>(() => [
+    ...(data?.freeToPlayPc ?? []).map((game: FreeToPlayPcGame) => ({
+      id: game.id,
+      slug: getFreeToGameSlug(game.id),
+      title: game.title,
+      genre: game.genre,
+      publisher: game.publisher,
+      releaseDate: game.releaseDate,
+      image: game.image,
+      description: game.description,
+      lowEndFriendly: game.lowEndFriendly,
+      official: false,
+    })),
+    ...officialPcGames.map((game) => ({
+      id: game.id ?? game.slug,
+      slug: game.slug,
+      title: isArabic ? game.title_ar : game.title_en,
+      genre: game.genre,
+      publisher: typeof game.payload?.publisher === 'string' ? game.payload.publisher : '',
+      releaseDate: typeof game.payload?.releaseDate === 'string' ? game.payload.releaseDate : '',
+      image: game.cover_url,
+      description: isArabic ? game.summary_ar : game.summary_en,
+      lowEndFriendly: game.payload?.performanceWeight === 'light',
+      official: true,
+    })),
+  ], [data, isArabic, officialPcGames]);
+
   const genres = useMemo(
-    () => [...new Set((data?.freeToPlayPc ?? []).map((game) => game.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-    [data]
+    () => [...new Set(pcLibrary.map((game) => game.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [pcLibrary]
   );
   const filteredGames = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    return (data?.freeToPlayPc ?? []).filter((game) => {
+    return pcLibrary.filter((game) => {
       const matchesSearch = !query || `${game.title} ${game.publisher} ${game.genre}`.toLocaleLowerCase().includes(query);
       return matchesSearch && (!genre || game.genre === genre) && (!lowEndOnly || game.lowEndFriendly);
     });
-  }, [data, genre, lowEndOnly, search]);
+  }, [pcLibrary, genre, lowEndOnly, search]);
 
   const tabs: Array<{ id: FreeGamesTab; label: string; count: number; icon: React.ReactNode }> = [
     { id: 'live', label: copy.tabs.live, count: data?.liveGiveaways.length ?? 0, icon: <Gift className="h-4 w-4" /> },
     { id: 'upcoming', label: copy.tabs.upcoming, count: data?.upcomingFreebies.length ?? 0, icon: <CalendarClock className="h-4 w-4" /> },
-    { id: 'library', label: copy.tabs.library, count: data?.freeToPlayPc.length ?? 0, icon: <Tv className="h-4 w-4" /> },
+    { id: 'library', label: copy.tabs.library, count: (data?.freeToPlayPc.length ?? 0) + officialPcGames.length, icon: <Tv className="h-4 w-4" /> },
   ];
 
   const giveaways = activeTab === 'upcoming' ? data?.upcomingFreebies ?? [] : data?.liveGiveaways ?? [];
@@ -297,7 +347,7 @@ export const FreeGamesPage: React.FC = () => {
           {[
             { label: isArabic ? 'متاحة الآن' : 'Live now', count: data?.liveGiveaways.length ?? '—' },
             { label: isArabic ? 'قادمة' : 'Upcoming', count: data?.upcomingFreebies.length ?? '—' },
-            { label: isArabic ? 'ألعاب مجانية' : 'Free games', count: data?.freeToPlayPc.length ?? '—' },
+            { label: isArabic ? 'ألعاب مجانية' : 'Free games', count: (data?.freeToPlayPc.length ?? 0) + officialPcGames.length || '—' },
           ].map((stat) => (
             <div key={stat.label} className="min-w-[86px] rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 py-2 text-center">
               <div className="font-mono-tabular text-lg font-extrabold leading-6 text-[var(--accent)]">{stat.count}</div>
@@ -368,7 +418,7 @@ export const FreeGamesPage: React.FC = () => {
         ) : activeTab === 'library' ? (
           filteredGames.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filteredGames.slice(0, visibleCount).map((game, index) => <FreeToPlayCard key={game.id} game={game} lang={lang} eager={index < EAGER_IMAGE_COUNT} />)}
+              {filteredGames.slice(0, visibleCount).map((game, index) => <PcLibraryCard key={`${game.official ? 'managed' : 'ftg'}-${game.id}`} game={game} lang={lang} eager={index < EAGER_IMAGE_COUNT} />)}
             </div>
           ) : <p className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-5 py-12 text-center text-sm text-[var(--text-secondary)]">{copy.empty}</p>
         ) : giveaways.length > 0 ? (

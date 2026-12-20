@@ -31,7 +31,7 @@ $$;
 
 create table if not exists public.managed_games (
   id uuid primary key default gen_random_uuid(),
-  catalog text not null check (catalog in ('web_arcade', 'pc_vault')),
+  catalog text not null check (catalog in ('web_arcade', 'pc_official')),
   slug text not null unique,
   title_en text not null,
   title_ar text not null,
@@ -50,6 +50,29 @@ create table if not exists public.managed_games (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+do $$
+begin
+  if exists (
+    select 1
+    from pg_constraint
+    where conname = 'managed_games_catalog_check'
+      and conrelid = 'public.managed_games'::regclass
+      and pg_get_constraintdef(oid) not like '%pc_official%'
+  ) then
+    alter table public.managed_games drop constraint managed_games_catalog_check;
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'managed_games_catalog_check'
+      and conrelid = 'public.managed_games'::regclass
+  ) then
+    alter table public.managed_games
+      add constraint managed_games_catalog_check
+      check (catalog in ('web_arcade', 'pc_official')) not valid;
+  end if;
+end;
+$$;
 
 alter table public.managed_games
   add column if not exists allow_iframe boolean not null default false;
@@ -310,8 +333,9 @@ begin
   if p_mode is null or p_mode not in ('add', 'edit') then
     raise exception 'Invalid game save mode.';
   end if;
-  if p_game ->> 'catalog' is distinct from 'web_arcade' then
-    raise exception 'Only Web Arcade games can be saved here.';
+  if p_game ->> 'catalog' is distinct from 'web_arcade'
+     and p_game ->> 'catalog' is distinct from 'pc_official' then
+    raise exception 'Only Web Arcade and Official PC games can be saved here.';
   end if;
 
   permission_key := case when p_mode = 'add' then 'can_add_games' else 'can_edit_games' end;
@@ -326,7 +350,7 @@ begin
 
   if p_mode = 'edit' and nullif(p_game ->> 'id', '') is not null then
     update public.managed_games
-    set catalog = 'web_arcade',
+    set catalog = p_game ->> 'catalog',
         slug = p_game ->> 'slug',
         title_en = p_game ->> 'title_en',
         title_ar = p_game ->> 'title_ar',
@@ -342,17 +366,17 @@ begin
         featured_hero = coalesce((p_game ->> 'featured_hero')::boolean, false),
         hidden = coalesce((p_game ->> 'hidden')::boolean, false),
         payload = coalesce(p_game -> 'payload', '{}'::jsonb),
-        allow_iframe = coalesce((p_game ->> 'allow_iframe')::boolean, false),
+        allow_iframe = false,
         primary_url = coalesce(p_game ->> 'primary_url', ''),
         secondary_url = coalesce(p_game ->> 'secondary_url', ''),
         minimum_requirements = coalesce(p_game -> 'minimum_requirements', '{}'::jsonb),
         updated_at = now()
     where id = (p_game ->> 'id')::uuid
-      and catalog = 'web_arcade'
+      and catalog = p_game ->> 'catalog'
     returning * into saved_game;
 
     if saved_game.id is null then
-      raise exception 'The Web Arcade game to edit was not found.';
+      raise exception 'The game to edit was not found in the selected catalog.';
     end if;
   else
     if exists (
@@ -367,7 +391,7 @@ begin
       featured_hero, hidden, payload, allow_iframe, primary_url, secondary_url,
       minimum_requirements
     ) values (
-      'web_arcade',
+      p_game ->> 'catalog',
       p_game ->> 'slug',
       p_game ->> 'title_en',
       p_game ->> 'title_ar',
@@ -383,7 +407,7 @@ begin
       coalesce((p_game ->> 'featured_hero')::boolean, false),
       coalesce((p_game ->> 'hidden')::boolean, false),
       coalesce(p_game -> 'payload', '{}'::jsonb),
-      coalesce((p_game ->> 'allow_iframe')::boolean, false),
+      false,
       coalesce(p_game ->> 'primary_url', ''),
       coalesce(p_game ->> 'secondary_url', ''),
       coalesce(p_game -> 'minimum_requirements', '{}'::jsonb)

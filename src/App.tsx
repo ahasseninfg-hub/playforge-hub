@@ -30,6 +30,9 @@ const ExternalGameDetailPage = lazy(() =>
 const FreeGamesPage = lazy(() =>
   import('./pages/FreeGamesPage').then((m) => ({ default: m.FreeGamesPage }))
 );
+const PcGameDetailPage = lazy(() =>
+  import('./pages/PcGameDetailPage').then((m) => ({ default: m.PcGameDetailPage }))
+);
 const PlayGamePage = lazy(() =>
   import('./pages/PlayGamePage').then((m) => ({ default: m.PlayGamePage }))
 );
@@ -142,6 +145,7 @@ const AppShell: React.FC = () => {
               <Route path="/explore" element={<ExplorePage showHero={false} />} />
               <Route path="/web-arcade" element={<ExplorePage showHero={false} />} />
               <Route path="/free-games" element={<FreeGamesPage />} />
+              <Route path="/pc-game/:slug" element={<PcGameDetailPage />} />
               <Route path="/pc-vault" element={<Navigate to="/free-games" replace />} />
               <Route path="/pc-vault/*" element={<Navigate to="/free-games" replace />} />
               <Route path="/game/:slug" element={<ExternalGameDetailPage />} />

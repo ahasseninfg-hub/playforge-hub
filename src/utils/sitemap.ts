@@ -1,4 +1,4 @@
-export type ManagedGameCatalog = 'web_arcade';
+export type ManagedGameCatalog = 'web_arcade' | 'pc_official';
 
 export interface ManagedGameSitemapEntry {
   catalog: ManagedGameCatalog;
@@ -8,6 +8,7 @@ export interface ManagedGameSitemapEntry {
 export interface SitemapCatalogSlugs {
   webArcade: readonly string[];
   community: readonly string[];
+  pcOfficial?: readonly string[];
   visibleManagedGames?: readonly ManagedGameSitemapEntry[];
   hiddenManagedGames?: readonly ManagedGameSitemapEntry[];
 }
@@ -18,9 +19,16 @@ function gamePath(slug: string): string {
   return `/game/${encodeURIComponent(slug)}`;
 }
 
+function catalogGamePath(catalog: ManagedGameCatalog, slug: string): string {
+  return catalog === 'pc_official'
+    ? `/pc-game/${encodeURIComponent(slug)}`
+    : gamePath(slug);
+}
+
 export function collectSitemapPaths({
   webArcade,
   community,
+  pcOfficial = [],
   visibleManagedGames = [],
   hiddenManagedGames = [],
 }: SitemapCatalogSlugs): string[] {
@@ -29,7 +37,7 @@ export function collectSitemapPaths({
 
   const addStaticCatalogGames = (slugs: readonly string[], catalog: ManagedGameCatalog) => {
     for (const slug of slugs) {
-      paths.add(gamePath(slug));
+      paths.add(catalogGamePath(catalog, slug));
       const catalogs = staticCatalogsBySlug.get(slug) ?? new Set<ManagedGameCatalog>();
       catalogs.add(catalog);
       staticCatalogsBySlug.set(slug, catalogs);
@@ -37,6 +45,7 @@ export function collectSitemapPaths({
   };
 
   addStaticCatalogGames(webArcade, 'web_arcade');
+  addStaticCatalogGames(pcOfficial, 'pc_official');
   for (const slug of community) paths.add(`/play/${encodeURIComponent(slug)}`);
 
   const hiddenCatalogsBySlug = new Map<string, Set<ManagedGameCatalog>>();
@@ -49,11 +58,11 @@ export function collectSitemapPaths({
   for (const [slug, catalogs] of staticCatalogsBySlug) {
     const hiddenCatalogs = hiddenCatalogsBySlug.get(slug);
     if (hiddenCatalogs && [...catalogs].every((catalog) => hiddenCatalogs.has(catalog))) {
-      paths.delete(gamePath(slug));
+      for (const catalog of catalogs) paths.delete(catalogGamePath(catalog, slug));
     }
   }
 
-  for (const game of visibleManagedGames) paths.add(gamePath(game.slug));
+  for (const game of visibleManagedGames) paths.add(catalogGamePath(game.catalog, game.slug));
   return [...paths].sort();
 }
 

@@ -22,7 +22,7 @@ import type {
 import { generateTitleCover } from '../utils/coverPresets';
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
 import { compressImageToWebP } from '../utils/imageCompressor';
-import { normalizeScreenshotUrls } from '../utils/screenshotUrls';
+import { prepareManagedGameSave } from '../utils/managedGameSave';
 import {
   DEFAULT_MODERATOR_PERMISSIONS,
   normalizeAdminPermissions,
@@ -1139,6 +1139,24 @@ export const dataProvider = {
     ];
   },
 
+  async listVisibleOfficialPcGames(): Promise<ManagedGame[]> {
+    return (await loadManagedGames()).filter((game) => game.catalog === 'pc_official');
+  },
+
+  async listOfficialPcGamesForAdmin(): Promise<AdminCatalogGame[]> {
+    const access = await this.getAdminAccess();
+    if (
+      !access.isOwner &&
+      !access.permissions.can_add_games &&
+      !access.permissions.can_edit_games &&
+      !access.permissions.can_delete_games
+    ) {
+      throw new Error('Game management permission is required.');
+    }
+    const managedRows = (await loadManagedGames(true)).filter((game) => game.catalog === 'pc_official');
+    return managedRows.map((game) => ({ game, source: 'db', isBuiltin: false }));
+  },
+
   async saveManagedGame(input: ManagedGame, mode: 'add' | 'edit' = 'add'): Promise<ManagedGame> {
     const access = await this.getAdminAccess();
     if (!supabase || (!access.isOwner && !access.permissions[mode === 'add' ? 'can_add_games' : 'can_edit_games'])) {
@@ -1150,9 +1168,6 @@ export const dataProvider = {
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 80);
-    if (!slug || !input.title_en.trim() || !input.title_ar.trim()) {
-      throw new Error('A slug and both English and Arabic titles are required.');
-    }
     if (
       mode === 'add' &&
       input.catalog === 'web_arcade' &&
@@ -1160,56 +1175,7 @@ export const dataProvider = {
     ) {
       throw new Error('Built-in games require edit permission.');
     }
-    if (!input.play_url.trim()) {
-      throw new Error('Web Arcade games need a play URL.');
-    }
-    for (const [label, raw] of [
-      ['Play URL', input.play_url],
-      ['Cover URL', input.cover_url],
-    ]) {
-      if (!raw.trim()) continue;
-      let parsed: URL;
-      try {
-        parsed = new URL(raw);
-      } catch {
-        throw new Error(`${label} must be a complete HTTPS or HTTP URL.`);
-      }
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        throw new Error(`${label} must use HTTPS or HTTP.`);
-      }
-    }
-    const screenshots = normalizeScreenshotUrls(input.screenshots);
-    for (const screenshot of screenshots) {
-      let parsed: URL;
-      try {
-        parsed = new URL(screenshot);
-      } catch {
-        throw new Error('Screenshot URLs must be complete HTTPS or HTTP URLs.');
-      }
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        throw new Error('Screenshot URLs must use HTTPS or HTTP.');
-      }
-    }
-    const record = {
-      ...input,
-      cover_url: input.cover_url.trim(),
-      screenshots,
-      allow_iframe: false,
-      play_url: input.play_url.trim(),
-      slug,
-      title_en: input.title_en.trim(),
-      title_ar: input.title_ar.trim(),
-      summary_en: input.summary_en.trim(),
-      summary_ar: input.summary_ar.trim(),
-      genre: input.genre.trim() || 'Arcade',
-      tags: input.tags.map((tag) => tag.trim()).filter(Boolean).slice(0, 12),
-      rating: Math.min(5, Math.max(0, Number(input.rating) || 0)),
-      payload: {
-        ...(input.payload ?? {}),
-        allow_iframe: false,
-        embeddable: false,
-      },
-    };
+    const record = prepareManagedGameSave(input);
     const { data, error } = await supabase.rpc('save_managed_game', {
       p_game: record,
       p_mode: mode,
@@ -1411,7 +1377,10 @@ export const dataProvider = {
     if (error) throw error;
   },
 
-  async uploadAdminGameAsset(file: File): Promise<{ url: string; compression: Omit<Awaited<ReturnType<typeof compressImageToWebP>>, 'file'> }> {
+  async uploadAdminGameAsset(
+    file: File,
+    kind: 'cover' | 'screenshot' = 'cover'
+  ): Promise<{ url: string; compression: Omit<Awaited<ReturnType<typeof compressImageToWebP>>, 'file'> }> {
     const access = await this.getAdminAccess();
     if (
       !supabase ||
@@ -1419,7 +1388,7 @@ export const dataProvider = {
     ) {
       throw new Error('Permission to upload game assets is required.');
     }
-    const compressed = await compressImageToWebP(file, 'cover');
+    const compressed = await compressImageToWebP(file, kind);
     const extension = compressed.file.type === 'image/webp' ? 'webp' : 'jpg';
     const filePath = `${crypto.randomUUID()}.${extension}`;
     const { error } = await supabase.storage

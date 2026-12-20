@@ -1,0 +1,336 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, ExternalLink, Gamepad2, Star, Store, X } from 'lucide-react';
+import { GameCoverImage } from '../components/GameCoverImage';
+import { PcSpecChecker } from '../components/PcSpecChecker';
+import { useLanguage } from '../contexts/LanguageContext';
+import { dataProvider } from '../services/dataProvider';
+import { getFreeGamesData, type FreeToPlayPcGame } from '../services/freeGamesService';
+import { getFreeToGamePcDetails } from '../services/pcGameService';
+import type { PcGameDetail } from '../types/pcGame';
+import { mapFreeToGamePcDetails, mapManagedPcGame } from '../utils/pcGameCatalog';
+import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
+
+function safeHttpsUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function fromFreeToGameListing(game: FreeToPlayPcGame): PcGameDetail {
+  return mapFreeToGamePcDetails({
+    id: game.id,
+    title: game.title,
+    description: game.description,
+    genre: game.genre,
+    publisher: game.publisher,
+    developer: '',
+    releaseDate: game.releaseDate,
+    image: game.image,
+    gameUrl: game.gameUrl,
+    minimumRequirements: {},
+    screenshots: [],
+  });
+}
+
+function RequirementsPanel({
+  minimum,
+  recommended,
+  lang,
+}: {
+  minimum: PcGameDetail['minimumRequirements'];
+  recommended: PcGameDetail['recommendedRequirements'];
+  lang: 'ar' | 'en';
+}) {
+  const isArabic = lang === 'ar';
+  const fields: Array<[keyof PcGameDetail['minimumRequirements'], string, string]> = [
+    ['os', 'نظام التشغيل', 'Operating system'],
+    ['cpu', 'المعالج', 'CPU'],
+    ['ram', 'الذاكرة', 'RAM'],
+    ['gpu', 'بطاقة الرسومات', 'GPU'],
+    ['storage', 'المساحة التخزينية', 'Storage'],
+  ];
+  const content = (requirements: PcGameDetail['minimumRequirements'], field: keyof PcGameDetail['minimumRequirements']) =>
+    requirements[field] || (isArabic ? 'غير متوفر' : 'Not provided');
+
+  return (
+    <section className="space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5">
+      <h2 className="font-display text-xl font-bold">{isArabic ? 'متطلبات النظام' : 'System Requirements'}</h2>
+      <div className="grid gap-4 md:grid-cols-2">
+        {[
+          { title: isArabic ? 'الحد الأدنى' : 'Minimum', requirements: minimum },
+          { title: isArabic ? 'الموصى به' : 'Recommended', requirements: recommended },
+        ].map((set) => (
+          <div key={set.title} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+            <h3 className="mb-3 text-sm font-bold text-[var(--accent)]">{set.title}</h3>
+            <dl className="space-y-2.5">
+              {fields.map(([field, arLabel, enLabel]) => (
+                <div key={field} className="grid grid-cols-[minmax(90px,.35fr)_minmax(0,1fr)] gap-3 text-xs">
+                  <dt className="font-semibold text-[var(--text-secondary)]">{isArabic ? arLabel : enLabel}</dt>
+                  <dd className="break-words text-[var(--text-primary)]">{content(set.requirements, field)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const RelatedPcCard: React.FC<{ game: PcGameDetail; lang: 'ar' | 'en' }> = ({ game, lang }) => (
+  <Link to={`/pc-game/${encodeURIComponent(game.slug)}`} className="group overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:-translate-y-1 hover:border-[var(--accent)]">
+    <div className="aspect-video overflow-hidden bg-[var(--surface-container-high)]">
+      <GameCoverImage src={game.coverUrl} title={game.titleEn} alt={lang === 'ar' ? game.titleAr : game.titleEn} loading="lazy" imageWidth={480} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+    </div>
+    <div className="p-3">
+      <h3 className="line-clamp-1 text-sm font-bold text-[var(--text-primary)]">{lang === 'ar' ? game.titleAr : game.titleEn}</h3>
+      <p className="mt-1 text-xs text-[var(--text-secondary)]">{game.genre || (lang === 'ar' ? 'ألعاب PC' : 'PC Games')}</p>
+    </div>
+  </Link>
+);
+
+export const PcGameDetailPage: React.FC = () => {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const { lang } = useLanguage();
+  const isArabic = lang === 'ar';
+  const [game, setGame] = useState<PcGameDetail | null>(null);
+  const [relatedGames, setRelatedGames] = useState<PcGameDetail[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [activeShot, setActiveShot] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    const metadata = getDefaultSeoMetadata(lang);
+    updatePageMetadata({
+      path: `/pc-game/${encodeURIComponent(slug)}`,
+      lang,
+      title: game ? `${isArabic ? game.titleAr : game.titleEn} — PlayForge Hub` : metadata.title,
+      description: game ? (isArabic ? game.summaryAr : game.summaryEn) || metadata.description : metadata.description,
+      image: game?.coverUrl,
+    });
+  }, [game, isArabic, lang, slug]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    setGame(null);
+    setRelatedGames([]);
+    setActiveShot(0);
+    setLightboxOpen(false);
+
+    const numericMatch = slug.match(/^ftg-(\d{1,10})$/i);
+    const updateRelated = (current: PcGameDetail, candidates: PcGameDetail[]) => {
+      const targetGenre = current.genre.trim().toLocaleLowerCase();
+      const targetTags = new Set(current.tags.map((tag) => tag.toLocaleLowerCase()));
+      const similar = candidates
+        .filter((candidate) => candidate.slug !== current.slug)
+        .map((candidate) => ({
+          candidate,
+          score:
+            (candidate.genre.trim().toLocaleLowerCase() === targetGenre && targetGenre ? 3 : 0) +
+            candidate.tags.reduce((sum, tag) => sum + (targetTags.has(tag.toLocaleLowerCase()) ? 1 : 0), 0),
+        }))
+        .sort((a, b) => b.score - a.score || a.candidate.titleEn.localeCompare(b.candidate.titleEn))
+        .slice(0, 6)
+        .map(({ candidate }) => candidate);
+      setRelatedGames(similar);
+    };
+
+    void (async () => {
+      const [managedResult, detailsResult] = await Promise.allSettled([
+        dataProvider.listVisibleOfficialPcGames(),
+        numericMatch ? getFreeToGamePcDetails(numericMatch[1]) : Promise.resolve(null),
+      ]);
+      if (!active) return;
+      const managedGames = managedResult.status === 'fulfilled'
+        ? managedResult.value.map((entry) => mapManagedPcGame(entry))
+        : [];
+      const foundManaged = managedGames.find((entry) => entry.slug === slug);
+      const foundFreeToGame = detailsResult.status === 'fulfilled' && detailsResult.value
+        ? mapFreeToGamePcDetails(detailsResult.value)
+        : null;
+      const found = foundManaged ?? foundFreeToGame;
+      setGame(found ?? null);
+      setFailed(!found);
+      setLoading(false);
+
+      if (found) {
+        updateRelated(found, managedGames);
+        void getFreeGamesData().then((library) => {
+          if (active) updateRelated(found, [
+            ...managedGames,
+            ...library.freeToPlayPc.map(fromFreeToGameListing),
+          ]);
+        }).catch(() => undefined);
+      }
+    })().catch(() => {
+      if (active) {
+        setFailed(true);
+        setLoading(false);
+      }
+    });
+
+    return () => { active = false; };
+  }, [slug]);
+
+  const images = useMemo(() => game ? [...new Set([game.coverUrl, ...game.screenshots].filter(Boolean))] : [], [game]);
+  const selectedImage = images[activeShot] || game?.coverUrl || '';
+  const safeStoreLinks = useMemo(() => (game?.storeLinks ?? []).flatMap((link) => {
+    const url = safeHttpsUrl(link.url);
+    return url ? [{ ...link, url }] : [];
+  }), [game]);
+
+  if (loading) {
+    return <div className="mx-auto min-h-[65vh] max-w-7xl px-4 py-10 sm:px-6" aria-busy="true">
+      <div className="pf-skeleton aspect-video rounded-3xl" />
+      <div className="mt-6 space-y-3"><div className="pf-skeleton h-7 w-1/3 rounded" /><div className="pf-skeleton h-4 w-2/3 rounded" /></div>
+    </div>;
+  }
+
+  if (!game || failed) {
+    return <main className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center px-4 py-12 text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]"><Gamepad2 className="h-7 w-7" /></span>
+      <h1 className="mt-5 font-display text-2xl font-bold">{isArabic ? 'تعذر العثور على لعبة PC' : 'PC game not found'}</h1>
+      <p className="mt-2 text-sm text-[var(--text-secondary)]">{isArabic ? 'قد تكون اللعبة مخفية أو أن مصدر البيانات غير متاح حالياً.' : 'The game may be hidden or its source is temporarily unavailable.'}</p>
+      <Link to="/free-games" className="mt-5 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]">{isArabic ? 'العودة إلى الألعاب المجانية' : 'Back to Free Games'}</Link>
+    </main>;
+  }
+
+  const title = isArabic ? game.titleAr : game.titleEn;
+  const summary = isArabic ? game.summaryAr : game.summaryEn;
+  const sourceLabel = game.source === 'managed' ? (isArabic ? 'كتالوج PlayForge الرسمي' : 'PlayForge Official Catalog') : 'FreeToGame';
+  const weight = game.performanceWeight ?? 'medium';
+
+  return (
+    <article className="pb-16" dir={isArabic ? 'rtl' : 'ltr'}>
+      <div className="relative w-full">
+        <div className="relative h-64 w-full overflow-hidden border-b border-[var(--border-hairline)] bg-[var(--surface-container)] md:h-96">
+          <GameCoverImage src={selectedImage} title={game.titleEn} genre={game.genre} description={game.summaryEn} tags={game.tags} alt={title} loading="eager" fetchPriority="high" imageWidth={1600} className="h-full w-full object-cover" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[var(--bg-canvas)] via-[var(--bg-canvas)]/55 to-transparent" />
+        </div>
+        <div className="mx-auto max-w-7xl px-4 md:px-8">
+          <Link to="/free-games" className="absolute top-4 z-20 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0D10]/75 px-3.5 py-2 text-xs font-semibold text-[#F5F7FA] backdrop-blur-md transition-colors hover:border-white/35">
+            {isArabic ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
+            <span>{isArabic ? 'الألعاب المجانية' : 'Free Games'}</span>
+          </Link>
+        </div>
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-7xl px-4 md:px-8">
+        <section aria-label={title} className="-mt-20 mb-10 md:-mt-28">
+          <div className="flex flex-col gap-6 md:flex-row md:items-end md:gap-8">
+            <button type="button" onClick={() => setLightboxOpen(true)} aria-label={isArabic ? 'تكبير صورة اللعبة' : 'Open game artwork'} className="aspect-[16/9] w-64 shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] text-start shadow-xl md:w-80">
+              <GameCoverImage src={selectedImage} title={game.titleEn} genre={game.genre} description={game.summaryEn} tags={game.tags} alt={title} loading="eager" fetchPriority="high" imageWidth={800} className="h-full w-full object-cover" />
+            </button>
+            <div className="flex flex-1 flex-col gap-3 pb-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[var(--text-secondary)]">
+                <span className="font-semibold text-[var(--accent)]">{sourceLabel}</span><span>·</span><span>{game.genre || (isArabic ? 'ألعاب PC' : 'PC Games')}</span>
+                {game.rating !== undefined && <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" />{game.rating.toFixed(1)}</span>}
+                {game.releaseDate && <span>· {game.releaseDate}</span>}
+              </div>
+              <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] md:text-[42px]"><bdi dir="auto">{title}</bdi></h1>
+              <div className="flex flex-wrap gap-2">
+                {game.tags.map((tag) => <span key={tag} className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">#{tag}</span>)}
+              </div>
+              {(game.publisher || game.developer) && (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {game.publisher && <span>{isArabic ? 'الناشر' : 'Publisher'}: {game.publisher}</span>}
+                  {game.publisher && game.developer && <span> · </span>}
+                  {game.developer && <span>{isArabic ? 'المطور' : 'Developer'}: {game.developer}</span>}
+                </p>
+              )}
+              {safeStoreLinks.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {safeStoreLinks.map((link, index) => (
+                    <a key={`${link.platform}-${index}`} href={link.url} target="_blank" rel="noopener noreferrer" className="btn-tactile inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
+                      <Store className="h-4 w-4" aria-hidden="true" />
+                      <span>{isArabic ? 'المتجر الرسمي:' : 'Official'} {link.platform}</span>
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ))}
+                </div>
+              )}
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                {isArabic ? 'روابط المتاجر الرسمية فقط — تفتح في نافذة جديدة.' : 'Official storefront links only — each opens in a new tab.'}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
+          <div className="space-y-8 lg:col-span-2">
+            <section>
+              <h2 className="mb-3 font-display text-xl font-bold">{isArabic ? 'نبذة عن اللعبة' : 'About this game'}</h2>
+              <p className="max-w-prose whitespace-pre-line text-[15px] leading-relaxed text-[var(--text-secondary)]">{summary || (isArabic ? 'لا يوجد وصف متاح حالياً.' : 'No description is available yet.')}</p>
+            </section>
+            <RequirementsPanel minimum={game.minimumRequirements} recommended={game.recommendedRequirements} lang={lang} />
+            <PcSpecChecker requirements={{
+              minimum: game.minimumRequirements,
+              recommended: game.recommendedRequirements,
+              performanceWeight: weight,
+            }} />
+            {images.length > 1 && (
+              <section>
+                <h2 className="mb-3 font-display text-xl font-bold">{isArabic ? 'لقطات الشاشة' : 'Screenshots'}</h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {images.map((image, index) => (
+                    <button key={`${image}-${index}`} type="button" onClick={() => { setActiveShot(index); setLightboxOpen(true); }} className="aspect-video overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)]">
+                      <GameCoverImage src={image} title={game.titleEn} alt={`${title} screenshot ${index + 1}`} loading={index < 3 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} imageWidth={720} className="h-full w-full object-cover transition duration-300 hover:scale-105" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+
+          <aside className="space-y-4">
+            <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5">
+              <h2 className="mb-3 font-display text-lg font-bold">{isArabic ? 'تفاصيل اللعبة' : 'Game details'}</h2>
+              <dl className="space-y-3 text-sm">
+                <div><dt className="text-xs text-[var(--text-tertiary)]">{isArabic ? 'النوع' : 'Genre'}</dt><dd className="mt-1 font-semibold">{game.genre || '—'}</dd></div>
+                {game.releaseDate && <div><dt className="text-xs text-[var(--text-tertiary)]">{isArabic ? 'تاريخ الإصدار' : 'Release date'}</dt><dd className="mt-1 font-semibold">{game.releaseDate}</dd></div>}
+                <div><dt className="text-xs text-[var(--text-tertiary)]">{isArabic ? 'المصدر' : 'Source'}</dt><dd className="mt-1 font-semibold">{sourceLabel}</dd></div>
+              </dl>
+            </section>
+          </aside>
+        </div>
+
+        {relatedGames.length > 0 && (
+          <section className="mt-12">
+            <div className="mb-5 flex items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">{isArabic ? 'ألعاب PC مشابهة مقترحة' : 'Similar PC Games'}</h2>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">{isArabic ? 'ألعاب من النوع نفسه أو قريبة من اهتماماتك.' : 'Games in the same genre or with related tags.'}</p>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {relatedGames.map((item) => <RelatedPcCard key={`${item.source}-${item.slug}`} game={item} lang={lang} />)}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {lightboxOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label={isArabic ? 'معرض صور اللعبة' : 'Game image gallery'} onClick={() => setLightboxOpen(false)}>
+          <button type="button" onClick={() => setLightboxOpen(false)} aria-label={isArabic ? 'إغلاق' : 'Close'} className="absolute end-4 top-4 z-10 rounded-full border border-white/20 bg-black/50 p-2 text-white"><X className="h-5 w-5" /></button>
+          <div className="relative max-h-[90vh] max-w-6xl" onClick={(event) => event.stopPropagation()}>
+            <GameCoverImage src={selectedImage} title={game.titleEn} alt={title} loading="eager" imageWidth={1800} className="max-h-[85vh] w-full rounded-xl object-contain" />
+            {images.length > 1 && (
+              <div className="mt-3 flex justify-center gap-2">
+                {images.map((image, index) => <button key={`${image}-lightbox`} type="button" aria-label={`${index + 1}`} aria-pressed={activeShot === index} onClick={() => setActiveShot(index)} className={`h-12 w-20 overflow-hidden rounded-md border-2 ${activeShot === index ? 'border-[var(--accent)]' : 'border-transparent opacity-60'}`}><GameCoverImage src={image} title={game.titleEn} alt="" className="h-full w-full object-cover" /></button>)}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </article>
+  );
+};
+
+export default PcGameDetailPage;

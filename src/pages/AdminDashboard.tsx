@@ -7,6 +7,7 @@ import {
   Loader2,
   Mail,
   MessageSquare,
+  Monitor,
   Pencil,
   Save,
   Search,
@@ -36,9 +37,13 @@ import type {
   SupportTicket,
   SupportTicketStatus,
   SupportTicketType,
+  OfficialStoreLink,
+  OfficialStorePlatform,
+  PcSystemRequirements,
 } from '../types';
+import { normalizeOfficialStoreLinks, OFFICIAL_STORE_PLATFORMS } from '../utils/pcGameCatalog';
 
-type AdminTab = 'games' | 'settings' | 'ownership' | 'tickets';
+type AdminTab = 'games' | 'pc-games' | 'settings' | 'ownership' | 'tickets';
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
 type CoverFilter = 'all' | 'missing';
 type CompressionStats = { originalSize: number; compressedSize: number; savingsPercent: number };
@@ -59,9 +64,17 @@ const PERMISSION_LABELS: Array<[AdminPermissionKey, string, string]> = [
   ['can_manage_tickets', 'الاطلاع على الشكاوى والرد عليها', 'Manage complaints'],
 ];
 
-function emptyGame(): ManagedGame {
+const REQUIREMENT_FIELDS: Array<[keyof PcSystemRequirements, string, string]> = [
+  ['os', 'نظام التشغيل', 'Operating system'],
+  ['cpu', 'المعالج', 'CPU'],
+  ['ram', 'الذاكرة', 'RAM'],
+  ['gpu', 'بطاقة الرسومات', 'GPU'],
+  ['storage', 'المساحة التخزينية', 'Storage'],
+];
+
+function emptyGame(catalog: ManagedGame['catalog'] = 'web_arcade'): ManagedGame {
   return {
-    catalog: 'web_arcade',
+    catalog,
     slug: '',
     title_en: '',
     title_ar: '',
@@ -97,6 +110,7 @@ export const AdminDashboard: React.FC = () => {
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<AdminTab>('games');
   const [games, setGames] = useState<AdminCatalogGame[]>([]);
+  const [pcGames, setPcGames] = useState<AdminCatalogGame[]>([]);
   const [access, setAccess] = useState<AdminAccess | null>(null);
   const [gameSearch, setGameSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
@@ -124,6 +138,11 @@ export const AdminDashboard: React.FC = () => {
   const [uploadingScreenshots, setUploadingScreenshots] = useState(false);
   const [compression, setCompression] = useState<CompressionStats | null>(null);
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
+  const [officialStoreLinks, setOfficialStoreLinks] = useState<OfficialStoreLink[]>([
+    { platform: 'Steam', url: '' },
+  ]);
+  const [recommendedRequirements, setRecommendedRequirements] = useState<PcSystemRequirements>({});
+  const [performanceWeight, setPerformanceWeight] = useState<'light' | 'medium' | 'heavy' | 'ultra'>('medium');
   const editorRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -136,6 +155,7 @@ export const AdminDashboard: React.FC = () => {
       setTickets([]);
       setAdmins([]);
       setGames([]);
+      setPcGames([]);
       setChecking(false);
       return;
     }
@@ -156,6 +176,7 @@ export const AdminDashboard: React.FC = () => {
           setTickets([]);
           setAdmins([]);
           setGames([]);
+          setPcGames([]);
         }
       })
       .finally(() => {
@@ -178,14 +199,16 @@ export const AdminDashboard: React.FC = () => {
     setTicketLoading(canViewTickets);
     Promise.all([
       canViewGames ? dataProvider.listCatalogGamesForAdmin() : Promise.resolve([]),
+      canViewGames ? dataProvider.listOfficialPcGamesForAdmin() : Promise.resolve([]),
       access.isOwner ? dataProvider.listAdminUsers() : Promise.resolve([]),
       dataProvider.listSiteSettings(),
       dataProvider.getCurrentAdminEmail(),
       canViewTickets ? dataProvider.listSupportTickets() : Promise.resolve([]),
     ])
-      .then(([managed, adminUsers, rows, email, supportTickets]) => {
+      .then(([managed, pcManaged, adminUsers, rows, email, supportTickets]) => {
         if (!active) return;
         setGames(managed);
+        setPcGames(pcManaged);
         setAdmins(adminUsers);
         setCurrentEmail(email ?? '');
         setTickets(supportTickets);
@@ -213,9 +236,10 @@ export const AdminDashboard: React.FC = () => {
     [isArabic]
   );
 
+  const gamesForTab = tab === 'pc-games' ? pcGames : games;
   const filteredGames = useMemo(() => {
     const query = gameSearch.trim().toLocaleLowerCase();
-    return games.filter(({ game, source, isBuiltin }) => {
+    return gamesForTab.filter(({ game, source, isBuiltin }) => {
       if (statusFilter === 'featured' && !game.featured_hero) return false;
       if (statusFilter === 'hidden' && !game.hidden) return false;
       if (statusFilter === 'custom-db' && (source !== 'db' || isBuiltin)) return false;
@@ -224,14 +248,14 @@ export const AdminDashboard: React.FC = () => {
       return [game.title_en, game.title_ar, game.slug, game.genre]
         .some((value) => value.toLocaleLowerCase().includes(query));
     });
-  }, [coverFilter, gameSearch, games, statusFilter]);
+  }, [coverFilter, gameSearch, gamesForTab, statusFilter]);
 
   const missingCoverCount = useMemo(
     () =>
-      games.filter(
+      gamesForTab.filter(
         ({ game }) => isMissingGameCover(game.cover_url)
       ).length,
-    [games]
+    [gamesForTab]
   );
 
   if (authLoading || checking) {
@@ -253,20 +277,43 @@ export const AdminDashboard: React.FC = () => {
 
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
+  const updateMinimumRequirement = (key: keyof PcSystemRequirements, value: string) =>
+    setForm((current) => ({
+      ...current,
+      minimum_requirements: { ...(current.minimum_requirements ?? {}), [key]: value },
+    }));
 
   const refreshGames = async () => {
-    setGames(await dataProvider.listCatalogGamesForAdmin());
+    const [webGames, officialPcGames] = await Promise.all([
+      dataProvider.listCatalogGamesForAdmin(),
+      dataProvider.listOfficialPcGamesForAdmin(),
+    ]);
+    setGames(webGames);
+    setPcGames(officialPcGames);
   };
   const refreshTickets = async () => {
     setTickets(await dataProvider.listSupportTickets());
   };
 
   const editGame = (entry: AdminCatalogGame) => {
+    const payload = entry.game.payload ?? {};
     setForm({
       ...entry.game,
       allow_iframe: false,
       tags: [...entry.game.tags],
     });
+    setOfficialStoreLinks(normalizeOfficialStoreLinks(payload.officialStoreLinks));
+    setRecommendedRequirements(
+      typeof payload.recommendedRequirements === 'object' && payload.recommendedRequirements !== null
+        ? payload.recommendedRequirements as PcSystemRequirements
+        : {}
+    );
+    setPerformanceWeight(
+      payload.performanceWeight === 'light' || payload.performanceWeight === 'medium' ||
+        payload.performanceWeight === 'heavy' || payload.performanceWeight === 'ultra'
+        ? payload.performanceWeight
+        : 'medium'
+    );
     setEditingEntry(entry);
     setCompression(null);
     setCoverUploadError(null);
@@ -276,11 +323,14 @@ export const AdminDashboard: React.FC = () => {
     );
   };
 
-  const resetForm = () => {
-    setForm(emptyGame());
+  const resetForm = (catalog: ManagedGame['catalog'] = tab === 'pc-games' ? 'pc_official' : 'web_arcade') => {
+    setForm(emptyGame(catalog));
     setEditingEntry(null);
     setCompression(null);
     setCoverUploadError(null);
+    setOfficialStoreLinks([{ platform: 'Steam', url: '' }]);
+    setRecommendedRequirements({});
+    setPerformanceWeight('medium');
   };
 
   const saveGame = async (event: React.FormEvent) => {
@@ -289,7 +339,16 @@ export const AdminDashboard: React.FC = () => {
     setSaving(true);
     try {
       await dataProvider.saveManagedGame(
-        { ...form, allow_iframe: false },
+        {
+          ...form,
+          allow_iframe: false,
+          payload: {
+            ...(form.payload ?? {}),
+            ...(form.catalog === 'pc_official'
+              ? { officialStoreLinks, recommendedRequirements, performanceWeight }
+              : {}),
+          },
+        },
         editingEntry ? 'edit' : 'add'
       );
       await refreshGames();
@@ -326,7 +385,7 @@ export const AdminDashboard: React.FC = () => {
     setUploadingScreenshots(true);
     try {
       const results = await Promise.allSettled(
-        selectedFiles.map((file) => dataProvider.uploadAdminGameAsset(file))
+        selectedFiles.map((file) => dataProvider.uploadAdminGameAsset(file, 'screenshot'))
       );
       const uploaded: Array<Awaited<ReturnType<typeof dataProvider.uploadAdminGameAsset>>> = [];
       let firstError: string | null = null;
@@ -540,7 +599,10 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
-    ...(canViewGames ? [{ id: 'games' as const, label: txt('الألعاب', 'Games'), icon: <Gamepad2 className="h-4 w-4" /> }] : []),
+    ...(canViewGames ? [
+      { id: 'games' as const, label: txt('صالة المتصفح', 'Web Arcade'), icon: <Gamepad2 className="h-4 w-4" /> },
+      { id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> },
+    ] : []),
     ...(canManageSettings ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
     ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" /> }] : []),
@@ -598,7 +660,12 @@ export const AdminDashboard: React.FC = () => {
             key={item.id}
             type="button"
             aria-pressed={tab === item.id}
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              setTab(item.id);
+              if (item.id === 'games' || item.id === 'pc-games') {
+                resetForm(item.id === 'pc-games' ? 'pc_official' : 'web_arcade');
+              }
+            }}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${
               tab === item.id
                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
@@ -610,12 +677,14 @@ export const AdminDashboard: React.FC = () => {
         ))}
       </nav>
 
-      {tab === 'games' && canViewGames && (
+      {(tab === 'games' || tab === 'pc-games') && canViewGames && (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold">{txt('كتالوج الألعاب الكامل', 'Unified game catalog')}</h2>
-              <span className="text-xs text-[var(--text-secondary)]">{filteredGames.length} / {games.length}</span>
+              <h2 className="font-display text-lg font-bold">
+                {tab === 'pc-games' ? txt('كتالوج ألعاب PC الرسمية', 'Official PC Games catalog') : txt('صالة المتصفح', 'Web Arcade catalog')}
+              </h2>
+              <span className="text-xs text-[var(--text-secondary)]">{filteredGames.length} / {gamesForTab.length}</span>
             </div>
             <label className="relative block">
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
@@ -686,7 +755,9 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                    <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">Web Arcade</span>
+                    <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">
+                      {game.catalog === 'pc_official' ? txt('PC رسمية', 'Official PC') : 'Web Arcade'}
+                    </span>
                     <span className={`rounded-full px-2 py-1 ${entry.source === 'db' ? 'bg-violet-500/15 text-violet-500' : 'bg-slate-500/15 text-[var(--text-secondary)]'}`}>
                       {entry.source === 'db' ? 'DB' : txt('مدمجة', 'Built-in')}
                     </span>
@@ -728,7 +799,7 @@ export const AdminDashboard: React.FC = () => {
               <h2 className="font-display text-lg font-bold">
                 {editingEntry ? txt('تعديل اللعبة', 'Edit game') : txt('إضافة لعبة', 'Add a game')}
               </h2>
-              {editingEntry && <button type="button" onClick={resetForm} className="text-xs text-[var(--accent)]">{txt('إلغاء التعديل', 'Cancel edit')}</button>}
+              {editingEntry && <button type="button" onClick={() => resetForm()} className="text-xs text-[var(--accent)]">{txt('إلغاء التعديل', 'Cancel edit')}</button>}
             </div>
             {editingEntry && (
               <p className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold">
@@ -743,7 +814,102 @@ export const AdminDashboard: React.FC = () => {
             </div>
             <label className="block text-xs font-semibold">Description (English)<textarea rows={2} value={form.summary_en} onChange={(event) => updateForm('summary_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             <label className="block text-xs font-semibold">الوصف بالعربية<textarea rows={2} value={form.summary_ar} onChange={(event) => updateForm('summary_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-            <label className="block text-xs font-semibold">{txt('رابط اللعب', 'Play URL')}<input type="url" value={form.play_url} onChange={(event) => updateForm('play_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+            {form.catalog === 'web_arcade' ? (
+              <label className="block text-xs font-semibold">
+                {txt('رابط اللعب', 'Play URL')}
+                <input type="url" value={form.play_url} onChange={(event) => updateForm('play_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" />
+              </label>
+            ) : (
+              <section className="space-y-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                <div>
+                  <h3 className="text-sm font-bold">{txt('روابط المتاجر الرسمية', 'Official storefront links')}</h3>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{txt('تُقبل روابط HTTPS فقط.', 'HTTPS links only.')}</p>
+                </div>
+                {officialStoreLinks.map((link, index) => (
+                  <div key={`${index}-${link.platform}`} className="grid gap-2 sm:grid-cols-[minmax(130px,.7fr)_minmax(0,1.3fr)_auto]">
+                    <select
+                      aria-label={txt(`المتجر ${index + 1}`, `Store ${index + 1}`)}
+                      value={link.platform}
+                      onChange={(event) => setOfficialStoreLinks((current) => current.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, platform: event.target.value as OfficialStorePlatform } : item
+                      ))}
+                      className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
+                    >
+                      {OFFICIAL_STORE_PLATFORMS.map((platform) => <option key={platform} value={platform}>{platform}</option>)}
+                    </select>
+                    <input
+                      type="url"
+                      required
+                      value={link.url}
+                      placeholder="https://"
+                      aria-label={txt(`رابط ${link.platform}`, `${link.platform} URL`)}
+                      onChange={(event) => setOfficialStoreLinks((current) => current.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, url: event.target.value } : item
+                      ))}
+                      className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setOfficialStoreLinks((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                      aria-label={txt('إزالة رابط المتجر', 'Remove store link')}
+                      className="rounded-lg border border-[var(--border-hairline)] px-3 text-rose-500"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setOfficialStoreLinks((current) => [...current, { platform: 'Steam', url: '' }])}
+                  className="rounded-lg border border-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--accent)]"
+                >
+                  {txt('+ إضافة متجر', '+ Add store link')}
+                </button>
+              </section>
+            )}
+            {form.catalog === 'pc_official' && (
+              <section className="space-y-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                <div>
+                  <h3 className="text-sm font-bold">{txt('متطلبات النظام', 'System requirements')}</h3>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{txt('تُستخدم لمقارنة مواصفات جهاز الزائر.', 'Used by the visitor PC estimator.')}</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {REQUIREMENT_FIELDS.map(([key, arLabel, enLabel]) => (
+                    <label key={`min-${key}`} className="block text-xs font-semibold">
+                      {txt(`الحد الأدنى — ${arLabel}`, `Minimum — ${enLabel}`)}
+                      <input
+                        value={form.minimum_requirements?.[key] ?? ''}
+                        onChange={(event) => updateMinimumRequirement(key, event.target.value)}
+                        className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
+                      />
+                    </label>
+                  ))}
+                  {REQUIREMENT_FIELDS.map(([key, arLabel, enLabel]) => (
+                    <label key={`recommended-${key}`} className="block text-xs font-semibold">
+                      {txt(`الموصى به — ${arLabel}`, `Recommended — ${enLabel}`)}
+                      <input
+                        value={recommendedRequirements[key] ?? ''}
+                        onChange={(event) => setRecommendedRequirements((current) => ({ ...current, [key]: event.target.value }))}
+                        className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <label className="block text-xs font-semibold">
+                  {txt('وزن أداء اللعبة', 'Game performance demand')}
+                  <select
+                    value={performanceWeight}
+                    onChange={(event) => setPerformanceWeight(event.target.value as typeof performanceWeight)}
+                    className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2.5 text-sm"
+                  >
+                    <option value="light">{txt('خفيفة / Light', 'Light')}</option>
+                    <option value="medium">{txt('متوسطة / Medium', 'Medium')}</option>
+                    <option value="heavy">{txt('قوية / Heavy', 'Heavy')}</option>
+                    <option value="ultra">{txt('ثقيلة جداً / Ultra', 'Ultra')}</option>
+                  </select>
+                </label>
+              </section>
+            )}
             <label className="block text-xs font-semibold">{txt('الوسوم مفصولة بفواصل', 'Tags, separated by commas')}<input value={form.tags.join(', ')} onChange={(event) => updateForm('tags', event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-xs font-semibold">{txt('التقييم من 5', 'Rating out of 5')}<input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(event) => updateForm('rating', Number(event.target.value))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>

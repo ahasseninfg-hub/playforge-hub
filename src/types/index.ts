@@ -41,7 +41,31 @@ export interface ExternalGame {
   featured?: boolean;
 }
 
-export type ManagedGameCatalog = 'web_arcade';
+export type ManagedGameCatalog = 'web_arcade' | 'pc_official';
+
+export interface PcSystemRequirements {
+  os?: string;
+  cpu?: string;
+  ram?: string;
+  gpu?: string;
+  storage?: string;
+}
+
+export type OfficialStorePlatform =
+  | 'Steam'
+  | 'Epic Games'
+  | 'GOG'
+  | 'Battle.net'
+  | 'Riot Games'
+  | 'EA App'
+  | 'Ubisoft Connect'
+  | 'Microsoft Store'
+  | 'Official Site';
+
+export interface OfficialStoreLink {
+  platform: OfficialStorePlatform;
+  url: string;
+}
 
 export interface ManagedGame {
   id?: string;
@@ -61,6 +85,7 @@ export interface ManagedGame {
   hidden: boolean;
   allow_iframe: boolean;
   payload?: Record<string, unknown>;
+  minimum_requirements?: PcSystemRequirements;
   created_at?: string;
 }
 

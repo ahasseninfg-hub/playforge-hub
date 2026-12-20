@@ -1,4 +1,4 @@
-export type ImageCompressionKind = 'cover' | 'avatar';
+export type ImageCompressionKind = 'cover' | 'screenshot' | 'avatar';
 
 export interface ImageCompressionResult {
   file: File;
@@ -11,6 +11,7 @@ const MAX_COMPRESSED_BYTES = 120 * 1024;
 const MAX_INPUT_BYTES = 20 * 1024 * 1024;
 const MAX_DIMENSIONS: Record<ImageCompressionKind, { width: number; height: number }> = {
   cover: { width: 1280, height: 720 },
+  screenshot: { width: 1440, height: 1440 },
   avatar: { width: 512, height: 512 },
 };
 

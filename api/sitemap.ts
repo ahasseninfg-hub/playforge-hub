@@ -43,8 +43,8 @@ function parseManagedGameRows(value: unknown, label: string): ManagedGameSitemap
     ) {
       throw new Error(`Supabase returned an invalid game in ${label}.`);
     }
-    if (row.catalog !== 'web_arcade') return [];
-    return [{ catalog: 'web_arcade' as const, slug: row.slug }];
+    if (row.catalog !== 'web_arcade' && row.catalog !== 'pc_official') return [];
+    return [{ catalog: row.catalog, slug: row.slug }];
   });
 }
 
@@ -74,7 +74,7 @@ async function fetchManagedGames(
   };
   const baseUrl = supabaseUrl.replace(/\/+$/, '');
   const [visibleResponse, hiddenResponse] = await Promise.all([
-    fetch(`${baseUrl}/rest/v1/managed_games?select=catalog,slug&catalog=eq.web_arcade&hidden=eq.false`, {
+    fetch(`${baseUrl}/rest/v1/managed_games?select=catalog,slug&catalog=in.(web_arcade,pc_official)&hidden=eq.false`, {
       headers,
       signal: AbortSignal.timeout(8000),
     }),
