@@ -16,9 +16,13 @@ describe('canonical URLs', () => {
     const english = getDefaultSeoMetadata('en');
     const arabic = getDefaultSeoMetadata('ar');
 
-    expect(english.title).toContain('Free Browser Games');
-    expect(english.description).toContain('Play free browser games');
-    expect(arabic.title).toContain('ألعاب متصفح مجانية');
-    expect(arabic.description).toContain('العب ألعاب المتصفح المجانية');
+    expect(english.title).toBe('PlayForge Hub — Instant Web Arcade, Free Official Games & AI Studio');
+    expect(english.description).toBe(
+      'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser Web Arcade games, legal official PC free games & giveaways, and an AI-powered HTML5 game studio.'
+    );
+    expect(arabic.title).toContain('صالة ألعاب متصفح فورية');
+    expect(arabic.description).toContain('ألعاب PC مجانية رسمية وهدايا');
+    expect(arabic.title).not.toMatch(/خزينة الحاسوب|vault/i);
+    expect(arabic.description).not.toMatch(/خزينة الحاسوب|vault/i);
   });
 });

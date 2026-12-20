@@ -1,12 +1,12 @@
 import type { Language } from '../types';
 
 export const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
-export const DEFAULT_SEO_TITLE = 'PlayForge Hub | Free Browser Games & HTML5 Games';
+export const DEFAULT_SEO_TITLE = 'PlayForge Hub — Instant Web Arcade, Free Official Games & AI Studio';
 export const DEFAULT_SEO_DESCRIPTION =
-  'Play free browser games instantly with PlayForge Hub. Discover HTML5 games and community-created games.';
-export const DEFAULT_SEO_TITLE_AR = 'PlayForge Hub | ألعاب متصفح مجانية وألعاب HTML5';
+  'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser Web Arcade games, legal official PC free games & giveaways, and an AI-powered HTML5 game studio.';
+export const DEFAULT_SEO_TITLE_AR = 'PlayForge Hub — صالة ألعاب متصفح فورية، ألعاب PC مجانية رسمية واستوديو ذكاء اصطناعي';
 export const DEFAULT_SEO_DESCRIPTION_AR =
-  'العب ألعاب المتصفح المجانية فورًا مع PlayForge Hub. اكتشف ألعاب HTML5 وألعاب المجتمع.';
+  'منصة ألعاب ثنائية اللغة بالعربية (من اليمين إلى اليسار) والإنجليزية (من اليسار إلى اليمين)، تضم ألعاب متصفح فورية، وألعاب PC مجانية رسمية وهدايا، واستوديو ألعاب HTML5 مدعوماً بالذكاء الاصطناعي.';
 export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/logo.png?v=20261210`;
 
 export function getDefaultSeoMetadata(lang: Language): { title: string; description: string } {
