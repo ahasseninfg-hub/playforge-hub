@@ -40,6 +40,34 @@ function responseFor(url: string): Response {
         platforms: 'Steam',
         open_giveaway_url: 'https://www.gamerpower.com/open/steam-example',
       },
+      {
+        id: 3,
+        title: 'Steam High Value',
+        worth: '$99.99',
+        platforms: 'Steam',
+        open_giveaway_url: 'https://www.gamerpower.com/open/steam-high-value',
+      },
+      {
+        id: 4,
+        title: 'Epic Example',
+        worth: '$29.99',
+        platforms: 'Epic Games Store',
+        open_giveaway_url: 'https://www.gamerpower.com/open/epic-example',
+      },
+      {
+        id: 5,
+        title: 'GOG Example',
+        worth: '$49.99',
+        platforms: 'GOG',
+        open_giveaway_url: 'https://www.gamerpower.com/open/gog-example',
+      },
+      {
+        id: 6,
+        title: 'itch Example',
+        worth: '$199.99',
+        platforms: 'itch.io',
+        open_giveaway_url: 'https://www.gamerpower.com/open/itch-example',
+      },
     ]), { status: 200 });
   }
   if (url.includes('store-site-backend')) {
@@ -86,8 +114,15 @@ describe('/api/free-games', () => {
 
     expect(writer.getStatus()).toBe(200);
     expect(writer.headers['Cache-Control']).toBe('public, s-maxage=1800, stale-while-revalidate=3600');
-    expect(body.liveGiveaways.map((game) => game.title)).toEqual(['Fortnite', 'Steam Example']);
-    expect(body.liveGiveaways[1].platforms).toContain('Steam');
+    expect(body.liveGiveaways.map((game) => game.title)).toEqual([
+      'Steam High Value',
+      'Steam Example',
+      'Epic Example',
+      'Fortnite',
+      'GOG Example',
+      'itch Example',
+    ]);
+    expect(body.liveGiveaways[0].platforms).toContain('Steam');
     expect(body.upcomingFreebies[0]).toMatchObject({
       title: 'Mystery Game',
       claimUrl: 'https://store.epicgames.com/free-games',

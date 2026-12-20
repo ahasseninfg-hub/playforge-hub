@@ -49,6 +49,7 @@ const GAMERPOWER_URL = 'https://www.gamerpower.com/api/giveaways?type=game&sort-
 const EPIC_URL = 'https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US';
 const FREETOGAME_URL = 'https://www.freetogame.com/api/games?platform=pc&sort-by=popularity';
 const EPIC_FREE_GAMES_URL = 'https://store.epicgames.com/free-games';
+const GIVEAWAY_PLATFORM_PRIORITY: FreeGamePlatform[] = ['Steam', 'Epic Games', 'GOG', 'PC', 'itch.io'];
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -264,6 +265,29 @@ function mapFreeToGame(value: unknown): FreeToPlayGame[] {
   });
 }
 
+function storefrontPriority(game: Giveaway): number {
+  return Math.min(...game.platforms.map((platform) => GIVEAWAY_PLATFORM_PRIORITY.indexOf(platform)).filter((index) => index >= 0));
+}
+
+function giveawayValue(game: Giveaway): number {
+  const price = game.originalPrice || game.worth;
+  if (!price) return 0;
+  const amount = price.replace(/,/g, '').match(/\d+(?:\.\d+)?/)?.[0];
+  return amount ? Number(amount) : 0;
+}
+
+function sortLiveGiveaways(games: Giveaway[]): Giveaway[] {
+  return games
+    .map((game, index) => ({ game, index }))
+    .sort((a, b) => {
+      const priorityDifference = storefrontPriority(a.game) - storefrontPriority(b.game);
+      if (priorityDifference !== 0) return priorityDifference;
+      const valueDifference = giveawayValue(b.game) - giveawayValue(a.game);
+      return valueDifference || a.index - b.index;
+    })
+    .map(({ game }) => game);
+}
+
 function mapSource<T>(
   result: PromiseSettledResult<unknown>,
   mapper: (value: unknown) => T,
@@ -301,10 +325,10 @@ export default async function handler(
   const epic = epicMapped.value;
   const freeToPlayPc = freeToGameMapped.value;
   const gamerPowerTitles = new Set(gamerPower.map((game) => game.title.normalize('NFKD').toLowerCase().replace(/[\p{Diacritic}\W_]+/gu, '')));
-  const liveGiveaways = [
+  const liveGiveaways = sortLiveGiveaways([
     ...gamerPower,
     ...epic.live.filter((game) => !gamerPowerTitles.has(game.title.normalize('NFKD').toLowerCase().replace(/[\p{Diacritic}\W_]+/gu, ''))),
-  ];
+  ]);
   const sources = {
     gamerpower: { status: gamerPowerMapped.status },
     epic: { status: epicMapped.status },

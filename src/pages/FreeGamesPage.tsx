@@ -32,20 +32,38 @@ function formatDate(value: string | null | undefined, lang: 'ar' | 'en'): string
   }).format(date);
 }
 
-const GameArtwork: React.FC<{ src: string; title: string }> = ({ src, title }) => (
-  <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-cyan-950 via-slate-900 to-violet-950">
-    {src ? (
-      <img
-        src={src}
-        alt={title}
-        loading="lazy"
-        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-        onError={(event) => { event.currentTarget.style.display = 'none'; }}
-      />
-    ) : null}
-    <Gamepad2 aria-hidden="true" className="absolute inset-0 m-auto h-10 w-10 text-cyan-100/35" />
-  </div>
-);
+const GameArtwork: React.FC<{ src: string; title: string }> = ({ src, title }) => {
+  const [loadedSrc, setLoadedSrc] = useState('');
+  const [failedSrc, setFailedSrc] = useState('');
+
+  useEffect(() => {
+    setLoadedSrc('');
+    setFailedSrc('');
+  }, [src]);
+
+  const imageLoaded = Boolean(src && loadedSrc === src);
+  const imageFailed = Boolean(src && failedSrc === src);
+
+  return (
+    <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-cyan-950 via-slate-900 to-violet-950">
+      {src && !imageFailed && (
+        <img
+          src={src}
+          alt={title}
+          loading="lazy"
+          className={`absolute inset-0 z-10 h-full w-full object-cover transition duration-500 group-hover:scale-105 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+          onLoad={() => setLoadedSrc(src)}
+          onError={() => setFailedSrc(src)}
+        />
+      )}
+      {!imageLoaded && (
+        <div aria-hidden="true" className="absolute inset-0 z-0 flex items-center justify-center">
+          <Gamepad2 className="h-10 w-10 text-cyan-100/35" />
+        </div>
+      )}
+    </div>
+  );
+};
 
 const GiveawayCard: React.FC<{
   game: FreeGameGiveaway;
@@ -260,8 +278,17 @@ export const FreeGamesPage: React.FC = () => {
           <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">{copy.subtitle}</p>
           {data?.updatedAt && <p className="mt-5 text-[11px] font-medium text-slate-500">{copy.updated}: {formatDate(data.updatedAt, lang)}</p>}
         </div>
-        <div aria-hidden="true" className="absolute -bottom-16 end-8 hidden h-52 w-52 items-center justify-center rounded-full border border-cyan-300/10 bg-cyan-300/[0.03] text-cyan-100/20 sm:flex">
-          <Gamepad2 className="h-24 w-24" />
+        <div role="group" aria-label={isArabic ? 'إحصاءات الألعاب المجانية' : 'Free games statistics'} className="absolute end-7 bottom-6 hidden items-center gap-2 rounded-2xl border border-cyan-300/10 bg-[#07101d]/70 p-2 shadow-[0_0_48px_rgba(34,211,238,0.1)] backdrop-blur-md lg:flex">
+          {[
+            { label: isArabic ? 'متاحة الآن' : 'Live now', count: data?.liveGiveaways.length ?? '—' },
+            { label: isArabic ? 'قادمة' : 'Upcoming', count: data?.upcomingFreebies.length ?? '—' },
+            { label: isArabic ? 'ألعاب مجانية' : 'Free games', count: data?.freeToPlayPc.length ?? '—' },
+          ].map((stat) => (
+            <div key={stat.label} className="min-w-[86px] rounded-xl border border-white/[0.07] bg-white/[0.035] px-3 py-2 text-center">
+              <div className="font-mono-tabular text-lg font-extrabold leading-6 text-cyan-100">{stat.count}</div>
+              <div className="mt-0.5 whitespace-nowrap text-[10px] font-medium text-slate-400">{stat.label}</div>
+            </div>
+          ))}
         </div>
       </header>
 
@@ -275,9 +302,9 @@ export const FreeGamesPage: React.FC = () => {
             aria-selected={activeTab === tab.id}
             aria-controls="free-games-panel"
             onClick={() => setActiveTab(tab.id)}
-            className={`flex min-h-12 items-center justify-between gap-2 rounded-xl px-3 py-3 text-start text-sm font-semibold transition sm:px-4 ${activeTab === tab.id ? 'border border-cyan-200/20 bg-cyan-300/10 text-cyan-100 shadow-[0_0_24px_rgba(34,211,238,0.07)]' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}
+            className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition sm:px-4 ${activeTab === tab.id ? 'border border-cyan-200/20 bg-cyan-300/10 text-cyan-100 shadow-[0_0_24px_rgba(34,211,238,0.07)]' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}
           >
-            <span className="flex min-w-0 items-center gap-2">{tab.icon}<span className="truncate">{tab.label}</span></span>
+            <span className="inline-flex min-w-0 items-center gap-2">{tab.icon}<span className="truncate">{tab.label}</span></span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${activeTab === tab.id ? 'bg-cyan-200/15 text-cyan-100' : 'bg-white/[0.06] text-slate-400'}`}>{tab.count}</span>
           </button>
         ))}
