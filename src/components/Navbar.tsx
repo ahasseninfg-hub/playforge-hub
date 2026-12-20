@@ -17,10 +17,9 @@ import {
 import { getPlatformLabel } from '../config/platforms';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
-import type { CommunityGame, ExternalGame, PcVaultGame } from '../types';
+import type { CommunityGame, ExternalGame } from '../types';
 import { searchAllGames } from '../utils/searchGames';
 import { GameCoverImage } from './GameCoverImage';
 
@@ -39,12 +38,10 @@ type PaletteSelectableItem =
   | { type: 'genre'; genre: string; path: string }
   | { type: 'external'; game: ExternalGame; path: string }
   | { type: 'community'; game: CommunityGame; path: string }
-  | { type: 'pc-vault'; game: PcVaultGame; path: string }
   | { type: 'viewAll'; path: string };
 
 export const Navbar: React.FC = () => {
   const { lang, t, toggleLanguage } = useLanguage();
-  const { pcVaultEnabled } = useSiteSettings();
   const { theme, toggleTheme } = useTheme();
   const { user, openAuthModal, signOut } = useAuth();
   const { showToast } = useToast();
@@ -59,7 +56,6 @@ export const Navbar: React.FC = () => {
   const [activeIndex, setActiveIndex] = useState(-1);
   const [extResults, setExtResults] = useState<ExternalGame[]>([]);
   const [commResults, setCommResults] = useState<CommunityGame[]>([]);
-  const [vaultResults, setVaultResults] = useState<PcVaultGame[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -100,18 +96,14 @@ export const Navbar: React.FC = () => {
         Promise.allSettled([
           dataProvider.listExternalGames(),
           dataProvider.listCommunityGames(),
-          dataProvider.listPcVaultGames(),
         ])
       )
-      .then(([extRes, commRes, vaultRes]) => {
+      .then(([extRes, commRes]) => {
         if (!active) return;
         setExtResults(
           extRes.status === 'fulfilled' ? extRes.value : []
         );
         setCommResults(commRes.status === 'fulfilled' ? commRes.value : []);
-        setVaultResults(
-          vaultRes.status === 'fulfilled' ? vaultRes.value : []
-        );
       })
       .finally(() => {
         if (active) setSearchLoading(false);
@@ -132,8 +124,8 @@ export const Navbar: React.FC = () => {
   const trimmedQuery = searchQuery.trim();
 
   const matched = useMemo(
-    () => searchAllGames(searchQuery, extResults, commResults, vaultResults),
-    [searchQuery, extResults, commResults, vaultResults]
+    () => searchAllGames(searchQuery, extResults, commResults),
+    [searchQuery, extResults, commResults]
   );
 
   const visibleMatches = useMemo(() => {
@@ -142,24 +134,18 @@ export const Navbar: React.FC = () => {
         .sort((a, b) => b.plays_count - a.plays_count)
         .slice(0, 2);
       const popularExt = extResults.slice(0, 4);
-      const popularVault = pcVaultEnabled ? vaultResults.slice(0, 2) : [];
       return {
         community: popularComm,
         external: popularExt,
-        pcVault: popularVault,
       };
     }
     return {
       community: matched.community.slice(0, 4),
       external: matched.external.slice(0, 5),
-      pcVault: pcVaultEnabled ? matched.pcVault.slice(0, 4) : [],
     };
-  }, [trimmedQuery, matched, commResults, extResults, vaultResults, pcVaultEnabled]);
+  }, [trimmedQuery, matched, commResults, extResults]);
 
-  const visibleAllMatches = useMemo(
-    () => (pcVaultEnabled ? matched.all : matched.all.filter((item) => item.kind !== 'pc-vault')),
-    [matched.all, pcVaultEnabled]
-  );
+  const visibleAllMatches = matched.all;
 
   const selectableItems = useMemo<PaletteSelectableItem[]>(() => {
     const list: PaletteSelectableItem[] = [];
@@ -173,15 +159,10 @@ export const Navbar: React.FC = () => {
       for (const eg of visibleMatches.external) {
         list.push({ type: 'external', game: eg, path: `/game/${eg.slug}` });
       }
-      for (const vg of visibleMatches.pcVault) {
-        list.push({ type: 'pc-vault', game: vg, path: `/game/${vg.slug}` });
-      }
     } else {
       for (const item of visibleAllMatches.slice(0, 12)) {
         if (item.kind === 'community') {
           list.push({ type: 'community', game: item.game, path: `/play/${item.game.slug}` });
-        } else if (item.kind === 'pc-vault') {
-          list.push({ type: 'pc-vault', game: item.game, path: `/game/${item.game.slug}` });
         } else {
           list.push({ type: 'external', game: item.game, path: `/game/${item.game.slug}` });
         }
@@ -228,7 +209,7 @@ export const Navbar: React.FC = () => {
     selectableItems.findIndex((item) => {
       if (item.type !== kind) return false;
       if (item.type === 'genre') return item.genre === idOrGenre;
-      if (item.type === 'external' || item.type === 'community' || item.type === 'pc-vault') {
+      if (item.type === 'external' || item.type === 'community') {
         return item.game.id === idOrGenre;
       }
       return item.type === 'viewAll';
@@ -237,9 +218,7 @@ export const Navbar: React.FC = () => {
   const navItems: Array<{ to: string; label: string; matchPaths: string[] }> = [
     { to: '/', label: t.nav.home, matchPaths: ['/'] },
     { to: '/web-arcade', label: t.nav.explore, matchPaths: ['/web-arcade', '/explore'] },
-    ...(pcVaultEnabled
-      ? [{ to: '/pc-vault', label: t.nav.pcVault, matchPaths: ['/pc-vault'] }]
-      : []),
+    { to: '/free-games', label: t.nav.freeGames, matchPaths: ['/free-games'] },
     { to: '/community', label: t.nav.community, matchPaths: ['/community', '/play'] },
     { to: '/create', label: t.nav.create, matchPaths: ['/create', '/studio', '/edit'] },
   ];
@@ -566,7 +545,7 @@ export const Navbar: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Popular Games Across Web Arcade, Community & PC Vault */}
+                  {/* Popular Games Across Web Arcade & Community */}
                   <div>
                     <p className="mb-2.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
                       <Flame className="h-3.5 w-3.5 text-[var(--accent)]" />
@@ -657,49 +636,6 @@ export const Navbar: React.FC = () => {
                         );
                       })}
 
-                      {visibleMatches.pcVault.map((g) => {
-                        const idx = getSelectableIndex('pc-vault', g.id);
-                        const isActive = idx === activeIndex;
-                        const title = g.title_en;
-                        return (
-                          <button
-                            key={g.id}
-                            type="button"
-                            onClick={() => navigatePaletteItem(`/game/${g.slug}`)}
-                            className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition-colors ${
-                              isActive
-                                ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
-                                : 'hover:bg-[var(--surface-container-high)]'
-                            }`}
-                          >
-                            <div className="flex min-w-0 items-center gap-3">
-                              <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md">
-                                <GameCoverImage
-                                  src={g.heroUrl || g.posterUrl}
-                                  fallbackSrc={g.fallbackPosterUrl}
-                                  title={g.title_en}
-                                  genre={g.genre}
-                                  description={g.summary_en}
-                                  tags={g.tags}
-                                  alt=""
-                                  className="h-full w-full object-cover"
-                                />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                                  {title}
-                                </p>
-                                <p className="truncate text-xs text-[var(--text-secondary)]">
-                                  {t.pcVault.genres[g.genre] ?? g.genre}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
-                              {t.nav.searchPcVaultBadge}
-                            </span>
-                          </button>
-                        );
-                      })}
                     </div>
                   </div>
                 </>
@@ -753,52 +689,6 @@ export const Navbar: React.FC = () => {
                           </div>
                           <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                             {t.nav.searchCommunityBadge}
-                          </span>
-                        </button>
-                      );
-                    }
-
-                    if (item.kind === 'pc-vault') {
-                      const g = item.game;
-                      const idx = getSelectableIndex('pc-vault', g.id);
-                      const isActive = idx === activeIndex;
-                      const title = g.title_en;
-                      return (
-                        <button
-                          key={`vault-${g.id}`}
-                          type="button"
-                          onClick={() => navigatePaletteItem(`/game/${g.slug}`)}
-                          className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition-colors ${
-                            isActive
-                              ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
-                              : 'hover:bg-[var(--surface-container-high)]'
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md">
-                              <GameCoverImage
-                                src={g.heroUrl || g.posterUrl}
-                                fallbackSrc={g.fallbackPosterUrl}
-                                title={g.title_en}
-                                genre={g.genre}
-                                description={g.summary_en}
-                                tags={g.tags}
-                                alt=""
-                                className="h-full w-full object-cover"
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                                {title}
-                              </p>
-                              <p className="truncate text-xs text-[var(--text-secondary)]">
-                                {t.pcVault.genres[g.genre] ?? g.genre} ·{' '}
-                                {g.sizePreinstalled ?? g.sizeRepack}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
-                            {t.nav.searchPcVaultBadge}
                           </span>
                         </button>
                       );

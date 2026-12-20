@@ -1,4 +1,3 @@
-import { PC_VAULT_GAMES } from '../src/data/catalog/pcGames';
 import { WEB_ARCADE_GAMES } from '../src/data/catalog/webGames';
 import { SEED_COMMUNITY_GAMES } from '../src/data/seedCommunityGames';
 import {
@@ -32,26 +31,26 @@ function getRuntimeEnvironment(): Record<string, string | undefined> {
 
 function parseManagedGameRows(value: unknown, label: string): ManagedGameSitemapEntry[] {
   if (!Array.isArray(value)) throw new Error(`Supabase returned invalid ${label} data.`);
-  return value.map((row: unknown) => {
+  return value.flatMap((row: unknown) => {
     if (
       typeof row !== 'object' ||
       row === null ||
       !('catalog' in row) ||
       !('slug' in row) ||
-      (row.catalog !== 'web_arcade' && row.catalog !== 'pc_vault') ||
+      typeof row.catalog !== 'string' ||
       typeof row.slug !== 'string' ||
       row.slug.trim() === ''
     ) {
       throw new Error(`Supabase returned an invalid game in ${label}.`);
     }
-    return { catalog: row.catalog, slug: row.slug };
+    if (row.catalog !== 'web_arcade') return [];
+    return [{ catalog: 'web_arcade' as const, slug: row.slug }];
   });
 }
 
 function getStaticSitemapXml(): string {
   const paths = collectSitemapPaths({
     webArcade: WEB_ARCADE_GAMES.map((game) => game.slug),
-    pcVault: PC_VAULT_GAMES.map((game) => game.slug),
     community: SEED_COMMUNITY_GAMES.map((game) => game.slug),
   });
   return renderSitemapXml(paths, CANONICAL_ORIGIN);
@@ -75,7 +74,7 @@ async function fetchManagedGames(
   };
   const baseUrl = supabaseUrl.replace(/\/+$/, '');
   const [visibleResponse, hiddenResponse] = await Promise.all([
-    fetch(`${baseUrl}/rest/v1/managed_games?select=catalog,slug&hidden=eq.false`, {
+    fetch(`${baseUrl}/rest/v1/managed_games?select=catalog,slug&catalog=eq.web_arcade&hidden=eq.false`, {
       headers,
       signal: AbortSignal.timeout(8000),
     }),
@@ -132,7 +131,6 @@ export default async function handler(
     const { visible, hidden } = await fetchManagedGames(supabaseUrl, anonKey);
     const paths = collectSitemapPaths({
       webArcade: WEB_ARCADE_GAMES.map((game) => game.slug),
-      pcVault: PC_VAULT_GAMES.map((game) => game.slug),
       community: SEED_COMMUNITY_GAMES.map((game) => game.slug),
       visibleManagedGames: visible,
       hiddenManagedGames: hidden,

@@ -1,13 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, Flame, Trophy } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Flame, Trophy } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
-import {
-  CommunityGameCard,
-  ExternalGameCard,
-  PcVaultGameCard,
-} from '../components/GameCard';
+import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
 import { HeroShowcase, type HeroSlide } from '../components/HeroShowcase';
 import { SkeletonCard } from '../components/SkeletonCard';
 import { WebArcadeHeader } from '../components/WebArcadeHeader';
@@ -18,9 +14,8 @@ import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
-import { SEED_PC_VAULT_GAMES } from '../data/seedPcVaultGames';
 import { dataProvider } from '../services/dataProvider';
-import type { CommunityGame, DifficultyLevel, ExternalGame, PcVaultGame } from '../types';
+import type { CommunityGame, DifficultyLevel, ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { searchAllGames } from '../utils/searchGames';
 
@@ -49,8 +44,7 @@ type HomeCategoryTab =
   | 'Arcade'
   | 'Puzzle'
   | 'Strategy'
-  | 'Sci-Fi'
-  | 'lowend';
+  | 'Sci-Fi';
 
 function gameMatchesGenre(g: ExternalGame, targetGenre: string): boolean {
   if (targetGenre === 'ALL') return true;
@@ -59,7 +53,7 @@ function gameMatchesGenre(g: ExternalGame, targetGenre: string): boolean {
 
 export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => {
   const { lang, t } = useLanguage();
-  const { settings: siteSettings, pcVaultEnabled } = useSiteSettings();
+  const { settings: siteSettings } = useSiteSettings();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { favoriteIds } = useFavorites();
@@ -67,7 +61,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [externalGames, setExternalGames] = useState<ExternalGame[]>(SEED_EXTERNAL_GAMES);
-  const [pcVaultGames, setPcVaultGames] = useState<PcVaultGame[]>(SEED_PC_VAULT_GAMES);
   const [communityGames, setCommunityGames] = useState<CommunityGame[]>(() =>
     SEED_COMMUNITY_GAMES.map((g) => ({
       ...g,
@@ -89,11 +82,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [homeCategory, setHomeCategory] = useState<HomeCategoryTab>('all');
 
-  useEffect(() => {
-    if (!pcVaultEnabled && homeCategory === 'lowend') {
-      setHomeCategory('all');
-    }
-  }, [homeCategory, pcVaultEnabled]);
 
   const heroRotationSeed = useMemo(() => {
     try {
@@ -125,9 +113,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     Promise.allSettled([
       dataProvider.listExternalGames(),
       dataProvider.listCommunityGames(),
-      dataProvider.listPcVaultGames(),
     ])
-      .then(([extRes, commRes, vaultRes]) => {
+      .then(([extRes, commRes]) => {
         if (!active) return;
         setExternalGames(
           extRes.status === 'fulfilled' && extRes.value.length ? extRes.value : SEED_EXTERNAL_GAMES
@@ -137,9 +124,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
             ? commRes.value
             : hydratedSeedComm
         );
-        if (vaultRes.status === 'fulfilled' && vaultRes.value.length) {
-          setPcVaultGames(vaultRes.value);
-        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -378,9 +362,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     search.trim() || genre !== 'ALL' || platform !== 'ALL' || difficulty !== 'ALL' || favoritesOnly
   );
   const totalFilteredCount = filteredExternal.length + filteredCommunity.length;
-  const globalMatchCount = pcVaultEnabled
-    ? searchMatches.all.length
-    : searchMatches.all.filter((item) => item.kind !== 'pc-vault').length;
+  const globalMatchCount = searchMatches.all.length;
 
   // Session-specific ranking keeps admin-featured picks first and varies the remaining pool.
   const homeHeroSlides = useMemo<HeroSlide[]>(() => {
@@ -400,66 +382,25 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           rank(a.id) - rank(b.id)
       )
       .slice(0, 10);
-    const topVault = (pcVaultEnabled ? [...pcVaultGames] : [])
-      .sort(
-        (a, b) =>
-          Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
-          (b.rating ?? 0) - (a.rating ?? 0) ||
-          rank(a.id) - rank(b.id)
-      )
-      .slice(0, 10);
-    const slides: HeroSlide[] = [];
-
-    const maxLen = Math.max(topArcade.length, topVault.length);
-    for (let i = 0; i < maxLen; i++) {
-      const a = topArcade[i];
-      if (a) {
-        slides.push({
-          id: `hero-web-${a.id}`,
-          title: a.title_en,
-          imageSrc: a.cover_url,
-          genre: a.genre,
-          tags: a.tags,
-          kicker: `${t.nav.explore} · ${t.genres[a.genre] ?? a.genre}`,
-          tagline: lang === 'ar' ? a.summary_ar : a.summary_en,
-          metaSegments: [
-            getPlatformLabel(a.platform, lang),
-            a.playtime_label,
-            typeof a.rating === 'number' ? `★ ${a.rating.toFixed(1)}` : '60 FPS',
-          ],
-          primaryLabel: t.home.playInstantly,
-          secondaryLabel: t.home.heroViewDetails,
-          isVault: false,
-          onPrimaryAction: () => navigate(`/game/${a.slug}`),
-          onSecondaryAction: () => navigate('/web-arcade'),
-        });
-      }
-      const v = topVault[i];
-      if (v) {
-        slides.push({
-          id: `hero-pc-${v.id}`,
-          title: v.title_en,
-          imageSrc: v.heroUrl || v.posterUrl,
-          fallbackSrc: v.fallbackPosterUrl,
-          genre: v.genre,
-          tags: v.tags,
-          kicker: `${t.nav.pcVault} · ${t.pcVault.genres[v.genre] ?? v.genre}`,
-          tagline: lang === 'ar' ? v.summary_ar : v.summary_en,
-          metaSegments: [
-            v.releaseYear,
-            v.sizePreinstalled ?? v.sizeRepack ?? 'Verified Build',
-            'AnkerGames · FitGirl',
-          ],
-          primaryLabel: t.home.heroDownloadNow,
-          secondaryLabel: t.home.ctaPcVault,
-          isVault: true,
-          onPrimaryAction: () => navigate(`/game/${v.slug}`),
-          onSecondaryAction: () => navigate('/pc-vault'),
-        });
-      }
-    }
-    return slides;
-  }, [externalGames, pcVaultGames, heroRotationSeed, lang, navigate, t, pcVaultEnabled]);
+    return topArcade.map((a) => ({
+      id: `hero-web-${a.id}`,
+      title: a.title_en,
+      imageSrc: a.cover_url,
+      genre: a.genre,
+      tags: a.tags,
+      kicker: `${t.nav.explore} · ${t.genres[a.genre] ?? a.genre}`,
+      tagline: lang === 'ar' ? a.summary_ar : a.summary_en,
+      metaSegments: [
+        getPlatformLabel(a.platform, lang),
+        a.playtime_label,
+        typeof a.rating === 'number' ? `★ ${a.rating.toFixed(1)}` : '60 FPS',
+      ],
+      primaryLabel: t.home.playInstantly,
+      secondaryLabel: t.home.heroViewDetails,
+      onPrimaryAction: () => navigate(`/game/${a.slug}`),
+      onSecondaryAction: () => navigate('/web-arcade'),
+    }));
+  }, [externalGames, heroRotationSeed, lang, navigate, t]);
 
   // Dynamic Web Arcade spotlight pool
   const arcadeHeroSlides = useMemo<HeroSlide[]>(() => {
@@ -488,15 +429,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
 
   const editorsPicksHome = useMemo(() => sortedExternalCatalog.slice(0, 12), [sortedExternalCatalog]);
 
-  const featuredVaultHome = useMemo(() => {
-    const featured = pcVaultGames.filter((g) => g.featured);
-    return (featured.length >= 8 ? featured : pcVaultGames).slice(0, 12);
-  }, [pcVaultGames]);
-
-  const lowEndVaultHome = useMemo(
-    () => pcVaultGames.filter((g) => (g.sizeGb ?? 99) <= 15).slice(0, 12),
-    [pcVaultGames]
-  );
 
   const homeCategoryTabs: Array<{ id: HomeCategoryTab; label: string }> = [
     { id: 'all', label: t.home.categoryAll },
@@ -507,17 +439,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     { id: 'Puzzle', label: t.genres.Puzzle },
     { id: 'Strategy', label: t.genres.Strategy },
     { id: 'Sci-Fi', label: t.genres['Sci-Fi'] },
-    ...(pcVaultEnabled ? [{ id: 'lowend' as const, label: t.home.categoryLowEnd }] : []),
   ];
-
-  const matchingVaultForHomeCategory = useMemo(() => {
-    if (homeCategory === 'all') return featuredVaultHome;
-    if (homeCategory === 'lowend') return lowEndVaultHome;
-    const genreMatch = pcVaultGames.filter(
-      (g) => g.genre === homeCategory || g.genres?.includes(homeCategory)
-    );
-    return (genreMatch.length ? genreMatch : featuredVaultHome).slice(0, 12);
-  }, [homeCategory, featuredVaultHome, lowEndVaultHome, pcVaultGames]);
 
   return (
     <main className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
@@ -572,7 +494,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           {homeCategory === 'all' && (
             <GameCarouselShelf
               title={t.home.editorsPicksTitle}
-              subtitle={pcVaultEnabled ? t.home.editorsPicksSub : t.home.arcadeSectionSub}
+              subtitle={t.home.editorsPicksSub}
               count={externalGames.length}
               viewAllLabel={t.home.viewAll}
               viewAllTo="/web-arcade"
@@ -590,50 +512,10 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
             </GameCarouselShelf>
           )}
 
-          {/* 2. Featured PC Vault Releases OR Filtered Vault Shelf (3:4 Vertical Posters) */}
-          {pcVaultEnabled &&
-            (homeCategory === 'all' || homeCategory === 'lowend' || matchingVaultForHomeCategory.length > 0) && (
-              <section aria-labelledby="home-vault-heading">
-                <div className="mb-6 flex items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
-                  <div>
-                    <h2
-                      id="home-vault-heading"
-                      className="font-display text-lg font-semibold tracking-tight text-[var(--text-primary)] md:text-xl"
-                    >
-                      {homeCategory === 'lowend' ? t.home.lowEndPcTitle : t.home.repacksTitle}
-                    </h2>
-                    <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                      {homeCategory === 'lowend' ? t.home.lowEndPcSub : t.home.repacksSub}
-                    </p>
-                  </div>
-                  <Link
-                    to={
-                      homeCategory === 'lowend'
-                        ? '/pc-vault?preset=lowend'
-                        : homeCategory !== 'all'
-                          ? `/pc-vault?genre=${encodeURIComponent(homeCategory)}`
-                          : '/pc-vault'
-                    }
-                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
-                  >
-                    <span>{t.home.viewAll}</span>
-                    <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-                  </Link>
-                </div>
-
-                <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
-                  {matchingVaultForHomeCategory.slice(0, homeCategory === 'all' ? 4 : 8).map((game) => (
-                    <PcVaultGameCard key={game.id} game={game} />
-                  ))}
-                </div>
-              </section>
-            )}
-
           {/* 3. Category-Based Web Arcade Shelves (Filtered by homeCategory or showing all) */}
-          {homeCategory !== 'lowend' &&
-            categorizedShelves
-              .filter((shelf) => homeCategory === 'all' || shelf.targetGenre === homeCategory)
-              .map((shelf) => (
+          {categorizedShelves
+            .filter((shelf) => homeCategory === 'all' || shelf.targetGenre === homeCategory)
+            .map((shelf) => (
                 <GameCarouselShelf
                   key={shelf.id}
                   title={shelf.title}
@@ -654,26 +536,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   ))}
                 </GameCarouselShelf>
               ))}
-
-          {/* 4. Low-End PC Gems Horizontal Shelf (Visible on "All") */}
-          {pcVaultEnabled && homeCategory === 'all' && lowEndVaultHome.length > 0 && (
-            <GameCarouselShelf
-              title={t.home.lowEndPcTitle}
-              subtitle={t.home.lowEndPcSub}
-              count={lowEndVaultHome.length}
-              viewAllLabel={t.home.viewAll}
-              viewAllTo="/pc-vault?preset=lowend"
-            >
-              {lowEndVaultHome.map((game) => (
-                <div
-                  key={game.id}
-                  className="pf-carousel-keep-width w-[175px] shrink-0 snap-start sm:w-[210px]"
-                >
-                  <PcVaultGameCard game={game} />
-                </div>
-              ))}
-            </GameCarouselShelf>
-          )}
 
           {/* 5. Trending Community AI Creations Shelf */}
           {homeCategory === 'all' && trendingCommunity.length > 0 && (
@@ -706,10 +568,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               >
                 {t.home.highlightsTitle}
               </h2>
-              <div className={`grid grid-cols-1 gap-6 ${pcVaultEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
-                {t.home.highlights
-                  .filter((_, index) => pcVaultEnabled || index !== 1)
-                  .map((item, index) => (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                {t.home.highlights.map((item, index) => (
                     <div
                       key={item.title}
                       className="theme-surface rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6"
@@ -724,7 +584,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                         {item.desc}
                       </p>
                     </div>
-                  ))}
+                ))}
               </div>
             </section>
           )}

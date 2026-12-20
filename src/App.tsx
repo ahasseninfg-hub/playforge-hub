@@ -1,14 +1,14 @@
-import React, { Suspense, lazy, useEffect, useMemo } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { DemoBanner } from './components/DemoBanner';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { LanguageProvider } from './contexts/LanguageContext';
+import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
-import { SiteSettingsProvider, useSiteSettings } from './contexts/SiteSettingsContext';
-import { DEFAULT_SEO_DESCRIPTION, DEFAULT_SEO_TITLE, updatePageMetadata } from './utils/seo';
+import { SiteSettingsProvider } from './contexts/SiteSettingsContext';
+import { getDefaultSeoMetadata, updatePageMetadata } from './utils/seo';
 
 const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 const Interactive3DBackground = lazy(() =>
@@ -27,8 +27,8 @@ const ExplorePage = lazy(() =>
 const ExternalGameDetailPage = lazy(() =>
   import('./pages/ExternalGameDetailPage').then((m) => ({ default: m.ExternalGameDetailPage }))
 );
-const PcVaultPage = lazy(() =>
-  import('./pages/PcVaultPage').then((m) => ({ default: m.PcVaultPage }))
+const FreeGamesPage = lazy(() =>
+  import('./pages/FreeGamesPage').then((m) => ({ default: m.FreeGamesPage }))
 );
 const PlayGamePage = lazy(() =>
   import('./pages/PlayGamePage').then((m) => ({ default: m.PlayGamePage }))
@@ -55,9 +55,8 @@ const RouteFallback: React.FC = () => (
 );
 
 const DeferredBackground: React.FC<{
-  accentMode: 'default' | 'vault';
   theme: 'dark' | 'light';
-}> = ({ accentMode, theme }) => {
+}> = ({ theme }) => {
   const [enabled, setEnabled] = React.useState(false);
 
   useEffect(() => {
@@ -101,7 +100,7 @@ const DeferredBackground: React.FC<{
   if (!enabled) return null;
   return (
     <React.Suspense fallback={null}>
-      <Interactive3DBackground accentMode={accentMode} theme={theme} />
+      <Interactive3DBackground accentMode="default" theme={theme} />
     </React.Suspense>
   );
 };
@@ -110,37 +109,17 @@ const AppShell: React.FC = () => {
   const location = useLocation();
   const { theme } = useTheme();
   const { authModalOpen } = useAuth();
-  const { pcVaultEnabled } = useSiteSettings();
-
-  const accentMode = useMemo(
-    () =>
-      pcVaultEnabled && location.pathname.startsWith('/pc-vault')
-        ? 'vault'
-        : 'default',
-    [location.pathname, pcVaultEnabled]
-  );
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (accentMode === 'vault') {
-      root.setAttribute('data-accent', 'vault');
-    } else {
-      root.removeAttribute('data-accent');
-    }
-  }, [accentMode]);
+  const { lang } = useLanguage();
 
   useEffect(() => {
     if (location.pathname.startsWith('/game/')) return;
+    const metadata = getDefaultSeoMetadata(lang);
     updatePageMetadata({
       path: location.pathname,
-      title: pcVaultEnabled
-        ? 'PlayForge Hub | Free Browser Games & PC Vault — ألعاب متصفح وخزنة الحاسوب'
-        : DEFAULT_SEO_TITLE,
-      description: pcVaultEnabled
-        ? 'العب ألعاب المتصفح واكتشف ألعاب PC Vault مع PlayForge Hub — Play free browser games, explore curated PC releases, and discover community-created games.'
-        : DEFAULT_SEO_DESCRIPTION,
+      lang,
+      ...metadata,
     });
-  }, [location.pathname, pcVaultEnabled]);
+  }, [location.pathname, lang]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -151,7 +130,7 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="relative flex min-h-screen w-full flex-col text-[var(--text-primary)]">
-      <DeferredBackground accentMode={accentMode} theme={theme} />
+      <DeferredBackground theme={theme} />
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <DemoBanner />
@@ -162,7 +141,9 @@ const AppShell: React.FC = () => {
               <Route path="/" element={<ExplorePage showHero />} />
               <Route path="/explore" element={<ExplorePage showHero={false} />} />
               <Route path="/web-arcade" element={<ExplorePage showHero={false} />} />
-              <Route path="/pc-vault" element={<PcVaultPage />} />
+              <Route path="/free-games" element={<FreeGamesPage />} />
+              <Route path="/pc-vault" element={<Navigate to="/free-games" replace />} />
+              <Route path="/pc-vault/*" element={<Navigate to="/free-games" replace />} />
               <Route path="/game/:slug" element={<ExternalGameDetailPage />} />
               <Route path="/create" element={<CreateGamePage />} />
               <Route path="/studio" element={<CreateGamePage />} />

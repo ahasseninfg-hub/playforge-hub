@@ -13,7 +13,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     genres: ['Magic & Fantasy', '3D & RPG', 'Action'],
     tags: ['mmorpg', 'magic', '3d', 'fantasy'],
     embeddable: true,
-    rating: 4.9,
+    rating: 4.7,
     featured: true,
   },
   {
@@ -228,7 +228,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     tags: ['elemental', 'co-op', 'puzzle', 'platformer'],
     embeddable: false,
     difficulty: 'Easy',
-    rating: 4.9,
+    rating: 4.6,
     cover_url: 'https://imgs.crazygames.com/games/fireboy-and-watergirl-the-forest-temple/cover-1586285142530.jpg?metadata=none&quality=100&width=1200&height=630&fit=crop',
   },
   {
@@ -703,7 +703,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     genres: ['Arcade', 'Puzzle'],
     tags: ['physics', 'trucks', 'driving', 'obstacles'],
     embeddable: false,
-    rating: 4.9,
+    rating: 4.8,
     cover_url: 'https://img.poki-cdn.com/cdn-cgi/image/q=78,scq=50,width=1200,height=1200,fit=cover,f=png/591d984dcac4fb694f3f8195bb8f6118/drive-mad-logo.png',
   },
   {
@@ -717,7 +717,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     genres: ['Arcade', 'Platformer'],
     tags: ['bike', 'stunts', 'racing', 'time-trial'],
     embeddable: false,
-    rating: 4.9,
+    rating: 4.8,
     cover_url: 'https://img.poki-cdn.com/cdn-cgi/image/q=78,scq=50,width=1200,height=1200,fit=cover,f=png/2c6d5a46cdbceada277c870ce1c389ee/moto-x3m-logo.jpg',
   },
   {
@@ -746,7 +746,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     tags: ['endless-runner', 'classic', 'reflex', '3d'],
     embeddable: false,
     difficulty: 'Easy',
-    rating: 4.9,
+    rating: 4.7,
     featured: true,
     cover_url: 'https://img.poki-cdn.com/cdn-cgi/image/q=78,scq=50,width=1200,height=1200,fit=cover,f=png/51546e43d8d4e544f5a4fa0341d958d3/subway-surfers-logo.png',
   },
@@ -863,7 +863,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     tags: ['parkour', 'speedrun', 'precision', 'platformer'],
     embeddable: false,
     difficulty: 'Hard',
-    rating: 4.9,
+    rating: 4.6,
     cover_url: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/719130/header.jpg',
   },
 
@@ -968,7 +968,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     tags: ['sandbox', 'chemistry', 'simulation', 'elements'],
     embeddable: true,
     difficulty: 'Easy',
-    rating: 4.9,
+    rating: 4.6,
     cover_url: 'https://sandboxels.r74n.com/icons/cover-3840x1240px-text.png',
   },
   {
@@ -1110,7 +1110,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     genres: ['Strategy'],
     tags: ['rts', 'fog-of-war', 'tactical', 'io'],
     embeddable: true,
-    rating: 4.9,
+    rating: 4.7,
     cover_url: 'https://generals.io/icon.png',
   },
   {
@@ -1154,7 +1154,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     tags: ['party', 'words', 'multiplayer', 'friends'],
     embeddable: true,
     difficulty: 'Easy',
-    rating: 4.9,
+    rating: 4.8,
     cover_url: 'https://codenames.game/img/ogimage.png',
   },
   {
@@ -1168,7 +1168,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     genres: ['Strategy', 'Puzzle'],
     tags: ['chess', 'board-game', 'bots', 'strategy'],
     embeddable: false,
-    rating: 4.9,
+    rating: 4.7,
     cover_url: 'https://imgs.crazygames.com/chess-free_16x9/20260508084105/chess-free_16x9-cover?metadata=none&quality=100&width=1200&height=630&fit=crop'
   },
   {
@@ -1298,7 +1298,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     tags: ['alchemy', 'crafting', 'elements', 'cozy'],
     embeddable: true,
     difficulty: 'Easy',
-    rating: 4.9,
+    rating: 4.8,
     cover_url: 'https://littlealchemy2.com/static/img/little-alchemy-2-fb-thumbnail.jpg',
   },
   {
@@ -1313,9 +1313,8 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     tags: ['crafting', 'ai', 'elements', 'sandbox'],
     embeddable: false,
     difficulty: 'Easy',
-    rating: 4.9,
+    rating: 4.7,
     featured: true,
-    cover_url: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2606400/header.jpg',
   },
   {
     slug: 'the-password-game',
@@ -1329,7 +1328,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     tags: ['humor', 'logic', 'viral', 'brain-teaser'],
     embeddable: false,
     difficulty: 'Hard',
-    rating: 4.9,
+    rating: 4.6,
   },
   {
     slug: 'basketball-stars',
@@ -1388,7 +1387,7 @@ export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
     genres: ['Strategy', 'Arcade'],
     tags: ['sports', 'pixel-art', 'management', 'classic'],
     embeddable: false,
-    rating: 4.9,
+    rating: 4.8,
     cover_url: 'https://img.poki-cdn.com/cdn-cgi/image/q=78,scq=50,width=1200,height=1200,fit=cover,f=png/ee9ca3764ef4289a48a1ebf457ef605441ed1f35a0f2eb12707a70d609e53686/retro-bowl-logo.png',
   },
   {

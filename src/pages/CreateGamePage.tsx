@@ -868,7 +868,7 @@ export const CreateGamePage: React.FC = () => {
 
                 <pre
                   dir="ltr"
-                  className="max-h-[410px] overflow-y-auto whitespace-pre-wrap p-4 text-start font-mono text-xs leading-relaxed text-cyan-200/95"
+                  className="studio-prompt-scrollbar max-h-[410px] overflow-y-auto whitespace-pre-wrap p-4 text-start font-mono text-xs leading-relaxed text-cyan-200/95"
                 >
                   {masterPrompt}
                 </pre>

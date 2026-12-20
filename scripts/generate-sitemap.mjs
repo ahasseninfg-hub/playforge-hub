@@ -30,28 +30,25 @@ function escapeXml(value) {
 }
 
 async function generateSitemap() {
-  const [webCatalog, pcCatalog, communityCatalog] = await Promise.all([
+  const [webCatalog, communityCatalog] = await Promise.all([
     loadTsModule('src/data/catalog/webGames.ts'),
-    loadTsModule('src/data/catalog/pcGames.ts'),
     loadTsModule('src/data/seedCommunityGames.ts'),
   ]);
   const paths = new Set([
     '/',
     '/explore',
     '/web-arcade',
-    '/pc-vault',
+    '/free-games',
     '/community',
     ...webCatalog.WEB_ARCADE_GAMES.map((game) => `/game/${encodeURIComponent(game.slug)}`),
-    ...pcCatalog.PC_VAULT_GAMES.map((game) => `/game/${encodeURIComponent(game.slug)}`),
     ...communityCatalog.SEED_COMMUNITY_GAMES.map((game) => `/play/${encodeURIComponent(game.slug)}`),
   ]);
 
   const gamePageCount =
     webCatalog.WEB_ARCADE_GAMES.length +
-    pcCatalog.PC_VAULT_GAMES.length +
     communityCatalog.SEED_COMMUNITY_GAMES.length;
-  if (gamePageCount < 250) {
-    throw new Error(`Expected at least 250 catalog game pages, found ${gamePageCount}.`);
+  if (gamePageCount < 130) {
+    throw new Error(`Expected at least 130 catalog game pages, found ${gamePageCount}.`);
   }
 
   const urls = [...paths]

@@ -67,11 +67,11 @@ describe('sitemap serverless handler', () => {
       expect(headers.get('apikey')).toBe('public-anon-key');
       expect(headers.get('authorization')).toBe('Bearer public-anon-key');
       if (requestUrl.includes('/rest/v1/managed_games?')) {
+        expect(requestUrl).toContain('catalog=eq.web_arcade');
         expect(requestUrl).toContain('hidden=eq.false');
         return new Response(
           JSON.stringify([
             { catalog: 'web_arcade', slug: 'custom-browser-game' },
-            { catalog: 'pc_vault', slug: 'custom-pc-game' },
           ])
         );
       }
@@ -87,8 +87,8 @@ describe('sitemap serverless handler', () => {
       'public, s-maxage=3600, stale-while-revalidate=86400'
     );
     expect(response.headers['X-Sitemap-Source']).toBe('supabase');
+    expect(response.body).toContain('https://www.playforgehub.me/free-games');
     expect(response.body).toContain('https://www.playforgehub.me/game/custom-browser-game');
-    expect(response.body).toContain('https://www.playforgehub.me/game/custom-pc-game');
     expect(response.body).not.toContain('https://www.playforgehub.me/game/krunker-io');
     expect(fetcher).toHaveBeenCalledTimes(2);
   });

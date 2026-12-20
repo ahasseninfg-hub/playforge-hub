@@ -8,7 +8,7 @@ import type { SupportTicketType } from '../types';
 
 export const Footer: React.FC = () => {
   const { t, lang } = useLanguage();
-  const { pcVaultEnabled, settings } = useSiteSettings();
+  const { settings } = useSiteSettings();
   const { showToast } = useToast();
   const isArabic = lang === 'ar';
   const txt = (ar: string, en: string) => (isArabic ? ar : en);
@@ -64,11 +64,9 @@ export const Footer: React.FC = () => {
           <Link to="/web-arcade" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.explore}
           </Link>
-          {pcVaultEnabled && (
-            <Link to="/pc-vault" className="transition-colors hover:text-[var(--accent)]">
-              {t.nav.pcVault}
-            </Link>
-          )}
+          <Link to="/free-games" className="transition-colors hover:text-[var(--accent)]">
+            {txt('ألعاب مجانية', 'Free Games')}
+          </Link>
           <Link to="/community" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.community}
           </Link>

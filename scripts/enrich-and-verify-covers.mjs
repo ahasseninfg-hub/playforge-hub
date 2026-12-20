@@ -156,22 +156,9 @@ async function pool(items, limit, fn) {
 }
 
 async function main() {
-  const { PC_VAULT_GAMES } = await loadTs('src/data/catalog/pcGames.ts');
   const { WEB_ARCADE_GAMES } = await loadTs('src/data/catalog/webGames.ts');
 
-  console.log(`Auditing ${PC_VAULT_GAMES.length} PC Vault + ${WEB_ARCADE_GAMES.length} Web Arcade covers...`);
-
-  const pcResults = await pool(PC_VAULT_GAMES, 6, async (g) => {
-    if (g.posterUrl.startsWith('http')) {
-      const ok = await verifyImageUrl(g.posterUrl);
-      if (ok) return { slug: g.slug, title: g.title_en, cover: ok, source: 'existing-steam' };
-    }
-    const steam = await findSteamCover(g.title_en);
-    if (steam) return { slug: g.slug, title: g.title_en, cover: steam.url, source: `steam:${steam.appId}` };
-    const wiki = await findWikipediaImage(g.title_en);
-    if (wiki) return { slug: g.slug, title: g.title_en, cover: wiki, source: 'wikipedia' };
-    return { slug: g.slug, title: g.title_en, cover: null, source: 'procedural-fallback' };
-  });
+  console.log(`Auditing ${WEB_ARCADE_GAMES.length} Web Arcade covers...`);
 
   const webResults = await pool(WEB_ARCADE_GAMES, 8, async (g) => {
     if (g.cover_url.startsWith('http')) {
@@ -190,15 +177,12 @@ async function main() {
     return { slug: g.slug, title: g.title_en, cover: null, source: 'procedural-fallback' };
   });
 
-  const pcVerified = pcResults.filter((x) => x.cover).length;
   const webVerified = webResults.filter((x) => x.cover).length;
-  console.log(`PC Vault HTTP-200 Real Covers: ${pcVerified}/${PC_VAULT_GAMES.length}`);
   console.log(`Web Arcade HTTP-200 Real Covers: ${webVerified}/${WEB_ARCADE_GAMES.length}`);
-  console.log('PC missing:', pcResults.filter((x) => !x.cover).map((x) => x.slug));
   console.log('Web missing:', webResults.filter((x) => !x.cover).map((x) => `${x.slug} (${x.title})`));
 
   const outPath = path.join(rootDir, 'scripts/cover-enrichment-cache.json');
-  fs.writeFileSync(outPath, JSON.stringify({ pcResults, webResults }, null, 2));
+  fs.writeFileSync(outPath, JSON.stringify({ webResults }, null, 2));
   console.log(`Saved enrichment results to ${outPath}`);
 }
 

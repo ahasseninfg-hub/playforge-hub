@@ -1,4 +1,16 @@
 {
+  "redirects": [
+    {
+      "source": "/pc-vault",
+      "destination": "/free-games",
+      "statusCode": 301
+    },
+    {
+      "source": "/pc-vault/:path*",
+      "destination": "/free-games",
+      "statusCode": 301
+    }
+  ],
   "rewrites": [
     {
       "source": "/sitemap.xml",

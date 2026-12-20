@@ -3,10 +3,11 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  Download,
   Play,
 } from 'lucide-react';
 import { GameCoverImage } from './GameCoverImage';
+import { useLanguage } from '../contexts/LanguageContext';
+import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 
 export interface HeroSlide {
   id: string;
@@ -20,7 +21,6 @@ export interface HeroSlide {
   metaSegments?: string[];
   primaryLabel: string;
   secondaryLabel?: string;
-  isVault?: boolean;
   onPrimaryAction: () => void;
   onSecondaryAction?: () => void;
 }
@@ -40,6 +40,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   prevLabel = 'Previous featured game',
   nextLabel = 'Next featured game',
 }) => {
+  const { lang } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -255,7 +256,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                       ·
                     </span>
                   )}
-                  <span>{seg}</span>
+                  <span>{formatPlaytimeLabel(seg, lang)}</span>
                 </React.Fragment>
               ))}
             </div>
@@ -267,11 +268,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
               onClick={current.onPrimaryAction}
               className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
             >
-              {current.isVault ? (
-                <Download className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Play className="h-4 w-4 fill-current rtl:rotate-180" aria-hidden="true" />
-              )}
+              <Play className="h-4 w-4 fill-current rtl:rotate-180" aria-hidden="true" />
               <span>{current.primaryLabel}</span>
             </button>
 

@@ -31,8 +31,6 @@ import type {
   AdminPermissions,
   AdminUser,
   ManagedGame,
-  ManagedGameCatalog,
-  PcVaultSystemRequirements,
   SiteSetting,
   SupportTicket,
   SupportTicketStatus,
@@ -40,7 +38,6 @@ import type {
 } from '../types';
 
 type AdminTab = 'games' | 'settings' | 'ownership' | 'tickets';
-type CatalogFilter = 'all' | ManagedGameCatalog;
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
 type CoverFilter = 'all' | 'missing';
 type CompressionStats = { originalSize: number; compressedSize: number; savingsPercent: number };
@@ -74,14 +71,10 @@ function emptyGame(): ManagedGame {
     screenshots: [],
     rating: 4.5,
     play_url: '',
-    download_url: '',
     cover_url: '',
     featured_hero: false,
     hidden: false,
     allow_iframe: false,
-    primary_url: '',
-    secondary_url: '',
-    minimum_requirements: { os: '', cpu: '', ram: '', gpu: '', storage: '' },
     payload: {},
   };
 }
@@ -105,7 +98,6 @@ export const AdminDashboard: React.FC = () => {
   const [games, setGames] = useState<AdminCatalogGame[]>([]);
   const [access, setAccess] = useState<AdminAccess | null>(null);
   const [gameSearch, setGameSearch] = useState('');
-  const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
   const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
   const [coverFilter, setCoverFilter] = useState<CoverFilter>('all');
   const [admins, setAdmins] = useState<AdminUser[]>([]);
@@ -122,7 +114,6 @@ export const AdminDashboard: React.FC = () => {
     hero_announcement: '',
     maintenance_banner: '',
     hero_autoplay_ms: '4000',
-    pc_vault_enabled: 'true',
     support_email: '',
   });
   const [form, setForm] = useState<ManagedGame>(emptyGame());
@@ -199,7 +190,7 @@ export const AdminDashboard: React.FC = () => {
         setCurrentEmail(email ?? '');
         setTickets(supportTickets);
         const editableSettings = rows.filter(({ key }) =>
-          ['hero_announcement', 'maintenance_banner', 'hero_autoplay_ms', 'pc_vault_enabled', 'support_email'].includes(key)
+          ['hero_announcement', 'maintenance_banner', 'hero_autoplay_ms', 'support_email'].includes(key)
         );
         setSettings((current) => ({
           ...current,
@@ -225,7 +216,6 @@ export const AdminDashboard: React.FC = () => {
   const filteredGames = useMemo(() => {
     const query = gameSearch.trim().toLocaleLowerCase();
     return games.filter(({ game, source, isBuiltin }) => {
-      if (catalogFilter !== 'all' && game.catalog !== catalogFilter) return false;
       if (statusFilter === 'featured' && !game.featured_hero) return false;
       if (statusFilter === 'hidden' && !game.hidden) return false;
       if (statusFilter === 'custom-db' && (source !== 'db' || isBuiltin)) return false;
@@ -234,16 +224,14 @@ export const AdminDashboard: React.FC = () => {
       return [game.title_en, game.title_ar, game.slug, game.genre]
         .some((value) => value.toLocaleLowerCase().includes(query));
     });
-  }, [catalogFilter, coverFilter, gameSearch, games, statusFilter]);
+  }, [coverFilter, gameSearch, games, statusFilter]);
 
   const missingCoverCount = useMemo(
     () =>
       games.filter(
-        ({ game }) =>
-          (catalogFilter === 'all' || game.catalog === catalogFilter) &&
-          isMissingGameCover(game.cover_url)
+        ({ game }) => isMissingGameCover(game.cover_url)
       ).length,
-    [catalogFilter, games]
+    [games]
   );
 
   const iframeTestUrl = useMemo(() => {
@@ -274,11 +262,6 @@ export const AdminDashboard: React.FC = () => {
 
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
-  const updateMinimumRequirement = (key: keyof PcVaultSystemRequirements, value: string) =>
-    setForm((current) => ({
-      ...current,
-      minimum_requirements: { ...current.minimum_requirements, [key]: value },
-    }));
 
   const refreshGames = async () => {
     setGames(await dataProvider.listCatalogGamesForAdmin());
@@ -291,13 +274,6 @@ export const AdminDashboard: React.FC = () => {
     setForm({
       ...entry.game,
       tags: [...entry.game.tags],
-      minimum_requirements: {
-        os: entry.game.minimum_requirements?.os ?? '',
-        cpu: entry.game.minimum_requirements?.cpu ?? '',
-        ram: entry.game.minimum_requirements?.ram ?? '',
-        gpu: entry.game.minimum_requirements?.gpu ?? '',
-        storage: entry.game.minimum_requirements?.storage ?? '',
-      },
     });
     setEditingEntry(entry);
     setCompression(null);
@@ -659,23 +635,6 @@ export const AdminDashboard: React.FC = () => {
                 className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] py-2.5 pe-3 ps-10 text-sm"
               />
             </label>
-            <div className="flex flex-wrap gap-2" aria-label={txt('تصفية حسب القسم', 'Filter by catalog')}>
-              {([
-                ['all', txt('الكل', 'All')],
-                ['web_arcade', 'Web Arcade'],
-                ['pc_vault', 'PC Vault'],
-              ] as Array<[CatalogFilter, string]>).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={catalogFilter === value}
-                  onClick={() => setCatalogFilter(value)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${catalogFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
             <div className="flex flex-wrap gap-2" aria-label={txt('تصفية حسب الحالة', 'Filter by status')}>
               {([
                 ['all', txt('الكل', 'All')],
@@ -734,7 +693,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                    <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">{game.catalog === 'web_arcade' ? 'Web Arcade' : 'PC Vault'}</span>
+                    <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">Web Arcade</span>
                     <span className={`rounded-full px-2 py-1 ${entry.source === 'db' ? 'bg-violet-500/15 text-violet-500' : 'bg-slate-500/15 text-[var(--text-secondary)]'}`}>
                       {entry.source === 'db' ? 'DB' : txt('مدمجة', 'Built-in')}
                     </span>
@@ -783,12 +742,6 @@ export const AdminDashboard: React.FC = () => {
                 {txt('تعديل اللعبة:', 'Editing:')} <bdi dir="ltr">{editingEntry.game.title_en}</bdi>
               </p>
             )}
-            <label className="block text-xs font-semibold">
-              {txt('القسم', 'Catalog')}
-              <select value={form.catalog} disabled={editingEntry?.isBuiltin} onChange={(event) => updateForm('catalog', event.target.value as ManagedGameCatalog)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm disabled:opacity-60">
-                <option value="web_arcade">Web Arcade</option><option value="pc_vault">PC Vault</option>
-              </select>
-            </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-xs font-semibold">Title (English)<input required value={form.title_en} onChange={(event) => updateForm('title_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
               <label className="block text-xs font-semibold">العنوان بالعربية<input required value={form.title_ar} onChange={(event) => updateForm('title_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
@@ -797,48 +750,11 @@ export const AdminDashboard: React.FC = () => {
             </div>
             <label className="block text-xs font-semibold">Description (English)<textarea rows={2} value={form.summary_en} onChange={(event) => updateForm('summary_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
             <label className="block text-xs font-semibold">الوصف بالعربية<textarea rows={2} value={form.summary_ar} onChange={(event) => updateForm('summary_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-            {form.catalog === 'web_arcade' ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold">{txt('رابط اللعب', 'Play URL')}<input type="url" value={form.play_url} onChange={(event) => {
-                  setIframePreviewOpen(false);
-                  updateForm('play_url', event.target.value);
-                }} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-                <label className="block text-xs font-semibold">{txt('رابط التحميل', 'Download URL')}<input type="url" value={form.download_url} onChange={(event) => updateForm('download_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-              </div>
-            ) : (
-              <section className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
-                <h3 className="text-sm font-bold">{txt('روابط المتجر أو التنزيل الرسمي', 'Authorized store or official download links')}</h3>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {txt('استخدم روابط المتاجر المعتمدة أو صفحات المطور الرسمية. الرابطان اختياريان.', 'Use authorized stores or official developer pages. Both links are optional.')}
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-xs font-semibold">{txt('الرابط الأساسي', 'Primary Link')}<input type="url" value={form.primary_url} onChange={(event) => updateForm('primary_url', event.target.value)} placeholder="https://store.steampowered.com/..." className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2.5 text-sm" /></label>
-                  <label className="block text-xs font-semibold">{txt('الرابط الثانوي', 'Secondary Link')}<input type="url" value={form.secondary_url} onChange={(event) => updateForm('secondary_url', event.target.value)} placeholder="https://www.gog.com/..." className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2.5 text-sm" /></label>
-                </div>
-                <fieldset className="space-y-3">
-                  <legend className="text-sm font-bold">{txt('متطلبات التشغيل الدنيا', 'Minimum System Requirements')}</legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {([
-                      ['os', txt('نظام التشغيل', 'OS')],
-                      ['cpu', 'CPU'],
-                      ['ram', 'RAM'],
-                      ['gpu', 'GPU'],
-                      ['storage', txt('التخزين', 'Storage')],
-                    ] as Array<[keyof PcVaultSystemRequirements, string]>).map(([key, label]) => (
-                      <label key={key} className="block text-xs font-semibold">
-                        {label}
-                        <input
-                          value={form.minimum_requirements[key]}
-                          onChange={(event) => updateMinimumRequirement(key, event.target.value)}
-                          className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2.5 text-sm"
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              </section>
-            )}
-            {form.catalog === 'web_arcade' && iframeTestUrl && (
+            <label className="block text-xs font-semibold">{txt('رابط اللعب', 'Play URL')}<input type="url" value={form.play_url} onChange={(event) => {
+              setIframePreviewOpen(false);
+              updateForm('play_url', event.target.value);
+            }} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+            {iframeTestUrl && (
               <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <label className="inline-flex items-center gap-2 text-sm font-semibold">
@@ -998,26 +914,6 @@ export const AdminDashboard: React.FC = () => {
               onChange={(event) => setSettings({ ...settings, support_email: event.target.value })}
               className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3"
             />
-          </label>
-          <label className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] p-4 text-sm font-semibold">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={settings.pc_vault_enabled !== 'false'}
-              onChange={(event) =>
-                setSettings({
-                  ...settings,
-                  pc_vault_enabled: String(event.target.checked),
-                })
-              }
-              className="h-4 w-4 accent-[var(--accent)]"
-            />
-            <span>
-              {txt('إظهار قسم PC Vault للزوار', 'Show PC Vault section to visitors')}
-              <span className="mt-1 block text-xs font-normal text-[var(--text-secondary)]">
-                {txt('عند إيقافه، سيختفي القسم وروابطه من الموقع العام.', 'When off, the section and its public links are hidden.')}
-              </span>
-            </span>
           </label>
           <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]"><Save className="h-4 w-4" />{txt('حفظ الإعدادات', 'Save settings')}</button>
         </form>

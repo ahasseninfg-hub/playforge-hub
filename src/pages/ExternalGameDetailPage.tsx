@@ -1,10 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
-  CheckCircle2,
   ExternalLink,
   Heart,
   Play,
@@ -13,40 +12,32 @@ import {
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
-import {
-  CommunityGameCard,
-  ExternalGameCard,
-  PcVaultGameCard,
-} from '../components/GameCard';
+import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { getPlatformLabel } from '../config/platforms';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
-import { SEED_PC_VAULT_GAMES } from '../data/seedPcVaultGames';
 import { dataProvider } from '../services/dataProvider';
-import type { CommunityGame, ExternalGame, PcVaultGame, StudioBridgePrefill } from '../types';
+import type { CommunityGame, ExternalGame, StudioBridgePrefill } from '../types';
 import { useFavorites } from '../utils/favorites';
+import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 import { getSimilarGamesForExternal, type RecommendedGameItem } from '../utils/recommendations';
-import { DEFAULT_SEO_DESCRIPTION, updatePageMetadata } from '../utils/seo';
+import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
 
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { lang, t } = useLanguage();
-  const { pcVaultEnabled, settingsLoaded } = useSiteSettings();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { isFavorite, toggleFavorite } = useFavorites();
   const navigate = useNavigate();
 
   const initialExternal = SEED_EXTERNAL_GAMES.find((e) => e.slug === slug) ?? null;
-  const initialVault = SEED_PC_VAULT_GAMES.find((v) => v.slug === slug) ?? null;
 
   const [externalGame, setExternalGame] = useState<ExternalGame | null>(initialExternal);
-  const [vaultGame, setVaultGame] = useState<PcVaultGame | null>(initialVault);
   const [relatedCommunity, setRelatedCommunity] = useState<CommunityGame[]>([]);
   const [similarItems, setSimilarItems] = useState<RecommendedGameItem[]>(() =>
     initialExternal
@@ -57,24 +48,25 @@ export const ExternalGameDetailPage: React.FC = () => {
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [activeShot, setActiveShot] = useState(0);
   const [inlinePlayerOpen, setInlinePlayerOpen] = useState(false);
-  const [loading, setLoading] = useState(!initialExternal && !initialVault);
+  const [loading, setLoading] = useState(!initialExternal);
 
   useEffect(() => {
-    const game = externalGame ?? vaultGame;
     const path = `/game/${encodeURIComponent(slug ?? '')}`;
-    const title = game
-      ? `${game.title_en} | ${game.title_ar} — PlayForge Hub`
-      : `${slug || 'Game'} — PlayForge Hub`;
-    const description = game
-      ? [game.summary_en, game.summary_ar].filter(Boolean).join(' — ')
-      : DEFAULT_SEO_DESCRIPTION;
+    const defaultMetadata = getDefaultSeoMetadata(lang);
+    const title = externalGame
+      ? `${lang === 'ar' ? externalGame.title_ar : externalGame.title_en} — PlayForge Hub`
+      : `${slug || (lang === 'ar' ? 'لعبة' : 'Game')} — PlayForge Hub`;
+    const description = externalGame
+      ? lang === 'ar' ? externalGame.summary_ar : externalGame.summary_en
+      : defaultMetadata.description;
     updatePageMetadata({
       path,
+      lang,
       title,
       description,
-      image: externalGame?.cover_url ?? vaultGame?.posterUrl,
+      image: externalGame?.cover_url,
     });
-  }, [slug, externalGame, vaultGame]);
+  }, [slug, externalGame, lang]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -87,8 +79,7 @@ export const ExternalGameDetailPage: React.FC = () => {
     if (!slug) return;
     let active = true;
     const preExt = SEED_EXTERNAL_GAMES.find((e) => e.slug === slug) ?? null;
-    const preVault = SEED_PC_VAULT_GAMES.find((v) => v.slug === slug) ?? null;
-    if (!preExt && !preVault) setLoading(true);
+    if (!preExt) setLoading(true);
 
     const hydratedSeedComm = SEED_COMMUNITY_GAMES.map((g) => ({
       ...g,
@@ -99,9 +90,8 @@ export const ExternalGameDetailPage: React.FC = () => {
       dataProvider.getExternalGameBySlug(slug),
       dataProvider.listExternalGames(),
       dataProvider.listCommunityGames(),
-      dataProvider.listPcVaultGames(),
     ])
-      .then(([foundExtRes, allExtRes, commRes, vaultRes]) => {
+      .then(([foundExtRes, allExtRes, commRes]) => {
         if (!active) return;
         const allExt =
           allExtRes.status === 'fulfilled' && allExtRes.value.length
@@ -111,19 +101,12 @@ export const ExternalGameDetailPage: React.FC = () => {
           commRes.status === 'fulfilled' && commRes.value.length
             ? commRes.value
             : hydratedSeedComm;
-        const allVault =
-          vaultRes.status === 'fulfilled' && vaultRes.value.length
-            ? vaultRes.value
-            : SEED_PC_VAULT_GAMES;
 
         const foundExt =
           (foundExtRes.status === 'fulfilled' ? foundExtRes.value : null) ??
           allExt.find((e) => e.slug === slug) ??
           null;
-        const foundVault = allVault.find((v) => v.slug === slug) ?? null;
-
         setExternalGame(foundExt);
-        setVaultGame(foundVault);
         setActiveShot(0);
         setInlinePlayerOpen(false);
 
@@ -167,12 +150,6 @@ export const ExternalGameDetailPage: React.FC = () => {
       });
   }, [user, externalGame]);
 
-  const similarVaultGames = useMemo(() => {
-    if (!vaultGame) return [];
-    return SEED_PC_VAULT_GAMES.filter(
-      (v) => v.id !== vaultGame.id && v.genre === vaultGame.genre
-    ).slice(0, 4);
-  }, [vaultGame]);
 
   const handleBookmark = async () => {
     if (!externalGame) return;
@@ -250,247 +227,6 @@ export const ExternalGameDetailPage: React.FC = () => {
     );
   }
 
-  if (vaultGame && !settingsLoaded) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-12 md:px-8">
-        <div className="pf-skeleton h-80 rounded-[var(--radius-lg)]" />
-      </div>
-    );
-  }
-
-  if (vaultGame && !pcVaultEnabled) return <Navigate to="/web-arcade" replace />;
-
-  /* ============================================================================
-     PC VAULT DETAIL VIEW (3:4 Poster + AnkerGames / FitGirl Mirrors + Safety Info)
-     ============================================================================ */
-  if (!externalGame && vaultGame) {
-    const title = vaultGame.title_en;
-    const summary = lang === 'ar' ? vaultGame.summary_ar : vaultGame.summary_en;
-    const genreLabel = t.pcVault.genres[vaultGame.genre] ?? vaultGame.genre;
-    const favorited = isFavorite(vaultGame.id);
-
-    return (
-      <article className="pb-16">
-        {/* Full-Bleed Atmospheric Cover Backdrop */}
-        <div className="relative w-full">
-          <div className="relative h-64 w-full overflow-hidden border-b border-[var(--border-hairline)] bg-[var(--surface-container)] md:h-96">
-            <GameCoverImage
-              src={vaultGame.heroUrl || vaultGame.posterUrl}
-              fallbackSrc={vaultGame.fallbackPosterUrl}
-              alt={title}
-              title={vaultGame.title_en}
-              description={vaultGame.summary_en}
-              genre={vaultGame.genre}
-              tags={vaultGame.tags}
-              loading="eager"
-              className="h-full w-full object-cover"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[var(--bg-canvas)] via-[var(--bg-canvas)]/55 to-transparent"
-            />
-          </div>
-
-          <div className="mx-auto max-w-7xl px-4 md:px-8">
-            <Link
-              to="/pc-vault"
-              className="absolute top-4 z-20 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0B11]/80 px-3.5 py-2 text-xs font-semibold text-[#F5F7FA] backdrop-blur-md transition-colors hover:border-white/35"
-            >
-              {lang === 'ar' ? (
-                <ArrowRight className="h-3.5 w-3.5" />
-              ) : (
-                <ArrowLeft className="h-3.5 w-3.5" />
-              )}
-              <span>{t.nav.pcVault}</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Main Content Container */}
-        <div className="relative z-10 mx-auto max-w-7xl px-4 md:px-8">
-          <section aria-label={title} className="-mt-20 mb-12 md:-mt-28">
-            <div className="flex flex-col gap-6 md:flex-row md:items-end md:gap-8">
-              <div className="aspect-[3/4] w-36 shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] shadow-xl md:w-48">
-                <GameCoverImage
-                  src={vaultGame.posterUrl}
-                  fallbackSrc={vaultGame.fallbackPosterUrl}
-                  alt={title}
-                  title={vaultGame.title_en}
-                  description={vaultGame.summary_en}
-                  genre={vaultGame.genre}
-                  tags={vaultGame.tags}
-                  loading="eager"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-
-              <div className="flex flex-1 flex-col gap-3 pb-1">
-                <div className="font-mono-tabular flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[var(--text-secondary)]">
-                  <span className="font-semibold text-[var(--accent)]">{t.nav.pcVault}</span>
-                  <span>·</span>
-                  <span>{genreLabel}</span>
-                  <span>·</span>
-                  <span>{vaultGame.releaseYear}</span>
-                  {vaultGame.sizePreinstalled && (
-                    <>
-                      <span>·</span>
-                      <span className="text-[var(--text-primary)]">{vaultGame.sizePreinstalled}</span>
-                    </>
-                  )}
-                </div>
-
-                <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] md:text-[42px]">
-                  <bdi dir="ltr">{title}</bdi>
-                </h1>
-
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  {vaultGame.primary_url && (
-                    <a
-                      href={vaultGame.primary_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
-                    >
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      <span>{t.pcVault.primaryLink}</span>
-                    </a>
-                  )}
-                  {vaultGame.secondary_url && (
-                    <a
-                      href={vaultGame.secondary_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
-                    >
-                      <ExternalLink className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
-                      <span>{t.pcVault.secondaryLink}</span>
-                    </a>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => toggleFavorite(vaultGame.id)}
-                    aria-pressed={favorited}
-                    aria-label={favorited ? t.explore.removeFavorite : t.explore.addToFavorite}
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                      favorited
-                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <Heart className={`h-4 w-4 ${favorited ? 'fill-current' : ''}`} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-3">
-            <div className="space-y-8 lg:col-span-2">
-              <section>
-                <h2 className="font-display mb-3 text-xl font-semibold text-[var(--text-primary)]">
-                  {t.guide.tabs.overview}
-                </h2>
-                <p className="max-w-prose text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                  {summary}
-                </p>
-
-                {Object.values(vaultGame.minimum_requirements ?? {}).some(Boolean) && (
-                  <section className="mt-6 max-w-prose rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5">
-                    <h2 className="font-display mb-4 text-lg font-semibold text-[var(--text-primary)]">
-                      {t.pcVault.minimumRequirements}
-                    </h2>
-                    <dl className="grid gap-3 sm:grid-cols-2">
-                      {([
-                        ['os', t.pcVault.requirementOs],
-                        ['cpu', t.pcVault.requirementCpu],
-                        ['ram', t.pcVault.requirementRam],
-                        ['gpu', t.pcVault.requirementGpu],
-                        ['storage', t.pcVault.requirementStorage],
-                      ] as const)
-                        .filter(([key]) => vaultGame.minimum_requirements?.[key])
-                        .map(([key, label]) => (
-                          <div key={key}>
-                            <dt className="text-xs text-[var(--text-secondary)]">{label}</dt>
-                            <dd className="mt-1 text-sm font-medium text-[var(--text-primary)]">
-                              {vaultGame.minimum_requirements[key]}
-                            </dd>
-                          </div>
-                        ))}
-                    </dl>
-                  </section>
-                )}
-
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {vaultGame.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              </section>
-            </div>
-
-            <aside className="lg:col-span-1">
-              <div className="theme-surface rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6">
-                <h2 className="font-display mb-4 text-lg font-semibold text-[var(--text-primary)]">
-                  {t.pcVault.badge}
-                </h2>
-                <dl className="divide-y divide-[var(--border-hairline)] text-sm">
-                  <div className="flex items-center justify-between py-3">
-                    <dt className="text-xs text-[var(--text-secondary)]">
-                      {t.pcVault.preinstalledSizeLabel}
-                    </dt>
-                    <dd className="font-mono-tabular font-medium text-[var(--text-primary)]">
-                      {vaultGame.sizePreinstalled || 'Pre-Installed'}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between py-3">
-                    <dt className="text-xs text-[var(--text-secondary)]">
-                      {t.pcVault.repackSizeLabel}
-                    </dt>
-                    <dd className="font-mono-tabular font-medium text-[var(--text-primary)]">
-                      {vaultGame.sizeRepack || 'Compressed Repack'}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between py-3">
-                    <dt className="text-xs text-[var(--text-secondary)]">{t.pcVault.releaseLabel}</dt>
-                    <dd className="font-mono-tabular font-medium text-[var(--text-primary)]">
-                      {vaultGame.releaseYear}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-4 space-y-2 border-t border-[var(--border-hairline)] pt-4 text-xs">
-                  <div className="flex items-center gap-1.5 font-medium text-[var(--verified)]">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>{t.pcVault.integrityLabel}</span>
-                  </div>
-                </div>
-              </div>
-            </aside>
-          </div>
-
-          {similarVaultGames.length > 0 && (
-            <section className="mt-14 space-y-5 border-t border-[var(--border-hairline)] pt-10">
-              <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
-                {t.guide.similarYouMightLike}
-              </h2>
-              <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-                {similarVaultGames.map((vg) => (
-                  <PcVaultGameCard key={vg.id} game={vg} />
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-      </article>
-    );
-  }
-
   /* ============================================================================
      NOT FOUND
      ============================================================================ */
@@ -516,7 +252,7 @@ export const ExternalGameDetailPage: React.FC = () => {
   /* ============================================================================
      WEB ARCADE DETAIL VIEW (16:9 Key Art + Inline/Portal Play + Controls & Guide)
      ============================================================================ */
-  const title = externalGame.title_en;
+  const title = lang === 'ar' ? externalGame.title_ar : externalGame.title_en;
   const summary = lang === 'ar' ? externalGame.summary_ar : externalGame.summary_en;
   const guideText = lang === 'ar' ? externalGame.guide_ar : externalGame.guide_en;
   const tips = lang === 'ar' ? externalGame.tips_ar : externalGame.tips_en;
@@ -589,7 +325,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                 <span>·</span>
                 <span>{t.genres[externalGame.genre] ?? externalGame.genre}</span>
                 <span>·</span>
-                <span>{externalGame.playtime_label}</span>
+                <span>{formatPlaytimeLabel(externalGame.playtime_label, lang)}</span>
               </div>
 
               <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] md:text-[42px]">
@@ -828,7 +564,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                 <div className="flex items-center justify-between py-2.5">
                   <dt className="text-[var(--text-secondary)]">{t.guide.playtime}</dt>
                   <dd className="font-mono-tabular font-semibold text-[var(--text-primary)]">
-                    {externalGame.playtime_label}
+                    {formatPlaytimeLabel(externalGame.playtime_label, lang)}
                   </dd>
                 </div>
               </dl>

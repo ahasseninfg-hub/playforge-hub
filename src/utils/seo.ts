@@ -1,11 +1,28 @@
+import type { Language } from '../types';
+
 export const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
-export const DEFAULT_SEO_TITLE = 'PlayForge Hub | ألعاب متصفح مجانية وألعاب HTML5';
+export const DEFAULT_SEO_TITLE = 'PlayForge Hub | Free Browser Games & HTML5 Games';
 export const DEFAULT_SEO_DESCRIPTION =
-  'العب ألعاب المتصفح المجانية فورًا مع PlayForge Hub. اكتشف ألعاب HTML5 ومجتمع صُنّاع الألعاب — Play free browser games and discover community-created games.';
+  'Play free browser games instantly with PlayForge Hub. Discover HTML5 games and community-created games.';
+export const DEFAULT_SEO_TITLE_AR = 'PlayForge Hub | ألعاب متصفح مجانية وألعاب HTML5';
+export const DEFAULT_SEO_DESCRIPTION_AR =
+  'العب ألعاب المتصفح المجانية فورًا مع PlayForge Hub. اكتشف ألعاب HTML5 وألعاب المجتمع.';
 export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/logo.png?v=20261210`;
+
+export function getDefaultSeoMetadata(lang: Language): { title: string; description: string } {
+  return lang === 'ar'
+    ? { title: DEFAULT_SEO_TITLE_AR, description: DEFAULT_SEO_DESCRIPTION_AR }
+    : { title: DEFAULT_SEO_TITLE, description: DEFAULT_SEO_DESCRIPTION };
+}
+
+export function updatePageLocale(lang: Language): void {
+  setMeta('property', 'og:locale', lang === 'ar' ? 'ar_AR' : 'en_US');
+  setMeta('property', 'og:locale:alternate', lang === 'ar' ? 'en_US' : 'ar_AR');
+}
 
 export interface PageMetadata {
   path: string;
+  lang: Language;
   title: string;
   description: string;
   image?: string;
@@ -26,10 +43,11 @@ function setMeta(attribute: 'name' | 'property', key: string, content: string): 
   element.content = content;
 }
 
-export function updatePageMetadata({ path, title, description, image }: PageMetadata): void {
+export function updatePageMetadata({ path, lang, title, description, image }: PageMetadata): void {
   const canonicalUrl = getCanonicalUrl(path);
   const imageUrl = new URL(image || DEFAULT_SEO_IMAGE, `${CANONICAL_ORIGIN}/`).href;
 
+  updatePageLocale(lang);
   document.title = title;
 
   let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');

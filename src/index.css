@@ -6,9 +6,7 @@
    PlayForge Hub — Design System Tokens
    Modes:
      - Default Dark (.dark)                     : Matte Obsidian (#0B0D10) + Violet (#8B5CF6)
-     - PC Vault Dark (.dark[data-accent="vault"]): Obsidian-Plum (#0B0B11) + Muted Indigo-Violet (#7C6BF2)
      - Default Light (:root)                    : Alabaster (#F8FAFC) + Violet (#7C3AED)
-     - PC Vault Light ([data-accent="vault"])   : Soft Plum-Alabaster (#F6F5FB) + Indigo-Violet (#6352E8)
    ========================================================================== */
 
 :root {
@@ -53,19 +51,6 @@
   --transition-ui: 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-:root[data-accent="vault"] {
-  --bg-canvas: #F6F5FB;
-  --surface-container: #FFFFFF;
-  --surface-container-high: #EFEDF8;
-  --surface-elevated: #FFFFFF;
-  --surface-glass: rgba(255, 255, 255, 0.86);
-  --border-hairline: rgba(30, 27, 75, 0.09);
-  --border-strong: rgba(30, 27, 75, 0.18);
-  --accent: #6352E8;
-  --accent-hover: #5240DF;
-  --on-accent: #FFFFFF;
-  --accent-soft: rgba(99, 82, 232, 0.10);
-}
 
 .dark {
   /* Surfaces (Matte Obsidian Default) */
@@ -94,24 +79,6 @@
   --verified: #10B981;
 }
 
-.dark[data-accent="vault"] {
-  /* Surfaces (Obsidian-Plum Undertone) */
-  --bg-canvas: #0B0B11;
-  --surface-container: #14131D;
-  --surface-container-high: #1B1A26;
-  --surface-elevated: #222030;
-  --surface-glass: rgba(11, 11, 17, 0.80);
-
-  /* Borders */
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(124, 107, 242, 0.24);
-
-  /* Single Active Accent (Refined Muted Indigo-Violet) */
-  --accent: #7C6BF2;
-  --accent-hover: #9182F7;
-  --on-accent: #0B0B11;
-  --accent-soft: rgba(124, 107, 242, 0.14);
-}
 
 @layer base {
   html {
@@ -257,6 +224,30 @@
   position: relative;
   overflow: hidden;
   background-color: var(--surface-container-high);
+}
+
+.studio-prompt-scrollbar {
+  scrollbar-color: #475569 #0b0d10;
+  scrollbar-width: thin;
+}
+
+.studio-prompt-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.studio-prompt-scrollbar::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: #0b0d10;
+}
+
+.studio-prompt-scrollbar::-webkit-scrollbar-thumb {
+  border: 2px solid #0b0d10;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #155e75, #475569);
+}
+
+.studio-prompt-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #0891b2, #64748b);
 }
 
 .pf-skeleton::after {

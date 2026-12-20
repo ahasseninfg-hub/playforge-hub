@@ -3,6 +3,7 @@ import { BRAND_CONFIG } from '../config/brand';
 import { dictionaries } from '../i18n';
 import type { TranslationDict } from '../i18n/en';
 import type { Language } from '../types';
+import { updatePageLocale } from '../utils/seo';
 
 interface LanguageContextValue {
   lang: Language;
@@ -32,6 +33,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
+    updatePageLocale(lang);
     try {
       localStorage.setItem(STORAGE_KEY, lang);
     } catch {

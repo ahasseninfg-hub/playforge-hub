@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { Bookmark, Heart, Play } from 'lucide-react';
 import { getPlatformLabel } from '../config/platforms';
 import { useLanguage } from '../contexts/LanguageContext';
-import type { CommunityGame, ExternalGame, PcVaultGame } from '../types';
+import type { CommunityGame, ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
+import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 import { GameCoverImage } from './GameCoverImage';
 
 /**
@@ -144,89 +145,8 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
           <bdi dir="ltr">{title}</bdi>
         </h3>
         <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
-          {genreLabel} · {platformLabel}
+          {genreLabel} · {platformLabel} · {formatPlaytimeLabel(game.playtime_label, lang)}
           {typeof game.rating === 'number' ? ` · ★ ${game.rating.toFixed(1)}` : ''}
-        </p>
-      </div>
-    </Link>
-  );
-};
-
-interface PcVaultGameCardProps {
-  game: PcVaultGame;
-  onQuickInspect?: (game: PcVaultGame) => void;
-}
-
-export const PcVaultGameCard: React.FC<PcVaultGameCardProps> = ({ game }) => {
-  const { t } = useLanguage();
-  const { isFavorite, toggleFavorite } = useFavorites();
-  const favorited = isFavorite(game.id);
-  const { frameRef, onPointerMove, onPointerLeave, frameStyle } = useCardTilt();
-
-  const title = game.title_en;
-  const genreLabel = t.pcVault.genres[game.genre] ?? game.genre;
-  const buildLabel =
-    game.primarySource === 'ankergames'
-      ? t.pcVault.preinstalledBadge
-      : t.pcVault.repackBadge;
-  const sizeBadge = game.sizePreinstalled ?? game.sizeRepack ?? (game.sizeGb ? `${game.sizeGb} GB` : undefined);
-
-  return (
-    <Link
-      to={`/game/${game.slug}`}
-      className="group flex h-full w-full flex-col text-start focus-visible:outline-none"
-    >
-      <div
-        ref={frameRef}
-        onPointerMove={onPointerMove}
-        onPointerLeave={onPointerLeave}
-        style={frameStyle}
-        className="relative aspect-[3/4] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] group-hover:border-[var(--accent)]"
-      >
-        <GameCoverImage
-          src={game.posterUrl}
-          fallbackSrc={game.fallbackPosterUrl}
-          alt={title}
-          title={game.title_en}
-          description={game.summary_en}
-          genre={game.genre}
-          tags={game.tags}
-          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-        />
-
-        {/* PC Vault: Minimal Translucent Top-End File-Size Pill */}
-        {sizeBadge && (
-          <span className="font-mono-tabular pointer-events-none absolute top-2.5 end-2.5 z-20 rounded-md border border-white/10 bg-[#0B0B11]/80 px-2 py-0.5 text-[11px] font-medium text-[#F5F7FA] backdrop-blur-sm">
-            {sizeBadge}
-          </span>
-        )}
-
-        {/* Subtle Favorite Heart Toggle */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            toggleFavorite(game.id);
-          }}
-          aria-label={favorited ? t.explore.removeFavorite : t.explore.addToFavorite}
-          className={`absolute top-2.5 start-2.5 z-30 inline-flex h-8 w-8 items-center justify-center rounded-md border backdrop-blur-sm transition-all duration-150 ${
-            favorited
-              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] opacity-100'
-              : 'border-white/15 bg-[#0B0B11]/75 text-[#F5F7FA] opacity-0 hover:border-white/40 group-hover:opacity-100 focus-visible:opacity-100'
-          }`}
-        >
-          <Heart className={`h-3.5 w-3.5 ${favorited ? 'fill-current' : ''}`} />
-        </button>
-      </div>
-
-      {/* Clean Typography Below Vertical Poster */}
-      <div className="pt-2.5">
-        <h3 className="font-display line-clamp-1 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
-          <bdi dir="ltr">{title}</bdi>
-        </h3>
-        <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
-          {buildLabel} · {genreLabel}
         </p>
       </div>
     </Link>

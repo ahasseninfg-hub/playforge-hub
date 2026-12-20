@@ -3,7 +3,6 @@ import type { SiteSetting } from '../types';
 
 interface SiteSettingsContextValue {
   settings: Record<string, string>;
-  pcVaultEnabled: boolean;
   settingsLoaded: boolean;
   updateSettings: (settings: SiteSetting[]) => void;
 }
@@ -12,7 +11,6 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue | null>(null)
 
 export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [settings, setSettings] = useState<Record<string, string>>({
-    pc_vault_enabled: 'true',
     owner_email: '',
     support_email: '',
   });
@@ -47,7 +45,6 @@ export const SiteSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const value = useMemo(
     () => ({
       settings,
-      pcVaultEnabled: settingsLoaded && settings.pc_vault_enabled !== 'false',
       settingsLoaded,
       updateSettings,
     }),

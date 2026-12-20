@@ -4,7 +4,6 @@ import {
   SEED_DEMO_PROFILES,
 } from '../data/seedCommunityGames';
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
-import { SEED_PC_VAULT_GAMES } from '../data/seedPcVaultGames';
 import type {
   CommunityGame,
   ExternalGame,
@@ -14,9 +13,7 @@ import type {
   AdminPermissions,
   AdminUser,
   ManagedGame,
-  PcVaultGame,
   Profile,
-  PcVaultSystemRequirements,
   SiteSetting,
   SupportTicket,
   SupportTicketStatus,
@@ -33,13 +30,6 @@ import { listSiteSettings } from './siteSettings';
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
 const MANAGED_GAMES_CACHE_KEY = 'playforge_managed_games_v1';
-const EMPTY_PC_REQUIREMENTS: PcVaultSystemRequirements = {
-  os: '',
-  cpu: '',
-  ram: '',
-  gpu: '',
-  storage: '',
-};
 type ManagedGameRecord = ManagedGame & { id: string };
 
 function readManagedGamesCache(): ManagedGameRecord[] | null {
@@ -116,48 +106,6 @@ function mergeExternalManagedGame(row: ManagedGameRecord): ExternalGame {
   };
 }
 
-function mergePcManagedGame(row: ManagedGameRecord): PcVaultGame {
-  const payload = (row.payload ?? {}) as Partial<PcVaultGame>;
-  const isFitgirl = payload.primarySource === 'fitgirl';
-  return {
-    ...payload,
-    id: row.id,
-    slug: row.slug,
-    title_en: row.title_en,
-    title_ar: row.title_ar,
-    summary_en: row.summary_en,
-    summary_ar: row.summary_ar,
-    genre: row.genre,
-    genres: payload.genres ?? [row.genre],
-    releaseYear: payload.releaseYear ?? '2026',
-    tags: row.tags,
-    rating: row.rating,
-    featured: row.featured_hero,
-    primarySource: payload.primarySource ?? (isFitgirl ? 'fitgirl' : 'ankergames'),
-    primary_url: row.primary_url ?? payload.primary_url ?? '',
-    secondary_url: row.secondary_url ?? payload.secondary_url ?? '',
-    minimum_requirements: {
-      ...EMPTY_PC_REQUIREMENTS,
-      ...(payload.minimum_requirements ?? {}),
-      ...(row.minimum_requirements ?? {}),
-    },
-    ankerUrl: isFitgirl ? payload.ankerUrl ?? '' : row.download_url || payload.ankerUrl || '',
-    fitgirlUrl: isFitgirl ? row.download_url || payload.fitgirlUrl || '' : payload.fitgirlUrl ?? '',
-    ankerSearchFallback: payload.ankerSearchFallback ?? '',
-    fitgirlSearchFallback: payload.fitgirlSearchFallback ?? '',
-    coverTheme: payload.coverTheme ?? {
-      bg1: '#0B0D10',
-      bg2: '#24133D',
-      accent1: '#8B5CF6',
-      accent2: '#22D3EE',
-      motif: 'grid',
-    },
-    heroUrl: row.cover_url || payload.heroUrl,
-    posterUrl: row.cover_url,
-    fallbackPosterUrl: payload.fallbackPosterUrl ?? row.cover_url,
-  };
-}
-
 function toManagedWebGame(game: ExternalGame): ManagedGame {
   return {
     catalog: 'web_arcade',
@@ -171,47 +119,15 @@ function toManagedWebGame(game: ExternalGame): ManagedGame {
     screenshots: [...(game.screenshots ?? [])],
     rating: game.rating ?? 4.5,
     play_url: game.external_url,
-    download_url: '',
     cover_url: game.cover_url,
     featured_hero: Boolean(game.featured),
     hidden: false,
     allow_iframe: game.allow_iframe ?? game.embeddable ?? false,
-    primary_url: '',
-    secondary_url: '',
-    minimum_requirements: { ...EMPTY_PC_REQUIREMENTS },
     payload: Object.fromEntries([
       ...Object.entries(game),
       ['allow_iframe', game.allow_iframe ?? game.embeddable ?? false],
     ]),
     created_at: game.created_at,
-  };
-}
-
-function toManagedPcGame(game: PcVaultGame): ManagedGame {
-  return {
-    catalog: 'pc_vault',
-    slug: game.slug,
-    title_en: game.title_en,
-    title_ar: game.title_ar,
-    summary_en: game.summary_en,
-    summary_ar: game.summary_ar,
-    genre: game.genre,
-    tags: [...(game.tags ?? [])],
-    screenshots: [],
-    rating: game.rating ?? 4.5,
-    play_url: '',
-    download_url: '',
-    cover_url: game.posterUrl || game.heroUrl || '',
-    featured_hero: Boolean(game.featured),
-    hidden: false,
-    allow_iframe: false,
-    primary_url: game.primary_url ?? '',
-    secondary_url: game.secondary_url ?? '',
-    minimum_requirements: {
-      ...EMPTY_PC_REQUIREMENTS,
-      ...(game.minimum_requirements ?? {}),
-    },
-    payload: Object.fromEntries(Object.entries(game)),
   };
 }
 
@@ -248,39 +164,6 @@ function mergeWebCatalog(
     )
     .map(mergeExternalManagedGame);
   return [...base, ...custom].sort((a, b) => b.created_at.localeCompare(a.created_at));
-}
-
-function mergePcCatalog(
-  managedRows: ManagedGameRecord[],
-  hiddenSlugs: Set<string>
-): PcVaultGame[] {
-  const managedBySlug = new Map(
-    managedRows
-      .filter((game) => game.catalog === 'pc_vault')
-      .map((game) => [game.slug, game])
-  );
-  const baseSlugs = new Set(SEED_PC_VAULT_GAMES.map((game) => game.slug));
-  const base = SEED_PC_VAULT_GAMES
-    .filter((game) => !hiddenSlugs.has(game.slug))
-    .map((game) => {
-      const managed = managedBySlug.get(game.slug);
-      if (!managed) return game;
-      return {
-        ...game,
-        ...mergePcManagedGame(managed),
-        id: game.id,
-        slug: game.slug,
-      };
-    });
-  const custom = managedRows
-    .filter(
-      (game) =>
-        game.catalog === 'pc_vault' &&
-        !baseSlugs.has(game.slug) &&
-        !hiddenSlugs.has(game.slug)
-    )
-    .map(mergePcManagedGame);
-  return [...base, ...custom];
 }
 
 async function loadManagedGames(includeHidden = false): Promise<ManagedGameRecord[]> {
@@ -678,16 +561,6 @@ export const dataProvider = {
     return (await this.listExternalGames()).find((game) => game.slug === slug) ?? null;
   },
 
-  async listPcVaultGames(): Promise<PcVaultGame[]> {
-    const [managedRows, hiddenRows] = await Promise.all([
-      loadManagedGames(),
-      this.listHiddenManagedGameSlugs(),
-    ]);
-    const hiddenSlugs = new Set(
-      hiddenRows.filter((row) => row.catalog === 'pc_vault').map((row) => row.slug)
-    );
-    return mergePcCatalog(managedRows, hiddenSlugs);
-  },
 
   async getBookmarkedExternalIds(userId: string): Promise<string[]> {
     if (!supabase) {
@@ -1264,7 +1137,7 @@ export const dataProvider = {
     ) {
       throw new Error('Game management permission is required.');
     }
-    const managedRows = await loadManagedGames(true);
+    const managedRows = (await loadManagedGames(true)).filter((game) => game.catalog === 'web_arcade');
     const managedByKey = new Map(
       managedRows.map((game) => [`${game.catalog}:${game.slug}`, game])
     );
@@ -1272,10 +1145,6 @@ export const dataProvider = {
       ...SEED_EXTERNAL_GAMES.map((game) => ({
         catalogGame: toManagedWebGame(game),
         key: `web_arcade:${game.slug}`,
-      })),
-      ...SEED_PC_VAULT_GAMES.map((game) => ({
-        catalogGame: toManagedPcGame(game),
-        key: `pc_vault:${game.slug}`,
       })),
     ];
     const builtInKeys = new Set(builtIns.map((entry) => entry.key));
@@ -1310,21 +1179,17 @@ export const dataProvider = {
     }
     if (
       mode === 'add' &&
-      ((input.catalog === 'web_arcade' &&
-        SEED_EXTERNAL_GAMES.some((game) => game.slug === slug)) ||
-        (input.catalog === 'pc_vault' && SEED_PC_VAULT_GAMES.some((game) => game.slug === slug)))
+      input.catalog === 'web_arcade' &&
+      SEED_EXTERNAL_GAMES.some((game) => game.slug === slug)
     ) {
       throw new Error('Built-in games require edit permission.');
     }
-    if (input.catalog === 'web_arcade' && !input.play_url.trim()) {
+    if (!input.play_url.trim()) {
       throw new Error('Web Arcade games need a play URL.');
     }
     for (const [label, raw] of [
       ['Play URL', input.play_url],
-      ['Download URL', input.download_url],
       ['Cover URL', input.cover_url],
-      ['Primary Link', input.catalog === 'pc_vault' ? input.primary_url : ''],
-      ['Secondary Link', input.catalog === 'pc_vault' ? input.secondary_url : ''],
     ]) {
       if (!raw.trim()) continue;
       let parsed: URL;
@@ -1354,19 +1219,7 @@ export const dataProvider = {
       cover_url: input.cover_url.trim(),
       screenshots,
       allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
-      play_url: input.catalog === 'web_arcade' ? input.play_url.trim() : '',
-      download_url: input.catalog === 'web_arcade' ? input.download_url.trim() : '',
-      primary_url: input.catalog === 'pc_vault' ? input.primary_url.trim() : '',
-      secondary_url: input.catalog === 'pc_vault' ? input.secondary_url.trim() : '',
-      minimum_requirements:
-        input.catalog === 'pc_vault'
-          ? Object.fromEntries(
-              Object.entries({
-                ...EMPTY_PC_REQUIREMENTS,
-                ...input.minimum_requirements,
-              }).map(([key, value]) => [key, value.trim()])
-            )
-          : { ...EMPTY_PC_REQUIREMENTS },
+      play_url: input.play_url.trim(),
       slug,
       title_en: input.title_en.trim(),
       title_ar: input.title_ar.trim(),
@@ -1379,15 +1232,6 @@ export const dataProvider = {
         ...(input.payload ?? {}),
         allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
         embeddable: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
-        primary_url: input.catalog === 'pc_vault' ? input.primary_url.trim() : '',
-        secondary_url: input.catalog === 'pc_vault' ? input.secondary_url.trim() : '',
-        minimum_requirements:
-          input.catalog === 'pc_vault'
-            ? {
-                ...EMPTY_PC_REQUIREMENTS,
-                ...input.minimum_requirements,
-              }
-            : { ...EMPTY_PC_REQUIREMENTS },
       },
     };
     const { data, error } = await supabase.rpc('save_managed_game', {

@@ -1,6 +1,6 @@
 import { getPlatformLabel } from '../config/platforms';
 import { ar } from '../i18n/ar';
-import type { CommunityGame, ExternalGame, PcVaultGame } from '../types';
+import type { CommunityGame, ExternalGame } from '../types';
 
 /**
  * Normalizes Arabic and English text for forgiving, instant search:
@@ -23,13 +23,11 @@ export function normalizeSearchText(input: string | null | undefined): string {
 
 export type SearchMatchItem =
   | { kind: 'external'; score: number; game: ExternalGame }
-  | { kind: 'community'; score: number; game: CommunityGame }
-  | { kind: 'pc-vault'; score: number; game: PcVaultGame };
+  | { kind: 'community'; score: number; game: CommunityGame };
 
 export interface SmartSearchResult {
   external: ExternalGame[];
   community: CommunityGame[];
-  pcVault: PcVaultGame[];
   all: SearchMatchItem[];
 }
 
@@ -83,56 +81,19 @@ function scoreFields(
   return best;
 }
 
-export function searchPcVaultGames(
-  rawQuery: string,
-  pcVaultGames: PcVaultGame[]
-): PcVaultGame[] {
-  const query = normalizeSearchText(rawQuery);
-  if (!query) return pcVaultGames;
-  const tokens = query.split(' ').filter(Boolean);
-
-  const scored: Array<{ game: PcVaultGame; score: number }> = [];
-  for (const v of pcVaultGames) {
-    const genreAr = ar.pcVault.genres[v.genre] ?? '';
-    const genresList = (v.genres ?? []).flatMap((gr) => [gr, ar.pcVault.genres[gr] ?? '']);
-    const score = scoreFields(
-      query,
-      tokens,
-      [v.title_en, v.title_ar, v.slug.replace(/-/g, ' ')],
-      [
-        v.genre,
-        genreAr,
-        ...genresList,
-        v.primarySource,
-        'ankergames',
-        'fitgirl',
-        v.releaseYear,
-        ...(v.tags ?? []),
-      ],
-      [v.summary_en, v.summary_ar]
-    );
-    if (score > 0) scored.push({ game: v, score });
-  }
-  scored.sort((a, b) => b.score - a.score);
-  return scored.map((x) => x.game);
-}
-
 export function searchAllGames(
   rawQuery: string,
   externalGames: ExternalGame[],
-  communityGames: CommunityGame[],
-  pcVaultGames: PcVaultGame[] = []
+  communityGames: CommunityGame[]
 ): SmartSearchResult {
   const query = normalizeSearchText(rawQuery);
   if (!query) {
     return {
       external: externalGames,
       community: communityGames,
-      pcVault: pcVaultGames,
       all: [
         ...externalGames.map((game) => ({ kind: 'external' as const, score: 0, game })),
         ...communityGames.map((game) => ({ kind: 'community' as const, score: 0, game })),
-        ...pcVaultGames.map((game) => ({ kind: 'pc-vault' as const, score: 0, game })),
       ],
     };
   }
@@ -184,32 +145,14 @@ export function searchAllGames(
   }
   scoredCommunity.sort((a, b) => b.score - a.score);
 
-  const scoredVault: Array<{ game: PcVaultGame; score: number }> = [];
-  for (const v of pcVaultGames) {
-    const genreAr = ar.pcVault.genres[v.genre] ?? '';
-    const score = scoreFields(
-      query,
-      tokens,
-      [v.title_en, v.title_ar, v.slug.replace(/-/g, ' ')],
-      [v.genre, genreAr, v.primarySource, 'ankergames', 'fitgirl', ...(v.tags ?? [])],
-      [v.summary_en, v.summary_ar]
-    );
-    if (score > 0) {
-      scoredVault.push({ game: v, score });
-    }
-  }
-  scoredVault.sort((a, b) => b.score - a.score);
-
   const all: SearchMatchItem[] = [
     ...scoredExternal.map((x) => ({ kind: 'external' as const, score: x.score, game: x.game })),
     ...scoredCommunity.map((x) => ({ kind: 'community' as const, score: x.score, game: x.game })),
-    ...scoredVault.map((x) => ({ kind: 'pc-vault' as const, score: x.score, game: x.game })),
   ].sort((a, b) => b.score - a.score);
 
   return {
     external: scoredExternal.map((x) => x.game),
     community: scoredCommunity.map((x) => x.game),
-    pcVault: scoredVault.map((x) => x.game),
     all,
   };
 }

@@ -35,39 +35,23 @@ function assertUnique(items, label, keyFn) {
 }
 
 async function main() {
-  const { PC_VAULT_GAMES } = await loadTsModule('src/data/catalog/pcGames.ts');
   const { WEB_ARCADE_GAMES } = await loadTsModule('src/data/catalog/webGames.ts');
   const { SEED_COMMUNITY_GAMES } = await loadTsModule('src/data/seedCommunityGames.ts');
-  const { searchAllGames, searchPcVaultGames } = await loadTsModule('src/utils/searchGames.ts');
+  const { searchAllGames } = await loadTsModule('src/utils/searchGames.ts');
 
-  console.log(`Loaded PC Vault: ${PC_VAULT_GAMES.length}`);
   console.log(`Loaded Web Arcade: ${WEB_ARCADE_GAMES.length}`);
   console.log(`Loaded Community Arcade: ${SEED_COMMUNITY_GAMES.length}`);
 
-  assert.ok(PC_VAULT_GAMES.length >= 124, `Expected >= 124 PC Vault games, got ${PC_VAULT_GAMES.length}`);
   assert.ok(WEB_ARCADE_GAMES.length >= 130, `Expected >= 130 Web Arcade games, got ${WEB_ARCADE_GAMES.length}`);
+  const ratings = WEB_ARCADE_GAMES.map((game) => game.rating);
+  assert.ok(ratings.every((rating) => rating >= 4.3 && rating <= 4.9), 'Web Arcade ratings must be between 4.3 and 4.9');
+  assert.ok(new Set(ratings).size > 1, 'Web Arcade ratings should not be uniform');
 
-  // 0 duplicate IDs & slugs across entire platform
-  const allCombined = [...PC_VAULT_GAMES, ...WEB_ARCADE_GAMES, ...SEED_COMMUNITY_GAMES];
+  // 0 duplicate IDs & slugs across the browser and community catalogs
+  const allCombined = [...WEB_ARCADE_GAMES, ...SEED_COMMUNITY_GAMES];
   assertUnique(allCombined, 'Platform Global ID', (x) => x.id);
-  assertUnique(PC_VAULT_GAMES, 'PC Vault Slug', (x) => x.slug);
-  assertUnique(PC_VAULT_GAMES, 'PC Vault Title', (x) => x.title_en);
   assertUnique(WEB_ARCADE_GAMES, 'Web Arcade Slug', (x) => x.slug);
   assertUnique(WEB_ARCADE_GAMES, 'Web Arcade Title', (x) => x.title_en);
-
-  // Validate all PC Vault entries
-  const badPc = [];
-  for (const g of PC_VAULT_GAMES) {
-    if (!g.title_en?.trim() || !g.title_ar?.trim()) badPc.push(`${g.slug}: missing title`);
-    if (!g.summary_en?.trim() || !g.summary_ar?.trim()) badPc.push(`${g.slug}: missing summary`);
-    if (!g.genre?.trim()) badPc.push(`${g.slug}: missing genre`);
-    if (!g.posterUrl?.trim() || !g.fallbackPosterUrl?.trim()) badPc.push(`${g.slug}: missing poster`);
-    if (!g.ankerUrl?.startsWith('https://ankergames.net/')) badPc.push(`${g.slug}: invalid ankerUrl ${g.ankerUrl}`);
-    if (!g.fitgirlUrl?.startsWith('https://fitgirl-repacks.site/')) badPc.push(`${g.slug}: invalid fitgirlUrl ${g.fitgirlUrl}`);
-    if (!g.ankerSearchFallback?.startsWith('https://')) badPc.push(`${g.slug}: bad anker fallback`);
-    if (!g.fitgirlSearchFallback?.startsWith('https://')) badPc.push(`${g.slug}: bad fitgirl fallback`);
-  }
-  assert.equal(badPc.length, 0, `Invalid PC Vault items: ${badPc.join('; ')}`);
 
   // Validate all Web Arcade entries (and ensure 0 paid/Steam/Epic/GOG links)
   const badWeb = [];
@@ -92,6 +76,9 @@ async function main() {
   assert.equal(badWeb.length, 0, `Invalid Web Arcade items: ${badWeb.join('; ')}`);
   const krunker = WEB_ARCADE_GAMES.find((game) => game.slug === 'krunker-io');
   assert.equal(krunker?.allow_iframe ?? krunker?.embeddable, true, 'Krunker.io must remain iframe-enabled by default');
+  const infiniteCraft = WEB_ARCADE_GAMES.find((game) => game.slug === 'infinite-craft');
+  assert.ok(infiniteCraft, 'Infinite Craft must remain in the Web Arcade catalog');
+  assert.doesNotMatch(infiniteCraft.cover_url, /like-a-dragon/i);
 
   // Confirm Magic & Fantasy + 3D & RPG filter coverage
   const magicWeb = WEB_ARCADE_GAMES.filter(
@@ -100,24 +87,14 @@ async function main() {
   const rpgWeb = WEB_ARCADE_GAMES.filter(
     (g) => g.genre === '3D & RPG' || g.genres?.includes('3D & RPG')
   ).length;
-  const magicPc = PC_VAULT_GAMES.filter(
-    (g) => g.genre === 'Magic & Fantasy' || g.genres?.includes('Magic & Fantasy')
-  ).length;
-  const rpgPc = PC_VAULT_GAMES.filter(
-    (g) => g.genre === '3D & RPG' || g.genres?.includes('3D & RPG')
-  ).length;
-
-  console.log(`Magic & Fantasy coverage -> Web: ${magicWeb}, PC Vault: ${magicPc}`);
-  console.log(`3D & RPG coverage -> Web: ${rpgWeb}, PC Vault: ${rpgPc}`);
+  console.log(`Magic & Fantasy coverage -> Web: ${magicWeb}`);
+  console.log(`3D & RPG coverage -> Web: ${rpgWeb}`);
   assert.ok(magicWeb >= 25, 'Expected >= 25 Magic & Fantasy browser games');
   assert.ok(rpgWeb >= 20, 'Expected >= 20 3D & RPG browser games');
 
-  // Verify smart search across new entries (English + Arabic)
-  assert.ok(searchPcVaultGames('Avatar', PC_VAULT_GAMES).some((g) => g.slug === 'avatar-frontiers-of-pandora'));
-  assert.ok(searchPcVaultGames('هوغوورتس', PC_VAULT_GAMES).some((g) => g.slug === 'hogwarts-legacy'));
-  assert.ok(searchPcVaultGames('Silksong', PC_VAULT_GAMES).some((g) => g.slug === 'hollow-knight-silksong'));
-  assert.ok(searchAllGames('Hordes', WEB_ARCADE_GAMES, SEED_COMMUNITY_GAMES, PC_VAULT_GAMES).external.some((g) => g.slug === 'hordes-io'));
-  assert.ok(searchAllGames('سحر', WEB_ARCADE_GAMES, SEED_COMMUNITY_GAMES, PC_VAULT_GAMES).all.length >= 10);
+  // Verify smart search across browser and community entries (English + Arabic)
+  assert.ok(searchAllGames('Hordes', WEB_ARCADE_GAMES, SEED_COMMUNITY_GAMES).external.some((g) => g.slug === 'hordes-io'));
+  assert.ok(searchAllGames('سحر', WEB_ARCADE_GAMES, SEED_COMMUNITY_GAMES).all.length >= 10);
 
   // Verify SandboxedGamePlayer strict sandbox invariant (must NEVER contain allow-same-origin)
   const sandboxFile = fs.readFileSync(

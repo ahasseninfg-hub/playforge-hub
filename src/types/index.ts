@@ -33,7 +33,7 @@ export interface ExternalGame {
   tags: string[];
   created_at: string;
   playMode?: 'external' | 'sandbox';
-  category?: 'browser' | 'pc-vault';
+  category?: 'browser';
   allow_iframe?: boolean;
   embeddable?: boolean;
   rating?: number;
@@ -41,56 +41,7 @@ export interface ExternalGame {
   featured?: boolean;
 }
 
-export type PcVaultSource = 'ankergames' | 'fitgirl';
-
-export interface PcVaultCoverTheme {
-  bg1: string;
-  bg2: string;
-  accent1: string;
-  accent2: string;
-  motif: 'grid' | 'orbit' | 'prism' | 'dunes' | 'circuit' | 'rune';
-}
-
-export interface PcVaultSystemRequirements {
-  os: string;
-  cpu: string;
-  ram: string;
-  gpu: string;
-  storage: string;
-}
-
-export interface PcVaultGame {
-  id: string;
-  slug: string;
-  title_en: string;
-  title_ar: string;
-  summary_en: string;
-  summary_ar: string;
-  genre: string;
-  genres?: string[];
-  releaseYear: string;
-  tags: string[];
-  sizePreinstalled?: string;
-  sizeRepack?: string;
-  sizeGb?: number;
-  rating?: number;
-  featured?: boolean;
-  steamAppId?: number;
-  primarySource: PcVaultSource;
-  primary_url: string;
-  secondary_url: string;
-  minimum_requirements: PcVaultSystemRequirements;
-  ankerUrl: string;
-  fitgirlUrl: string;
-  ankerSearchFallback: string;
-  fitgirlSearchFallback: string;
-  coverTheme: PcVaultCoverTheme;
-  heroUrl?: string;
-  posterUrl: string;
-  fallbackPosterUrl: string;
-}
-
-export type ManagedGameCatalog = 'web_arcade' | 'pc_vault';
+export type ManagedGameCatalog = 'web_arcade';
 
 export interface ManagedGame {
   id?: string;
@@ -105,14 +56,10 @@ export interface ManagedGame {
   screenshots?: string[];
   rating: number;
   play_url: string;
-  download_url: string;
   cover_url: string;
   featured_hero: boolean;
   hidden: boolean;
   allow_iframe: boolean;
-  primary_url: string;
-  secondary_url: string;
-  minimum_requirements: PcVaultSystemRequirements;
   payload?: Record<string, unknown>;
   created_at?: string;
 }

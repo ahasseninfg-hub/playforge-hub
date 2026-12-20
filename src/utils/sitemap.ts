@@ -1,4 +1,4 @@
-export type ManagedGameCatalog = 'web_arcade' | 'pc_vault';
+export type ManagedGameCatalog = 'web_arcade';
 
 export interface ManagedGameSitemapEntry {
   catalog: ManagedGameCatalog;
@@ -7,13 +7,12 @@ export interface ManagedGameSitemapEntry {
 
 export interface SitemapCatalogSlugs {
   webArcade: readonly string[];
-  pcVault: readonly string[];
   community: readonly string[];
   visibleManagedGames?: readonly ManagedGameSitemapEntry[];
   hiddenManagedGames?: readonly ManagedGameSitemapEntry[];
 }
 
-const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-vault', '/community'];
+const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/free-games', '/community'];
 
 function gamePath(slug: string): string {
   return `/game/${encodeURIComponent(slug)}`;
@@ -21,7 +20,6 @@ function gamePath(slug: string): string {
 
 export function collectSitemapPaths({
   webArcade,
-  pcVault,
   community,
   visibleManagedGames = [],
   hiddenManagedGames = [],
@@ -39,7 +37,6 @@ export function collectSitemapPaths({
   };
 
   addStaticCatalogGames(webArcade, 'web_arcade');
-  addStaticCatalogGames(pcVault, 'pc_vault');
   for (const slug of community) paths.add(`/play/${encodeURIComponent(slug)}`);
 
   const hiddenCatalogsBySlug = new Map<string, Set<ManagedGameCatalog>>();
