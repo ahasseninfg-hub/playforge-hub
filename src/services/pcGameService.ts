@@ -1,11 +1,32 @@
 import type { FreeToGamePcDetails } from '../types/pcGame';
-import { normalizeStorefrontLinks } from '../utils/pcStorefronts';
+import { getFreeGamesData, type FreeToPlayPcGame } from './freeGamesService';
+import { getCuratedStorefrontLinks, normalizeStorefrontLinks } from '../utils/pcStorefronts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 type PcGameApiResponse = Omit<FreeToGamePcDetails, 'storeLinks'> & { store_links?: unknown };
+
+async function getCatalogFallback(id: string): Promise<FreeToGamePcDetails> {
+  const { freeToPlayPc } = await getFreeGamesData();
+  const game = freeToPlayPc.find((entry: FreeToPlayPcGame) => entry.id === id);
+  if (!game) throw new Error('GAME_NOT_FOUND');
+  return {
+    id: game.id,
+    title: game.title,
+    description: game.description,
+    genre: game.genre,
+    publisher: game.publisher,
+    developer: '',
+    releaseDate: game.releaseDate,
+    image: game.image,
+    gameUrl: game.gameUrl,
+    storeLinks: getCuratedStorefrontLinks(game.title),
+    minimumRequirements: {},
+    screenshots: [],
+  };
+}
 
 function isPcGameDetails(value: unknown, expectedId: string): value is PcGameApiResponse {
   return isRecord(value) &&
@@ -30,23 +51,31 @@ export async function getFreeToGamePcDetails(id: string): Promise<FreeToGamePcDe
   if (!/^\d{1,10}$/.test(id) || Number(id) <= 0 || !Number.isSafeInteger(Number(id))) {
     throw new Error('INVALID_GAME_ID');
   }
-  const response = await fetch(`/api/pc-game?id=${encodeURIComponent(id)}`, {
-    headers: { Accept: 'application/json' },
-  });
-  let payload: unknown;
   try {
-    payload = await response.json();
-  } catch {
-    throw new Error('PC_GAME_UNAVAILABLE');
+    const response = await fetch(`/api/pc-game?id=${encodeURIComponent(id)}`, {
+      headers: { Accept: 'application/json' },
+    });
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error('PC_GAME_UNAVAILABLE');
+    }
+    if (!response.ok || !isPcGameDetails(payload, id)) {
+      const errorCode = isRecord(payload) && typeof payload.error === 'string'
+        ? payload.error
+        : 'PC_GAME_UNAVAILABLE';
+      throw new Error(errorCode);
+    }
+    return {
+      ...payload,
+      storeLinks: normalizeStorefrontLinks(payload.store_links),
+    } as FreeToGamePcDetails;
+  } catch (error) {
+    try {
+      return await getCatalogFallback(id);
+    } catch {
+      throw error instanceof Error ? error : new Error('PC_GAME_UNAVAILABLE');
+    }
   }
-  if (!response.ok || !isPcGameDetails(payload, id)) {
-    const errorCode = isRecord(payload) && typeof payload.error === 'string'
-      ? payload.error
-      : 'PC_GAME_UNAVAILABLE';
-    throw new Error(errorCode);
-  }
-  return {
-    ...payload,
-    storeLinks: normalizeStorefrontLinks(payload.store_links),
-  } as FreeToGamePcDetails;
 }

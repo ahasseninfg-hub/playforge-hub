@@ -109,6 +109,42 @@ describe('/api/pc-game', () => {
     expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).some((url) => url.includes('/app/2357570/'))).toBe(true);
   });
 
+  it('keeps game data and curated storefronts when independent link lookups fail', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/game?id=')) {
+        return new Response(JSON.stringify({
+          id: 123,
+          title: 'Overwatch 2',
+          description: 'Description',
+          genre: 'Shooter',
+          publisher: 'Blizzard',
+          developer: 'Blizzard',
+          release_date: '2022-10-04',
+          thumbnail: 'https://cdn.example/cover.jpg',
+          game_url: 'https://www.freetogame.com/open/overwatch-2',
+          minimum_system_requirements: {},
+          screenshots: [],
+        }), { status: 200 });
+      }
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      throw new Error('upstream unavailable');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const writer = responseWriter();
+    await handler({ method: 'GET', query: { id: '123' } }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({
+      title: 'Overwatch 2',
+      store_links: [
+        { platform: 'battlenet', domain: 'us.shop.battle.net' },
+        { platform: 'official', domain: 'overwatch.blizzard.com' },
+      ],
+    });
+  });
+
   it('does not follow unsafe FreeToGame redirects', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
