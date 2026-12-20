@@ -4,6 +4,7 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
+  Play,
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
@@ -241,6 +242,15 @@ export const SandboxedGamePlayer: React.FC<SandboxedGamePlayerProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={focusIframe}
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-500/20"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>{t.player.play}</span>
+            </button>
+
             {onCaptureCover && (
               <button
                 type="button"

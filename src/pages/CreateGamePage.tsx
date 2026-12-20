@@ -12,6 +12,7 @@ import {
   Copy,
   Cpu,
   Crosshair,
+  Download,
   ExternalLink,
   Flame,
   Gamepad2,
@@ -39,6 +40,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
+import {
+  generateGameWithAI,
+  getUserStudioQuota,
+  StudioServiceError,
+  type StudioQuota,
+  type StudioServiceErrorCode,
+} from '../services/studioService';
+import { supabase } from '../services/supabaseClient';
 import type { GameBlueprint, StudioBridgePrefill } from '../types';
 import { COVER_PRESETS } from '../utils/coverPresets';
 import {
@@ -179,6 +188,12 @@ export const CreateGamePage: React.FC = () => {
   const [promptCopied, setPromptCopied] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(isEditMode);
+  const [studioQuota, setStudioQuota] = useState<StudioQuota>({ used: 0, max: 2, remaining: 2 });
+  const [quotaLoading, setQuotaLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [generationStep, setGenerationStep] = useState(0);
+  const [generationError, setGenerationError] = useState<StudioServiceErrorCode | null>(null);
+  const [manualModeOpen, setManualModeOpen] = useState(false);
 
   // Load existing game in edit mode, or restore draft / prefill in create mode
   useEffect(() => {
@@ -260,6 +275,41 @@ export const CreateGamePage: React.FC = () => {
     }
   }, [isEditMode, step, blueprint, rawHtml, title, description, tags, coverImage, hasCustomCover]);
 
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setStudioQuota({ used: 0, max: 2, remaining: 2 });
+      setQuotaLoading(false);
+      return () => { active = false; };
+    }
+
+    setQuotaLoading(true);
+    getUserStudioQuota(user.id)
+      .then((quota) => {
+        if (active) setStudioQuota(quota);
+      })
+      .catch(() => {
+        if (active) setGenerationError('QUOTA_UNAVAILABLE');
+      })
+      .finally(() => {
+        if (active) setQuotaLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (user && !quotaLoading && studioQuota.remaining === 0) setManualModeOpen(true);
+  }, [quotaLoading, studioQuota.remaining, user]);
+
+  useEffect(() => {
+    if (!generating) return;
+    const timer = window.setInterval(() => {
+      setGenerationStep((current) => Math.min(current + 1, 2));
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [generating]);
+
   const masterPrompt = useMemo(() => buildMasterPrompt(blueprint), [blueprint]);
   const sanitizeResult = useMemo(() => sanitizeGameHtml(rawHtml), [rawHtml]);
 
@@ -293,6 +343,86 @@ export const CreateGamePage: React.FC = () => {
     const idea = ideas[inspireIndex % ideas.length];
     setBlueprint((prev) => ({ ...prev, customConcept: idea }));
     setInspireIndex((i) => (i + 1) % ideas.length);
+  };
+
+  const handleGenerateGame = async () => {
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+    if (generating || quotaLoading || studioQuota.remaining <= 0) return;
+    if (masterPrompt.length > 6000) {
+      setGenerationError('INVALID_PROMPT');
+      return;
+    }
+
+    setGenerating(true);
+    setGenerationStep(0);
+    setGenerationError(null);
+    try {
+      if (!supabase) throw new StudioServiceError('SERVICE_UNAVAILABLE');
+      const { data, error } = await supabase.auth.getSession();
+      const session = data.session;
+      if (error || !session?.access_token || session.user.id !== user.id) {
+        throw new StudioServiceError('AUTH_REQUIRED');
+      }
+
+      const result = await generateGameWithAI(
+        {
+          prompt: masterPrompt,
+          titleHint: title.trim().slice(0, 120),
+          genre: blueprint.genre,
+          language: blueprint.inGameLanguage,
+        },
+        session.access_token
+      );
+      const sanitized = sanitizeGameHtml(result.html);
+      if (!sanitized.ok) throw new StudioServiceError('INVALID_HTML');
+
+      setRawHtml(sanitized.sanitizedHtml);
+      setTitle((current) => current.trim() ? current : title.trim() || `${blueprint.genre} Arcade`);
+      setStudioQuota(result.quota);
+      setGenerationError(null);
+      setStep(2);
+      showToast(t.studio.aiGeneration.successToast, 'success');
+    } catch (error) {
+      const code = error instanceof StudioServiceError ? error.code : 'GENERATION_FAILED';
+      setGenerationError(code);
+      if (code === 'AUTH_REQUIRED') openAuthModal();
+      if (code === 'QUOTA_EXCEEDED') {
+        setStudioQuota((current) => ({ ...current, remaining: 0, used: current.max }));
+        setManualModeOpen(true);
+      } else {
+        getUserStudioQuota(user.id).then(setStudioQuota).catch(() => undefined);
+      }
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const getGenerationErrorMessage = (code: StudioServiceErrorCode): string => {
+    const errors = t.studio.aiGeneration.errors;
+    switch (code) {
+      case 'AUTH_REQUIRED': return errors.authRequired;
+      case 'INVALID_PROMPT': return errors.invalidPrompt;
+      case 'QUOTA_EXCEEDED': return errors.quotaExceeded;
+      case 'QUOTA_UNAVAILABLE': return errors.quotaUnavailable;
+      case 'INVALID_HTML': return errors.invalidHtml;
+      case 'GENERATION_FAILED': return errors.generationFailed;
+      case 'SERVICE_UNAVAILABLE': return errors.serviceUnavailable;
+    }
+  };
+
+  const handleDownloadHtml = () => {
+    if (!sanitizeResult.ok) return;
+    const fileName = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'playforge-game';
+    const file = new Blob([sanitizeResult.sanitizedHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${fileName}.html`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleCopyPromptAndOpen = async (openStudio: boolean) => {
@@ -546,7 +676,88 @@ export const CreateGamePage: React.FC = () => {
 
       {/* STEP 1: VISUAL BLUEPRINT STUDIO & MASTER PROMPT */}
       {step === 1 && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6">
+          <div className="glass-surface space-y-4 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/[0.08] via-cyan-500/[0.04] to-transparent p-5 dark:border-violet-400/20 sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                  {t.studio.aiGeneration.heading}
+                </h2>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  {t.studio.aiGeneration.subtitle}
+                </p>
+              </div>
+              {user && (
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {quotaLoading ? '…' : `${studioQuota.remaining} / ${studioQuota.max} ${t.studio.aiGeneration.remaining}`}
+                </span>
+              )}
+            </div>
+
+            {!user && (
+              <div className="flex flex-col gap-3 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-medium text-cyan-800 dark:text-cyan-200">
+                  {t.studio.aiGeneration.guestNotice}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal()}
+                  className="btn-tactile inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-3 py-2 text-xs font-bold text-cyan-800 hover:bg-cyan-500/25 dark:text-cyan-200"
+                >
+                  {t.studio.aiGeneration.signIn}
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleGenerateGame}
+              disabled={generating || Boolean(user && (quotaLoading || studioQuota.remaining <= 0))}
+              className="btn-tactile inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--on-accent)] shadow-lg shadow-violet-950/10 transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
+            >
+              {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              <span>{generating ? t.studio.aiGeneration.generating : t.studio.aiGeneration.generate}</span>
+            </button>
+
+            {user && studioQuota.remaining === 0 && (
+              <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                {t.studio.aiGeneration.quotaUsed}
+              </p>
+            )}
+
+            {generating && (
+              <div className="grid gap-2 sm:grid-cols-3" role="status" aria-live="polite">
+                {t.studio.aiGeneration.steps.map((label, index) => (
+                  <div
+                    key={label}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all duration-500 ${
+                      index <= generationStep
+                        ? 'border-cyan-400/30 bg-cyan-400/10 text-cyan-800 dark:text-cyan-200'
+                        : 'border-slate-200/70 bg-white/40 text-slate-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-500'
+                    }`}
+                  >
+                    {index < generationStep ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    ) : index === generationStep ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    ) : (
+                      <span className="h-4 w-4 shrink-0 rounded-full border border-current/40" />
+                    )}
+                    <span>{label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {generationError && (
+              <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/[0.07] px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300">
+                {getGenerationErrorMessage(generationError)}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Column: Tactile Visual Selector Studio */}
           <div className="glass-surface space-y-6 rounded-2xl border border-slate-200/90 p-5 dark:border-white/10 sm:p-6 lg:col-span-7">
             {/* Genre Visual Selector Cards */}
@@ -817,7 +1028,30 @@ export const CreateGamePage: React.FC = () => {
           </div>
 
           {/* Right Column: Developer-Console Live Master Prompt Output */}
-          <div className="glass-surface flex flex-col justify-between rounded-2xl border border-slate-200/90 p-5 dark:border-white/10 sm:p-6 lg:col-span-5">
+          <details
+            open={manualModeOpen}
+            onToggle={(event) => setManualModeOpen(event.currentTarget.open)}
+            className="lg:col-span-5"
+          >
+            <summary className="btn-tactile flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white/80 p-4 text-start dark:border-white/10 dark:bg-[var(--surface-container)] [&::-webkit-details-marker]:hidden">
+              <span>
+                <span className="block text-sm font-bold text-slate-900 dark:text-white">
+                  {t.studio.aiGeneration.manualMode}
+                </span>
+                <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                  {t.studio.aiGeneration.manualDescription}
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {user && studioQuota.remaining === 0 && (
+                  <span className="hidden rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] font-bold text-amber-700 dark:text-amber-300 sm:inline">
+                    {t.studio.aiGeneration.manualRecommended}
+                  </span>
+                )}
+                {manualModeOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </span>
+            </summary>
+            <div className="glass-surface mt-3 flex flex-col justify-between space-y-5 rounded-2xl border border-slate-200/90 p-5 dark:border-white/10 sm:p-6">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -908,7 +1142,9 @@ export const CreateGamePage: React.FC = () => {
                 </button>
               </div>
             </div>
-          </div>
+            </div>
+          </details>
+        </div>
         </div>
       )}
 
@@ -1021,6 +1257,27 @@ export const CreateGamePage: React.FC = () => {
                 heightClass="h-[430px]"
               />
 
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={!sanitizeResult.ok}
+                  onClick={handleDownloadHtml}
+                  className="btn-tactile inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-cyan-400 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {t.studio.aiGeneration.downloadHtml}
+                </button>
+                <button
+                  type="button"
+                  disabled={!sanitizeResult.ok}
+                  onClick={() => setStep(3)}
+                  className="btn-tactile inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {t.studio.aiGeneration.publishCommunity}
+                </button>
+              </div>
+
               {/* Cover Upload, Auto-Cover & Presets */}
               <div className="glass-surface space-y-3 rounded-2xl border border-slate-200/90 p-4 dark:border-white/10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1107,7 +1364,7 @@ export const CreateGamePage: React.FC = () => {
               onClick={() => setStep(3)}
               className="btn-tactile inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
             >
-              <span>{t.studio.sandbox.nextStep3}</span>
+              <span>{t.studio.aiGeneration.publishCommunity}</span>
               <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </button>
           </div>

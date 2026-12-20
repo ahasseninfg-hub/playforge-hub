@@ -15,7 +15,8 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
 1. Open your Supabase project → **SQL Editor** → **New Query**.
 2. Copy the entire contents of [`supabase/schema.sql`](./supabase/schema.sql) and paste it into the editor.
 3. Click **Run** (`Ctrl+Enter`).
-4. Verify in **Table Editor** that the following tables exist and `external_games` contains 6 pre-seeded games:
+4. Run [`supabase/migrations/20261220_studio_generation_quota.sql`](./supabase/migrations/20261220_studio_generation_quota.sql) to install the Studio quota and generation-log tables/RPCs.
+5. Verify in **Table Editor** that the following tables exist and `external_games` contains 6 pre-seeded games:
    - `profiles`
    - `external_games`
    - `community_games`
@@ -24,6 +25,8 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
    - `game_comments`
    - `creator_follows`
    - `game_reports`
+   - `user_studio_quotas`
+   - `studio_generation_logs`
 
 ---
 
@@ -56,7 +59,7 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
 ## 5. Deploy to Vercel
 1. Import the GitHub repository into Vercel and keep the project root set to the repository root.
 2. Use `npm run build` as the build command and `dist` as the output directory.
-3. Add `VITE_SUPABASE_URL`, exactly one of `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_ADMIN_EMAIL` under **Project Settings → Environment Variables** for each deployment environment. These Supabase browser keys are public credentials; never add a Supabase service-role key as a `VITE_*` variable.
+3. Add `VITE_SUPABASE_URL`, exactly one of `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_ADMIN_EMAIL` under **Project Settings → Environment Variables** for each deployment environment. For browser-based Studio generation, also configure server-only `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY`; `SUPABASE_URL` may be configured explicitly or the server function falls back to `VITE_SUPABASE_URL`. `GEMINI_MODEL` is optional and defaults to `gemini-2.5-flash`. Never prefix server secrets with `VITE_` or expose them to browser code.
 4. The root `vercel.json` provides SPA fallback routing for direct links and security response headers.
 5. In Supabase **Authentication → URL Configuration**, set the production site URL and add `https://<your-domain>/auth/callback` to **Redirect URLs**. If Google sign-in is enabled, keep Supabase's own callback URL (`https://<your-project-ref>.supabase.co/auth/v1/callback`) in Google's **Authorized Redirect URIs**.
 

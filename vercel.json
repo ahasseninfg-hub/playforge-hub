@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/studio-generate.ts": {
+      "maxDuration": 60
+    }
+  },
   "redirects": [
     {
       "source": "/pc-vault",
