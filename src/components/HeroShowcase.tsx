@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   ChevronLeft,
@@ -9,8 +9,10 @@ import {
 import { Link } from 'react-router-dom';
 import { GameCoverImage } from './GameCoverImage';
 import { useLanguage } from '../contexts/LanguageContext';
-import { getFreeGamesData } from '../services/freeGamesService';
+import type { FreeGamesData } from '../services/freeGamesService';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
+
+type HeroSlideKind = 'free-now' | 'upcoming-free';
 
 export interface HeroSlide {
   id: string;
@@ -22,9 +24,15 @@ export interface HeroSlide {
   kicker: string;
   tagline?: string;
   metaSegments?: string[];
+  kind?: HeroSlideKind;
+  originalPrice?: string | null;
+  platform?: string;
+  offerDate?: string | null;
+  primaryHref?: string;
+  secondaryHref?: string;
   primaryLabel: string;
   secondaryLabel?: string;
-  onPrimaryAction: () => void;
+  onPrimaryAction?: () => void;
   onSecondaryAction?: () => void;
 }
 
@@ -33,39 +41,113 @@ export interface HeroShowcaseProps {
   intervalMs?: number;
   prevLabel?: string;
   nextLabel?: string;
+  freeGamesData?: FreeGamesData | null;
+  freeGamesLoading?: boolean;
 }
 
 const DEFAULT_INTERVAL_MS = 4000;
+
+function formatOfferDate(value: string | null | undefined, lang: 'ar' | 'en'): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+  }).format(date);
+}
+
+function getOfferDateLabel(slide: HeroSlide, lang: 'ar' | 'en'): string {
+  const date = formatOfferDate(slide.offerDate, lang);
+  if (slide.kind === 'upcoming-free') {
+    return date
+      ? lang === 'ar' ? `تُفتح في ${date}` : `Unlocks ${date}`
+      : lang === 'ar' ? 'قريباً' : 'Coming soon';
+  }
+  return date
+    ? lang === 'ar' ? `ينتهي في ${date}` : `Ends ${date}`
+    : lang === 'ar' ? 'لفترة محدودة' : 'Limited time';
+}
 
 export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   slides,
   intervalMs = DEFAULT_INTERVAL_MS,
   prevLabel = 'Previous featured game',
   nextLabel = 'Next featured game',
+  freeGamesData = null,
+  freeGamesLoading = false,
 }) => {
   const { lang } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [isDocumentVisible, setIsDocumentVisible] = useState(true);
-  const [liveGiveawayCount, setLiveGiveawayCount] = useState<number | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const remainingTime = useRef(intervalMs);
+  const timerStartedAt = useRef<number | null>(null);
 
-  const count = slides.length;
+  const freeSlides = useMemo<HeroSlide[]>(() => {
+    if (!freeGamesData) return [];
+    const liveSlides = freeGamesData.liveGiveaways.slice(0, 3).map((game) => ({
+      id: `hero-free-now-${game.id}`,
+      title: game.title,
+      imageSrc: game.image || null,
+      kicker: lang === 'ar' ? 'متاح مجاناً الآن' : 'FREE NOW',
+      tagline: game.description,
+      kind: 'free-now' as const,
+      originalPrice: game.originalPrice || game.worth,
+      platform: game.platforms.join(' · '),
+      offerDate: game.endDate,
+      primaryLabel: lang === 'ar' ? 'احصل عليها الآن' : 'Claim Now',
+      primaryHref: game.claimUrl,
+      secondaryLabel: lang === 'ar' ? 'كل العروض المجانية' : 'All Free Games',
+      secondaryHref: '/free-games',
+    }));
+    const upcomingSlides = freeGamesData.upcomingFreebies.slice(0, 2).map((game) => ({
+      id: `hero-upcoming-free-${game.id}`,
+      title: game.title,
+      imageSrc: game.image || null,
+      kicker: lang === 'ar' ? 'ألعاب مجانية قادمة' : 'UPCOMING FREE GAME',
+      tagline: game.description,
+      kind: 'upcoming-free' as const,
+      platform: game.platforms.join(' · '),
+      offerDate: game.startDate,
+      primaryLabel: lang === 'ar' ? 'تابع موعد الإتاحة' : 'View Unlock Date',
+      primaryHref: '/free-games',
+    }));
+    return [...liveSlides, ...upcomingSlides];
+  }, [freeGamesData, lang]);
+
+  const allSlides = useMemo(() => [...slides, ...freeSlides], [slides, freeSlides]);
+
+  const count = allSlides.length;
   const safeIndex = count > 0 ? activeIndex % count : 0;
-  const current = slides[safeIndex];
-
-  useEffect(() => {
-    let active = true;
-    getFreeGamesData()
-      .then((data) => {
-        if (active) setLiveGiveawayCount(data.liveGiveaways.length);
+  const current = allSlides[safeIndex];
+  const newsItems = useMemo(() => {
+    if (!freeGamesData) return [];
+    return [
+      ...freeGamesData.liveGiveaways.map((game) => ({
+        id: `live-${game.id}`,
+        title: game.title,
+        kind: 'free-now' as const,
+        date: game.endDate,
+      })),
+      ...freeGamesData.upcomingFreebies.map((game) => ({
+        id: `upcoming-${game.id}`,
+        title: game.title,
+        kind: 'upcoming-free' as const,
+        date: game.startDate,
+      })),
+    ]
+      .sort((a, b) => {
+        const dateA = a.date ? Date.parse(a.date) : Number.POSITIVE_INFINITY;
+        const dateB = b.date ? Date.parse(b.date) : Number.POSITIVE_INFINITY;
+        return (Number.isFinite(dateA) ? dateA : Number.POSITIVE_INFINITY) -
+          (Number.isFinite(dateB) ? dateB : Number.POSITIVE_INFINITY);
       })
-      .catch(() => {
-        if (active) setLiveGiveawayCount(null);
-      });
-    return () => { active = false; };
-  }, []);
+      .slice(0, 3);
+  }, [freeGamesData]);
 
   // Reset if slide list shrinks cleanly
   useEffect(() => {
@@ -85,12 +167,13 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   }, [count]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const isRtl = document.documentElement.dir === 'rtl';
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      goPrev();
+      isRtl ? goNext() : goPrev();
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      goNext();
+      isRtl ? goPrev() : goNext();
     }
   };
 
@@ -125,34 +208,51 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
     return () => document.removeEventListener('visibilitychange', updateVisibility);
   }, []);
 
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateMotionPreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    updateMotionPreference();
+    mediaQuery.addEventListener('change', updateMotionPreference);
+    return () => mediaQuery.removeEventListener('change', updateMotionPreference);
+  }, []);
+
   // Preload next slide image in memory so crossfade never flashes black/blank
   useEffect(() => {
     if (count <= 1 || typeof window === 'undefined') return;
-    const nextSlide = slides[(safeIndex + 1) % count];
+    const nextSlide = allSlides[(safeIndex + 1) % count];
     const nextUrl = nextSlide?.imageSrc;
     if (nextUrl && !nextUrl.startsWith('data:')) {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
       img.src = nextUrl;
     }
-  }, [safeIndex, count, slides]);
+  }, [safeIndex, count, allSlides]);
 
-  // Reset the countdown after each slide change; pause on hover/focus or reduced motion.
+  const isPaused = isHovered || isFocused || !isDocumentVisible || prefersReducedMotion;
+
   useEffect(() => {
-    if (count <= 1 || isHovered || isFocused || !isDocumentVisible) return;
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
+    remainingTime.current = intervalMs;
+    timerStartedAt.current = null;
+  }, [activeIndex, intervalMs]);
 
+  // Preserve the remaining time when the carousel is hovered, focused, or hidden.
+  useEffect(() => {
+    if (count <= 1 || isPaused) return;
+    timerStartedAt.current = Date.now();
     const timer = window.setTimeout(() => {
+      timerStartedAt.current = null;
+      remainingTime.current = intervalMs;
       setActiveIndex((prev) => (prev + 1) % count);
-    }, intervalMs);
+    }, remainingTime.current);
 
-    return () => window.clearTimeout(timer);
-  }, [activeIndex, count, isDocumentVisible, isFocused, isHovered, intervalMs]);
+    return () => {
+      window.clearTimeout(timer);
+      if (timerStartedAt.current !== null) {
+        remainingTime.current = Math.max(0, remainingTime.current - (Date.now() - timerStartedAt.current));
+        timerStartedAt.current = null;
+      }
+    };
+  }, [activeIndex, count, intervalMs, isPaused]);
 
   if (!current) return null;
 
@@ -181,17 +281,16 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
             touchStart.current = null;
           }}
         >
-          {slides.map((slide, idx) => {
+          {allSlides.map((slide, idx) => {
             const isActive = idx === safeIndex;
-            if (!isActive) return null;
             return (
               <div
                 key={slide.id}
                 aria-hidden={!isActive}
-                className={`absolute inset-0 transition-all duration-300 ease-out ${
+                className={`absolute inset-0 transition-all duration-700 ease-out motion-reduce:transition-none ${
                   isActive
                     ? 'z-10 scale-100 opacity-100'
-                    : 'pointer-events-none z-0 scale-[1.02] opacity-0'
+                    : 'pointer-events-none z-0 scale-[1.03] opacity-0'
                 }`}
               >
                 <GameCoverImage
@@ -202,8 +301,8 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                   description={slide.tagline}
                   genre={slide.genre}
                   tags={slide.tags}
-                  loading="eager"
-                  fetchPriority="high"
+                  loading={isActive ? 'eager' : 'lazy'}
+                  fetchPriority={isActive ? 'high' : 'auto'}
                   imageWidth={1280}
                   showPlaceholder
                   className="h-full w-full object-cover"
@@ -263,6 +362,29 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
             </p>
           )}
 
+          {current.kind && (
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-white">
+              {current.kind === 'free-now' && current.originalPrice && (
+                <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[#CBD5E1]">
+                  <del>{current.originalPrice}</del>
+                </span>
+              )}
+              {current.kind === 'free-now' && (
+                <span className="rounded-full bg-emerald-400/15 px-2.5 py-1 text-emerald-200">
+                  {lang === 'ar' ? 'مجاناً' : 'FREE'}
+                </span>
+              )}
+              {current.platform && (
+                <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1">
+                  {current.platform}
+                </span>
+              )}
+              <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-cyan-100">
+                {getOfferDateLabel(current, lang)}
+              </span>
+            </div>
+          )}
+
           {current.metaSegments && current.metaSegments.length > 0 && (
             <div className="font-mono-tabular flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#CBD5E1]">
               {current.metaSegments.map((seg, idx) => (
@@ -279,14 +401,36 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
           )}
 
           <div className="pointer-events-auto flex flex-wrap items-center gap-3 pt-1.5">
-            <button
-              type="button"
-              onClick={current.onPrimaryAction}
-              className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
-            >
-              <Play className="h-4 w-4 fill-current rtl:rotate-180" aria-hidden="true" />
-              <span>{current.primaryLabel}</span>
-            </button>
+            {current.primaryHref ? (
+              current.kind === 'free-now' ? (
+                <a
+                  href={current.primaryHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                >
+                  <Gift className="h-4 w-4" aria-hidden="true" />
+                  <span>{current.primaryLabel}</span>
+                </a>
+              ) : (
+                <Link
+                  to={current.primaryHref}
+                  className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                >
+                  <Gift className="h-4 w-4" aria-hidden="true" />
+                  <span>{current.primaryLabel}</span>
+                </Link>
+              )
+            ) : (
+              <button
+                type="button"
+                onClick={current.onPrimaryAction}
+                className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+              >
+                <Play className="h-4 w-4 fill-current rtl:rotate-180" aria-hidden="true" />
+                <span>{current.primaryLabel}</span>
+              </button>
+            )}
 
             {current.secondaryLabel && current.onSecondaryAction && (
               <button
@@ -298,14 +442,23 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                 <ArrowUpRight className="h-4 w-4 text-[#94A3B8] rtl:-scale-x-100" aria-hidden="true" />
               </button>
             )}
+            {current.secondaryLabel && current.secondaryHref && (
+              <Link
+                to={current.secondaryHref}
+                className="btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/20 bg-[#0B0D10]/65 px-5 py-2.5 text-sm font-semibold text-[#F5F7FA] backdrop-blur-sm hover:border-white/40 hover:bg-[#0B0D10]/85"
+              >
+                <span>{current.secondaryLabel}</span>
+                <ArrowUpRight className="h-4 w-4 text-[#94A3B8] rtl:-scale-x-100" aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </div>
 
         {/* Sleek Bottom Indicator Strip */}
         {count > 1 && (
           <div className="absolute inset-x-5 bottom-4 z-30 flex items-center justify-between gap-4 md:inset-x-10">
-            <div className="flex max-w-[72vw] flex-1 items-center gap-1.5 overflow-x-auto sm:max-w-xs" role="tablist" aria-label="Featured games">
-              {slides.map((slide, idx) => {
+            <div className="flex max-w-[72vw] flex-1 items-center gap-1.5 overflow-x-auto sm:max-w-xs" role="tablist" aria-label={lang === 'ar' ? 'الألعاب المميزة' : 'Featured games'}>
+              {allSlides.map((slide, idx) => {
                 const isActive = idx === safeIndex;
                 return (
                   <button
@@ -327,10 +480,10 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                         key={`prog-${slide.id}-${safeIndex}`}
                         style={{
                           animation: `pf-hero-progress ${intervalMs}ms linear forwards`,
-                          animationPlayState: isHovered || isFocused ? 'paused' : 'running',
-                          transformOrigin: 'left center',
+                          animationPlayState: isPaused ? 'paused' : 'running',
+                          transformOrigin: lang === 'ar' ? 'right center' : 'left center',
                         }}
-                        className="absolute inset-0 block bg-[var(--accent)]"
+                        className="pf-hero-progress absolute inset-0 block bg-[var(--accent)]"
                       />
                     )}
                   </button>
@@ -345,32 +498,51 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
         )}
       </div>
 
-      <Link
-        to="/free-games"
-        className="mt-3 flex items-center justify-between gap-4 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] px-4 py-3 transition hover:border-emerald-300/30 hover:bg-emerald-300/[0.07]"
+      <div
+        aria-label={lang === 'ar' ? 'آخر أخبار الألعاب المجانية' : 'Free games news'}
+        className="mt-3 flex h-[76px] items-center gap-3 overflow-hidden rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] px-3 sm:px-4"
       >
-        <span className="flex min-w-0 items-center gap-3">
+        <Link to="/free-games" className="flex shrink-0 items-center gap-2.5">
           <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-300/20 bg-emerald-300/10 text-emerald-200">
             <Gift className="h-4 w-4" aria-hidden="true" />
-            <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-emerald-300" />
+            <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-emerald-300 motion-reduce:animate-none" />
           </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-[var(--text-primary)]">
-              {lang === 'ar' ? 'أخبار المجانيات والهدايا' : 'Free games & giveaways'}
-            </span>
-            <span className="block truncate text-xs text-[var(--text-secondary)]">
-              {liveGiveawayCount === null
-                ? (lang === 'ar' ? 'اكتشف أحدث العروض القانونية' : 'Discover the latest legal offers')
-                : lang === 'ar'
-                  ? `${liveGiveawayCount} عرض مباشر الآن`
-                  : `${liveGiveawayCount} live offers right now`}
-            </span>
+          <span className="max-w-[120px] text-xs font-bold leading-tight text-[var(--text-primary)] sm:max-w-none sm:text-sm">
+            {lang === 'ar' ? 'أخبار المجانيات' : 'Freebies News'}
           </span>
-        </span>
-        <span className="shrink-0 text-xs font-semibold text-emerald-200">
-          {lang === 'ar' ? 'اكتشف' : 'Explore'}
-        </span>
-      </Link>
+        </Link>
+
+        {freeGamesLoading ? (
+          <div aria-label={lang === 'ar' ? 'جارٍ تحميل الأخبار' : 'Loading free games news'} className="flex min-w-0 flex-1 gap-2 overflow-hidden">
+            {[0, 1, 2].map((item) => (
+              <span key={item} className="pf-skeleton h-9 min-w-[120px] flex-1 rounded-lg" />
+            ))}
+          </div>
+        ) : newsItems.length > 0 ? (
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scrollbar-none">
+            {newsItems.map((item) => {
+              const date = formatOfferDate(item.date, lang);
+              return (
+                <Link
+                  key={item.id}
+                  to="/free-games"
+                  className="flex max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs transition hover:border-emerald-300/30"
+                >
+                  <span className={`shrink-0 font-bold ${item.kind === 'free-now' ? 'text-emerald-200' : 'text-cyan-200'}`}>
+                    {item.kind === 'free-now' ? (lang === 'ar' ? 'مجاناً' : 'FREE') : (lang === 'ar' ? 'قريباً' : 'SOON')}
+                  </span>
+                  <span className="min-w-0 truncate text-[var(--text-primary)]">{item.title}</span>
+                  {date && <span className="shrink-0 text-[var(--text-secondary)]">{date}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <Link to="/free-games" className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
+            {lang === 'ar' ? 'اكتشف أحدث الألعاب المجانية والعروض القادمة' : 'Explore current giveaways and upcoming free games'}
+          </Link>
+        )}
+      </div>
     </section>
   );
 };

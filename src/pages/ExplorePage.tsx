@@ -15,6 +15,7 @@ import { useToast } from '../contexts/ToastContext';
 import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
 import { dataProvider } from '../services/dataProvider';
+import { getFreeGamesData, type FreeGamesData } from '../services/freeGamesService';
 import type { CommunityGame, DifficultyLevel, ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { searchAllGames } from '../utils/searchGames';
@@ -69,6 +70,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   );
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [freeGamesData, setFreeGamesData] = useState<FreeGamesData | null>(null);
+  const [freeGamesLoading, setFreeGamesLoading] = useState(true);
 
   const urlQuery = searchParams.get('q') ?? '';
   const urlGenre = searchParams.get('genre') ?? 'ALL';
@@ -127,6 +130,23 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       })
       .finally(() => {
         if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getFreeGamesData()
+      .then((data) => {
+        if (active) setFreeGamesData(data);
+      })
+      .catch(() => {
+        if (active) setFreeGamesData(null);
+      })
+      .finally(() => {
+        if (active) setFreeGamesLoading(false);
       });
     return () => {
       active = false;
@@ -462,6 +482,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               intervalMs={Number(siteSettings.hero_autoplay_ms) || 4000}
               prevLabel={t.home.heroPrevSlide}
               nextLabel={t.home.heroNextSlide}
+              freeGamesData={freeGamesData}
+              freeGamesLoading={freeGamesLoading}
             />
           )}
 
@@ -598,6 +620,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               intervalMs={Number(siteSettings.hero_autoplay_ms) || 4000}
               prevLabel={t.home.heroPrevSlide}
               nextLabel={t.home.heroNextSlide}
+              freeGamesData={freeGamesData}
+              freeGamesLoading={freeGamesLoading}
             />
           )}
 

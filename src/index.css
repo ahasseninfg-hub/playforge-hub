@@ -301,6 +301,9 @@
   .pf-hero-fade-up {
     animation: none;
   }
+  .pf-hero-progress {
+    animation: none !important;
+  }
   .pf-skeleton::after {
     animation: none;
   }
