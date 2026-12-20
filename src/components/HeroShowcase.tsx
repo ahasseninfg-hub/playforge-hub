@@ -3,10 +3,13 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  Gift,
   Play,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { GameCoverImage } from './GameCoverImage';
 import { useLanguage } from '../contexts/LanguageContext';
+import { getFreeGamesData } from '../services/freeGamesService';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 
 export interface HeroSlide {
@@ -45,11 +48,24 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [isDocumentVisible, setIsDocumentVisible] = useState(true);
+  const [liveGiveawayCount, setLiveGiveawayCount] = useState<number | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const count = slides.length;
   const safeIndex = count > 0 ? activeIndex % count : 0;
   const current = slides[safeIndex];
+
+  useEffect(() => {
+    let active = true;
+    getFreeGamesData()
+      .then((data) => {
+        if (active) setLiveGiveawayCount(data.liveGiveaways.length);
+      })
+      .catch(() => {
+        if (active) setLiveGiveawayCount(null);
+      });
+    return () => { active = false; };
+  }, []);
 
   // Reset if slide list shrinks cleanly
   useEffect(() => {
@@ -328,6 +344,33 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
           </div>
         )}
       </div>
+
+      <Link
+        to="/free-games"
+        className="mt-3 flex items-center justify-between gap-4 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] px-4 py-3 transition hover:border-emerald-300/30 hover:bg-emerald-300/[0.07]"
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-300/20 bg-emerald-300/10 text-emerald-200">
+            <Gift className="h-4 w-4" aria-hidden="true" />
+            <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-emerald-300" />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-bold text-[var(--text-primary)]">
+              {lang === 'ar' ? 'أخبار المجانيات والهدايا' : 'Free games & giveaways'}
+            </span>
+            <span className="block truncate text-xs text-[var(--text-secondary)]">
+              {liveGiveawayCount === null
+                ? (lang === 'ar' ? 'اكتشف أحدث العروض القانونية' : 'Discover the latest legal offers')
+                : lang === 'ar'
+                  ? `${liveGiveawayCount} عرض مباشر الآن`
+                  : `${liveGiveawayCount} live offers right now`}
+            </span>
+          </span>
+        </span>
+        <span className="shrink-0 text-xs font-semibold text-emerald-200">
+          {lang === 'ar' ? 'اكتشف' : 'Explore'}
+        </span>
+      </Link>
     </section>
   );
 };

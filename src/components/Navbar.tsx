@@ -215,10 +215,10 @@ export const Navbar: React.FC = () => {
       return item.type === 'viewAll';
     });
 
-  const navItems: Array<{ to: string; label: string; matchPaths: string[] }> = [
+  const navItems: Array<{ to: string; label: string; matchPaths: string[]; live?: boolean }> = [
     { to: '/', label: t.nav.home, matchPaths: ['/'] },
     { to: '/web-arcade', label: t.nav.explore, matchPaths: ['/web-arcade', '/explore'] },
-    { to: '/free-games', label: t.nav.freeGames, matchPaths: ['/free-games'] },
+    { to: '/free-games', label: t.nav.freeGames, matchPaths: ['/free-games'], live: true },
     { to: '/community', label: t.nav.community, matchPaths: ['/community', '/play'] },
     { to: '/create', label: t.nav.create, matchPaths: ['/create', '/studio', '/edit'] },
   ];
@@ -264,7 +264,10 @@ export const Navbar: React.FC = () => {
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {item.label}
+                  <span className="inline-flex items-center gap-2">
+                    {item.label}
+                    {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.8)]" />}
+                  </span>
                   <span
                     aria-hidden="true"
                     className={`absolute inset-x-0 -bottom-[15px] h-[2px] transition-all duration-300 ${
@@ -417,7 +420,10 @@ export const Navbar: React.FC = () => {
                         : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <span>{item.label}</span>
+                    <span className="flex items-center gap-2">
+                      {item.label}
+                      {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.8)]" />}
+                    </span>
                   </NavLink>
                 );
               })}

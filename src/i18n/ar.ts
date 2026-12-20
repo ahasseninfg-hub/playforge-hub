@@ -9,7 +9,7 @@ export const ar: TranslationDict = {
   nav: {
     home: 'الرئيسية',
     explore: 'صالة المتصفح',
-    freeGames: 'ألعاب مجانية',
+    freeGames: 'أخبار المجانيات',
     community: 'المجتمع',
     create: 'الاستوديو',
     searchPlaceholder: 'ابحث عن ألعاب، أدلة، مبدعين...',
