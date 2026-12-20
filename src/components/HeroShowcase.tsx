@@ -365,21 +365,21 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
           {current.kind && (
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-white">
               {current.kind === 'free-now' && current.originalPrice && (
-                <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[#CBD5E1]">
+                <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-2.5 py-1 text-[var(--text-secondary)]">
                   <del>{current.originalPrice}</del>
                 </span>
               )}
               {current.kind === 'free-now' && (
-                <span className="rounded-full bg-emerald-400/15 px-2.5 py-1 text-emerald-200">
+                <span className="rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 py-1 text-[var(--accent-hover)]">
                   {lang === 'ar' ? 'مجاناً' : 'FREE'}
                 </span>
               )}
               {current.platform && (
-                <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1">
+                <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-2.5 py-1 text-[var(--text-primary)]">
                   {current.platform}
                 </span>
               )}
-              <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-cyan-100">
+              <span className={`rounded-full border px-2.5 py-1 ${current.kind === 'upcoming-free' ? 'border-[var(--border-strong)] bg-[var(--surface-glass)] text-[var(--accent)]' : 'border-[var(--accent-soft)] bg-[var(--accent-soft)] text-[var(--accent-hover)]'}`}>
                 {getOfferDateLabel(current, lang)}
               </span>
             </div>
@@ -436,19 +436,19 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
               <button
                 type="button"
                 onClick={current.onSecondaryAction}
-                className="btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/20 bg-[#0B0D10]/65 px-5 py-2.5 text-sm font-semibold text-[#F5F7FA] backdrop-blur-sm hover:border-white/40 hover:bg-[#0B0D10]/85"
+                className={`btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-5 py-2.5 text-sm font-semibold backdrop-blur-sm ${current.kind ? 'border-[var(--border-hairline)] bg-[var(--surface-glass)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--surface-container-high)]' : 'border-white/20 bg-[#0B0D10]/65 text-[#F5F7FA] hover:border-white/40 hover:bg-[#0B0D10]/85'}`}
               >
                 <span>{current.secondaryLabel}</span>
-                <ArrowUpRight className="h-4 w-4 text-[#94A3B8] rtl:-scale-x-100" aria-hidden="true" />
+                <ArrowUpRight className={`h-4 w-4 rtl:-scale-x-100 ${current.kind ? 'text-[var(--accent)]' : 'text-[#94A3B8]'}`} aria-hidden="true" />
               </button>
             )}
             {current.secondaryLabel && current.secondaryHref && (
               <Link
                 to={current.secondaryHref}
-                className="btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/20 bg-[#0B0D10]/65 px-5 py-2.5 text-sm font-semibold text-[#F5F7FA] backdrop-blur-sm hover:border-white/40 hover:bg-[#0B0D10]/85"
+                className={`btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-5 py-2.5 text-sm font-semibold backdrop-blur-sm ${current.kind ? 'border-[var(--border-hairline)] bg-[var(--surface-glass)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--surface-container-high)]' : 'border-white/20 bg-[#0B0D10]/65 text-[#F5F7FA] hover:border-white/40 hover:bg-[#0B0D10]/85'}`}
               >
                 <span>{current.secondaryLabel}</span>
-                <ArrowUpRight className="h-4 w-4 text-[#94A3B8] rtl:-scale-x-100" aria-hidden="true" />
+                <ArrowUpRight className={`h-4 w-4 rtl:-scale-x-100 ${current.kind ? 'text-[var(--accent)]' : 'text-[#94A3B8]'}`} aria-hidden="true" />
               </Link>
             )}
           </div>
@@ -500,12 +500,12 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
 
       <div
         aria-label={lang === 'ar' ? 'آخر أخبار الألعاب المجانية' : 'Free games news'}
-        className="mt-3 flex h-[76px] items-center gap-3 overflow-hidden rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] px-3 sm:px-4"
+        className="mt-3 flex h-[76px] items-center gap-3 overflow-hidden rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 sm:px-4"
       >
         <Link to="/free-games" className="flex shrink-0 items-center gap-2.5">
-          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-300/20 bg-emerald-300/10 text-emerald-200">
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)] text-[var(--accent)]">
             <Gift className="h-4 w-4" aria-hidden="true" />
-            <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-emerald-300 motion-reduce:animate-none" />
+            <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-[var(--accent)] motion-reduce:animate-none" />
           </span>
           <span className="max-w-[120px] text-xs font-bold leading-tight text-[var(--text-primary)] sm:max-w-none sm:text-sm">
             {lang === 'ar' ? 'أخبار المجانيات' : 'Freebies News'}
@@ -526,9 +526,9 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                 <Link
                   key={item.id}
                   to="/free-games"
-                  className="flex max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs transition hover:border-emerald-300/30"
+                  className="flex max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 py-2 text-xs transition hover:border-[var(--accent)]"
                 >
-                  <span className={`shrink-0 font-bold ${item.kind === 'free-now' ? 'text-emerald-200' : 'text-cyan-200'}`}>
+                  <span className={`shrink-0 font-bold ${item.kind === 'free-now' ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
                     {item.kind === 'free-now' ? (lang === 'ar' ? 'مجاناً' : 'FREE') : (lang === 'ar' ? 'قريباً' : 'SOON')}
                   </span>
                   <span className="min-w-0 truncate text-[var(--text-primary)]">{item.title}</span>

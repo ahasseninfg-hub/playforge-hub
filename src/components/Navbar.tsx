@@ -266,7 +266,7 @@ export const Navbar: React.FC = () => {
                 >
                   <span className="inline-flex items-center gap-2">
                     {item.label}
-                    {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.8)]" />}
+                    {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent-soft)]" />}
                   </span>
                   <span
                     aria-hidden="true"
@@ -422,7 +422,7 @@ export const Navbar: React.FC = () => {
                   >
                     <span className="flex items-center gap-2">
                       {item.label}
-                      {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.8)]" />}
+                      {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent-soft)]" />}
                     </span>
                   </NavLink>
                 );
