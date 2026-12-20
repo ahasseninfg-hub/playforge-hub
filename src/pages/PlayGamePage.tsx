@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Check,
+  Copy,
   Edit3,
   Flag,
   Heart,
@@ -13,6 +14,7 @@ import {
   Share2,
   Sparkles,
   Trash2,
+  Trophy,
   UserCheck,
   UserPlus,
   X,
@@ -20,25 +22,29 @@ import {
 import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
 import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
+import { GameLeaderboard } from '../components/GameLeaderboard';
 import { ReportModal } from '../components/ReportModal';
-import { SandboxedGamePlayer } from '../components/SandboxedGamePlayer';
+import { SandboxedGamePlayer, type PlayForgeScoreUpdate } from '../components/SandboxedGamePlayer';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
 import { dataProvider } from '../services/dataProvider';
+import { submitGameScore } from '../services/leaderboardService';
 import type { CommunityGame, GameComment } from '../types';
 import { getSimilarGamesForCommunity, type RecommendedGameItem } from '../utils/recommendations';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
+import { buildChallengeUrl, parseChallengeParams } from '../utils/challengeLinks';
 
 export const PlayGamePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
+  const challenge = useMemo(() => parseChallengeParams(searchParams.toString()), [searchParams]);
 
   const [game, setGame] = useState<CommunityGame | null>(null);
   const [similarGames, setSimilarGames] = useState<CommunityGame[]>([]);
@@ -54,12 +60,27 @@ export const PlayGamePage: React.FC = () => {
   const [postingComment, setPostingComment] = useState(false);
   const [loading, setLoading] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [scoreUpdate, setScoreUpdate] = useState<PlayForgeScoreUpdate & { received: boolean }>({
+    score: 0,
+    state: 'playing',
+    received: false,
+  });
+  const [bestSessionScore, setBestSessionScore] = useState(0);
+  const [leaderboardRefresh, setLeaderboardRefresh] = useState(0);
   const celebrationDialogRef = useRef<HTMLDivElement>(null);
+  const lastSubmittedScoreRef = useRef(-1);
+  const lastSubmittedGameOverRef = useRef<number | null>(null);
+  const scoreSaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!slug) return;
     let active = true;
     setLoading(true);
+    setScoreUpdate({ score: 0, state: 'playing', received: false });
+    setBestSessionScore(0);
+    lastSubmittedScoreRef.current = -1;
+    lastSubmittedGameOverRef.current = null;
+    if (scoreSaveTimerRef.current !== null) window.clearTimeout(scoreSaveTimerRef.current);
 
     const hydratedSeedComm = SEED_COMMUNITY_GAMES.map((g) => ({
       ...g,
@@ -141,6 +162,36 @@ export const PlayGamePage: React.FC = () => {
     };
   }, [slug]);
 
+  const handleGameScoreUpdate = useCallback((update: PlayForgeScoreUpdate) => {
+    setScoreUpdate({ ...update, received: true });
+    setBestSessionScore((best) => Math.max(best, update.score));
+  }, []);
+
+  useEffect(() => {
+    if (!game || !user || !scoreUpdate.received) return;
+    const isGameOver = scoreUpdate.state === 'gameover';
+    const score = scoreUpdate.score;
+    if (!isGameOver && (score <= 0 || score <= lastSubmittedScoreRef.current)) return;
+    if (isGameOver && lastSubmittedGameOverRef.current === score) return;
+
+    if (scoreSaveTimerRef.current !== null) window.clearTimeout(scoreSaveTimerRef.current);
+    scoreSaveTimerRef.current = window.setTimeout(() => {
+      scoreSaveTimerRef.current = null;
+      lastSubmittedScoreRef.current = Math.max(lastSubmittedScoreRef.current, score);
+      if (isGameOver) lastSubmittedGameOverRef.current = score;
+      void submitGameScore(game.slug, score, user.display_name)
+        .then(() => setLeaderboardRefresh((version) => version + 1))
+        .catch(() => showToast(t.playPage.scoreSaveFailed, 'error'));
+    }, isGameOver ? 0 : 900);
+
+    return () => {
+      if (scoreSaveTimerRef.current !== null) {
+        window.clearTimeout(scoreSaveTimerRef.current);
+        scoreSaveTimerRef.current = null;
+      }
+    };
+  }, [game?.slug, scoreUpdate, showToast, t.playPage.scoreSaveFailed, user?.display_name, user?.id]);
+
   useEffect(() => {
     if (!user) {
       setBookmarkedIds([]);
@@ -202,6 +253,32 @@ export const PlayGamePage: React.FC = () => {
     } catch {
       showToast('Copy failed', 'error');
     }
+  };
+
+  const handleCopyChallenge = async (score: number) => {
+    if (!game) return;
+    try {
+      const challengeUrl = buildChallengeUrl(window.location.origin, game.slug, score, user?.display_name);
+      await navigator.clipboard.writeText(challengeUrl);
+      showToast(t.playPage.challengeCopied, 'success');
+    } catch {
+      showToast(t.playPage.challengeCopyFailed, 'error');
+    }
+  };
+
+  const getChallengeShareLinks = (score: number) => {
+    if (!game) return null;
+    const challengeUrl = buildChallengeUrl(window.location.origin, game.slug, score, user?.display_name);
+    const formattedScore = new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en-US').format(score);
+    const shareText = t.playPage.shareChallengeCopy
+      .replace('{score}', formattedScore)
+      .replace('{game}', game.title);
+    const whatsappUrl = new URL('https://wa.me/');
+    whatsappUrl.searchParams.set('text', `${shareText} ${challengeUrl}`);
+    const xUrl = new URL('https://twitter.com/intent/tweet');
+    xUrl.searchParams.set('text', shareText);
+    xUrl.searchParams.set('url', challengeUrl);
+    return { whatsapp: whatsappUrl.toString(), x: xUrl.toString() };
   };
 
   const handleDelete = async () => {
@@ -272,16 +349,77 @@ export const PlayGamePage: React.FC = () => {
   const isOwner = user?.id === game.creator_id;
   const creatorUsername = game.creator?.username ?? 'creator';
   const creatorDisplay = game.creator?.display_name || creatorUsername;
+  const hasChallengeBeenBeaten = challenge.score !== null && scoreUpdate.score > challenge.score;
+  const showScoreActions = scoreUpdate.received && (scoreUpdate.score > 0 || scoreUpdate.state === 'gameover');
+  const scoreShareLinks = showScoreActions && scoreUpdate.score > 0
+    ? getChallengeShareLinks(scoreUpdate.score)
+    : null;
+  const numberFormat = new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en-US');
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
       <Link
         to="/community"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-cyan-600 dark:text-slate-400 dark:hover:text-cyan-300"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-violet-600 dark:text-slate-400 dark:hover:text-violet-300"
       >
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
         <span>{t.playPage.backToArcade}</span>
       </Link>
+
+      {challenge.score !== null && (
+        <section className={`overflow-hidden rounded-2xl border p-4 shadow-sm transition-colors sm:p-5 ${
+          hasChallengeBeenBeaten
+            ? 'border-amber-400/45 bg-gradient-to-r from-violet-500/10 via-[var(--surface-container)] to-amber-400/10'
+            : 'border-violet-500/30 bg-gradient-to-r from-violet-500/10 via-[var(--surface-container)] to-indigo-500/10'
+        }`} aria-live="polite">
+          <div className="flex items-start gap-3">
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+              hasChallengeBeenBeaten ? 'bg-amber-400/15 text-amber-600 dark:text-amber-300' : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+            }`}>
+              <Trophy className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-base font-extrabold text-[var(--text-primary)] sm:text-lg">
+                {hasChallengeBeenBeaten
+                  ? t.playPage.challengeVictory
+                  : t.playPage.challengeTarget.replace('{score}', numberFormat.format(challenge.score))}
+              </h2>
+              {hasChallengeBeenBeaten ? (
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.playPage.challengeVictoryHint}</p>
+              ) : (
+                <>
+                  {challenge.challengerName && (
+                    <p className="mt-1 text-sm font-medium text-violet-700 dark:text-violet-300">
+                      {t.playPage.challengedBy.replace('{name}', challenge.challengerName)}
+                    </p>
+                  )}
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                    {t.playPage.challengeProgress
+                      .replace('{score}', numberFormat.format(scoreUpdate.score))
+                      .replace('{target}', numberFormat.format(challenge.score))}
+                  </p>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-container-high)]" aria-hidden="true">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-violet-500 to-indigo-400 transition-[width] duration-300"
+                      style={{ width: `${Math.min(100, (scoreUpdate.score / challenge.score) * 100)}%` }}
+                    />
+                  </div>
+                </>
+              )}
+              {hasChallengeBeenBeaten && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyChallenge(scoreUpdate.score)}
+                  className="btn-tactile mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                >
+                  <Share2 className="h-4 w-4" />
+                  {t.playPage.counterChallenge}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Cinema Theater Player */}
       <div className={`transition-all duration-300 ${theaterMode ? 'mx-auto max-w-6xl' : ''}`}>
@@ -291,9 +429,58 @@ export const PlayGamePage: React.FC = () => {
           genre={game.genre}
           theaterMode={theaterMode}
           onToggleTheater={() => setTheaterMode((v) => !v)}
+          onScoreUpdate={handleGameScoreUpdate}
           heightClass={theaterMode ? 'h-[72vh] min-h-[520px]' : 'h-[480px] sm:h-[580px]'}
         />
       </div>
+
+      {showScoreActions && (
+        <section className="glass-surface rounded-2xl border border-violet-500/25 p-4 sm:p-5" aria-live="polite">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap gap-3">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)] px-3.5 py-2">
+                <p className="text-[11px] font-semibold text-[var(--text-tertiary)]">{t.playPage.currentScore}</p>
+                <p className="font-display text-lg font-extrabold tabular-nums text-[var(--text-primary)]">{numberFormat.format(scoreUpdate.score)}</p>
+              </div>
+              <div className="rounded-xl border border-violet-500/20 bg-[var(--accent-soft)] px-3.5 py-2">
+                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">{t.playPage.bestSessionScore}</p>
+                <p className="font-display text-lg font-extrabold tabular-nums text-violet-700 dark:text-violet-300">{numberFormat.format(bestSessionScore)}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {scoreUpdate.score > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyChallenge(scoreUpdate.score)}
+                    className="btn-tactile inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                  >
+                    <Copy className="h-4 w-4" />
+                    {t.playPage.challengeFriend}
+                  </button>
+                  {scoreShareLinks && (
+                    <>
+                      <a href={scoreShareLinks.whatsapp} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-[var(--border-strong)] px-3 py-2.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-violet-500/50 hover:text-[var(--accent)]">
+                        {t.playPage.shareWhatsApp}
+                      </a>
+                      <a href={scoreShareLinks.x} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-[var(--border-strong)] px-3 py-2.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-violet-500/50 hover:text-[var(--accent)]">
+                        {t.playPage.shareX}
+                      </a>
+                    </>
+                  )}
+                </>
+              )}
+              {!user && (
+                <button type="button" onClick={() => openAuthModal()} className="text-start text-xs font-semibold text-violet-700 underline decoration-violet-400/40 underline-offset-4 hover:text-violet-500 dark:text-violet-300">
+                  {t.playPage.signInToSaveScore}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <GameLeaderboard gameSlug={game.slug} userId={user?.id} refreshToken={leaderboardRefresh} />
 
       {/* Main Content + Sidebar */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
@@ -306,7 +493,7 @@ export const PlayGamePage: React.FC = () => {
                   <span className="rounded-full border border-violet-500/20 bg-violet-500/15 px-3 py-0.5 text-xs font-bold text-violet-700 dark:text-violet-300">
                     {t.genres[game.genre] ?? game.genre}
                   </span>
-                  <span className="rounded-full border border-cyan-500/20 bg-cyan-500/15 px-3 py-0.5 text-xs font-bold text-cyan-700 dark:text-cyan-300">
+                  <span className="rounded-full border border-violet-500/20 bg-violet-500/15 px-3 py-0.5 text-xs font-bold text-violet-700 dark:text-violet-300">
                     {t.styles[game.art_style] ?? game.art_style}
                   </span>
                 </div>
@@ -317,7 +504,7 @@ export const PlayGamePage: React.FC = () => {
 
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-white/10 dark:bg-[var(--bg-canvas)]">
                 <span className="tabular-nums inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm dark:bg-white/[0.06] dark:text-slate-200">
-                  <Play className="h-3.5 w-3.5 text-cyan-500" />
+                  <Play className="h-3.5 w-3.5 text-[var(--accent)]" />
                   {t.playPage.playsCount.replace('{count}', String(game.plays_count))}
                 </span>
 
@@ -340,11 +527,11 @@ export const PlayGamePage: React.FC = () => {
                   onClick={handleShare}
                   className={`btn-tactile inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold ${
                     copiedLink
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'
+                      ? 'border-violet-500/40 bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-violet-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'
                   }`}
                 >
-                  {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Share2 className="h-3.5 w-3.5" />}
+                  {copiedLink ? <Check className="h-3.5 w-3.5 text-violet-500" /> : <Share2 className="h-3.5 w-3.5" />}
                   <span>{copiedLink ? t.studio.prompt.copiedBtn : t.playPage.share}</span>
                 </button>
 
@@ -435,7 +622,7 @@ export const PlayGamePage: React.FC = () => {
           {/* Comments Section */}
           <div className="glass-surface space-y-4 rounded-2xl border border-slate-200/90 p-6 dark:border-white/10">
             <div className="flex items-center gap-2">
-              <MessageSquare className="h-5 w-5 text-cyan-500" />
+              <MessageSquare className="h-5 w-5 text-[var(--accent)]" />
               <h2 className="tabular-nums font-display text-lg font-bold text-slate-900 dark:text-white">
                 {t.playPage.commentsTitle} ({comments.length})
               </h2>
@@ -518,7 +705,7 @@ export const PlayGamePage: React.FC = () => {
           title={t.playPage.moreGamesToPlay}
           subtitle={t.playPage.moreGamesToPlaySub}
           count={moreToPlay.length}
-          icon={<Sparkles className="h-5 w-5 text-cyan-500" />}
+          icon={<Sparkles className="h-5 w-5 text-[var(--accent)]" />}
           viewAllLabel={t.explore.viewAll}
           viewAllTo="/explore"
         >
@@ -580,7 +767,7 @@ export const PlayGamePage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleShare}
-                className="btn-tactile flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-cyan-500 dark:border-white/15 dark:text-white"
+                className="btn-tactile flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-violet-500 dark:border-white/15 dark:text-white"
               >
                 {t.playPage.share}
               </button>

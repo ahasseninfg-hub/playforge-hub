@@ -20,11 +20,51 @@ interface SandboxedGamePlayerProps {
   theaterMode?: boolean;
   onToggleTheater?: () => void;
   onCaptureCover?: (coverDataUri: string) => void;
+  onScoreUpdate?: (update: PlayForgeScoreUpdate) => void;
   heightClass?: string;
+}
+
+export interface PlayForgeScoreUpdate {
+  score: number;
+  state: 'playing' | 'gameover';
+}
+
+export function validatePlayForgeScoreMessage(
+  source: unknown,
+  data: unknown,
+  expectedSource: unknown
+): PlayForgeScoreUpdate | null {
+  if (!expectedSource || source !== expectedSource || typeof data !== 'object' || data === null || Array.isArray(data)) {
+    return null;
+  }
+  const payload = data as Record<string, unknown>;
+  if (
+    payload.type !== 'PLAYFORGE_SCORE' ||
+    typeof payload.score !== 'number' ||
+    !Number.isFinite(payload.score) ||
+    payload.score < 0 ||
+    payload.score > 1_000_000_000 ||
+    (payload.state !== 'playing' && payload.state !== 'gameover')
+  ) {
+    return null;
+  }
+  return { score: Math.floor(payload.score), state: payload.state };
 }
 
 const RUNTIME_SHIM_SCRIPT = `<script>
 (function () {
+  if (typeof window.playforgeReportScore !== 'function') {
+    window.playforgeReportScore = function (score, state) {
+      try {
+        window.parent.postMessage({
+          type: 'PLAYFORGE_SCORE',
+          score: Math.floor(Number(score)),
+          state: state === 'gameover' ? 'gameover' : 'playing'
+        }, '*');
+      } catch (err) {}
+    };
+  }
+
   function createMemoryStorage() {
     var map = new Map();
     return {
@@ -140,6 +180,7 @@ export const SandboxedGamePlayer: React.FC<SandboxedGamePlayerProps> = ({
   theaterMode = false,
   onToggleTheater,
   onCaptureCover,
+  onScoreUpdate,
   heightClass = 'h-[480px] sm:h-[560px]',
 }) => {
   const { t } = useLanguage();
@@ -148,6 +189,12 @@ export const SandboxedGamePlayer: React.FC<SandboxedGamePlayerProps> = ({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [restartKey, setRestartKey] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const onScoreUpdateRef = useRef(onScoreUpdate);
+  const lastPlayingScoreCallbackAt = useRef(0);
+
+  useEffect(() => {
+    onScoreUpdateRef.current = onScoreUpdate;
+  }, [onScoreUpdate]);
 
   const sanitized = useMemo(() => sanitizeGameHtml(htmlCode), [htmlCode]);
   const runtimeHtml = useMemo(
@@ -166,13 +213,28 @@ export const SandboxedGamePlayer: React.FC<SandboxedGamePlayerProps> = ({
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
+      const scoreUpdate = validatePlayForgeScoreMessage(
+        event.source,
+        event.data,
+        iframeRef.current?.contentWindow ?? null
+      );
+      if (scoreUpdate) {
+        const now = Date.now();
+        if (scoreUpdate.state === 'gameover' || now - lastPlayingScoreCallbackAt.current >= 200) {
+          lastPlayingScoreCallbackAt.current = now;
+          onScoreUpdateRef.current?.(scoreUpdate);
+        }
+        return;
+      }
+
+      const data = event.data;
       if (
         event.source === iframeRef.current?.contentWindow &&
-        event.data &&
-        event.data.type === 'pf-sandbox-error'
+        typeof data === 'object' && data !== null && !Array.isArray(data) &&
+        (data as Record<string, unknown>).type === 'pf-sandbox-error'
       ) {
         if (import.meta.env.DEV) {
-          console.error('[PlayForge Sandbox Runtime Error]:', event.data.message);
+          console.error('[PlayForge Sandbox Runtime Error]:', (data as Record<string, unknown>).message);
         }
       }
     };
@@ -216,7 +278,7 @@ export const SandboxedGamePlayer: React.FC<SandboxedGamePlayerProps> = ({
       {/* Cinema-Grade Ambient Backlight Glow (Non-Blocking, deepens in Theater Mode) */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute -inset-3 rounded-3xl bg-gradient-to-tr from-violet-600/25 via-cyan-500/20 to-fuchsia-500/20 blur-2xl transition-all duration-500 dark:from-violet-600/35 dark:via-cyan-500/30 dark:to-fuchsia-500/25 ${
+        className={`pointer-events-none absolute -inset-3 rounded-3xl bg-gradient-to-tr from-violet-600/25 via-indigo-500/15 to-fuchsia-500/20 blur-2xl transition-all duration-500 dark:from-violet-600/35 dark:via-indigo-500/25 dark:to-fuchsia-500/25 ${
           theaterMode ? 'scale-[1.03] opacity-100 blur-3xl' : 'opacity-65'
         }`}
       />
@@ -225,14 +287,14 @@ export const SandboxedGamePlayer: React.FC<SandboxedGamePlayerProps> = ({
         ref={containerRef}
         className={`relative z-10 overflow-hidden rounded-2xl border bg-[#070B14] shadow-2xl transition-all duration-300 ${
           theaterMode
-            ? 'border-violet-400/35 ring-1 ring-cyan-400/20'
+            ? 'border-violet-400/35 ring-1 ring-indigo-400/20'
             : 'border-slate-300/80 dark:border-white/15'
         }`}
       >
         {/* Top Arcade Control Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0B1220]/95 px-3 py-2.5 text-xs text-slate-200 backdrop-blur-md sm:px-4">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/35 bg-violet-500/15 px-2.5 py-0.5 font-semibold text-violet-300">
               <ShieldCheck className="h-3.5 w-3.5" />
               {t.player.sandboxBadge}
             </span>
@@ -245,7 +307,7 @@ export const SandboxedGamePlayer: React.FC<SandboxedGamePlayerProps> = ({
             <button
               type="button"
               onClick={focusIframe}
-              className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-500/20"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-violet-500/35 bg-violet-500/15 px-2.5 py-1.5 font-semibold text-violet-200 hover:bg-violet-500/25"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>{t.player.play}</span>
@@ -255,7 +317,7 @@ export const SandboxedGamePlayer: React.FC<SandboxedGamePlayerProps> = ({
               <button
                 type="button"
                 onClick={handleCaptureCover}
-                className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1.5 font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 bg-indigo-400/10 px-2.5 py-1.5 font-semibold text-indigo-200 hover:bg-indigo-400/20"
               >
                 <Camera className="h-3.5 w-3.5" />
                 <span>{t.player.captureCover}</span>
