@@ -92,7 +92,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
     const liveSlides = freeGamesData.liveGiveaways.slice(0, 3).map((game) => ({
       id: `hero-free-now-${game.id}`,
       title: game.title,
-      imageSrc: game.image || null,
+      imageSrc: game.heroImage || game.image || null,
       kicker: lang === 'ar' ? 'متاح مجاناً الآن' : 'FREE NOW',
       tagline: game.description,
       kind: 'free-now' as const,
@@ -107,7 +107,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
     const upcomingSlides = freeGamesData.upcomingFreebies.slice(0, 2).map((game) => ({
       id: `hero-upcoming-free-${game.id}`,
       title: game.title,
-      imageSrc: game.image || null,
+      imageSrc: game.heroImage || game.image || null,
       kicker: lang === 'ar' ? 'ألعاب مجانية قادمة' : 'UPCOMING FREE GAME',
       tagline: game.description,
       kind: 'upcoming-free' as const,

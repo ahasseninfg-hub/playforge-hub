@@ -15,6 +15,7 @@ interface Giveaway {
   id: string;
   title: string;
   image: string;
+  heroImage: string;
   platforms: FreeGamePlatform[];
   worth: string | null;
   originalPrice: string | null;
@@ -104,10 +105,12 @@ function mapGamerPower(value: unknown): Giveaway[] {
     const platforms = parsePlatforms(entry.platforms);
     if (!title || !claimUrl || platforms.length === 0) return [];
     const worth = asString(entry.worth) || null;
+    const image = httpsUrl(entry.thumbnail) || httpsUrl(entry.image);
     return [{
       id: asString(entry.id) || title,
       title,
-      image: httpsUrl(entry.image) || httpsUrl(entry.thumbnail),
+      image,
+      heroImage: httpsUrl(entry.image) || image,
       platforms,
       worth,
       originalPrice: worth,
@@ -171,11 +174,17 @@ function epicPrice(game: EpicCatalogGame): string | null {
   return null;
 }
 
-function epicImage(game: EpicCatalogGame): string {
-  if (!Array.isArray(game.keyImages)) return '';
+function epicImages(game: EpicCatalogGame): { image: string; heroImage: string } {
+  if (!Array.isArray(game.keyImages)) return { image: '', heroImage: '' };
   const images = game.keyImages.filter((image: unknown): image is UnknownRecord => isRecord(image));
-  const preferred = images.find((image) => /offerimagewide|thumbnail/i.test(asString(image.type)));
-  return httpsUrl(preferred?.url) || httpsUrl(images[0]?.url);
+  const thumbnail = images.find((image) => /thumbnail/i.test(asString(image.type)));
+  const wide = images.find((image) => /offerimagewide|dieselstorefrontwide/i.test(asString(image.type)));
+  const fallback = images.find((image) => /offerimagetall/i.test(asString(image.type))) || images[0];
+  const heroImage = httpsUrl(wide?.url) || httpsUrl(thumbnail?.url) || httpsUrl(fallback?.url);
+  return {
+    image: httpsUrl(thumbnail?.url) || heroImage,
+    heroImage,
+  };
 }
 
 function mapEpicPromotion(game: EpicCatalogGame, offer: UnknownRecord, upcoming: boolean): Giveaway | null {
@@ -193,10 +202,11 @@ function mapEpicPromotion(game: EpicCatalogGame, offer: UnknownRecord, upcoming:
   const claimUrl = mystery || !slug ? EPIC_FREE_GAMES_URL : `https://store.epicgames.com/p/${encodeURIComponent(slug)}`;
   const startDate = asString(offer.startDate) || null;
   const originalPrice = epicPrice(game);
+  const images = epicImages(game);
   return {
     id: `${asString(game.id) || slug || title}-${startDate || 'offer'}`,
     title,
-    image: epicImage(game),
+    ...images,
     platforms: ['Epic Games'],
     worth: originalPrice,
     originalPrice,

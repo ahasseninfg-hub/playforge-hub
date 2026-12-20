@@ -9,6 +9,9 @@ import {
 } from '../services/freeGamesService';
 
 type FreeGamesTab = 'live' | 'upcoming' | 'library';
+const INITIAL_VISIBLE_GAMES = 12;
+const LOAD_MORE_COUNT = 12;
+const EAGER_IMAGE_COUNT = 6;
 
 function formatCountdown(value: string | null, lang: 'ar' | 'en', now: number): string {
   if (!value) return lang === 'ar' ? 'لفترة محدودة' : 'Limited time';
@@ -32,7 +35,7 @@ function formatDate(value: string | null | undefined, lang: 'ar' | 'en'): string
   }).format(date);
 }
 
-const GameArtwork: React.FC<{ src: string; title: string }> = ({ src, title }) => {
+const GameArtwork: React.FC<{ src: string; title: string; eager: boolean }> = ({ src, title, eager }) => {
   const [loadedSrc, setLoadedSrc] = useState('');
   const [failedSrc, setFailedSrc] = useState('');
 
@@ -45,18 +48,24 @@ const GameArtwork: React.FC<{ src: string; title: string }> = ({ src, title }) =
   const imageFailed = Boolean(src && failedSrc === src);
 
   return (
-    <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-cyan-950 via-slate-900 to-violet-950">
+    <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-cyan-950 via-slate-900 to-violet-950">
       {src && !imageFailed && (
         <img
           src={src}
           alt={title}
-          loading="lazy"
-          className={`absolute inset-0 z-10 h-full w-full object-cover transition duration-500 group-hover:scale-105 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchPriority={eager ? 'high' : 'auto'}
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 z-10 h-full w-full object-cover transition duration-500 group-hover:scale-105"
           onLoad={() => setLoadedSrc(src)}
           onError={() => setFailedSrc(src)}
         />
       )}
-      {!imageLoaded && (
+      {src && !imageLoaded && !imageFailed && (
+        <div aria-hidden="true" className="pf-skeleton absolute inset-0 z-0" />
+      )}
+      {imageFailed && (
         <div aria-hidden="true" className="absolute inset-0 z-0 flex items-center justify-center">
           <Gamepad2 className="h-10 w-10 text-cyan-100/35" />
         </div>
@@ -69,8 +78,9 @@ const GiveawayCard: React.FC<{
   game: FreeGameGiveaway;
   lang: 'ar' | 'en';
   now: number;
+  eager: boolean;
   upcoming?: boolean;
-}> = ({ game, lang, now, upcoming = false }) => {
+}> = ({ game, lang, now, eager, upcoming = false }) => {
   const text = lang === 'ar'
     ? { free: 'مجاناً', claim: 'احصل عليها', starts: 'يبدأ', ends: 'ينتهي', upcoming: 'قريباً' }
     : { free: 'FREE', claim: 'Claim Now', starts: 'Starts', ends: 'Ends', upcoming: 'UPCOMING' };
@@ -79,7 +89,7 @@ const GiveawayCard: React.FC<{
 
   return (
     <article className="group overflow-hidden rounded-2xl border border-white/10 bg-[#0b1220]/90 shadow-[0_12px_42px_rgba(0,0,0,0.18)] transition hover:-translate-y-1 hover:border-cyan-300/30 hover:shadow-[0_16px_46px_rgba(8,145,178,0.12)]">
-      <GameArtwork src={game.image} title={game.title} />
+      <GameArtwork src={game.image} title={game.title} eager={eager} />
       <div className="p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
@@ -125,9 +135,9 @@ const GiveawayCard: React.FC<{
   );
 };
 
-const FreeToPlayCard: React.FC<{ game: FreeToPlayPcGame; lang: 'ar' | 'en' }> = ({ game, lang }) => (
+const FreeToPlayCard: React.FC<{ game: FreeToPlayPcGame; lang: 'ar' | 'en'; eager: boolean }> = ({ game, lang, eager }) => (
   <article className="group overflow-hidden rounded-2xl border border-white/10 bg-[#0b1220]/90 transition hover:-translate-y-1 hover:border-violet-300/30">
-    <GameArtwork src={game.image} title={game.title} />
+    <GameArtwork src={game.image} title={game.title} eager={eager} />
     <div className="p-4">
       <div className="flex items-start justify-between gap-3">
         <h2 className="line-clamp-2 min-h-12 text-sm font-bold leading-6 text-white">{game.title}</h2>
@@ -178,6 +188,7 @@ export const FreeGamesPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState('');
   const [lowEndOnly, setLowEndOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_GAMES);
   const [now, setNow] = useState(Date.now());
 
   const copy = isArabic
@@ -236,6 +247,9 @@ export const FreeGamesPage: React.FC = () => {
 
   useEffect(() => { void loadData(); }, [loadData]);
   useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_GAMES);
+  }, [activeTab, search, genre, lowEndOnly]);
+  useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
     return () => window.clearInterval(timer);
   }, []);
@@ -259,6 +273,7 @@ export const FreeGamesPage: React.FC = () => {
   ];
 
   const giveaways = activeTab === 'upcoming' ? data?.upcomingFreebies ?? [] : data?.liveGiveaways ?? [];
+  const activeGameCount = activeTab === 'library' ? filteredGames.length : giveaways.length;
 
   return (
     <main dir={isArabic ? 'rtl' : 'ltr'} className="relative isolate mx-auto min-h-[70vh] w-full max-w-7xl overflow-hidden px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -353,15 +368,26 @@ export const FreeGamesPage: React.FC = () => {
         ) : activeTab === 'library' ? (
           filteredGames.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filteredGames.map((game) => <FreeToPlayCard key={game.id} game={game} lang={lang} />)}
+              {filteredGames.slice(0, visibleCount).map((game, index) => <FreeToPlayCard key={game.id} game={game} lang={lang} eager={index < EAGER_IMAGE_COUNT} />)}
             </div>
           ) : <p className="rounded-2xl border border-white/10 bg-[#0b1220]/75 px-5 py-12 text-center text-sm text-slate-400">{copy.empty}</p>
         ) : giveaways.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {giveaways.map((game) => <GiveawayCard key={game.id} game={game} lang={lang} now={now} upcoming={activeTab === 'upcoming'} />)}
+            {giveaways.slice(0, visibleCount).map((game, index) => <GiveawayCard key={game.id} game={game} lang={lang} now={now} upcoming={activeTab === 'upcoming'} eager={index < EAGER_IMAGE_COUNT} />)}
           </div>
         ) : (
           <p className="rounded-2xl border border-white/10 bg-[#0b1220]/75 px-5 py-12 text-center text-sm text-slate-400">{activeTab === 'upcoming' ? copy.noUpcoming : copy.noLive}</p>
+        )}
+        {!loading && !hasError && activeGameCount > visibleCount && (
+          <div className="mt-7 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((count) => count + LOAD_MORE_COUNT)}
+              className="rounded-xl border border-cyan-300/20 bg-cyan-300/[0.08] px-5 py-3 text-sm font-bold text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/[0.14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200"
+            >
+              {isArabic ? 'عرض المزيد' : 'Load More'}
+            </button>
+          </div>
         )}
       </section>
 

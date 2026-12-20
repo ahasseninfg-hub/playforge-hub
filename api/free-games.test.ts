@@ -13,7 +13,10 @@ function epicGame(title: string, slug: string, upcoming = false) {
     title,
     description: `${title} description`,
     productSlug: slug,
-    keyImages: [{ type: 'OfferImageWide', url: `https://cdn.example/${slug}.jpg` }],
+    keyImages: [
+      { type: 'Thumbnail', url: `https://cdn.example/${slug}-thumb.jpg` },
+      { type: 'OfferImageWide', url: `https://cdn.example/${slug}-wide.jpg` },
+    ],
     price: { totalPrice: { discountPrice: 0, originalPrice: 1999, currencyCode: 'USD' } },
     promotions: upcoming
       ? { promotionalOffers: [], upcomingPromotionalOffers: [{ promotionalOffers: [offer] }] }
@@ -44,6 +47,8 @@ function responseFor(url: string): Response {
         id: 3,
         title: 'Steam High Value',
         worth: '$99.99',
+        image: 'https://cdn.example/steam-full.jpg',
+        thumbnail: 'https://cdn.example/steam-thumb.jpg',
         platforms: 'Steam',
         open_giveaway_url: 'https://www.gamerpower.com/open/steam-high-value',
       },
@@ -106,8 +111,8 @@ describe('/api/free-games', () => {
     const writer = responseWriter();
     await handler({ method: 'GET' }, writer.response);
     const body = writer.getBody() as {
-      liveGiveaways: Array<{ title: string; platforms: string[] }>;
-      upcomingFreebies: Array<{ title: string; claimUrl: string; startDate: string | null }>;
+      liveGiveaways: Array<{ title: string; platforms: string[]; image: string; heroImage?: string }>;
+      upcomingFreebies: Array<{ title: string; claimUrl: string; startDate: string | null; image: string; heroImage?: string }>;
       freeToPlayPc: Array<{ title: string; lowEndFriendly: boolean }>;
       sources: Record<string, { status: string }>;
     };
@@ -123,10 +128,16 @@ describe('/api/free-games', () => {
       'itch Example',
     ]);
     expect(body.liveGiveaways[0].platforms).toContain('Steam');
+    expect(body.liveGiveaways[0]).toMatchObject({
+      image: 'https://cdn.example/steam-thumb.jpg',
+      heroImage: 'https://cdn.example/steam-full.jpg',
+    });
     expect(body.upcomingFreebies[0]).toMatchObject({
       title: 'Mystery Game',
       claimUrl: 'https://store.epicgames.com/free-games',
       startDate: offer.startDate,
+      image: 'https://cdn.example/mystery-7-thumb.jpg',
+      heroImage: 'https://cdn.example/mystery-7-wide.jpg',
     });
     expect(body.freeToPlayPc[0]).toMatchObject({ title: 'Pixel Strategy', lowEndFriendly: true });
     expect(body.sources).toEqual({

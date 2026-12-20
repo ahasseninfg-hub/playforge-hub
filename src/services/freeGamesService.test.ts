@@ -20,6 +20,7 @@ describe('freeGamesService', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -52,5 +53,37 @@ describe('freeGamesService', () => {
     await getFreeGamesData();
     await getFreeGamesData(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('preloads the first three live giveaway thumbnails with low priority', async () => {
+    const preloaded: Array<{ src: string; decoding: string; fetchPriority: string; referrerPolicy: string }> = [];
+    class MockImage {
+      decoding = 'sync';
+      fetchPriority = 'auto';
+      referrerPolicy = '';
+
+      set src(value: string) {
+        preloaded.push({ src: value, decoding: this.decoding, fetchPriority: this.fetchPriority, referrerPolicy: this.referrerPolicy });
+      }
+    }
+    vi.stubGlobal('Image', MockImage);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      ...sampleData,
+      liveGiveaways: [
+        { image: 'https://images.example/one.jpg' },
+        { image: 'https://images.example/two.jpg' },
+        { image: 'https://images.example/three.jpg' },
+        { image: 'https://images.example/four.jpg' },
+      ],
+    }), { status: 200 })));
+
+    await getFreeGamesData();
+
+    expect(preloaded.map(({ src }) => src)).toEqual([
+      'https://images.example/one.jpg',
+      'https://images.example/two.jpg',
+      'https://images.example/three.jpg',
+    ]);
+    expect(preloaded[0]).toMatchObject({ decoding: 'async', fetchPriority: 'low', referrerPolicy: 'no-referrer' });
   });
 });

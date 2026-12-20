@@ -4,6 +4,7 @@ export interface FreeGameGiveaway {
   id: string;
   title: string;
   image: string;
+  heroImage?: string;
   platforms: FreeGamePlatform[];
   worth: string | null;
   originalPrice: string | null;
@@ -64,6 +65,18 @@ function isFreeGamesData(value: unknown): value is FreeGamesData {
   });
 }
 
+function preloadTopGiveawayImages(data: FreeGamesData): void {
+  if (typeof Image === 'undefined') return;
+  data.liveGiveaways.slice(0, 3).forEach(({ image }) => {
+    if (!image) return;
+    const preload = new Image();
+    preload.decoding = 'async';
+    preload.fetchPriority = 'low';
+    preload.referrerPolicy = 'no-referrer';
+    preload.src = image;
+  });
+}
+
 export async function getFreeGamesData(forceRefresh = false): Promise<FreeGamesData> {
   if (!forceRefresh && cachedData && cachedData.expiresAt > Date.now()) return cachedData.data;
   if (inFlightRequest) return inFlightRequest;
@@ -80,6 +93,7 @@ export async function getFreeGamesData(forceRefresh = false): Promise<FreeGamesD
       throw new Error('Free games data is temporarily unavailable.');
     }
     cachedData = { data: payload, expiresAt: Date.now() + CACHE_TTL_MS };
+    preloadTopGiveawayImages(payload);
     return payload;
   })();
   inFlightRequest = request;
