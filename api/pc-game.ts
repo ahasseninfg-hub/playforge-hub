@@ -1,3 +1,12 @@
+import {
+  createStorefrontLink,
+  detectStorePlatform,
+  findExactSteamStoreLink,
+  getCuratedStorefrontLinks,
+  sortStorefrontLinks,
+  type ResolvedStorefrontLink,
+} from '../src/utils/pcStorefronts';
+
 interface PcGameRequest {
   method?: string;
   query?: Record<string, string | string[] | undefined>;
@@ -25,11 +34,87 @@ function httpsUrl(value: unknown): string {
   if (!raw) return '';
   try {
     const url = new URL(raw);
-    if (url.protocol === 'http:') url.protocol = 'https:';
     return url.protocol === 'https:' ? url.href : '';
   } catch {
     return '';
   }
+}
+
+function isFreeToGameHost(hostname: string): boolean {
+  return hostname === 'freetogame.com' || hostname === 'www.freetogame.com';
+}
+
+function initialFreeToGameUrl(value: unknown): URL | null {
+  try {
+    const url = new URL(text(value));
+    if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return null;
+    return isFreeToGameHost(url.hostname.toLowerCase()) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveFreeToGameRedirect(value: unknown): Promise<ResolvedStorefrontLink | null> {
+  let current = initialFreeToGameUrl(value);
+  if (!current) return null;
+  const signal = AbortSignal.timeout(3500);
+
+  for (let hop = 0; hop < 5; hop += 1) {
+    const currentPlatform = detectStorePlatform(current.href);
+    if (!isFreeToGameHost(current.hostname.toLowerCase()) && !currentPlatform) return null;
+    const response = await fetch(current.href, {
+      headers: { Accept: 'text/html,*/*' },
+      redirect: 'manual',
+      signal,
+    });
+    if (response.status >= 400) return null;
+    const location = response.headers.get('location');
+    if (!location || ![301, 302, 303, 307, 308].includes(response.status)) {
+      const finalUrl = response.url && response.url !== current.href ? response.url : current.href;
+      const finalPlatform = detectStorePlatform(finalUrl);
+      return finalPlatform ? createStorefrontLink(finalPlatform, finalUrl) : null;
+    }
+
+    let destination: URL;
+    try {
+      destination = new URL(location, current);
+    } catch {
+      return null;
+    }
+    if (destination.protocol !== 'https:' || destination.username || destination.password || (destination.port && destination.port !== '443')) return null;
+    const hostname = destination.hostname.toLowerCase();
+    if (!isFreeToGameHost(hostname) && !detectStorePlatform(destination.href)) return null;
+    current = destination;
+  }
+  return null;
+}
+
+async function searchExactSteamStore(title: string): Promise<ResolvedStorefrontLink | null> {
+  const endpoint = new URL('https://store.steampowered.com/api/storesearch/');
+  endpoint.searchParams.set('term', title);
+  endpoint.searchParams.set('l', 'english');
+  endpoint.searchParams.set('cc', 'US');
+  const response = await fetch(endpoint.href, {
+    headers: { Accept: 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!response.ok) return null;
+  const result: unknown = await response.json();
+  return isRecord(result) ? findExactSteamStoreLink(title, result.items) : null;
+}
+
+async function resolveStorefronts(title: string, gameUrl: unknown): Promise<ResolvedStorefrontLink[]> {
+  const [redirectResult, steamResult] = await Promise.allSettled([
+    resolveFreeToGameRedirect(gameUrl),
+    searchExactSteamStore(title),
+  ]);
+  const links = [
+    ...getCuratedStorefrontLinks(title),
+    ...(redirectResult.status === 'fulfilled' && redirectResult.value ? [redirectResult.value] : []),
+    ...(steamResult.status === 'fulfilled' && steamResult.value ? [steamResult.value] : []),
+  ];
+  return sortStorefrontLinks(links);
 }
 
 function mapRequirements(value: unknown): Record<string, string> {
@@ -68,7 +153,7 @@ export default async function handler(request: PcGameRequest, response: PcGameRe
   try {
     const upstream = await fetch(`https://www.freetogame.com/api/game?id=${encodeURIComponent(id)}`, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5000),
     });
     if (upstream.status === 404) {
       response.setHeader('Cache-Control', 'no-store');
@@ -89,6 +174,8 @@ export default async function handler(request: PcGameRequest, response: PcGameRe
       return;
     }
 
+    const gameUrl = httpsUrl(value.game_url);
+    const storeLinks = await resolveStorefronts(text(value.title), value.game_url);
     const screenshots = Array.isArray(value.screenshots)
       ? value.screenshots.flatMap((item) => isRecord(item) ? [httpsUrl(item.image)] : []).filter(Boolean)
       : [];
@@ -102,7 +189,8 @@ export default async function handler(request: PcGameRequest, response: PcGameRe
       developer: text(value.developer),
       releaseDate: text(value.release_date),
       image: httpsUrl(value.thumbnail),
-      gameUrl: httpsUrl(value.game_url),
+      gameUrl,
+      store_links: storeLinks,
       minimumRequirements: mapRequirements(value.minimum_system_requirements),
       screenshots,
     });

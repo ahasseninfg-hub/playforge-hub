@@ -63,4 +63,80 @@ describe('/api/pc-game', () => {
     expect(writer.getStatus()).toBe(502);
     expect(writer.getBody()).toEqual({ error: 'PC_GAME_UNAVAILABLE' });
   });
+
+  it('resolves exact Steam results, verified redirects, and curated links in priority order', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/game?id=')) {
+        return new Response(JSON.stringify({
+          id: 123,
+          title: 'Overwatch® 2',
+          description: 'Description',
+          genre: 'Shooter',
+          publisher: 'Blizzard',
+          developer: 'Blizzard',
+          release_date: '2022-10-04',
+          thumbnail: 'https://cdn.example/cover.jpg',
+          game_url: 'https://www.freetogame.com/open/overwatch-2',
+          minimum_system_requirements: {},
+          screenshots: [],
+        }), { status: 200 });
+      }
+      if (url.includes('/api/storesearch/')) {
+        return new Response(JSON.stringify({ items: [{ id: 2357570, name: 'Overwatch 2' }] }), { status: 200 });
+      }
+      if (url.includes('/open/overwatch-2')) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://store.steampowered.com/app/2357570/?utm_source=FreeToGame' },
+        });
+      }
+      if (url.includes('/app/2357570/')) return new Response('Steam game page', { status: 200 });
+      throw new Error('Unexpected upstream URL');
+    }));
+
+    const writer = responseWriter();
+    await handler({ method: 'GET', query: { id: '123' } }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({
+      store_links: [
+        { platform: 'steam', url: 'https://store.steampowered.com/app/2357570/' },
+        { platform: 'battlenet', domain: 'us.shop.battle.net' },
+        { platform: 'official', domain: 'overwatch.blizzard.com' },
+      ],
+    });
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).some((url) => url.includes('/app/2357570/'))).toBe(true);
+  });
+
+  it('does not follow unsafe FreeToGame redirects', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/game?id=')) {
+        return new Response(JSON.stringify({
+          id: 123,
+          title: 'Unlisted Sample',
+          description: '',
+          genre: '',
+          publisher: '',
+          developer: '',
+          release_date: '',
+          thumbnail: '',
+          game_url: 'https://www.freetogame.com/open/sample',
+          minimum_system_requirements: {},
+          screenshots: [],
+        }), { status: 200 });
+      }
+      if (url.includes('/api/storesearch/')) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      return new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/admin' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const writer = responseWriter();
+    await handler({ method: 'GET', query: { id: '123' } }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).some((url) => url.includes('127.0.0.1'))).toBe(false);
+    expect(writer.getBody()).toMatchObject({ store_links: [] });
+  });
 });

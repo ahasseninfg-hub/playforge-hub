@@ -1,4 +1,5 @@
-import type { OfficialStoreLink, PcSystemRequirements } from './index';
+import type { PcSystemRequirements } from './index';
+import type { ResolvedStorefrontLink } from '../utils/pcStorefronts';
 
 export interface FreeToGamePcDetails {
   id: string;
@@ -10,6 +11,7 @@ export interface FreeToGamePcDetails {
   releaseDate: string;
   image: string;
   gameUrl: string;
+  storeLinks: ResolvedStorefrontLink[];
   minimumRequirements: PcSystemRequirements;
   screenshots: string[];
 }
@@ -30,7 +32,7 @@ export interface PcGameDetail {
   publisher: string;
   developer: string;
   releaseDate: string;
-  storeLinks: OfficialStoreLink[];
+  storeLinks: ResolvedStorefrontLink[];
   minimumRequirements: PcSystemRequirements;
   recommendedRequirements: PcSystemRequirements;
   performanceWeight?: 'light' | 'medium' | 'heavy' | 'ultra';

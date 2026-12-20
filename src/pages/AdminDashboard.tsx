@@ -42,6 +42,7 @@ import type {
   PcSystemRequirements,
 } from '../types';
 import { normalizeOfficialStoreLinks, OFFICIAL_STORE_PLATFORMS } from '../utils/pcGameCatalog';
+import { detectAdminStorePlatform, sortAdminStoreLinks } from '../utils/pcStorefronts';
 
 type AdminTab = 'games' | 'pc-games' | 'settings' | 'ownership' | 'tickets';
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
@@ -345,7 +346,7 @@ export const AdminDashboard: React.FC = () => {
           payload: {
             ...(form.payload ?? {}),
             ...(form.catalog === 'pc_official'
-              ? { officialStoreLinks, recommendedRequirements, performanceWeight }
+              ? { officialStoreLinks: sortAdminStoreLinks(officialStoreLinks), recommendedRequirements, performanceWeight }
               : {}),
           },
         },
@@ -830,9 +831,9 @@ export const AdminDashboard: React.FC = () => {
                     <select
                       aria-label={txt(`المتجر ${index + 1}`, `Store ${index + 1}`)}
                       value={link.platform}
-                      onChange={(event) => setOfficialStoreLinks((current) => current.map((item, itemIndex) =>
+                      onChange={(event) => setOfficialStoreLinks((current) => sortAdminStoreLinks(current.map((item, itemIndex) =>
                         itemIndex === index ? { ...item, platform: event.target.value as OfficialStorePlatform } : item
-                      ))}
+                      )))}
                       className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
                     >
                       {OFFICIAL_STORE_PLATFORMS.map((platform) => <option key={platform} value={platform}>{platform}</option>)}
@@ -843,9 +844,15 @@ export const AdminDashboard: React.FC = () => {
                       value={link.url}
                       placeholder="https://"
                       aria-label={txt(`رابط ${link.platform}`, `${link.platform} URL`)}
-                      onChange={(event) => setOfficialStoreLinks((current) => current.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, url: event.target.value } : item
-                      ))}
+                      onChange={(event) => {
+                        const url = event.target.value;
+                        const detectedPlatform = detectAdminStorePlatform(url);
+                        setOfficialStoreLinks((current) => sortAdminStoreLinks(current.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, url, ...(detectedPlatform ? { platform: detectedPlatform as OfficialStorePlatform } : {}) }
+                            : item
+                        )));
+                      }}
                       className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
                     />
                     <button
@@ -860,7 +867,10 @@ export const AdminDashboard: React.FC = () => {
                 ))}
                 <button
                   type="button"
-                  onClick={() => setOfficialStoreLinks((current) => [...current, { platform: 'Steam', url: '' }])}
+                  onClick={() => setOfficialStoreLinks((current) => {
+                    const platform = OFFICIAL_STORE_PLATFORMS.find((candidate) => !current.some((item) => item.platform === candidate)) ?? 'Official Site';
+                    return sortAdminStoreLinks([...current, { platform, url: '' }]);
+                  })}
                   className="rounded-lg border border-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--accent)]"
                 >
                   {txt('+ إضافة متجر', '+ Add store link')}

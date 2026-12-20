@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ExternalLink, Gamepad2, Star, Store, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Gamepad2, Star, X } from 'lucide-react';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { PcSpecChecker } from '../components/PcSpecChecker';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -10,14 +10,41 @@ import { getFreeToGamePcDetails } from '../services/pcGameService';
 import type { PcGameDetail } from '../types/pcGame';
 import { mapFreeToGamePcDetails, mapManagedPcGame } from '../utils/pcGameCatalog';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
+import {
+  createStorefrontLink,
+  STOREFRONT_DEFINITIONS,
+  sortStorefrontLinks,
+  type ResolvedStorefrontLink,
+} from '../utils/pcStorefronts';
 
 function safeHttpsUrl(value: string): string | null {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : null;
+    return url.protocol === 'https:' && !url.username && !url.password && (!url.port || url.port === '443')
+      ? url.href
+      : null;
   } catch {
     return null;
   }
+}
+
+function StorefrontIcon({ platform }: { platform: ResolvedStorefrontLink['platform'] }) {
+  const label = platform.toUpperCase();
+  if (platform === 'official') return <ExternalLink aria-hidden="true" className="h-5 w-5" />;
+  return (
+    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-7 w-7 shrink-0 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      {platform === 'steam' ? <><circle cx="19" cy="10" r="6" /><circle cx="19" cy="10" r="2" /><circle cx="8" cy="23" r="4" /><path d="m11.5 20.5 4-5" /></> :
+        platform === 'epic' ? <><path d="M6 3.5h20v25H6z" /><text x="16" y="18" textAnchor="middle" className="fill-current stroke-none" fontSize="8" fontWeight="800">EPIC</text></> :
+          platform === 'battlenet' ? <><path d="M16 3 19 13 29 16 19 19 16 29 13 19 3 16 13 13z" /><circle cx="16" cy="16" r="3" /></> :
+            platform === 'riot' ? <text x="16" y="23" textAnchor="middle" className="fill-current stroke-none" fontSize="22" fontWeight="900">R</text> :
+              platform === 'ea' ? <text x="16" y="21" textAnchor="middle" className="fill-current stroke-none" fontSize="13" fontWeight="900">EA</text> :
+                platform === 'ubisoft' ? <><circle cx="16" cy="16" r="11" /><path d="M10 19c4-8 9-9 13-7-2 2-3 5-2 8-3-2-6-2-11-1z" /></> :
+                  platform === 'gog' ? <text x="16" y="21" textAnchor="middle" className="fill-current stroke-none" fontSize="12" fontWeight="900">GOG</text> :
+                    platform === 'xbox' ? <><path d="M8 8c5 0 8 3 8 3s3-3 8-3" /><path d="m7 11 18 13M25 11 7 24" /></> :
+                      <><path d="M7 6h18v20H7z" /><path d="M11 11h10M11 16h6M11 21h10" /></>}
+      <title>{label}</title>
+    </svg>
+  );
 }
 
 function fromFreeToGameListing(game: FreeToPlayPcGame): PcGameDetail {
@@ -31,6 +58,7 @@ function fromFreeToGameListing(game: FreeToPlayPcGame): PcGameDetail {
     releaseDate: game.releaseDate,
     image: game.image,
     gameUrl: game.gameUrl,
+    storeLinks: [],
     minimumRequirements: {},
     screenshots: [],
   });
@@ -181,10 +209,11 @@ export const PcGameDetailPage: React.FC = () => {
 
   const images = useMemo(() => game ? [...new Set([game.coverUrl, ...game.screenshots].filter(Boolean))] : [], [game]);
   const selectedImage = images[activeShot] || game?.coverUrl || '';
-  const safeStoreLinks = useMemo(() => (game?.storeLinks ?? []).flatMap((link) => {
+  const safeStoreLinks = useMemo(() => sortStorefrontLinks((game?.storeLinks ?? []).flatMap((link) => {
     const url = safeHttpsUrl(link.url);
-    return url ? [{ ...link, url }] : [];
-  }), [game]);
+    const safeLink = url ? createStorefrontLink(link.platform, url) : null;
+    return safeLink ? [safeLink] : [];
+  })), [game]);
 
   if (loading) {
     return <div className="mx-auto min-h-[65vh] max-w-7xl px-4 py-10 sm:px-6" aria-busy="true">
@@ -206,6 +235,14 @@ export const PcGameDetailPage: React.FC = () => {
   const summary = isArabic ? game.summaryAr : game.summaryEn;
   const sourceLabel = game.source === 'managed' ? (isArabic ? 'كتالوج PlayForge الرسمي' : 'PlayForge Official Catalog') : 'FreeToGame';
   const weight = game.performanceWeight ?? 'medium';
+  const primaryStore = safeStoreLinks[0];
+  const primaryStoreLabel = primaryStore
+    ? (isArabic
+      ? STOREFRONT_DEFINITIONS.find(({ id }) => id === primaryStore.platform)?.labelAr
+      : primaryStore.label)
+    : '';
+
+  const scrollToStorefronts = () => document.getElementById('official-storefronts')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
   return (
     <article className="pb-16" dir={isArabic ? 'rtl' : 'ltr'}>
@@ -245,15 +282,18 @@ export const PcGameDetailPage: React.FC = () => {
                   {game.developer && <span>{isArabic ? 'المطور' : 'Developer'}: {game.developer}</span>}
                 </p>
               )}
-              {safeStoreLinks.length > 0 && (
+              {primaryStore && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  {safeStoreLinks.map((link, index) => (
-                    <a key={`${link.platform}-${index}`} href={link.url} target="_blank" rel="noopener noreferrer" className="btn-tactile inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
-                      <Store className="h-4 w-4" aria-hidden="true" />
-                      <span>{isArabic ? 'المتجر الرسمي:' : 'Official'} {link.platform}</span>
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  ))}
+                  <a href={primaryStore.url} target="_blank" rel="noopener noreferrer" className="btn-tactile inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
+                    <StorefrontIcon platform={primaryStore.platform} />
+                    <span>{isArabic ? `احصل عليها عبر ${primaryStoreLabel}` : `Get on ${primaryStoreLabel}`}</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                  {safeStoreLinks.length > 1 && (
+                    <button type="button" onClick={scrollToStorefronts} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--accent)] transition hover:border-[var(--accent)]">
+                      +{safeStoreLinks.length - 1} {isArabic ? 'منصات أخرى' : 'more stores'}
+                    </button>
+                  )}
                 </div>
               )}
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -269,6 +309,26 @@ export const PcGameDetailPage: React.FC = () => {
               <h2 className="mb-3 font-display text-xl font-bold">{isArabic ? 'نبذة عن اللعبة' : 'About this game'}</h2>
               <p className="max-w-prose whitespace-pre-line text-[15px] leading-relaxed text-[var(--text-secondary)]">{summary || (isArabic ? 'لا يوجد وصف متاح حالياً.' : 'No description is available yet.')}</p>
             </section>
+            {safeStoreLinks.length > 0 && (
+              <section id="official-storefronts" className="scroll-mt-24 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5">
+                <div className="mb-4">
+                  <h2 className="font-display text-xl font-bold">{isArabic ? 'روابط المتاجر الرسمية' : 'Official Storefronts'}</h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{isArabic ? 'روابط مباشرة موثقة، مرتبة حسب المنصة.' : 'Verified direct links, ordered by platform.'}</p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {safeStoreLinks.map((link) => (
+                    <a key={link.platform} href={link.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-[72px] items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-3 transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)]"><StorefrontIcon platform={link.platform} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-[var(--text-primary)]">{isArabic ? STOREFRONT_DEFINITIONS.find(({ id }) => id === link.platform)?.labelAr : link.label}</span>
+                        <bdi dir="ltr" className="mt-0.5 block truncate text-start text-xs text-[var(--text-secondary)]">{link.domain}</bdi>
+                      </span>
+                      <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-secondary)] transition group-hover:text-[var(--accent)]" />
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
             <RequirementsPanel minimum={game.minimumRequirements} recommended={game.recommendedRequirements} lang={lang} />
             <PcSpecChecker requirements={{
               minimum: game.minimumRequirements,

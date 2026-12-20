@@ -60,6 +60,8 @@ export type OfficialStorePlatform =
   | 'EA App'
   | 'Ubisoft Connect'
   | 'Microsoft Store'
+  | 'Xbox / Microsoft Store'
+  | 'itch.io'
   | 'Official Site';
 
 export interface OfficialStoreLink {

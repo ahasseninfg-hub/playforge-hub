@@ -1,15 +1,17 @@
 import type { ManagedGame, OfficialStoreLink, OfficialStorePlatform, PcSystemRequirements } from '../types';
 import type { FreeToGamePcDetails, PcGameDetail } from '../types/pcGame';
+import { createStorefrontLink, getStorePlatformId, normalizeStorefrontLinks, sanitizeStoreUrl, sortAdminStoreLinks } from './pcStorefronts';
 
 export const OFFICIAL_STORE_PLATFORMS: OfficialStorePlatform[] = [
   'Steam',
   'Epic Games',
-  'GOG',
   'Battle.net',
   'Riot Games',
   'EA App',
   'Ubisoft Connect',
-  'Microsoft Store',
+  'GOG',
+  'Xbox / Microsoft Store',
+  'itch.io',
   'Official Site',
 ];
 
@@ -27,24 +29,25 @@ export function validateOfficialStoreLinks(value: unknown): OfficialStoreLink[] 
     }
     const platform = entry.platform;
     const rawUrl = typeof entry.url === 'string' ? entry.url.trim() : '';
-    if (typeof platform !== 'string' || !OFFICIAL_STORE_PLATFORMS.includes(platform as OfficialStorePlatform)) {
+    if (typeof platform !== 'string' || !(OFFICIAL_STORE_PLATFORMS as string[]).includes(platform) && platform !== 'Microsoft Store') {
       throw new Error('Choose a supported official store platform.');
     }
-    let url: URL;
-    try {
-      url = new URL(rawUrl);
-    } catch {
-      throw new Error('Official store links must be complete HTTPS URLs.');
+    const url = sanitizeStoreUrl(rawUrl);
+    if (!url) throw new Error('Official store links must use safe HTTPS URLs, not FreeToGame redirects.');
+    const platformId = getStorePlatformId(platform);
+    if (platformId && !createStorefrontLink(platformId, url.href)) {
+      throw new Error('The URL host does not match the selected storefront.');
     }
-    if (url.protocol !== 'https:') throw new Error('Official store links must use HTTPS.');
-    if (url.username || url.password) throw new Error('Official store links cannot contain credentials.');
     return { platform: platform as OfficialStorePlatform, url: url.href };
   });
 }
 
 export function normalizeOfficialStoreLinks(value: unknown): OfficialStoreLink[] {
   try {
-    return validateOfficialStoreLinks(value);
+    const compatibleLinks = validateOfficialStoreLinks(value).map((link) =>
+      link.platform === 'Microsoft Store' ? { ...link, platform: 'Xbox / Microsoft Store' as const } : link
+    );
+    return sortAdminStoreLinks(compatibleLinks);
   } catch {
     return [];
   }
@@ -81,7 +84,7 @@ export function mapManagedPcGame(game: ManagedGame): PcGameDetail {
     publisher: typeof payload.publisher === 'string' ? payload.publisher : '',
     developer: typeof payload.developer === 'string' ? payload.developer : '',
     releaseDate: typeof payload.releaseDate === 'string' ? payload.releaseDate : '',
-    storeLinks: normalizeOfficialStoreLinks(payload.officialStoreLinks),
+    storeLinks: normalizeStorefrontLinks(payload.officialStoreLinks),
     minimumRequirements: pcRequirements(game.minimum_requirements),
     recommendedRequirements: pcRequirements(payload.recommendedRequirements),
     performanceWeight:
@@ -107,13 +110,16 @@ export function mapFreeToGamePcDetails(game: FreeToGamePcDetails): PcGameDetail 
     publisher: game.publisher,
     developer: game.developer,
     releaseDate: game.releaseDate,
-    storeLinks: game.gameUrl
-      ? normalizeOfficialStoreLinks([{ platform: 'Official Site', url: game.gameUrl }])
-      : [],
+    storeLinks: sortAdminMappedStoreLinks(game.storeLinks, game.gameUrl),
     minimumRequirements: game.minimumRequirements,
     recommendedRequirements: {},
     performanceWeight: 'medium',
   };
+}
+
+function sortAdminMappedStoreLinks(storeLinks: FreeToGamePcDetails['storeLinks'], gameUrl: string) {
+  const direct = normalizeStorefrontLinks([{ url: gameUrl }]);
+  return normalizeStorefrontLinks([...storeLinks, ...direct]);
 }
 
 export function getFreeToGameSlug(id: string | number): string {

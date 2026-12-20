@@ -31,6 +31,8 @@ describe('Official PC game catalog handling', () => {
   it('accepts supported storefronts only with HTTPS URLs', () => {
     expect(validateOfficialStoreLinks([{ platform: 'Steam', url: 'https://store.steampowered.com/app/1' }])).toHaveLength(1);
     expect(() => validateOfficialStoreLinks([{ platform: 'Steam', url: 'javascript:alert(1)' }])).toThrow(/HTTPS/);
+    expect(() => validateOfficialStoreLinks([{ platform: 'Epic Games', url: 'https://store.steampowered.com/app/1' }])).toThrow(/host/);
+    expect(() => validateOfficialStoreLinks([{ platform: 'Official Site', url: 'https://www.freetogame.com/open/sample' }])).toThrow(/FreeToGame/);
     expect(() => validateOfficialStoreLinks([{ platform: 'Unknown', url: 'https://example.com' }])).toThrow(/platform/);
   });
 
@@ -40,7 +42,7 @@ describe('Official PC game catalog handling', () => {
       source: 'managed',
       minimumRequirements: { cpu: 'Core i5', ram: '8 GB' },
       recommendedRequirements: { cpu: 'Core i7', ram: '16 GB' },
-      storeLinks: [{ platform: 'Steam', url: 'https://store.steampowered.com/app/1' }],
+      storeLinks: [{ platform: 'steam', label: 'Steam', url: 'https://store.steampowered.com/app/1', domain: 'store.steampowered.com' }],
       performanceWeight: 'heavy',
     });
   });

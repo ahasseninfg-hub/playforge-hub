@@ -1,10 +1,13 @@
 import type { FreeToGamePcDetails } from '../types/pcGame';
+import { normalizeStorefrontLinks } from '../utils/pcStorefronts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isPcGameDetails(value: unknown, expectedId: string): value is FreeToGamePcDetails {
+type PcGameApiResponse = Omit<FreeToGamePcDetails, 'storeLinks'> & { store_links?: unknown };
+
+function isPcGameDetails(value: unknown, expectedId: string): value is PcGameApiResponse {
   return isRecord(value) &&
     value.id === expectedId &&
     typeof value.title === 'string' &&
@@ -15,6 +18,10 @@ function isPcGameDetails(value: unknown, expectedId: string): value is FreeToGam
     typeof value.releaseDate === 'string' &&
     typeof value.image === 'string' &&
     typeof value.gameUrl === 'string' &&
+    (value.store_links === undefined || (Array.isArray(value.store_links) && value.store_links.every((link) =>
+      isRecord(link) && typeof link.platform === 'string' && typeof link.label === 'string' &&
+      typeof link.url === 'string' && typeof link.domain === 'string'
+    ))) &&
     isRecord(value.minimumRequirements) &&
     Array.isArray(value.screenshots) && value.screenshots.every((image) => typeof image === 'string');
 }
@@ -38,5 +45,8 @@ export async function getFreeToGamePcDetails(id: string): Promise<FreeToGamePcDe
       : 'PC_GAME_UNAVAILABLE';
     throw new Error(errorCode);
   }
-  return payload;
+  return {
+    ...payload,
+    storeLinks: normalizeStorefrontLinks(payload.store_links),
+  } as FreeToGamePcDetails;
 }
