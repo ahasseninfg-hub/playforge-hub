@@ -6,25 +6,23 @@ import {
   Bookmark,
   ExternalLink,
   Heart,
-  Play,
   Sparkles,
-  X,
+  Star,
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
-import { GameCarouselShelf } from '../components/GameCarouselShelf';
-import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
+import { ExternalGameCard } from '../components/GameCard';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { getPlatformLabel } from '../config/platforms';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
-import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
 import { dataProvider } from '../services/dataProvider';
-import type { CommunityGame, ExternalGame, StudioBridgePrefill } from '../types';
+import type { ExternalGame, StudioBridgePrefill } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
-import { getSimilarGamesForExternal, type RecommendedGameItem } from '../utils/recommendations';
+import { getSimilarGamesForExternal } from '../utils/recommendations';
+import { getSafeExternalGameUrl } from '../utils/externalGameUrl';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
 
 export const ExternalGameDetailPage: React.FC = () => {
@@ -38,16 +36,15 @@ export const ExternalGameDetailPage: React.FC = () => {
   const initialExternal = SEED_EXTERNAL_GAMES.find((e) => e.slug === slug) ?? null;
 
   const [externalGame, setExternalGame] = useState<ExternalGame | null>(initialExternal);
-  const [relatedCommunity, setRelatedCommunity] = useState<CommunityGame[]>([]);
-  const [similarItems, setSimilarItems] = useState<RecommendedGameItem[]>(() =>
+  const [similarGames, setSimilarGames] = useState<ExternalGame[]>(() =>
     initialExternal
-      ? getSimilarGamesForExternal(initialExternal, SEED_EXTERNAL_GAMES, SEED_COMMUNITY_GAMES, 6)
+      ? getSimilarGamesForExternal(initialExternal, SEED_EXTERNAL_GAMES, [], 6)
+          .flatMap((item) => item.kind === 'external' ? [item.game] : [])
       : []
   );
   const [bookmarked, setBookmarked] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [activeShot, setActiveShot] = useState(0);
-  const [inlinePlayerOpen, setInlinePlayerOpen] = useState(false);
   const [loading, setLoading] = useState(!initialExternal);
 
   useEffect(() => {
@@ -81,46 +78,22 @@ export const ExternalGameDetailPage: React.FC = () => {
     const preExt = SEED_EXTERNAL_GAMES.find((e) => e.slug === slug) ?? null;
     if (!preExt) setLoading(true);
 
-    const hydratedSeedComm = SEED_COMMUNITY_GAMES.map((g) => ({
-      ...g,
-      creator: g.creator ?? SEED_DEMO_PROFILES.find((p) => p.id === g.creator_id),
-    }));
-
-    Promise.allSettled([
-      dataProvider.getExternalGameBySlug(slug),
-      dataProvider.listExternalGames(),
-      dataProvider.listCommunityGames(),
-    ])
-      .then(([foundExtRes, allExtRes, commRes]) => {
+    dataProvider.listExternalGames()
+      .catch(() => SEED_EXTERNAL_GAMES)
+      .then((games) => {
         if (!active) return;
-        const allExt =
-          allExtRes.status === 'fulfilled' && allExtRes.value.length
-            ? allExtRes.value
-            : SEED_EXTERNAL_GAMES;
-        const comm =
-          commRes.status === 'fulfilled' && commRes.value.length
-            ? commRes.value
-            : hydratedSeedComm;
-
-        const foundExt =
-          (foundExtRes.status === 'fulfilled' ? foundExtRes.value : null) ??
-          allExt.find((e) => e.slug === slug) ??
-          null;
+        const allExternal = games.length ? games : SEED_EXTERNAL_GAMES;
+        const foundExt = allExternal.find((game) => game.slug === slug) ?? null;
         setExternalGame(foundExt);
         setActiveShot(0);
-        setInlinePlayerOpen(false);
 
         if (foundExt) {
-          const matching = comm.filter(
-            (c) =>
-              c.genre.toLowerCase().includes(foundExt.genre.toLowerCase()) ||
-              c.tags.some((tg) => foundExt.tags.includes(tg))
+          setSimilarGames(
+            getSimilarGamesForExternal(foundExt, allExternal, [], 6)
+              .flatMap((item) => item.kind === 'external' ? [item.game] : [])
           );
-          setRelatedCommunity(matching.length ? matching.slice(0, 3) : comm.slice(0, 3));
-          setSimilarItems(getSimilarGamesForExternal(foundExt, allExt, comm, 6));
         } else {
-          setRelatedCommunity([]);
-          setSimilarItems([]);
+          setSimilarGames([]);
         }
       })
       .finally(() => {
@@ -250,16 +223,13 @@ export const ExternalGameDetailPage: React.FC = () => {
   }
 
   /* ============================================================================
-     WEB ARCADE DETAIL VIEW (16:9 Key Art + Inline/Portal Play + Controls & Guide)
+     WEB ARCADE DETAIL VIEW (16:9 Key Art + Direct Launch + Controls & Guide)
      ============================================================================ */
   const title = lang === 'ar' ? externalGame.title_ar : externalGame.title_en;
   const summary = lang === 'ar' ? externalGame.summary_ar : externalGame.summary_en;
   const guideText = lang === 'ar' ? externalGame.guide_ar : externalGame.guide_en;
   const tips = lang === 'ar' ? externalGame.tips_ar : externalGame.tips_en;
-  const allowIframe = Boolean(
-    externalGame.external_url?.trim() &&
-      (externalGame.allow_iframe ?? externalGame.embeddable ?? false)
-  );
+  const launchUrl = getSafeExternalGameUrl(externalGame.external_url);
   const galleryImages = [externalGame.cover_url, ...(externalGame.screenshots || [])].filter(Boolean);
   const favorited = isFavorite(externalGame.id);
 
@@ -326,48 +296,49 @@ export const ExternalGameDetailPage: React.FC = () => {
                 <span>{t.genres[externalGame.genre] ?? externalGame.genre}</span>
                 <span>·</span>
                 <span>{formatPlaytimeLabel(externalGame.playtime_label, lang)}</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
+                  <Star aria-hidden="true" className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" />
+                  {(externalGame.rating ?? 4.5).toFixed(1)}
+                </span>
               </div>
 
               <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] md:text-[42px]">
                 <bdi dir="ltr">{title}</bdi>
               </h1>
 
+              <div className="flex flex-wrap gap-2">
+                {externalGame.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+
               {/* Action CTA Row */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                {allowIframe ? (
-                  <button
-                    type="button"
-                    onClick={() => setInlinePlayerOpen((prev) => !prev)}
-                    className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
-                  >
-                    <Play className="h-4 w-4 fill-current rtl:rotate-180" />
-                    <span>
-                      {inlinePlayerOpen ? t.guide.closeInlineFrame : t.guide.playInlineFrame}
-                    </span>
-                  </button>
-                ) : (
+                {launchUrl && (
                   <a
-                    href={externalGame.external_url}
+                    href={launchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
+                    className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
                   >
                     <ExternalLink className="h-4 w-4" />
                     <span>{t.guide.playOfficial}</span>
                   </a>
                 )}
 
-                {allowIframe && (
-                  <a
-                    href={externalGame.external_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
-                  >
-                    <ExternalLink className="h-4 w-4 text-[var(--text-secondary)]" />
-                    <span>{t.guide.playOfficial}</span>
-                  </a>
-                )}
+                <button
+                  type="button"
+                  onClick={handleBuildSimilar}
+                  className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent-hover)] hover:bg-[var(--surface-container-high)]"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>{t.guide.buildSimilar}</span>
+                </button>
 
                 <button
                   type="button"
@@ -396,57 +367,16 @@ export const ExternalGameDetailPage: React.FC = () => {
                 >
                   <Bookmark className={`h-4 w-4 ${bookmarked ? 'fill-current' : ''}`} />
                 </button>
-
-                <button
-                  type="button"
-                  onClick={handleBuildSimilar}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  <span>{t.guide.buildSimilar}</span>
-                </button>
               </div>
+              {launchUrl && (
+                <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <ExternalLink aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                  <span>{t.guide.externalPortalNote}</span>
+                </p>
+              )}
             </div>
           </div>
         </section>
-
-        {/* Inline Embeddable Player */}
-        {inlinePlayerOpen && allowIframe && (
-          <section className="mb-12 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-container)] p-3">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-2">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>{title}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setInlinePlayerOpen(false)}
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-container-high)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)]"
-              >
-                <X className="h-3.5 w-3.5" />
-                <span>{t.guide.closeInlineFrame}</span>
-              </button>
-            </div>
-            <div className="aspect-[16/9] w-full overflow-hidden rounded-[var(--radius-md)] bg-[#090B0E]">
-              <iframe
-                src={externalGame.external_url}
-                title={title}
-                sandbox="allow-scripts allow-pointer-lock allow-forms"
-                allow="fullscreen; autoplay; gamepad; pointer-lock"
-                referrerPolicy="no-referrer"
-                className="h-full w-full border-0"
-              />
-            </div>
-            <a
-              href={externalGame.external_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex text-xs font-semibold text-[var(--accent)] underline underline-offset-2"
-            >
-              {t.guide.inlineFrameFallback}
-            </a>
-          </section>
-        )}
 
         {/* Architectural 2-Column Body: Overview, Walkthrough & Controls Sidebar */}
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-3">
@@ -572,44 +502,25 @@ export const ExternalGameDetailPage: React.FC = () => {
           </aside>
         </div>
 
-        {/* Similar Games Shelf */}
-        {similarItems.length > 0 && (
-          <div className="mt-14 border-t border-[var(--border-hairline)] pt-10">
-            <GameCarouselShelf
-              title={t.guide.similarYouMightLike}
-              subtitle={t.guide.similarYouMightLikeSub}
-              count={similarItems.length}
-              viewAllLabel={t.explore.viewAll}
-              viewAllTo={`/web-arcade?genre=${encodeURIComponent(externalGame.genre)}`}
-            >
-              {similarItems.map((item) => (
-                <div
-                  key={`${item.kind}-${item.game.id}`}
-                  className="w-[280px] shrink-0 snap-start sm:w-[305px]"
-                >
-                  {item.kind === 'external' ? (
-                    <ExternalGameCard
-                      game={item.game}
-                      bookmarked={bookmarkedIds.includes(item.game.id)}
-                      onToggleBookmark={handleToggleRecommendedBookmark}
-                    />
-                  ) : (
-                    <CommunityGameCard game={item.game} />
-                  )}
-                </div>
-              ))}
-            </GameCarouselShelf>
-          </div>
-        )}
-
-        {relatedCommunity.length > 0 && (
-          <section className="mt-12 space-y-5 border-t border-[var(--border-hairline)] pt-10">
-            <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
-              {t.guide.relatedCommunity}
-            </h2>
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {relatedCommunity.map((cg) => (
-                <CommunityGameCard key={cg.id} game={cg} />
+        {similarGames.length > 0 && (
+          <section className="mt-14 space-y-5 border-t border-[var(--border-hairline)] pt-10">
+            <header>
+              <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
+                {t.guide.similarYouMightLike}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                {t.guide.similarYouMightLikeSub}
+              </p>
+            </header>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {similarGames.map((game, index) => (
+                <ExternalGameCard
+                  key={game.slug}
+                  game={game}
+                  bookmarked={bookmarkedIds.includes(game.id)}
+                  onToggleBookmark={handleToggleRecommendedBookmark}
+                  priority={index < 3}
+                />
               ))}
             </div>
           </section>

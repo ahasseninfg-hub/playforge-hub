@@ -102,10 +102,11 @@ function toManagedWebGame(game: ExternalGame): ManagedGame {
     cover_url: game.cover_url,
     featured_hero: Boolean(game.featured),
     hidden: false,
-    allow_iframe: game.allow_iframe ?? game.embeddable ?? false,
+    allow_iframe: false,
     payload: Object.fromEntries([
       ...Object.entries(game),
-      ['allow_iframe', game.allow_iframe ?? game.embeddable ?? false],
+      ['allow_iframe', false],
+      ['embeddable', false],
     ]),
     created_at: game.created_at,
   };
@@ -1193,7 +1194,7 @@ export const dataProvider = {
       ...input,
       cover_url: input.cover_url.trim(),
       screenshots,
-      allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
+      allow_iframe: false,
       play_url: input.play_url.trim(),
       slug,
       title_en: input.title_en.trim(),
@@ -1205,8 +1206,8 @@ export const dataProvider = {
       rating: Math.min(5, Math.max(0, Number(input.rating) || 0)),
       payload: {
         ...(input.payload ?? {}),
-        allow_iframe: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
-        embeddable: input.catalog === 'web_arcade' && Boolean(input.allow_iframe),
+        allow_iframe: false,
+        embeddable: false,
       },
     };
     const { data, error } = await supabase.rpc('save_managed_game', {
