@@ -23,37 +23,17 @@ import { generateTitleCover } from '../utils/coverPresets';
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
 import { compressImageToWebP } from '../utils/imageCompressor';
 import { normalizeScreenshotUrls } from '../utils/screenshotUrls';
-import { normalizeAdminPermissions, resolveAdminAccess } from '../utils/adminAccess';
+import {
+  DEFAULT_MODERATOR_PERMISSIONS,
+  normalizeAdminPermissions,
+  resolveAdminAccess,
+} from '../utils/adminAccess';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { listSiteSettings } from './siteSettings';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
-const MANAGED_GAMES_CACHE_KEY = 'playforge_managed_games_v1';
 type ManagedGameRecord = ManagedGame & { id: string };
-
-function readManagedGamesCache(): ManagedGameRecord[] | null {
-  try {
-    const raw = localStorage.getItem(MANAGED_GAMES_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { expiresAt?: number; games?: ManagedGameRecord[] };
-    if (typeof parsed.expiresAt !== 'number' || parsed.expiresAt < Date.now()) return null;
-    return Array.isArray(parsed.games) ? parsed.games : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeManagedGamesCache(games: ManagedGameRecord[]): void {
-  try {
-    localStorage.setItem(
-      MANAGED_GAMES_CACHE_KEY,
-      JSON.stringify({ expiresAt: Date.now() + 5 * 60 * 1000, games })
-    );
-  } catch {
-    // Cached admin data is optional; the database remains authoritative.
-  }
-}
 
 function getGameAssetPath(publicUrl: string): string | null {
   const projectUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -167,17 +147,12 @@ function mergeWebCatalog(
 }
 
 async function loadManagedGames(includeHidden = false): Promise<ManagedGameRecord[]> {
-  const cached = readManagedGamesCache();
   if (!supabase) return [];
   let query = supabase.from('managed_games').select('*');
   if (!includeHidden) query = query.eq('hidden', false);
   const { data, error } = await query.order('created_at', { ascending: false });
-  if (error) {
-    if (includeHidden) throw error;
-    return cached?.filter((game) => !game.hidden) ?? [];
-  }
+  if (error) throw error;
   const games = (data ?? []) as ManagedGameRecord[];
-  writeManagedGamesCache(games.filter((game) => !game.hidden));
   return includeHidden ? games : games.filter((game) => !game.hidden);
 }
 
@@ -1240,8 +1215,6 @@ export const dataProvider = {
     });
     if (error) throw error;
     if (!data) throw new Error('The saved game record was not returned.');
-    const games = await loadManagedGames(true);
-    writeManagedGamesCache(games.filter((game) => !game.hidden));
     return data as ManagedGame;
   },
 
@@ -1259,7 +1232,6 @@ export const dataProvider = {
     if (fetchError) throw fetchError;
     const { error } = await supabase.from('managed_games').delete().eq('id', game.id);
     if (error) throw error;
-    writeManagedGamesCache((await loadManagedGames(true)).filter((game) => !game.hidden));
 
     const candidates = [
       removedGame.cover_url,
@@ -1330,7 +1302,10 @@ export const dataProvider = {
     });
   },
 
-  async addAdminUser(email: string, permissions: AdminPermissions): Promise<void> {
+  async addAdminUser(
+    email: string,
+    permissions: AdminPermissions = DEFAULT_MODERATOR_PERMISSIONS
+  ): Promise<void> {
     const access = await this.getAdminAccess();
     if (!supabase || !access.isOwner) {
       throw new Error('Only the primary owner can add moderators.');

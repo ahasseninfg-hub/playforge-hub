@@ -16,6 +16,14 @@ const FULL_PERMISSIONS: AdminPermissions = {
   can_manage_tickets: true,
 };
 
+export const DEFAULT_MODERATOR_PERMISSIONS: AdminPermissions = {
+  can_add_games: true,
+  can_edit_games: true,
+  can_delete_games: false,
+  can_manage_settings: false,
+  can_manage_tickets: false,
+};
+
 export function normalizeAdminPermissions(value: unknown, legacy = false): AdminPermissions {
   const permissions =
     value && typeof value === 'object' ? (value as Partial<AdminPermissions>) : {};

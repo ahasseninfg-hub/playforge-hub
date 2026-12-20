@@ -24,6 +24,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { dataProvider } from '../services/dataProvider';
 import { isMissingGameCover } from '../utils/gameCover';
+import { DEFAULT_MODERATOR_PERMISSIONS } from '../utils/adminAccess';
 import type {
   AdminCatalogGame,
   AdminAccess,
@@ -103,7 +104,7 @@ export const AdminDashboard: React.FC = () => {
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [currentEmail, setCurrentEmail] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
-  const [moderatorPermissions, setModeratorPermissions] = useState<AdminPermissions>(EMPTY_PERMISSIONS);
+  const [moderatorPermissions, setModeratorPermissions] = useState<AdminPermissions>(DEFAULT_MODERATOR_PERMISSIONS);
   const [editingAdminEmail, setEditingAdminEmail] = useState<string | null>(null);
   const [buyerEmail, setBuyerEmail] = useState('');
   const [confirmTransfer, setConfirmTransfer] = useState(false);
@@ -482,7 +483,7 @@ export const AdminDashboard: React.FC = () => {
       }
       setAdmins(await dataProvider.listAdminUsers());
       setNewAdminEmail('');
-      setModeratorPermissions(EMPTY_PERMISSIONS);
+      setModeratorPermissions(DEFAULT_MODERATOR_PERMISSIONS);
       setEditingAdminEmail(null);
       showToast(
         editingAdminEmail
@@ -1030,7 +1031,7 @@ export const AdminDashboard: React.FC = () => {
                   onClick={() => {
                     setEditingAdminEmail(null);
                     setNewAdminEmail('');
-                    setModeratorPermissions(EMPTY_PERMISSIONS);
+                    setModeratorPermissions(DEFAULT_MODERATOR_PERMISSIONS);
                   }}
                   className="rounded-lg border border-[var(--border-hairline)] px-4 py-2.5 text-sm font-semibold"
                 >

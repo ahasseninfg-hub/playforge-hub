@@ -6,15 +6,15 @@ create table if not exists public.admin_users (
   email text primary key check (email = lower(trim(email))),
   created_at timestamptz not null default now(),
   role text not null default 'moderator' check (role in ('owner', 'moderator')),
-  permissions jsonb not null default '{"can_add_games": false, "can_edit_games": false, "can_delete_games": false, "can_manage_settings": false, "can_manage_tickets": false}'::jsonb
+  permissions jsonb not null default '{"can_add_games": true, "can_edit_games": true, "can_delete_games": false, "can_manage_settings": false, "can_manage_tickets": false}'::jsonb
 );
 
 alter table public.admin_users
   add column if not exists role text not null default 'moderator',
-  add column if not exists permissions jsonb not null default '{"can_add_games": true, "can_edit_games": true, "can_delete_games": true, "can_manage_settings": true, "can_manage_tickets": true}'::jsonb;
+  add column if not exists permissions jsonb not null default '{"can_add_games": true, "can_edit_games": true, "can_delete_games": false, "can_manage_settings": false, "can_manage_tickets": false}'::jsonb;
 
 alter table public.admin_users
-  alter column permissions set default '{"can_add_games": false, "can_edit_games": false, "can_delete_games": false, "can_manage_settings": false, "can_manage_tickets": false}'::jsonb;
+  alter column permissions set default '{"can_add_games": true, "can_edit_games": true, "can_delete_games": false, "can_manage_settings": false, "can_manage_tickets": false}'::jsonb;
 
 do $$
 begin
@@ -115,12 +115,12 @@ as $$
     from public.site_settings
     where key = 'owner_email'
       and trim(value) <> ''
-      and lower(trim(value)) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and lower(trim(value)) = lower(trim(coalesce(auth.jwt() ->> 'email', '')))
   )
     or exists (
       select 1
       from public.admin_users
-      where email = lower(coalesce(auth.jwt() ->> 'email', ''))
+      where email = lower(trim(coalesce(auth.jwt() ->> 'email', '')))
         and role = 'owner'
     );
 $$;
@@ -136,7 +136,7 @@ as $$
     or exists (
       select 1
       from public.admin_users
-      where email = lower(coalesce(auth.jwt() ->> 'email', ''))
+      where email = lower(trim(coalesce(auth.jwt() ->> 'email', '')))
         and role = 'moderator'
         and permissions @> jsonb_build_object(permission_key, true)
     );
@@ -307,78 +307,88 @@ declare
   saved_game public.managed_games;
   permission_key text;
 begin
-  if p_mode not in ('add', 'edit') then
+  if p_mode is null or p_mode not in ('add', 'edit') then
     raise exception 'Invalid game save mode.';
   end if;
+  if p_game ->> 'catalog' is distinct from 'web_arcade' then
+    raise exception 'Only Web Arcade games can be saved here.';
+  end if;
+
   permission_key := case when p_mode = 'add' then 'can_add_games' else 'can_edit_games' end;
   if not public.has_admin_permission(permission_key) then
     raise exception 'Missing permission: %.', permission_key;
   end if;
-  if p_mode = 'add' and exists (
-    select 1 from public.managed_games where slug = p_game ->> 'slug'
-  ) then
-    raise exception 'A game with this slug already exists.';
+  if nullif(trim(p_game ->> 'slug'), '') is null
+     or nullif(trim(p_game ->> 'title_en'), '') is null
+     or nullif(trim(p_game ->> 'title_ar'), '') is null then
+    raise exception 'A slug and both English and Arabic titles are required.';
   end if;
 
-  insert into public.managed_games (
-    catalog, slug, title_en, title_ar, summary_en, summary_ar,
-    play_url, download_url, cover_url, genre, tags, screenshots, rating,
-    featured_hero, hidden, payload, allow_iframe, primary_url, secondary_url,
-    minimum_requirements
-  ) values (
-    p_game ->> 'catalog',
-    p_game ->> 'slug',
-    p_game ->> 'title_en',
-    p_game ->> 'title_ar',
-    coalesce(p_game ->> 'summary_en', ''),
-    coalesce(p_game ->> 'summary_ar', ''),
-    coalesce(p_game ->> 'play_url', ''),
-    coalesce(p_game ->> 'download_url', ''),
-    coalesce(p_game ->> 'cover_url', ''),
-    coalesce(p_game ->> 'genre', 'Arcade'),
-    coalesce(
-      array(select jsonb_array_elements_text(coalesce(p_game -> 'tags', '[]'::jsonb))),
-      array[]::text[]
-    ),
-    coalesce(
-      array(select jsonb_array_elements_text(coalesce(p_game -> 'screenshots', '[]'::jsonb))),
-      array[]::text[]
-    ),
-    coalesce((p_game ->> 'rating')::numeric, 4.5),
-    coalesce((p_game ->> 'featured_hero')::boolean, false),
-    coalesce((p_game ->> 'hidden')::boolean, false),
-    coalesce(p_game -> 'payload', '{}'::jsonb),
-    coalesce((p_game ->> 'allow_iframe')::boolean, false),
-    coalesce(p_game ->> 'primary_url', ''),
-    coalesce(p_game ->> 'secondary_url', ''),
-    coalesce(p_game -> 'minimum_requirements', '{}'::jsonb)
-  )
-  on conflict (slug) do update set
-    catalog = excluded.catalog,
-    title_en = excluded.title_en,
-    title_ar = excluded.title_ar,
-    summary_en = excluded.summary_en,
-    summary_ar = excluded.summary_ar,
-    play_url = excluded.play_url,
-    download_url = excluded.download_url,
-    cover_url = excluded.cover_url,
-    genre = excluded.genre,
-    tags = excluded.tags,
-    screenshots = excluded.screenshots,
-    rating = excluded.rating,
-    featured_hero = excluded.featured_hero,
-    hidden = excluded.hidden,
-    payload = excluded.payload,
-    allow_iframe = excluded.allow_iframe,
-    primary_url = excluded.primary_url,
-    secondary_url = excluded.secondary_url,
-    minimum_requirements = excluded.minimum_requirements,
-    updated_at = now()
-  where p_mode = 'edit'
-  returning * into saved_game;
+  if p_mode = 'edit' and nullif(p_game ->> 'id', '') is not null then
+    update public.managed_games
+    set catalog = 'web_arcade',
+        slug = p_game ->> 'slug',
+        title_en = p_game ->> 'title_en',
+        title_ar = p_game ->> 'title_ar',
+        summary_en = coalesce(p_game ->> 'summary_en', ''),
+        summary_ar = coalesce(p_game ->> 'summary_ar', ''),
+        play_url = coalesce(p_game ->> 'play_url', ''),
+        download_url = coalesce(p_game ->> 'download_url', ''),
+        cover_url = coalesce(p_game ->> 'cover_url', ''),
+        genre = coalesce(p_game ->> 'genre', 'Arcade'),
+        tags = coalesce(array(select jsonb_array_elements_text(coalesce(p_game -> 'tags', '[]'::jsonb))), array[]::text[]),
+        screenshots = coalesce(array(select jsonb_array_elements_text(coalesce(p_game -> 'screenshots', '[]'::jsonb))), array[]::text[]),
+        rating = coalesce((p_game ->> 'rating')::numeric, 4.5),
+        featured_hero = coalesce((p_game ->> 'featured_hero')::boolean, false),
+        hidden = coalesce((p_game ->> 'hidden')::boolean, false),
+        payload = coalesce(p_game -> 'payload', '{}'::jsonb),
+        allow_iframe = coalesce((p_game ->> 'allow_iframe')::boolean, false),
+        primary_url = coalesce(p_game ->> 'primary_url', ''),
+        secondary_url = coalesce(p_game ->> 'secondary_url', ''),
+        minimum_requirements = coalesce(p_game -> 'minimum_requirements', '{}'::jsonb),
+        updated_at = now()
+    where id = (p_game ->> 'id')::uuid
+      and catalog = 'web_arcade'
+    returning * into saved_game;
 
-  if saved_game.id is null then
-    raise exception 'A game with this slug already exists.';
+    if saved_game.id is null then
+      raise exception 'The Web Arcade game to edit was not found.';
+    end if;
+  else
+    if exists (
+      select 1 from public.managed_games where slug = p_game ->> 'slug'
+    ) then
+      raise exception 'A game with this slug already exists.';
+    end if;
+
+    insert into public.managed_games (
+      catalog, slug, title_en, title_ar, summary_en, summary_ar,
+      play_url, download_url, cover_url, genre, tags, screenshots, rating,
+      featured_hero, hidden, payload, allow_iframe, primary_url, secondary_url,
+      minimum_requirements
+    ) values (
+      'web_arcade',
+      p_game ->> 'slug',
+      p_game ->> 'title_en',
+      p_game ->> 'title_ar',
+      coalesce(p_game ->> 'summary_en', ''),
+      coalesce(p_game ->> 'summary_ar', ''),
+      coalesce(p_game ->> 'play_url', ''),
+      coalesce(p_game ->> 'download_url', ''),
+      coalesce(p_game ->> 'cover_url', ''),
+      coalesce(p_game ->> 'genre', 'Arcade'),
+      coalesce(array(select jsonb_array_elements_text(coalesce(p_game -> 'tags', '[]'::jsonb))), array[]::text[]),
+      coalesce(array(select jsonb_array_elements_text(coalesce(p_game -> 'screenshots', '[]'::jsonb))), array[]::text[]),
+      coalesce((p_game ->> 'rating')::numeric, 4.5),
+      coalesce((p_game ->> 'featured_hero')::boolean, false),
+      coalesce((p_game ->> 'hidden')::boolean, false),
+      coalesce(p_game -> 'payload', '{}'::jsonb),
+      coalesce((p_game ->> 'allow_iframe')::boolean, false),
+      coalesce(p_game ->> 'primary_url', ''),
+      coalesce(p_game ->> 'secondary_url', ''),
+      coalesce(p_game -> 'minimum_requirements', '{}'::jsonb)
+    )
+    returning * into saved_game;
   end if;
 
   return saved_game;

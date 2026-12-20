@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveAdminAccess } from './adminAccess';
+import { DEFAULT_MODERATOR_PERMISSIONS, resolveAdminAccess } from './adminAccess';
 
 const fullPermissions = {
   can_add_games: true,
@@ -10,6 +10,15 @@ const fullPermissions = {
 };
 
 describe('resolveAdminAccess', () => {
+  it('defaults new moderators to game creation and editing only', () => {
+    expect(DEFAULT_MODERATOR_PERMISSIONS).toEqual({
+      can_add_games: true,
+      can_edit_games: true,
+      can_delete_games: false,
+      can_manage_settings: false,
+      can_manage_tickets: false,
+    });
+  });
   it('lets the configured support address use only the inbox without an admin row', () => {
     const access = resolveAdminAccess({
       email: 'SUPPORT@example.com',

@@ -23,7 +23,7 @@ interface RuntimeEnvironment {
 }
 
 const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
-const SITEMAP_CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
+const SITEMAP_CACHE_CONTROL = 'no-store, max-age=0';
 
 function getRuntimeEnvironment(): Record<string, string | undefined> {
   return (globalThis as typeof globalThis & RuntimeEnvironment).process?.env ?? {};

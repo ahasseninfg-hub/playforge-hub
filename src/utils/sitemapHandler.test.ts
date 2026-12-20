@@ -83,9 +83,7 @@ describe('sitemap serverless handler', () => {
     await handler({ method: 'GET' }, response);
 
     expect(response.statusCode).toBe(200);
-    expect(response.headers['Cache-Control']).toBe(
-      'public, s-maxage=3600, stale-while-revalidate=86400'
-    );
+    expect(response.headers['Cache-Control']).toBe('no-store, max-age=0');
     expect(response.headers['X-Sitemap-Source']).toBe('supabase');
     expect(response.body).toContain('https://www.playforgehub.me/free-games');
     expect(response.body).toContain('https://www.playforgehub.me/game/custom-browser-game');
