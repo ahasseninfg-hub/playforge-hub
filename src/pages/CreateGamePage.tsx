@@ -24,11 +24,13 @@ import {
   Palette,
   Puzzle,
   RefreshCw,
+  Repeat2,
   Rocket,
   ShieldAlert,
   Sparkles,
   Terminal,
   Trash2,
+  Undo2,
   Upload,
   Wand2,
   X,
@@ -43,8 +45,11 @@ import { dataProvider } from '../services/dataProvider';
 import {
   generateGameWithAI,
   getUserStudioQuota,
+  polishGameWithAI,
+  DEFAULT_STUDIO_QUOTA,
   StudioServiceError,
   type StudioQuota,
+  type StudioPolishPreset,
   type StudioServiceErrorCode,
 } from '../services/studioService';
 import { supabase } from '../services/supabaseClient';
@@ -75,6 +80,8 @@ interface StudioDraft {
   tags: string[];
   coverImage: string;
   hasCustomCover?: boolean;
+  aiDraftId?: string | null;
+  polishesRemaining?: number;
 }
 
 const DEFAULT_BLUEPRINT: GameBlueprint = {
@@ -96,11 +103,11 @@ const GENRE_VISUALS: Record<
   },
   'Space Shooter': {
     icon: Rocket,
-    tint: 'from-cyan-500/15 to-violet-500/10 text-cyan-600 dark:text-cyan-300',
+    tint: 'from-violet-500/15 to-indigo-500/10 text-violet-600 dark:text-violet-300',
   },
   Puzzle: {
     icon: Puzzle,
-    tint: 'from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-300',
+    tint: 'from-violet-500/15 to-indigo-500/10 text-violet-600 dark:text-violet-300',
   },
   'Endless Runner': {
     icon: Zap,
@@ -164,6 +171,7 @@ export const CreateGamePage: React.FC = () => {
   const { showToast } = useToast();
 
   const prefill = (location.state as { prefill?: StudioBridgePrefill } | null)?.prefill;
+  const remixSourceSlug = useMemo(() => new URLSearchParams(location.search).get('remix') ?? '', [location.search]);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [blueprint, setBlueprint] = useState<GameBlueprint>(() => ({
@@ -188,12 +196,22 @@ export const CreateGamePage: React.FC = () => {
   const [promptCopied, setPromptCopied] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(isEditMode);
-  const [studioQuota, setStudioQuota] = useState<StudioQuota>({ used: 0, max: 2, remaining: 2 });
+  const [studioQuota, setStudioQuota] = useState<StudioQuota>({ ...DEFAULT_STUDIO_QUOTA });
   const [quotaLoading, setQuotaLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [generationError, setGenerationError] = useState<StudioServiceErrorCode | null>(null);
   const [manualModeOpen, setManualModeOpen] = useState(false);
+  const [remixSource, setRemixSource] = useState<Awaited<ReturnType<typeof dataProvider.getCommunityGameBySlug>>>(null);
+  const [remixLoading, setRemixLoading] = useState(false);
+  const [remixGoal, setRemixGoal] = useState('');
+  const [aiDraftId, setAiDraftId] = useState<string | null>(null);
+  const [polishesRemaining, setPolishesRemaining] = useState(0);
+  const [polishing, setPolishing] = useState(false);
+  const [polishPreset, setPolishPreset] = useState<StudioPolishPreset | null>(null);
+  const [customFix, setCustomFix] = useState('');
+  const [previousHtml, setPreviousHtml] = useState<string | null>(null);
+  const [polishError, setPolishError] = useState<StudioServiceErrorCode | null>(null);
 
   // Load existing game in edit mode, or restore draft / prefill in create mode
   useEffect(() => {
@@ -227,6 +245,8 @@ export const CreateGamePage: React.FC = () => {
       return;
     }
 
+    if (remixSourceSlug) return;
+
     if (prefill) {
       setBlueprint((prev) => ({ ...prev, ...prefill.blueprint }));
       if (prefill.suggestedTitle) setTitle(prefill.suggestedTitle);
@@ -248,12 +268,67 @@ export const CreateGamePage: React.FC = () => {
           setCoverImage(draft.coverImage);
           setHasCustomCover(true);
         }
+        if (typeof draft.aiDraftId === 'string') setAiDraftId(draft.aiDraftId);
+        if (typeof draft.polishesRemaining === 'number') setPolishesRemaining(Math.max(0, Math.min(2, draft.polishesRemaining)));
         if (draft.step === 1 || draft.step === 2 || draft.step === 3) setStep(draft.step);
       }
     } catch {
       // ignore draft restore errors
     }
-  }, [editGameId, isEditMode, prefill, navigate, showToast, t.playPage.notFoundTitle]);
+  }, [editGameId, isEditMode, prefill, remixSourceSlug, navigate, showToast, t.playPage.notFoundTitle]);
+
+  useEffect(() => {
+    if (!remixSourceSlug || isEditMode) return;
+    setStep(1);
+    setBlueprint({ ...DEFAULT_BLUEPRINT, inGameLanguage: lang });
+    setRawHtml('');
+    setTitle('');
+    setDescription('');
+    setTags([]);
+    setCoverImage('');
+    setHasCustomCover(false);
+    setCustomCoverFile(null);
+    setCoverCompression(null);
+    setAiDraftId(null);
+    setPolishesRemaining(0);
+    setPreviousHtml(null);
+    setPolishError(null);
+    setGenerationError(null);
+  }, [remixSourceSlug, isEditMode]);
+
+  useEffect(() => {
+    if (!remixSourceSlug || isEditMode) {
+      setRemixSource(null);
+      setRemixLoading(false);
+      return;
+    }
+    let active = true;
+    setRemixLoading(true);
+    dataProvider.getCommunityGameBySlug(remixSourceSlug)
+      .then((source) => {
+        if (!active) return;
+        if (!source || source.status !== 'published') {
+          setRemixSource(null);
+          setGenerationError('INVALID_SOURCE');
+          return;
+        }
+        setRemixSource(source);
+        setBlueprint((current) => ({
+          ...current,
+          genre: source.genre,
+          inGameLanguage: source.game_language,
+        }));
+        setTitle((current) => current || `${source.title} Remix`);
+        if (!user) openAuthModal();
+      })
+      .catch(() => {
+        if (active) setGenerationError('INVALID_SOURCE');
+      })
+      .finally(() => {
+        if (active) setRemixLoading(false);
+      });
+    return () => { active = false; };
+  }, [remixSourceSlug, isEditMode, user?.id, openAuthModal]);
 
   // Persist create draft to sessionStorage so full-page OAuth redirects never lose work
   useEffect(() => {
@@ -268,17 +343,19 @@ export const CreateGamePage: React.FC = () => {
         tags,
         coverImage: hasCustomCover ? coverImage : '',
         hasCustomCover,
+        aiDraftId,
+        polishesRemaining,
       };
       sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     } catch {
       // ignore storage quota errors
     }
-  }, [isEditMode, step, blueprint, rawHtml, title, description, tags, coverImage, hasCustomCover]);
+  }, [isEditMode, step, blueprint, rawHtml, title, description, tags, coverImage, hasCustomCover, aiDraftId, polishesRemaining]);
 
   useEffect(() => {
     let active = true;
     if (!user) {
-      setStudioQuota({ used: 0, max: 2, remaining: 2 });
+      setStudioQuota({ ...DEFAULT_STUDIO_QUOTA });
       setQuotaLoading(false);
       return () => { active = false; };
     }
@@ -286,7 +363,10 @@ export const CreateGamePage: React.FC = () => {
     setQuotaLoading(true);
     getUserStudioQuota(user.id)
       .then((quota) => {
-        if (active) setStudioQuota(quota);
+        if (active) {
+          setStudioQuota(quota);
+          if (quota.newlyAwarded.length > 0) showToast(t.studio.aiGeneration.bonusAwarded, 'success');
+        }
       })
       .catch(() => {
         if (active) setGenerationError('QUOTA_UNAVAILABLE');
@@ -296,7 +376,7 @@ export const CreateGamePage: React.FC = () => {
       });
 
     return () => { active = false; };
-  }, [user?.id]);
+  }, [user?.id, showToast, t.studio.aiGeneration.bonusAwarded]);
 
   useEffect(() => {
     if (user && !quotaLoading && studioQuota.remaining === 0) setManualModeOpen(true);
@@ -336,7 +416,7 @@ export const CreateGamePage: React.FC = () => {
       ? 'from-rose-500 to-red-600'
       : sizePct > 65
       ? 'from-amber-400 to-orange-500'
-      : 'from-emerald-400 via-cyan-400 to-violet-500';
+      : 'from-violet-500 via-indigo-400 to-violet-500';
 
   const handleInspireMe = () => {
     const ideas = t.studio.inspireIdeas;
@@ -350,8 +430,9 @@ export const CreateGamePage: React.FC = () => {
       openAuthModal();
       return;
     }
-    if (generating || quotaLoading || studioQuota.remaining <= 0) return;
-    if (masterPrompt.length > 6000) {
+    if (generating || quotaLoading || studioQuota.remaining <= 0 || (remixSourceSlug && (!remixSource || remixLoading))) return;
+    const generationPrompt = remixSource ? remixGoal.trim() : masterPrompt;
+    if ((remixSource && !generationPrompt) || generationPrompt.length > 6000) {
       setGenerationError('INVALID_PROMPT');
       return;
     }
@@ -369,10 +450,11 @@ export const CreateGamePage: React.FC = () => {
 
       const result = await generateGameWithAI(
         {
-          prompt: masterPrompt,
+          prompt: generationPrompt,
           titleHint: title.trim().slice(0, 120),
-          genre: blueprint.genre,
+          genre: remixSource?.genre ?? blueprint.genre,
           language: blueprint.inGameLanguage,
+          ...(remixSource ? { mode: 'remix' as const, sourceSlug: remixSource.slug } : {}),
         },
         session.access_token
       );
@@ -382,9 +464,13 @@ export const CreateGamePage: React.FC = () => {
       setRawHtml(sanitized.sanitizedHtml);
       setTitle((current) => current.trim() ? current : title.trim() || `${blueprint.genre} Arcade`);
       setStudioQuota(result.quota);
+      setAiDraftId(result.draftId);
+      setPolishesRemaining(result.polishesRemaining);
+      setPreviousHtml(null);
       setGenerationError(null);
       setStep(2);
       showToast(t.studio.aiGeneration.successToast, 'success');
+      if (result.quota.newlyAwarded.length > 0) showToast(t.studio.aiGeneration.bonusAwarded, 'success');
     } catch (error) {
       const code = error instanceof StudioServiceError ? error.code : 'GENERATION_FAILED';
       setGenerationError(code);
@@ -408,8 +494,48 @@ export const CreateGamePage: React.FC = () => {
       case 'QUOTA_EXCEEDED': return errors.quotaExceeded;
       case 'QUOTA_UNAVAILABLE': return errors.quotaUnavailable;
       case 'INVALID_HTML': return errors.invalidHtml;
+      case 'INVALID_SOURCE': return errors.invalidSource;
+      case 'POLISH_LIMIT_REACHED': return errors.polishLimit;
+      case 'POLISH_FAILED': return errors.polishFailed;
       case 'GENERATION_FAILED': return errors.generationFailed;
       case 'SERVICE_UNAVAILABLE': return errors.serviceUnavailable;
+    }
+  };
+
+  const handlePolish = async (preset?: StudioPolishPreset, custom?: string) => {
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+    if (!aiDraftId || polishing || polishesRemaining <= 0 || (!preset && !custom?.trim())) return;
+    setPolishing(true);
+    setPolishError(null);
+    setPolishPreset(preset ?? null);
+    try {
+      if (!supabase) throw new StudioServiceError('SERVICE_UNAVAILABLE');
+      const { data, error } = await supabase.auth.getSession();
+      const session = data.session;
+      if (error || !session?.access_token || session.user.id !== user.id) throw new StudioServiceError('AUTH_REQUIRED');
+      const result = await polishGameWithAI({
+        draftId: aiDraftId,
+        html: rawHtml,
+        language: blueprint.inGameLanguage,
+        ...(preset ? { preset } : { customFix: custom?.trim() }),
+      }, session.access_token);
+      const sanitized = sanitizeGameHtml(result.html);
+      if (!sanitized.ok) throw new StudioServiceError('INVALID_HTML');
+      setPreviousHtml(rawHtml);
+      setRawHtml(sanitized.sanitizedHtml);
+      setPolishesRemaining(result.polishesRemaining);
+      setCustomFix('');
+      showToast(t.studio.polish.success, 'success');
+    } catch (error) {
+      const code = error instanceof StudioServiceError ? error.code : 'POLISH_FAILED';
+      setPolishError(code === 'INVALID_HTML' ? 'POLISH_FAILED' : code);
+      if (code === 'AUTH_REQUIRED') openAuthModal();
+    } finally {
+      setPolishing(false);
+      setPolishPreset(null);
     }
   };
 
@@ -575,6 +701,12 @@ export const CreateGamePage: React.FC = () => {
           html_code: sanitizeResult.sanitizedHtml,
           cover_image: finalCoverUrl,
           tags,
+          ...(remixSource ? {
+            remixed_from_slug: remixSource.slug,
+            remixed_from_title: remixSource.title,
+            remixed_from_author: remixSource.creator?.display_name || remixSource.creator?.username || t.playPage.creatorRole,
+            remix_generation_id: aiDraftId,
+          } : {}),
         });
         try {
           sessionStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -623,7 +755,7 @@ export const CreateGamePage: React.FC = () => {
           className="pointer-events-none absolute top-1/2 start-12 end-12 hidden h-0.5 -translate-y-1/2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10 sm:block"
         >
           <div
-            className="h-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-300 ease-out"
+            className="h-full bg-gradient-to-r from-violet-500 to-indigo-400 transition-all duration-300 ease-out"
             style={{ width: step === 1 ? '0%' : step === 2 ? '50%' : '100%' }}
           />
         </div>
@@ -648,13 +780,13 @@ export const CreateGamePage: React.FC = () => {
                   active
                     ? 'border-violet-500 bg-white text-violet-700 ring-1 ring-violet-500/30  dark:bg-[var(--surface-container-high)] dark:text-white'
                     : completed
-                    ? 'border-emerald-500/40 bg-emerald-50/90 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    ? 'border-violet-500/35 bg-violet-50/90 text-violet-700 dark:bg-violet-950/35 dark:text-violet-300'
                     : 'border-slate-200/80 bg-white/80 text-slate-500 hover:border-slate-300 dark:border-white/10 dark:bg-[#0B111E]/90 dark:text-slate-400'
                 }`}
               >
                 <span className="text-sm font-bold">{item.label}</span>
                 {completed ? (
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-500 text-white shadow-sm">
                     <Check className="h-3.5 w-3.5" />
                   </span>
                 ) : (
@@ -677,7 +809,89 @@ export const CreateGamePage: React.FC = () => {
       {/* STEP 1: VISUAL BLUEPRINT STUDIO & MASTER PROMPT */}
       {step === 1 && (
         <div className="space-y-6">
-          <div className="glass-surface space-y-4 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/[0.08] via-cyan-500/[0.04] to-transparent p-5 dark:border-violet-400/20 sm:p-6">
+          {remixSourceSlug && (
+            <section className="glass-surface rounded-2xl border border-violet-500/30 bg-gradient-to-br from-violet-500/[0.10] via-indigo-500/[0.05] to-transparent p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                    <Repeat2 className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">{t.studio.remix.bannerTitle}</h2>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.studio.remix.bannerDescription}</p>
+                    {remixLoading ? (
+                      <p className="mt-3 animate-pulse text-xs font-semibold text-violet-700 dark:text-violet-300">{t.studio.remix.loading}</p>
+                    ) : remixSource ? (
+                      <p className="mt-3 text-sm font-bold text-violet-800 dark:text-violet-200">
+                        {remixSource.title}
+                        <span className="ms-2 text-xs font-medium text-[var(--text-secondary)]">
+                          {t.playPage.remixAttribution
+                            .replace('{title}', remixSource.title)
+                            .replace('{author}', remixSource.creator?.display_name || remixSource.creator?.username || t.playPage.creatorRole)}
+                        </span>
+                      </p>
+                    ) : (
+                      <p role="alert" className="mt-3 text-xs font-semibold text-rose-700 dark:text-rose-300">{t.studio.remix.unavailable}</p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRemixSource(null);
+                    setRemixGoal('');
+                    setTitle('');
+                    setRawHtml('');
+                    setDescription('');
+                    setTags([]);
+                    setAiDraftId(null);
+                    setPolishesRemaining(0);
+                    setPreviousHtml(null);
+                    setGenerationError(null);
+                    setPolishError(null);
+                    try { sessionStorage.removeItem(DRAFT_STORAGE_KEY); } catch { /* ignore unavailable storage */ }
+                    navigate('/studio', { replace: true });
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-3 py-2 text-xs font-bold text-[var(--text-secondary)] transition hover:border-violet-500/50 hover:text-[var(--accent)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  {t.studio.remix.clear}
+                </button>
+              </div>
+              {remixSource && (
+                <div className="mt-4 space-y-3">
+                  <label htmlFor="remix-goal" className="block text-xs font-bold text-[var(--text-primary)]">{t.studio.remix.goalLabel}</label>
+                  <textarea
+                    id="remix-goal"
+                    rows={2}
+                    maxLength={6000}
+                    value={remixGoal}
+                    onChange={(event) => setRemixGoal(event.target.value)}
+                    placeholder={t.studio.remix.goalPlaceholder}
+                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-container)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    {t.studio.remix.ideas.map((idea) => (
+                      <button
+                        key={idea}
+                        type="button"
+                        onClick={() => setRemixGoal(idea)}
+                        className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                          remixGoal === idea
+                            ? 'border-violet-500 bg-violet-500/15 text-violet-800 dark:text-violet-200'
+                            : 'border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-violet-500/50 hover:text-[var(--accent)]'
+                        }`}
+                      >
+                        {idea}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          <div className="glass-surface space-y-4 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/[0.08] via-indigo-500/[0.04] to-transparent p-5 dark:border-violet-400/20 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -688,7 +902,7 @@ export const CreateGamePage: React.FC = () => {
                 </p>
               </div>
               {user && (
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-bold text-violet-800 dark:text-violet-200">
                   <Sparkles className="h-3.5 w-3.5" />
                   {quotaLoading ? '…' : `${studioQuota.remaining} / ${studioQuota.max} ${t.studio.aiGeneration.remaining}`}
                 </span>
@@ -696,14 +910,14 @@ export const CreateGamePage: React.FC = () => {
             </div>
 
             {!user && (
-              <div className="flex flex-col gap-3 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs font-medium text-cyan-800 dark:text-cyan-200">
+              <div className="flex flex-col gap-3 rounded-xl border border-violet-500/25 bg-violet-500/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-medium text-violet-800 dark:text-violet-200">
                   {t.studio.aiGeneration.guestNotice}
                 </p>
                 <button
                   type="button"
                   onClick={() => openAuthModal()}
-                  className="btn-tactile inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-3 py-2 text-xs font-bold text-cyan-800 hover:bg-cyan-500/25 dark:text-cyan-200"
+                  className="btn-tactile inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-xs font-bold text-violet-800 hover:bg-violet-500/25 dark:text-violet-200"
                 >
                   {t.studio.aiGeneration.signIn}
                 </button>
@@ -713,17 +927,43 @@ export const CreateGamePage: React.FC = () => {
             <button
               type="button"
               onClick={handleGenerateGame}
-              disabled={generating || Boolean(user && (quotaLoading || studioQuota.remaining <= 0))}
+              disabled={generating || remixLoading || Boolean(remixSourceSlug && !remixSource) || Boolean(remixSource && !remixGoal.trim()) || Boolean(user && (quotaLoading || studioQuota.remaining <= 0))}
               className="btn-tactile inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--on-accent)] shadow-lg shadow-violet-950/10 transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
             >
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              <span>{generating ? t.studio.aiGeneration.generating : t.studio.aiGeneration.generate}</span>
+              <span>{generating ? t.studio.aiGeneration.generating : remixSource ? t.studio.remix.run : t.studio.aiGeneration.generate}</span>
             </button>
 
             {user && studioQuota.remaining === 0 && (
               <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
                 {t.studio.aiGeneration.quotaUsed}
               </p>
+            )}
+
+            {user && (
+              <div className="rounded-xl border border-violet-500/20 bg-[var(--accent-soft)] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[var(--text-primary)]">
+                    {t.studio.aiGeneration.baseCredits.replace('{count}', String(Math.max(0, studioQuota.baseLimit - studioQuota.used)))}
+                    {' + '}
+                    {t.studio.aiGeneration.earnedCredits.replace('{count}', String(Math.max(0, studioQuota.remaining - Math.max(0, studioQuota.baseLimit - studioQuota.used))))}
+                  </p>
+                  <p className="text-[10px] font-semibold text-violet-800 dark:text-violet-200">
+                    {t.studio.aiGeneration.monthlyBonus
+                      .replace('{used}', String(studioQuota.monthlyBonusUsed))
+                      .replace('{cap}', String(studioQuota.monthlyBonusCap))}
+                  </p>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">{t.studio.aiGeneration.engagementProgress}</p>
+                <p className="mt-1 text-[11px] font-semibold leading-relaxed text-violet-800 dark:text-violet-200">
+                  {t.studio.aiGeneration.milestoneHints[
+                    studioQuota.nextMilestoneHint as keyof typeof t.studio.aiGeneration.milestoneHints
+                  ] ?? t.studio.aiGeneration.milestoneHints.publish_a_game}
+                </p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-high)]" aria-hidden="true">
+                  <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-indigo-400 transition-[width]" style={{ width: `${Math.min(100, (studioQuota.monthlyBonusUsed / Math.max(1, studioQuota.monthlyBonusCap)) * 100)}%` }} />
+                </div>
+              </div>
             )}
 
             {generating && (
@@ -733,7 +973,7 @@ export const CreateGamePage: React.FC = () => {
                     key={label}
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all duration-500 ${
                       index <= generationStep
-                        ? 'border-cyan-400/30 bg-cyan-400/10 text-cyan-800 dark:text-cyan-200'
+                        ? 'border-violet-400/30 bg-violet-400/10 text-violet-800 dark:text-violet-200'
                         : 'border-slate-200/70 bg-white/40 text-slate-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-500'
                     }`}
                   >
@@ -759,7 +999,7 @@ export const CreateGamePage: React.FC = () => {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Column: Tactile Visual Selector Studio */}
-          <div className="glass-surface space-y-6 rounded-2xl border border-slate-200/90 p-5 dark:border-white/10 sm:p-6 lg:col-span-7">
+          <div className={`glass-surface space-y-6 rounded-2xl border border-slate-200/90 p-5 dark:border-white/10 sm:p-6 ${remixSourceSlug ? 'lg:col-span-12' : 'lg:col-span-7'}`}>
             {/* Genre Visual Selector Cards */}
             <div>
               <label className="mb-2.5 block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
@@ -770,7 +1010,7 @@ export const CreateGamePage: React.FC = () => {
                   const selected = blueprint.genre === g;
                   const meta = GENRE_VISUALS[g] ?? {
                     icon: Gamepad2,
-                    tint: 'from-violet-500/15 to-cyan-500/10 text-violet-500',
+                    tint: 'from-violet-500/15 to-indigo-500/10 text-violet-500',
                   };
                   const GenreIcon = meta.icon;
                   return (
@@ -828,12 +1068,12 @@ export const CreateGamePage: React.FC = () => {
                       onClick={() => setBlueprint((b) => ({ ...b, visualStyle: s }))}
                       className={`btn-tactile relative flex flex-col gap-2.5 rounded-xl border p-3 text-start ${
                         selected
-                          ? 'border-cyan-500 bg-cyan-500/10 ring-1 ring-cyan-500/40 ring-1 ring-[var(--accent)] dark:bg-cyan-500/15'
-                          : 'border-slate-200/90 bg-slate-50/80 hover:border-cyan-400/50 hover:bg-white dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:hover:bg-white/[0.04]'
+                          ? 'border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/40 ring-1 ring-[var(--accent)] dark:bg-violet-500/15'
+                          : 'border-slate-200/90 bg-slate-50/80 hover:border-violet-400/50 hover:bg-white dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:hover:bg-white/[0.04]'
                       }`}
                     >
                       {selected && (
-                        <span className="absolute top-2 end-2 flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-violet-600 text-white">
+                        <span className="absolute top-2 end-2 flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white">
                           <Check className="h-2.5 w-2.5" />
                         </span>
                       )}
@@ -850,7 +1090,7 @@ export const CreateGamePage: React.FC = () => {
 
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                          <StyleIcon className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
+                          <StyleIcon className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
                           <span>{t.styles[s] ?? s}</span>
                         </span>
                         <div className="flex items-center -space-x-1 rtl:space-x-reverse">
@@ -920,7 +1160,7 @@ export const CreateGamePage: React.FC = () => {
                     onClick={() => setBlueprint((b) => ({ ...b, inGameLanguage: code }))}
                     className={`btn-tactile rounded-xl border px-3 py-2.5 text-xs font-bold ${
                       blueprint.inGameLanguage === code
-                        ? 'border-cyan-500 bg-cyan-500/15 text-cyan-700 ring-1 ring-cyan-500/30 dark:text-cyan-300'
+                        ? 'border-violet-500 bg-violet-500/15 text-violet-700 ring-1 ring-violet-500/30 dark:text-violet-300'
                         : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-slate-300'
                     }`}
                   >
@@ -962,7 +1202,7 @@ export const CreateGamePage: React.FC = () => {
                           customConcept: starter.concept,
                         }))
                       }
-                      className="btn-tactile rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-cyan-400 hover:bg-cyan-500/10 dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-slate-300"
+                      className="btn-tactile rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-violet-400 hover:bg-violet-500/10 dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-slate-300"
                     >
                       {starter.label}
                     </button>
@@ -1027,7 +1267,7 @@ export const CreateGamePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Column: Developer-Console Live Master Prompt Output */}
+          {!remixSourceSlug && (
           <details
             open={manualModeOpen}
             onToggle={(event) => setManualModeOpen(event.currentTarget.open)}
@@ -1057,7 +1297,7 @@ export const CreateGamePage: React.FC = () => {
                 <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                   {t.studio.prompt.heading}
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/25 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-700 dark:text-cyan-300">
+                <span className="inline-flex items-center gap-1 rounded-md border border-violet-500/25 bg-violet-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-violet-700 dark:text-violet-300">
                   <Terminal className="h-3 w-3" />
                   SPEC v1
                 </span>
@@ -1072,7 +1312,7 @@ export const CreateGamePage: React.FC = () => {
                   <div className="flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
                     <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-violet-400/80" />
                     <span className="ms-2 font-mono text-[11px] font-semibold text-slate-400">
                       master-prompt.txt
                     </span>
@@ -1082,7 +1322,7 @@ export const CreateGamePage: React.FC = () => {
                     onClick={() => handleCopyPromptAndOpen(false)}
                     className={`btn-tactile inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] font-bold ${
                       promptCopied
-                        ? 'bg-emerald-500/20 text-emerald-300'
+                        ? 'bg-violet-500/20 text-violet-200'
                         : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                     }`}
                   >
@@ -1102,7 +1342,7 @@ export const CreateGamePage: React.FC = () => {
 
                 <pre
                   dir="ltr"
-                  className="studio-prompt-scrollbar max-h-[410px] overflow-y-auto whitespace-pre-wrap p-4 text-start font-mono text-xs leading-relaxed text-cyan-200/95"
+                  className="studio-prompt-scrollbar max-h-[410px] overflow-y-auto whitespace-pre-wrap p-4 text-start font-mono text-xs leading-relaxed text-violet-200/95"
                 >
                   {masterPrompt}
                 </pre>
@@ -1125,7 +1365,7 @@ export const CreateGamePage: React.FC = () => {
                   onClick={() => handleCopyPromptAndOpen(false)}
                   className={`btn-tactile inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold ${
                     promptCopied
-                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      ? 'border-violet-500/50 bg-violet-500/15 text-violet-700 dark:text-violet-300'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'
                   }`}
                 >
@@ -1144,6 +1384,7 @@ export const CreateGamePage: React.FC = () => {
             </div>
             </div>
           </details>
+          )}
         </div>
         </div>
       )}
@@ -1161,7 +1402,7 @@ export const CreateGamePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handlePasteFromClipboard}
-                  className="btn-tactile inline-flex items-center gap-1.5 rounded-xl bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-700 hover:bg-cyan-500/25 dark:text-cyan-300"
+                  className="btn-tactile inline-flex items-center gap-1.5 rounded-xl bg-violet-500/15 px-3 py-1.5 text-xs font-bold text-violet-700 hover:bg-violet-500/25 dark:text-violet-300"
                 >
                   <ClipboardPaste className="h-3.5 w-3.5" />
                   <span>{t.studio.sandbox.pasteBtn}</span>
@@ -1174,7 +1415,7 @@ export const CreateGamePage: React.FC = () => {
                 value={rawHtml}
                 onChange={(e) => setRawHtml(e.target.value)}
                 placeholder={t.studio.sandbox.placeholder}
-                className="w-full rounded-xl border border-slate-300/80 bg-[#060A12] p-3 font-mono text-xs text-slate-100 focus:border-cyan-500 focus:outline-none dark:border-white/15"
+                className="w-full rounded-xl border border-slate-300/80 bg-[#060A12] p-3 font-mono text-xs text-slate-100 focus:border-violet-500 focus:outline-none dark:border-white/15"
               />
 
               {/* Tabular-Nums Byte Meter & Color-Shifting Progress Bar */}
@@ -1188,7 +1429,7 @@ export const CreateGamePage: React.FC = () => {
                       {t.studio.sandbox.emptyBadge}
                     </span>
                   ) : sanitizeResult.ok ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/15 px-2.5 py-0.5 font-bold text-violet-700 dark:text-violet-300">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {t.studio.sandbox.validBadge}
                     </span>
@@ -1257,12 +1498,86 @@ export const CreateGamePage: React.FC = () => {
                 heightClass="h-[430px]"
               />
 
+              {aiDraftId && (
+                <section className="glass-surface space-y-4 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/[0.07] to-transparent p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-base font-extrabold text-[var(--text-primary)]">{t.studio.polish.heading}</h3>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.studio.polish.description}</p>
+                    </div>
+                    <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-bold text-violet-800 dark:text-violet-200">
+                      {t.studio.polish.remaining.replace('{count}', String(polishesRemaining))}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {([
+                      'mobile_controls',
+                      'speed_balance',
+                      'visual_juice',
+                      'arabic_rtl',
+                      'score_bridge',
+                    ] as const).map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={polishing || polishesRemaining <= 0}
+                        onClick={() => void handlePolish(preset)}
+                        className="btn-tactile rounded-full border border-violet-500/25 bg-[var(--surface-container)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-violet-500/60 hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {polishing && polishPreset === preset ? <Loader2 className="me-1 inline h-3.5 w-3.5 animate-spin" /> : <Wand2 className="me-1 inline h-3.5 w-3.5" />}
+                        {t.studio.polish.presets[preset]}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor="studio-custom-fix" className="mb-1 block text-xs font-bold text-[var(--text-primary)]">{t.studio.polish.customLabel}</label>
+                      <input
+                        id="studio-custom-fix"
+                        type="text"
+                        maxLength={300}
+                        value={customFix}
+                        onChange={(event) => setCustomFix(event.target.value)}
+                        placeholder={t.studio.polish.customPlaceholder}
+                        className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-container)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={polishing || polishesRemaining <= 0 || !customFix.trim()}
+                      onClick={() => void handlePolish(undefined, customFix)}
+                      className="btn-tactile self-end rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {t.studio.polish.run}
+                    </button>
+                  </div>
+
+                  {polishing && <p role="status" className="text-xs font-semibold text-violet-700 dark:text-violet-300">{t.studio.polish.working}</p>}
+                  {polishError && <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/[0.07] px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300">{getGenerationErrorMessage(polishError)}</p>}
+                  {previousHtml && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRawHtml(previousHtml);
+                        setPreviousHtml(null);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-lg border border-violet-500/30 px-3 py-2 text-xs font-bold text-violet-800 transition hover:bg-violet-500/10 dark:text-violet-200"
+                    >
+                      <Undo2 className="h-3.5 w-3.5" />
+                      {t.studio.polish.undo}
+                    </button>
+                  )}
+                </section>
+              )}
+
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={!sanitizeResult.ok}
                   onClick={handleDownloadHtml}
-                  className="btn-tactile inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-cyan-400 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+                  className="btn-tactile inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-violet-400 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
                 >
                   <Download className="h-3.5 w-3.5" />
                   {t.studio.aiGeneration.downloadHtml}
@@ -1306,7 +1621,7 @@ export const CreateGamePage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setCoverVariation((v) => v + 1)}
-                        className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-bold text-cyan-700 hover:bg-cyan-500/20 dark:text-cyan-300"
+                        className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 px-2.5 py-1.5 text-[11px] font-bold text-violet-700 hover:bg-violet-500/20 dark:text-violet-300"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                         <span>{t.studio.sandbox.coverRegenerateBtn}</span>
@@ -1337,7 +1652,7 @@ export const CreateGamePage: React.FC = () => {
                       }}
                       className={`btn-tactile overflow-hidden rounded-xl border-2 ${
                         hasCustomCover && coverImage === preset.dataUri
-                          ? 'border-cyan-400 ring-2 ring-cyan-400/30 ring-1 ring-[var(--accent)]'
+                          ? 'border-violet-400 ring-2 ring-violet-400/30 ring-1 ring-[var(--accent)]'
                           : 'border-transparent opacity-75 hover:opacity-100'
                       }`}
                     >
@@ -1460,7 +1775,7 @@ export const CreateGamePage: React.FC = () => {
             </div>
 
             {!user && (
-              <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs font-medium text-cyan-800 dark:text-cyan-200">
+              <div className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-xs font-medium text-violet-800 dark:text-violet-200">
                 {t.studio.publish.authNotice}
               </div>
             )}
@@ -1507,8 +1822,8 @@ export const CreateGamePage: React.FC = () => {
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                   hasCustomCover
-                    ? 'border border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                    : 'border border-cyan-500/30 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300'
+                    ? 'border border-violet-500/30 bg-violet-500/12 text-violet-700 dark:text-violet-300'
+                    : 'border border-indigo-500/30 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
                 }`}
               >
                 {hasCustomCover ? t.studio.sandbox.coverCustomBadge : t.studio.sandbox.coverAutoBadge}
@@ -1542,7 +1857,7 @@ export const CreateGamePage: React.FC = () => {
               }}
               className={`cursor-pointer rounded-xl border-2 border-dashed p-3.5 text-center transition ${
                 dragActive
-                  ? 'border-cyan-400 bg-cyan-500/10'
+                  ? 'border-violet-400 bg-violet-500/10'
                   : 'border-slate-300/90 bg-slate-50/70 hover:border-violet-500/60 dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-violet-400/50'
               }`}
             >
@@ -1556,7 +1871,7 @@ export const CreateGamePage: React.FC = () => {
                 {t.studio.sandbox.coverUploadSubtitle}
               </p>
               {coverCompression && (
-                <p className="mt-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <p className="mt-1 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
                   Compressed: {(coverCompression.originalSize / 1024 / 1024).toFixed(2)} MB →{' '}
                   {(coverCompression.compressedSize / 1024).toFixed(0)} KB (
                   -{coverCompression.savingsPercent.toFixed(0)}%)
@@ -1578,7 +1893,7 @@ export const CreateGamePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCoverVariation((v) => v + 1)}
-                  className="btn-tactile inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-700 hover:bg-cyan-500/20 dark:text-cyan-300"
+                  className="btn-tactile inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-700 hover:bg-violet-500/20 dark:text-violet-300"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>{t.studio.sandbox.coverRegenerateBtn}</span>

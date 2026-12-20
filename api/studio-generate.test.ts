@@ -9,9 +9,15 @@ const supabaseMocks = vi.hoisted(() => ({
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: supabaseMocks.createClient }));
 
-import handler, { isValidGameHtml, stripMarkdownFences } from './studio-generate';
+import handler, {
+  buildPolishInstruction,
+  getNextPolishPass,
+  hasRequiredScoreBridge,
+  isValidGameHtml,
+  stripMarkdownFences,
+} from './studio-generate.js';
 
-const VALID_GAME_HTML = '<!doctype html><html><body><canvas></canvas><script>let score = 0;</script></body></html>';
+const VALID_GAME_HTML = '<!doctype html><html><body><canvas></canvas><script>let score = 0; window.playforgeReportScore?.(score, \'playing\'); window.playforgeReportScore?.(score, \'gameover\');</script></body></html>';
 
 function responseWriter() {
   const headers: Record<string, string> = {};
@@ -32,33 +38,86 @@ function geminiResponse(text: string, status = 200): Response {
 }
 
 describe('/api/studio-generate', () => {
+  let existingPolishPasses: Array<{ pass_number: number }> = [];
   const logQuery = {
     insert: vi.fn(),
     select: vi.fn(),
     single: vi.fn(),
     update: vi.fn(),
     eq: vi.fn(),
+    maybeSingle: vi.fn(),
+    then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+      Promise.resolve({ error: null }).then(resolve, reject),
+  };
+  const sourceQuery = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    maybeSingle: vi.fn(),
+  };
+  const polishesQuery = {
+    delete: vi.fn(),
+    insert: vi.fn(),
+    select: vi.fn(),
+    single: vi.fn(),
+    update: vi.fn(),
+    eq: vi.fn(),
+    lt: vi.fn(),
+    then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+      Promise.resolve({ data: existingPolishPasses, error: null }).then(resolve, reject),
   };
 
   beforeEach(() => {
+    existingPolishPasses = [];
     vi.stubEnv('GEMINI_API_KEY', 'private-gemini-key');
     vi.stubEnv('SUPABASE_URL', 'https://supabase.example');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'private-service-role-key');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-anon-key');
     vi.stubEnv('GEMINI_MODEL', 'gemini-2.5-flash');
 
     supabaseMocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
     supabaseMocks.rpc.mockImplementation(async (name: string) => ({
       data: name === 'consume_studio_quota'
-        ? { allowed: true, used: 1, max: 2, remaining: 1 }
-        : { used: 0, max: 2, remaining: 2 },
+        ? { allowed: true, used: 1, max: 2, remaining: 1, base_limit: 2, bonus_credits_earned: 0 }
+        : name === 'sync_and_get_studio_credits'
+          ? { base_limit: 2, used_generations: 0, bonus_credits_earned: 0, remaining_credits: 2, monthly_bonus_used: 0, monthly_bonus_cap: 5, newly_awarded: [], next_milestone_hint: 'publish_a_game' }
+          : { used: 0, max: 2, remaining: 2 },
       error: null,
     }));
-    supabaseMocks.from.mockReturnValue(logQuery);
+    supabaseMocks.from.mockImplementation((table: string) => {
+      if (table === 'community_games') return sourceQuery;
+      if (table === 'studio_draft_polishes') return polishesQuery;
+      return logQuery;
+    });
     logQuery.insert.mockReturnValue(logQuery);
     logQuery.select.mockReturnValue(logQuery);
     logQuery.single.mockResolvedValue({ data: { id: 'log-1' }, error: null });
     logQuery.update.mockReturnValue(logQuery);
-    logQuery.eq.mockResolvedValue({ error: null });
+    logQuery.eq.mockReturnValue(logQuery);
+    logQuery.maybeSingle.mockResolvedValue({
+      data: { id: 'draft-id', user_id: 'user-1', status: 'completed', generation_mode: 'generate' },
+      error: null,
+    });
+    sourceQuery.select.mockReturnValue(sourceQuery);
+    sourceQuery.eq.mockReturnValue(sourceQuery);
+    sourceQuery.maybeSingle.mockResolvedValue({
+      data: {
+        slug: 'original-game',
+        title: 'Original Game',
+        genre: 'Arcade',
+        game_language: 'en',
+        html_code: VALID_GAME_HTML,
+        status: 'published',
+        creator: { display_name: 'Creator', username: 'creator' },
+      },
+      error: null,
+    });
+    polishesQuery.delete.mockReturnValue(polishesQuery);
+    polishesQuery.insert.mockReturnValue(polishesQuery);
+    polishesQuery.select.mockReturnValue(polishesQuery);
+    polishesQuery.single.mockResolvedValue({ data: { id: 'polish-1' }, error: null });
+    polishesQuery.update.mockReturnValue(polishesQuery);
+    polishesQuery.eq.mockReturnValue(polishesQuery);
+    polishesQuery.lt.mockReturnValue(polishesQuery);
     supabaseMocks.createClient.mockReturnValue({
       auth: { getUser: supabaseMocks.getUser },
       rpc: supabaseMocks.rpc,
@@ -77,6 +136,17 @@ describe('/api/studio-generate', () => {
     expect(stripMarkdownFences(`\`\`\`html\n${VALID_GAME_HTML}\n\`\`\``)).toBe(VALID_GAME_HTML);
     expect(isValidGameHtml(VALID_GAME_HTML)).toBe(true);
     expect(isValidGameHtml(VALID_GAME_HTML.replace('</body>', '<script src="https://cdn.example/game.js"></script></body>'))).toBe(false);
+    expect(hasRequiredScoreBridge(VALID_GAME_HTML)).toBe(true);
+    expect(hasRequiredScoreBridge('<html><script>window.playforgeReportScore?.(score, \'playing\')</script></html>')).toBe(false);
+  });
+
+  it('builds focused polish instructions and enforces the two-pass draft limit', () => {
+    expect(buildPolishInstruction('mobile_controls', undefined)).toContain('mobile/touch controls');
+    expect(buildPolishInstruction('unknown', 'fix one label')).toContain('single custom fix');
+    expect(buildPolishInstruction(undefined, 'x'.repeat(301))).toBeNull();
+    expect(getNextPolishPass([])).toBe(1);
+    expect(getNextPolishPass([1])).toBe(2);
+    expect(getNextPolishPass([1, 2])).toBeNull();
   });
 
   it('rejects missing bearer credentials without calling Supabase or Gemini', async () => {
@@ -90,10 +160,12 @@ describe('/api/studio-generate', () => {
   });
 
   it('returns a clean 429 and skips Gemini when the atomic quota is exhausted', async () => {
-    supabaseMocks.rpc.mockResolvedValueOnce({
-      data: { allowed: false, used: 2, max: 2, remaining: 0 },
+    supabaseMocks.rpc.mockImplementation(async (name: string) => ({
+      data: name === 'sync_and_get_studio_credits'
+        ? { base_limit: 2, used_generations: 2, bonus_credits_earned: 0, remaining_credits: 0, monthly_bonus_used: 0, monthly_bonus_cap: 5, newly_awarded: [], next_milestone_hint: 'publish_a_game' }
+        : { allowed: false, used: 2, max: 2, remaining: 0, base_limit: 2, bonus_credits_earned: 0 },
       error: null,
-    });
+    }));
     const writer = responseWriter();
     await handler({
       method: 'POST',
@@ -102,7 +174,7 @@ describe('/api/studio-generate', () => {
     }, writer.response);
 
     expect(writer.getStatus()).toBe(429);
-    expect(writer.getBody()).toEqual({ error: 'QUOTA_EXCEEDED', used: 2, max: 2, remaining: 0 });
+    expect(writer.getBody()).toEqual({ error: 'QUOTA_EXCEEDED', used: 2, max: 2, remaining: 0, baseLimit: 2, bonusCreditsEarned: 0 });
     expect(fetch).not.toHaveBeenCalled();
     expect(supabaseMocks.from).not.toHaveBeenCalled();
   });
@@ -119,12 +191,81 @@ describe('/api/studio-generate', () => {
     expect(writer.getStatus()).toBe(200);
     expect(writer.getBody()).toEqual({
       html: VALID_GAME_HTML,
-      quota: { used: 1, max: 2, remaining: 1 },
+      quota: {
+        used: 1, max: 2, remaining: 1, baseLimit: 2, bonusCreditsEarned: 0,
+        monthlyBonusUsed: 0, monthlyBonusCap: 5, nextMilestoneHint: 'publish_a_game', newlyAwarded: [],
+      },
       model: 'gemini-2.5-flash',
+      draftId: 'log-1',
+      polishesRemaining: 2,
     });
-    expect(supabaseMocks.rpc.mock.calls[0][0]).toBe('consume_studio_quota');
-    expect(logQuery.insert).toHaveBeenCalledWith({ user_id: 'user-1', status: 'pending', model: 'gemini-2.5-flash' });
+    expect(supabaseMocks.rpc.mock.calls.map(([name]) => name)).toEqual(['sync_and_get_studio_credits', 'consume_studio_quota']);
+    expect(logQuery.insert).toHaveBeenCalledWith({ user_id: 'user-1', status: 'pending', model: 'gemini-2.5-flash', generation_mode: 'generate', source_slug: null });
     expect(logQuery.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed' }));
+  });
+
+  it('resolves a published source and charges a remix as one generation', async () => {
+    const writer = responseWriter();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-access-token' },
+      body: { mode: 'remix', sourceSlug: 'original-game', prompt: 'Add a shield power', titleHint: 'Remix', genre: 'Arcade', language: 'en' },
+    }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(sourceQuery.maybeSingle).toHaveBeenCalled();
+    expect(supabaseMocks.rpc.mock.calls.map(([name]) => name)).toEqual(['sync_and_get_studio_credits', 'consume_studio_quota']);
+    expect(logQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
+      generation_mode: 'remix',
+      source_slug: 'original-game',
+      user_id: 'user-1',
+    }));
+    const requestBody = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string);
+    expect(requestBody.systemInstruction.parts[0].text).toContain('secure HTML5 game remixer');
+    expect(requestBody.contents[0].parts[0].text).toContain('Original Game');
+  });
+
+  it('uses a persisted free polish pass without consuming a generation quota', async () => {
+    const writer = responseWriter();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-access-token' },
+      body: {
+        mode: 'polish',
+        draftId: '00000000-0000-4000-8000-000000000001',
+        html: VALID_GAME_HTML,
+        language: 'en',
+        preset: 'mobile_controls',
+      },
+    }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toEqual({ html: VALID_GAME_HTML, polishesRemaining: 1 });
+    expect(supabaseMocks.rpc).not.toHaveBeenCalled();
+    expect(polishesQuery.insert).toHaveBeenCalledWith(expect.objectContaining({ pass_number: 1, status: 'pending', user_id: 'user-1' }));
+    expect(polishesQuery.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed' }));
+  });
+
+  it('rejects a third polish pass before calling Gemini', async () => {
+    existingPolishPasses = [{ pass_number: 1 }, { pass_number: 2 }];
+    const writer = responseWriter();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-access-token' },
+      body: {
+        mode: 'polish',
+        draftId: '00000000-0000-4000-8000-000000000001',
+        html: VALID_GAME_HTML,
+        language: 'en',
+        preset: 'visual_juice',
+      },
+    }, writer.response);
+
+    expect(writer.getStatus()).toBe(409);
+    expect(writer.getBody()).toEqual({ error: 'POLISH_LIMIT_REACHED' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(polishesQuery.insert).not.toHaveBeenCalled();
+    expect(supabaseMocks.rpc).not.toHaveBeenCalled();
   });
 
   it('refunds quota and marks the log failed after Gemini errors without exposing secrets', async () => {
@@ -140,6 +281,7 @@ describe('/api/studio-generate', () => {
     expect(writer.getBody()).toEqual({ error: 'GENERATION_FAILED' });
     expect(JSON.stringify(writer.getBody())).not.toContain('private-gemini-key');
     expect(supabaseMocks.rpc.mock.calls.map(([name]) => name)).toEqual([
+      'sync_and_get_studio_credits',
       'consume_studio_quota',
       'refund_studio_quota',
     ]);
@@ -158,6 +300,7 @@ describe('/api/studio-generate', () => {
     expect(writer.getStatus()).toBe(502);
     expect(writer.getBody()).toEqual({ error: 'INVALID_HTML' });
     expect(supabaseMocks.rpc.mock.calls.map(([name]) => name)).toEqual([
+      'sync_and_get_studio_credits',
       'consume_studio_quota',
       'refund_studio_quota',
     ]);

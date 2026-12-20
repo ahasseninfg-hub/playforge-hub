@@ -4,6 +4,12 @@ export interface StudioQuota {
   used: number;
   max: number;
   remaining: number;
+  baseLimit: number;
+  bonusCreditsEarned: number;
+  monthlyBonusUsed: number;
+  monthlyBonusCap: number;
+  nextMilestoneHint: string;
+  newlyAwarded: string[];
 }
 
 export interface StudioGenerationPayload {
@@ -11,12 +17,31 @@ export interface StudioGenerationPayload {
   titleHint: string;
   genre: string;
   language: 'ar' | 'en';
+  mode?: 'generate' | 'remix';
+  sourceSlug?: string;
 }
 
 export interface StudioGenerationResult {
   html: string;
   quota: StudioQuota;
   model: string;
+  draftId: string;
+  polishesRemaining: number;
+}
+
+export type StudioPolishPreset =
+  | 'mobile_controls'
+  | 'speed_balance'
+  | 'visual_juice'
+  | 'arabic_rtl'
+  | 'score_bridge';
+
+export interface StudioPolishPayload {
+  draftId: string;
+  html: string;
+  language: 'ar' | 'en';
+  preset?: StudioPolishPreset;
+  customFix?: string;
 }
 
 export type StudioServiceErrorCode =
@@ -25,6 +50,9 @@ export type StudioServiceErrorCode =
   | 'QUOTA_EXCEEDED'
   | 'QUOTA_UNAVAILABLE'
   | 'INVALID_HTML'
+  | 'INVALID_SOURCE'
+  | 'POLISH_LIMIT_REACHED'
+  | 'POLISH_FAILED'
   | 'GENERATION_FAILED'
   | 'SERVICE_UNAVAILABLE';
 
@@ -35,22 +63,59 @@ export class StudioServiceError extends Error {
   }
 }
 
-const DEFAULT_QUOTA: StudioQuota = { used: 0, max: 2, remaining: 2 };
+export const DEFAULT_STUDIO_QUOTA: StudioQuota = {
+  used: 0,
+  max: 2,
+  remaining: 2,
+  baseLimit: 2,
+  bonusCreditsEarned: 0,
+  monthlyBonusUsed: 0,
+  monthlyBonusCap: 5,
+  nextMilestoneHint: 'publish_a_game',
+  newlyAwarded: [],
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeCreditSnapshot(value: unknown): StudioQuota | null {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  if (!isRecord(candidate)) return null;
+  const baseLimit = candidate.base_limit;
+  const used = candidate.used_generations;
+  const bonus = candidate.bonus_credits_earned;
+  const remaining = candidate.remaining_credits;
+  const monthlyUsed = candidate.monthly_bonus_used;
+  const monthlyCap = candidate.monthly_bonus_cap;
+  if ([baseLimit, used, bonus, remaining, monthlyUsed, monthlyCap].some((item) => typeof item !== 'number')) {
+    return null;
+  }
+  return {
+    used: used as number,
+    max: (baseLimit as number) + (bonus as number),
+    remaining: remaining as number,
+    baseLimit: baseLimit as number,
+    bonusCreditsEarned: bonus as number,
+    monthlyBonusUsed: monthlyUsed as number,
+    monthlyBonusCap: monthlyCap as number,
+    nextMilestoneHint: typeof candidate.next_milestone_hint === 'string'
+      ? candidate.next_milestone_hint
+      : 'publish_a_game',
+    newlyAwarded: Array.isArray(candidate.newly_awarded)
+      ? candidate.newly_awarded.filter((item): item is string => typeof item === 'string')
+      : [],
+  };
+}
 
 export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
   if (!supabase) throw new StudioServiceError('SERVICE_UNAVAILABLE');
-
-  const { data, error } = await supabase
-    .from('user_studio_quotas')
-    .select('used, max_generations')
-    .eq('user_id', userId)
-    .maybeSingle();
+  if (!userId.trim()) throw new StudioServiceError('AUTH_REQUIRED');
+  const { data, error } = await supabase.rpc('sync_and_get_studio_credits');
   if (error) throw new StudioServiceError('QUOTA_UNAVAILABLE');
-  if (!data) return { ...DEFAULT_QUOTA };
-
-  const max = typeof data.max_generations === 'number' ? data.max_generations : 2;
-  const used = typeof data.used === 'number' ? data.used : 0;
-  return { used, max, remaining: Math.max(0, max - used) };
+  const quota = normalizeCreditSnapshot(data);
+  if (!quota) throw new StudioServiceError('QUOTA_UNAVAILABLE');
+  return quota;
 }
 
 function isStudioServiceErrorCode(value: unknown): value is StudioServiceErrorCode {
@@ -59,6 +124,9 @@ function isStudioServiceErrorCode(value: unknown): value is StudioServiceErrorCo
     value === 'QUOTA_EXCEEDED' ||
     value === 'QUOTA_UNAVAILABLE' ||
     value === 'INVALID_HTML' ||
+    value === 'INVALID_SOURCE' ||
+    value === 'POLISH_LIMIT_REACHED' ||
+    value === 'POLISH_FAILED' ||
     value === 'GENERATION_FAILED' ||
     value === 'SERVICE_UNAVAILABLE';
 }
@@ -67,6 +135,37 @@ export async function generateGameWithAI(
   payload: StudioGenerationPayload,
   accessToken: string
 ): Promise<StudioGenerationResult> {
+  const result = await postStudioRequest(payload, accessToken, 'GENERATION_FAILED');
+  if (
+    !isRecord(result) ||
+    typeof result.html !== 'string' ||
+    typeof result.model !== 'string' ||
+    typeof result.draftId !== 'string' ||
+    typeof result.polishesRemaining !== 'number'
+  ) {
+    throw new StudioServiceError('GENERATION_FAILED');
+  }
+  const quota = normalizeGenerationQuota(result.quota);
+  if (!quota) throw new StudioServiceError('GENERATION_FAILED');
+  return { html: result.html, model: result.model, quota, draftId: result.draftId, polishesRemaining: result.polishesRemaining };
+}
+
+export async function polishGameWithAI(
+  payload: StudioPolishPayload,
+  accessToken: string
+): Promise<{ html: string; polishesRemaining: number }> {
+  const result = await postStudioRequest({ ...payload, mode: 'polish' }, accessToken, 'POLISH_FAILED');
+  if (!isRecord(result) || typeof result.html !== 'string' || typeof result.polishesRemaining !== 'number') {
+    throw new StudioServiceError('POLISH_FAILED');
+  }
+  return { html: result.html, polishesRemaining: result.polishesRemaining };
+}
+
+async function postStudioRequest(
+  payload: object,
+  accessToken: string,
+  fallbackCode: StudioServiceErrorCode
+): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch('/api/studio-generate', {
@@ -85,7 +184,7 @@ export async function generateGameWithAI(
   try {
     result = await response.json();
   } catch {
-    throw new StudioServiceError('GENERATION_FAILED');
+    throw new StudioServiceError(fallbackCode);
   }
 
   if (!response.ok) {
@@ -93,38 +192,27 @@ export async function generateGameWithAI(
       typeof result === 'object' && result !== null && 'error' in result
         ? result.error
         : undefined;
-    throw new StudioServiceError(
-      isStudioServiceErrorCode(errorCode) ? errorCode : 'GENERATION_FAILED'
-    );
+    throw new StudioServiceError(isStudioServiceErrorCode(errorCode) ? errorCode : fallbackCode);
   }
+  return result;
+}
 
-  if (
-    typeof result !== 'object' ||
-    result === null ||
-    !('html' in result) ||
-    typeof result.html !== 'string' ||
-    !('model' in result) ||
-    typeof result.model !== 'string' ||
-    !('quota' in result) ||
-    typeof result.quota !== 'object' ||
-    result.quota === null ||
-    !('used' in result.quota) ||
-    typeof result.quota.used !== 'number' ||
-    !('max' in result.quota) ||
-    typeof result.quota.max !== 'number' ||
-    !('remaining' in result.quota) ||
-    typeof result.quota.remaining !== 'number'
-  ) {
-    throw new StudioServiceError('GENERATION_FAILED');
+function normalizeGenerationQuota(value: unknown): StudioQuota | null {
+  if (!isRecord(value) || typeof value.used !== 'number' || typeof value.max !== 'number' || typeof value.remaining !== 'number') {
+    return null;
   }
-
   return {
-    html: result.html,
-    model: result.model,
-    quota: {
-      used: result.quota.used,
-      max: result.quota.max,
-      remaining: result.quota.remaining,
-    },
+    ...DEFAULT_STUDIO_QUOTA,
+    used: value.used,
+    max: value.max,
+    remaining: value.remaining,
+    baseLimit: typeof value.baseLimit === 'number' ? value.baseLimit : 2,
+    bonusCreditsEarned: typeof value.bonusCreditsEarned === 'number' ? value.bonusCreditsEarned : 0,
+    monthlyBonusUsed: typeof value.monthlyBonusUsed === 'number' ? value.monthlyBonusUsed : 0,
+    monthlyBonusCap: typeof value.monthlyBonusCap === 'number' ? value.monthlyBonusCap : 5,
+    nextMilestoneHint: typeof value.nextMilestoneHint === 'string' ? value.nextMilestoneHint : DEFAULT_STUDIO_QUOTA.nextMilestoneHint,
+    newlyAwarded: Array.isArray(value.newlyAwarded)
+      ? value.newlyAwarded.filter((item): item is string => typeof item === 'string')
+      : [],
   };
 }

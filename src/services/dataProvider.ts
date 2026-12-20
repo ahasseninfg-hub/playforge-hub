@@ -21,6 +21,7 @@ import type {
 } from '../types';
 import { generateTitleCover } from '../utils/coverPresets';
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
+import { serializeRemixAttribution } from '../utils/remixAttribution';
 import { compressImageToWebP } from '../utils/imageCompressor';
 import { prepareManagedGameSave } from '../utils/managedGameSave';
 import {
@@ -304,6 +305,10 @@ export interface CreateCommunityGameInput {
   html_code: string;
   cover_image: string;
   tags: string[];
+  remixed_from_slug?: string | null;
+  remixed_from_title?: string | null;
+  remixed_from_author?: string | null;
+  remix_generation_id?: string | null;
 }
 
 export const dataProvider = {
@@ -679,6 +684,16 @@ export const dataProvider = {
     }
     const slug = slugify(input.title);
     const cover = input.cover_image || generateTitleCover(input.title, input.genre);
+    const remixAttribution = serializeRemixAttribution(
+      input.remixed_from_slug
+        ? {
+            slug: input.remixed_from_slug,
+            title: input.remixed_from_title ?? '',
+            author: input.remixed_from_author ?? '',
+          }
+        : null,
+      slug
+    );
 
     if (!supabase) {
       const store = readDemoStore();
@@ -698,9 +713,18 @@ export const dataProvider = {
         plays_count: 1,
         likes_count: 0,
         status: 'published',
+        ...(remixAttribution ?? {}),
+        ...(remixAttribution ? { remix_generation_id: input.remix_generation_id ?? null } : {}),
+        remix_count: 0,
         created_at: now,
         updated_at: now,
       };
+      if (remixAttribution) {
+        const parent = store.communityGames.find(
+          (game) => game.slug === remixAttribution.remixed_from_slug && game.status === 'published' && game.slug !== slug
+        );
+        if (parent) parent.remix_count = (parent.remix_count ?? 0) + 1;
+      }
       store.communityGames.unshift(created);
       writeDemoStore(store);
       return hydrateCommunityGame(created, store.profiles);
@@ -719,6 +743,8 @@ export const dataProvider = {
         html_code: check.sanitizedHtml,
         cover_image: cover,
         tags: input.tags,
+        ...(remixAttribution ?? {}),
+        ...(remixAttribution ? { remix_generation_id: input.remix_generation_id ?? null } : {}),
       })
       .select('*, creator:profiles(*)')
       .single();
@@ -771,9 +797,12 @@ export const dataProvider = {
   async deleteCommunityGame(id: string, creatorId: string): Promise<void> {
     if (!supabase) {
       const store = readDemoStore();
-      store.communityGames = store.communityGames.filter(
-        (g) => !(g.id === id && g.creator_id === creatorId)
-      );
+      const removed = store.communityGames.find((g) => g.id === id && g.creator_id === creatorId);
+      store.communityGames = store.communityGames.filter((g) => !(g.id === id && g.creator_id === creatorId));
+      if (removed?.status === 'published' && removed.remixed_from_slug && removed.remixed_from_slug !== removed.slug) {
+        const parent = store.communityGames.find((game) => game.slug === removed.remixed_from_slug);
+        if (parent) parent.remix_count = Math.max(0, (parent.remix_count ?? 0) - 1);
+      }
       writeDemoStore(store);
       return;
     }

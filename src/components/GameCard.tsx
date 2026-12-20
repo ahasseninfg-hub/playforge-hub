@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Heart, Play } from 'lucide-react';
+import { Bookmark, Heart, Play, Repeat2 } from 'lucide-react';
 import { getPlatformLabel } from '../config/platforms';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { CommunityGame, ExternalGame } from '../types';
@@ -204,6 +204,12 @@ export const CommunityGameCard: React.FC<CommunityGameCardProps> = ({
             #{rank}
           </span>
         ) : null}
+        {(game.remix_count ?? 0) > 0 && (
+          <span className="pointer-events-none absolute bottom-2.5 start-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-violet-300/25 bg-slate-950/80 px-2.5 py-1 text-[10px] font-semibold text-violet-100 backdrop-blur-sm">
+            <Repeat2 className="h-3 w-3" />
+            <span>{game.remix_count} {t.community.remixes}</span>
+          </span>
+        )}
       </div>
 
       <div className="pt-2.5">

@@ -10,6 +10,7 @@ import {
   MessageSquare,
   PartyPopper,
   Play,
+  Repeat2,
   Send,
   Share2,
   Sparkles,
@@ -253,6 +254,11 @@ export const PlayGamePage: React.FC = () => {
     } catch {
       showToast('Copy failed', 'error');
     }
+  };
+
+  const handleRemixGame = () => {
+    if (!game || game.status !== 'published') return;
+    navigate(`/studio?remix=${encodeURIComponent(game.slug)}`);
   };
 
   const handleCopyChallenge = async (score: number) => {
@@ -500,6 +506,19 @@ export const PlayGamePage: React.FC = () => {
                 <h1 className="mt-2.5 font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
                   {game.title}
                 </h1>
+                {game.remixed_from_slug && (
+                  <Link
+                    to={`/play/${encodeURIComponent(game.remixed_from_slug)}`}
+                    className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-violet-500/25 bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-semibold text-violet-800 transition hover:border-violet-500/50 dark:text-violet-200"
+                  >
+                    <Repeat2 className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t.playPage.remixAttribution
+                        .replace('{title}', game.remixed_from_title || game.remixed_from_slug)
+                        .replace('{author}', game.remixed_from_author || t.playPage.creatorRole)}
+                    </span>
+                  </Link>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-white/10 dark:bg-[var(--bg-canvas)]">
@@ -507,6 +526,21 @@ export const PlayGamePage: React.FC = () => {
                   <Play className="h-3.5 w-3.5 text-[var(--accent)]" />
                   {t.playPage.playsCount.replace('{count}', String(game.plays_count))}
                 </span>
+                {(game.remix_count ?? 0) > 0 && (
+                  <span className="tabular-nums inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-violet-800 dark:text-violet-200">
+                    <Repeat2 className="h-3.5 w-3.5" />
+                    {t.playPage.remixCount.replace('{count}', String(game.remix_count))}
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleRemixGame}
+                  className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-violet-500/30 bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-violet-800 transition hover:border-violet-500/60 hover:bg-violet-500/15 dark:text-violet-200"
+                >
+                  <Repeat2 className="h-3.5 w-3.5" />
+                  {t.playPage.remix}
+                </button>
 
                 <button
                   type="button"

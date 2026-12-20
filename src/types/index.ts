@@ -168,6 +168,11 @@ export interface CommunityGame {
   plays_count: number;
   likes_count: number;
   status: 'published' | 'flagged' | 'hidden';
+  remixed_from_slug?: string | null;
+  remixed_from_title?: string | null;
+  remixed_from_author?: string | null;
+  remix_generation_id?: string | null;
+  remix_count?: number;
   created_at: string;
   updated_at: string;
 }
