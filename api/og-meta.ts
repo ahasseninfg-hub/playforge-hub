@@ -26,6 +26,7 @@ const ORIGIN = 'https://www.playforgehub.me';
 const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
 const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
+const SUPPORTED_STATIC_ROUTES = new Set(['/', '/daily-guess', '/daily-trivia', '/free-games', '/weekly-jam']);
 const DEFAULT_EN: PageMeta = {
   title: 'PlayForge Hub — Instant Web Arcade, Free Official Games & AI Studio',
   description: 'Bilingual Arabic and English gaming platform featuring instant browser games, legal official PC freebies and giveaways, daily challenges, and an AI-powered HTML5 game studio.',
@@ -266,26 +267,6 @@ function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
       description: arabic ? 'تابع الألعاب المجانية لفترة محدودة والعروض القادمة ومكتبة ألعاب PC المجانية القانونية.' : 'Track limited-time giveaways, upcoming drops, and a library of legal free-to-play PC games.',
       image: FALLBACK_IMAGE,
     },
-    '/ai-news': {
-      title: arabic ? 'أخبار وعروض الذكاء الاصطناعي — PlayForge Hub' : 'AI News & Offers — PlayForge Hub',
-      description: arabic ? 'اكتشف آخر أخبار الذكاء الاصطناعي والأدوات والعروض المختارة من PlayForge Hub.' : 'Discover curated AI news, tools, and offers from PlayForge Hub.',
-      image: FALLBACK_IMAGE,
-    },
-    '/ai-offers': {
-      title: arabic ? 'عروض أدوات الذكاء الاصطناعي — PlayForge Hub' : 'AI Tool Offers — PlayForge Hub',
-      description: arabic ? 'تابع العروض المجانية والخصومات على أدوات الذكاء الاصطناعي.' : 'Find free plans and discounts for useful AI tools and services.',
-      image: FALLBACK_IMAGE,
-    },
-    '/github-student-pack': {
-      title: arabic ? 'GitHub Student Developer Pack — PlayForge Hub' : 'GitHub Student Developer Pack — PlayForge Hub',
-      description: arabic ? 'دليل عربي للطلاب حول GitHub Student Developer Pack وأدوات المطورين والذكاء الاصطناعي.' : 'A student-friendly guide to the GitHub Student Developer Pack, developer tools, and AI resources.',
-      image: FALLBACK_IMAGE,
-    },
-    '/github-student-developer-pack': {
-      title: arabic ? 'GitHub Student Developer Pack — PlayForge Hub' : 'GitHub Student Developer Pack — PlayForge Hub',
-      description: arabic ? 'دليل عربي للطلاب حول GitHub Student Developer Pack وأدوات المطورين والذكاء الاصطناعي.' : 'A student-friendly guide to the GitHub Student Developer Pack, developer tools, and AI resources.',
-      image: FALLBACK_IMAGE,
-    },
   };
   return pages[route] ?? (arabic ? DEFAULT_AR : DEFAULT_EN);
 }
@@ -334,6 +315,14 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
 
   const playMatch = /^\/play\/([^/]+)$/.exec(route);
   const pcMatch = /^\/pc-game\/([^/]+)$/.exec(route);
+  const supportedRoute = SUPPORTED_STATIC_ROUTES.has(route)
+    || Boolean(playMatch && safeSlug(playMatch[1]))
+    || Boolean(pcMatch && safeSlug(pcMatch[1]));
+  if (!supportedRoute) {
+    response.setHeader('Cache-Control', 'no-store');
+    response.status(404).send('Not Found');
+    return;
+  }
   if (playMatch && safeSlug(playMatch[1])) {
     try {
       meta = await gameMeta(safeSlug(playMatch[1]), lang, validBeat !== null, validBeat, from);

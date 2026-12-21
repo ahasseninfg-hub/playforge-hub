@@ -149,7 +149,7 @@ describe('Radar broadcast endpoint security and delivery', () => {
     expect((response.body as { items: Array<{ title: string }> }).items.map((item) => item.title)).toEqual(['Third Game', 'Epic Giveaway']);
   });
 
-  it('applies independent free-game and AI-item caps', async () => {
+  it('holds AI items until a real frontend route exists and only returns free-game candidates', async () => {
     setupEnv();
     vi.stubEnv('CRON_SECRET', 'scheduler-secret');
     installFetch({
@@ -166,9 +166,25 @@ describe('Radar broadcast endpoint security and delivery', () => {
     });
     const items = (response.body as { items: Array<{ category: string; title: string }> }).items;
     expect(response.statusCode).toBe(200);
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(2);
     expect(items.filter((item) => item.category === 'free_game')).toHaveLength(2);
-    expect(items.filter((item) => item.category === 'ai_deal')).toHaveLength(1);
+    expect(items.filter((item) => item.category === 'ai_deal')).toHaveLength(0);
+    expect(response.body).toMatchObject({
+      candidatesFound: 2,
+      aiBroadcastSkippedReason: 'missing_frontend_route',
+      aiItemsHeld: 2,
+    });
+    expect(items.every((item) => item.title !== 'AI Deal One' && item.title !== 'AI Deal Two')).toBe(true);
+  });
+
+  it('skips missing Telegram and Discord configuration without failing free-game processing', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'scheduler-secret');
+    const { requests } = installFetch({ giveaways: [giveaway(30, 'Free Game')] });
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: {} });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({ telegramConfigured: false, discordConfigured: false, broadcastCount: 0 });
+    expect(requests.some(({ url }) => url.includes('/sendPhoto') || url.includes('/sendMessage') || url.includes('discord.com/api/webhooks'))).toBe(false);
   });
 
   it('seeds the baseline without calling either delivery channel', async () => {

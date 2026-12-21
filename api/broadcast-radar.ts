@@ -32,8 +32,7 @@ interface RuntimeEnvironment {
 
 const ORIGIN = 'https://www.playforgehub.me';
 const FREE_GAMES_URL = `${ORIGIN}/free-games`;
-const AI_NEWS_URL = `${ORIGIN}/ai-news`;
-const AI_OFFERS_URL = `${ORIGIN}/ai-offers`;
+const AI_BROADCAST_SKIPPED_REASON = 'missing_frontend_route';
 const GAMERPOWER_URL = 'https://www.gamerpower.com/api/giveaways?type=game&sort-by=popularity';
 const SOURCE_TIMEOUT_MS = 4000;
 const RSS_FEEDS = [
@@ -270,7 +269,7 @@ function parseRss(xml: string, source: string): RadarItem[] {
       item_key: `ai_news:${hashKey(link)}`,
       category: 'ai_news',
       title,
-      target_url: AI_NEWS_URL,
+      target_url: '',
       summary: description || 'Latest official AI update',
       image: '',
       metadata: { source, articleUrl: link },
@@ -289,12 +288,11 @@ function parseAiRows(value: unknown, category: 'ai_deal' | 'ai_news'): RadarItem
     const id = stringValue(row.id ?? row.slug, 120);
     const safeId = id.replace(/[^a-zA-Z0-9._:-]/g, '').slice(0, 140);
     if (!title || !safeId) return [];
-    const target = category === 'ai_deal' ? AI_OFFERS_URL : AI_NEWS_URL;
     return [{
       item_key: `${category}:${safeId}`,
       category,
       title,
-      target_url: target,
+      target_url: '',
       summary: stringValue(row.summary ?? row.description, 360),
       image: safeHttpsUrl(row.image_url ?? row.image),
       metadata: { source: 'supabase', publishedAt: stringValue(row.published_at ?? row.created_at, 60) || null },
@@ -474,13 +472,13 @@ export default async function handler(request: BroadcastRequest, response: Broad
   const dryRun = body.dryRun === true;
   const seedOnly = body.seedOnly === true;
   const maxFreeGames = positiveInt(body.maxFreeGames, 3, 5);
-  const maxAiItems = positiveInt(body.maxAiItems, 2, 3);
   const [giveawayResult, aiResult] = await Promise.allSettled([
     fetchJson(GAMERPOWER_URL).then(parseGiveaways),
     loadAiItems(credentials),
   ]);
   const freeItems = giveawayResult.status === 'fulfilled' ? giveawayResult.value : [];
   const aiItems = aiResult.status === 'fulfilled' ? aiResult.value : [];
+  const aiItemsHeld = aiItems.length;
   const orderedFree = freeItems
     .map((item, index) => ({ item, index }))
     .sort((a, b) => {
@@ -490,7 +488,7 @@ export default async function handler(request: BroadcastRequest, response: Broad
     })
     .slice(0, maxFreeGames)
     .map(({ item }) => item);
-  const candidates = [...orderedFree, ...aiItems.slice(0, maxAiItems)];
+  const candidates = orderedFree;
 
   try {
     const existing = await existingItemKeys(credentials, candidates);
@@ -502,7 +500,18 @@ export default async function handler(request: BroadcastRequest, response: Broad
     const discordConfigured = isValidDiscordWebhook(configuredWebhook);
     const selected = unseen.map(({ item_key, category, title, target_url, summary, image }) => ({ item_key, category, title, target_url, summary, image }));
     if (dryRun) {
-      response.status(200).json({ dryRun, seedOnly, telegramConfigured, discordConfigured, candidatesFound: unseen.length, broadcastCount: 0, items: selected });
+      response.status(200).json({
+        dryRun,
+        seedOnly,
+        telegramConfigured,
+        discordConfigured,
+        candidatesFound: unseen.length,
+        broadcastCount: 0,
+        items: selected,
+        aiBroadcastSkippedReason: AI_BROADCAST_SKIPPED_REASON,
+        aiItemsHeld,
+        sourceStatus: { freeGames: giveawayResult.status, ai: aiResult.status },
+      });
       return;
     }
 
@@ -534,6 +543,8 @@ export default async function handler(request: BroadcastRequest, response: Broad
       candidatesFound: unseen.length,
       broadcastCount,
       items: results,
+      aiBroadcastSkippedReason: AI_BROADCAST_SKIPPED_REASON,
+      aiItemsHeld,
       sourceStatus: { freeGames: giveawayResult.status, ai: aiResult.status },
     });
   } catch {

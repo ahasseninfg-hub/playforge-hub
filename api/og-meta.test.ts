@@ -75,7 +75,10 @@ describe('dynamic social metadata handler', () => {
 
   it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(10);
+    expect(crawlerRules).toHaveLength(6);
+    expect(crawlerRules.map((rule) => rule.source)).toEqual([
+      '/play/:slug', '/pc-game/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam', '/free-games',
+    ]);
     for (const rule of crawlerRules) {
       const userAgent = rule.has?.find((condition) => condition.type === 'header' && condition.key === 'user-agent')?.value;
       expect(userAgent).toContain('Discordbot');
@@ -91,9 +94,6 @@ describe('dynamic social metadata handler', () => {
     ['/daily-guess', 'Guess the Daily Game'],
     ['/daily-trivia', 'Daily Gaming Trivia'],
     ['/free-games', 'Free Games'],
-    ['/ai-news', 'AI News'],
-    ['/ai-offers', 'AI Tool Offers'],
-    ['/github-student-pack', 'GitHub Student Developer Pack'],
   ])('returns branded route metadata for %s', async (route, title) => {
     const response = await invoke({ route, lang: 'en' });
     expect(response.statusCode).toBe(200);
@@ -101,6 +101,15 @@ describe('dynamic social metadata handler', () => {
     expect(response.body).toContain(title);
     expect(response.body).toContain('property="og:image:width" content="1200"');
   });
+
+  it.each(['/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack'])(
+    'does not serve OG metadata for missing frontend route %s', async (route) => {
+      const response = await invoke({ route, lang: 'en' });
+      expect(response.statusCode).toBe(404);
+      expect(response.body).toBe('Not Found');
+      expect(response.headers.vary).toBe('User-Agent');
+    },
+  );
 
   it('includes the active Weekly Jam theme and falls back cleanly when data is unavailable', async () => {
     vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');

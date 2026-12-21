@@ -85,7 +85,7 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Radio className="h-5 w-5" /></span>
           <div>
             <h2 className="font-display text-lg font-bold">{txt('رادار البوت (تيليجرام / ديسكورد)', 'Radar Bot (Telegram / Discord)')}</h2>
-            <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('عاين العروض الجديدة، أو جهّز خط الأساس، أو انشر ما لم يُرسل سابقاً.', 'Preview new items, seed the baseline, or broadcast items not sent before.')}</p>
+            <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('عاين العروض الجديدة، أو جهّز خط الأساس، أو انشر ما لم يُرسل سابقاً. أخبار وعروض الذكاء الاصطناعي معلّقة حتى تتوفر صفحة لها.', 'Preview new items, seed the baseline, or broadcast items not sent before. AI news and deals are held until a matching page exists.')}</p>
           </div>
         </div>
         <button type="button" onClick={() => void refreshLogs()} disabled={action !== null || logsLoading} aria-label={txt('تحديث السجل', 'Refresh logs')} className="rounded-lg border border-[var(--border-hairline)] p-2 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50">
@@ -113,6 +113,7 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
       {result && (
         <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)] p-3" role="status" aria-live="polite">
           <p className="text-xs font-semibold">{txt(`العناصر الجديدة: ${result.candidatesFound} · المنشورة: ${result.broadcastCount}`, `New items: ${result.candidatesFound} · Broadcast: ${result.broadcastCount}`)}</p>
+          {result.aiBroadcastSkippedReason === 'missing_frontend_route' && <p className="text-xs text-[var(--text-secondary)]">{txt(`تم تعليق ${result.aiItemsHeld ?? 0} من أخبار/عروض الذكاء الاصطناعي لعدم وجود صفحة وجهة.`, `${result.aiItemsHeld ?? 0} AI news/deal item(s) held because no destination page exists.`)}</p>}
           {result.items.length > 0 && <ul className="space-y-1 text-xs text-[var(--text-secondary)]">{result.items.slice(0, 5).map((item) => <li key={item.item_key} className="truncate">• {item.title}</li>)}</ul>}
           {result.items.length === 0 && <p className="text-xs text-[var(--text-secondary)]">{txt('لا توجد عناصر جديدة حالياً.', 'No new items right now.')}</p>}
         </div>
