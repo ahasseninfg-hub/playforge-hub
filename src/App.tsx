@@ -37,6 +37,12 @@ const AiRadarPage = lazy(() =>
 const PcGameDetailPage = lazy(() =>
   import('./pages/PcGameDetailPage').then((m) => ({ default: m.PcGameDetailPage }))
 );
+const MobileGamesPage = lazy(() =>
+  import('./pages/MobileGamesPage').then((m) => ({ default: m.MobileGamesPage }))
+);
+const MobileGameDetailPage = lazy(() =>
+  import('./pages/MobileGameDetailPage').then((m) => ({ default: m.MobileGameDetailPage }))
+);
 const PlayGamePage = lazy(() =>
   import('./pages/PlayGamePage').then((m) => ({ default: m.PlayGamePage }))
 );
@@ -167,6 +173,8 @@ const AppShell: React.FC = () => {
               <Route path="/github-student-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
               <Route path="/github-student-developer-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
               <Route path="/pc-game/:slug" element={<PcGameDetailPage />} />
+              <Route path="/mobile-games" element={<MobileGamesPage />} />
+              <Route path="/mobile-games/:slug" element={<MobileGameDetailPage />} />
               <Route path="/pc-vault" element={<Navigate to="/free-games" replace />} />
               <Route path="/pc-vault/*" element={<Navigate to="/free-games" replace />} />
               <Route path="/game/:slug" element={<ExternalGameDetailPage />} />

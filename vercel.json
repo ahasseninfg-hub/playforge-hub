@@ -54,6 +54,16 @@
       "destination": "/api/og-meta?route=/pc-game/:slug&slug=:slug"
     },
     {
+      "source": "/mobile-games",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/mobile-games"
+    },
+    {
+      "source": "/mobile-games/:slug",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/mobile-games/:slug&slug=:slug"
+    },
+    {
       "source": "/daily-guess",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/daily-guess"

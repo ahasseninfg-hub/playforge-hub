@@ -10,6 +10,7 @@ const PRECACHE_URLS = [
   '/og-playforge.png',
 ];
 const READ_ONLY_FEEDS = new Set(['/api/free-games', '/api/pc-pulse', '/api/ai-radar']);
+const CATALOG_FILES = new Set(['/data/mobile-games.json']);
 const NEVER_CACHE_API = new Set(['/api/broadcast-radar', '/api/studio-generate', '/api/daily-guess', '/api/daily-trivia']);
 const CACHE_PREFIX = 'playforge-';
 
@@ -85,6 +86,19 @@ async function feedNetworkFirst(request) {
   }
 }
 
+async function catalogNetworkFirst(request) {
+  const cache = await caches.open(RUNTIME_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok && response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+      await cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    return (await cache.match(request)) || Response.error();
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -97,6 +111,10 @@ self.addEventListener('fetch', (event) => {
   }
   if (READ_ONLY_FEEDS.has(url.pathname)) {
     event.respondWith(feedNetworkFirst(request));
+    return;
+  }
+  if (CATALOG_FILES.has(url.pathname)) {
+    event.respondWith(catalogNetworkFirst(request));
     return;
   }
   if (isStaticAsset(url, request)) event.respondWith(staticCacheFirst(request));

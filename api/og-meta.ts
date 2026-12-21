@@ -27,7 +27,7 @@ const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
 const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
-  '/', '/daily-guess', '/daily-trivia', '/free-games', '/weekly-jam', '/ai-radar',
+  '/', '/daily-guess', '/daily-trivia', '/free-games', '/mobile-games', '/weekly-jam', '/ai-radar',
   '/pc-deals', '/steam-updates',
   '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
 ]);
@@ -225,6 +225,21 @@ async function pcGameMeta(slug: string, lang: 'ar' | 'en'): Promise<PageMeta> {
   };
 }
 
+function mobileGameMeta(slug: string, lang: 'ar' | 'en'): PageMeta {
+  const title = slug.replace(/-/g, ' ');
+  return lang === 'ar'
+    ? {
+      title: title ? `${title} — ألعاب الهاتف | PlayForge Hub` : 'ألعاب الهاتف — PlayForge Hub',
+      description: 'اكتشف تفاصيل اللعبة وروابطها الرسمية المباشرة على Google Play أو App Store أو موقع اللعب للهاتف.',
+      image: FALLBACK_IMAGE,
+    }
+    : {
+      title: title ? `${title} — Mobile Games | PlayForge Hub` : 'Mobile Games — PlayForge Hub',
+      description: 'Explore mobile game details and verified direct links to Google Play, the App Store, or the official mobile-browser game.',
+      image: FALLBACK_IMAGE,
+    };
+}
+
 async function weeklyJamMeta(lang: 'ar' | 'en'): Promise<PageMeta> {
   try {
     const rows = await querySupabase('weekly_jams', {
@@ -269,6 +284,11 @@ function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
     '/free-games': {
       title: arabic ? 'ألعاب مجانية وعروض رسمية — PlayForge Hub' : 'Free Games & Official Giveaways — PlayForge Hub',
       description: arabic ? 'تابع الألعاب المجانية لفترة محدودة والعروض القادمة ومكتبة ألعاب PC المجانية القانونية.' : 'Track limited-time giveaways, upcoming drops, and a library of legal free-to-play PC games.',
+      image: FALLBACK_IMAGE,
+    },
+    '/mobile-games': {
+      title: arabic ? 'ألعاب الهاتف — PlayForge Hub' : 'Mobile Games — PlayForge Hub',
+      description: arabic ? 'اكتشف ألعاب الهاتف بروابط مباشرة من Google Play وApp Store وألعاب لمس تعمل في متصفح الهاتف.' : 'Discover mobile games with direct Google Play and App Store links, plus touch games that run in your browser.',
       image: FALLBACK_IMAGE,
     },
   };
@@ -366,9 +386,11 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
 
   const playMatch = /^\/play\/([^/]+)$/.exec(route);
   const pcMatch = /^\/pc-game\/([^/]+)$/.exec(route);
+  const mobileGameMatch = /^\/mobile-games\/([^/]+)$/.exec(route);
   const supportedRoute = SUPPORTED_STATIC_ROUTES.has(route)
     || Boolean(playMatch && safeSlug(playMatch[1]))
-    || Boolean(pcMatch && safeSlug(pcMatch[1]));
+    || Boolean(pcMatch && safeSlug(pcMatch[1]))
+    || Boolean(mobileGameMatch && safeSlug(mobileGameMatch[1]));
   if (!supportedRoute) {
     response.setHeader('Cache-Control', 'no-store');
     response.status(404).send('Not Found');
@@ -386,6 +408,8 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
     } catch {
       meta = lang === 'ar' ? DEFAULT_AR : DEFAULT_EN;
     }
+  } else if (mobileGameMatch && safeSlug(mobileGameMatch[1])) {
+    meta = mobileGameMeta(safeSlug(mobileGameMatch[1]), lang);
   } else if (route === '/weekly-jam') {
     try {
       meta = await weeklyJamMeta(lang);

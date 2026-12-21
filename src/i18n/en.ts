@@ -8,6 +8,7 @@ export const en = {
     home: 'Home',
     explore: 'Web Arcade',
     freeGames: 'Free Games',
+    mobileGames: 'Mobile Games',
     aiRadar: 'AI Radar',
     weeklyJam: 'Weekly Jam',
     dailyGuess: 'Daily Game',

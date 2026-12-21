@@ -1,0 +1,2121 @@
+[
+  {
+    "id": "m-pubg-mobile",
+    "slug": "pubg-mobile",
+    "title": "PUBG MOBILE",
+    "developer": "Level Infinite",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "battle_royale",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "معارك باتل رويال تكتيكية واسعة على خرائط وأطوار متعددة.",
+    "summary_en": "Tactical battle royale matches across varied maps and competitive modes.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/0c/1a/dc/0c1adcc0-b63f-6bdb-3cba-d74161aad06a/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.tencent.ig",
+      "appStore": "https://apps.apple.com/us/app/pubg-mobile/id1330123889?uo=4"
+    },
+    "rating": 4.3
+  },
+  {
+    "id": "m-cod-mobile",
+    "slug": "call-of-duty-mobile",
+    "title": "Call of Duty: Mobile",
+    "developer": "Activision Publishing, Inc.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "تصويب تنافسي سريع مع مباريات جماعية وطور باتل رويال.",
+    "summary_en": "Fast competitive shooting with multiplayer matches and a battle royale mode.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2d/4c/30/2d4c300d-738d-a754-60aa-5e75e22f1e1a/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.activision.callofduty.shooter",
+      "appStore": "https://apps.apple.com/us/app/call-of-duty-mobile/id1287282214?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-brawl-stars",
+    "slug": "brawl-stars",
+    "title": "Brawl Stars",
+    "developer": "Supercell",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "مواجهات جماعية قصيرة بشخصيات وقدرات وخرائط متجددة.",
+    "summary_en": "Short team battles with distinct fighters, abilities, and changing maps.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/a9/d5/b9/a9d5b9d4-4f5f-a5c1-b501-8e33022ceae5/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.supercell.brawlstars",
+      "appStore": "https://apps.apple.com/us/app/brawl-stars/id1229016807?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-clash-royale",
+    "slug": "clash-royale",
+    "title": "Clash Royale",
+    "developer": "Supercell",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "مبارزات استراتيجية مباشرة تجمع البطاقات والأبراج وتوقيت الهجوم.",
+    "summary_en": "Real-time strategy duels built around cards, towers, and attack timing.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e2/b1/4f/e2b14f55-785e-df86-e3c1-82ddb37e846c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.supercell.clashroyale",
+      "appStore": "https://apps.apple.com/us/app/clash-royale/id1053012308?uo=4"
+    },
+    "rating": 4.6
+  },
+  {
+    "id": "m-clash-of-clans",
+    "slug": "clash-of-clans",
+    "title": "Clash of Clans",
+    "developer": "Supercell",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "ابنِ قريتك وطوّر جيشك وشارك في حروب العشائر.",
+    "summary_en": "Build a village, upgrade an army, and join clan battles.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/95/97/15/9597153e-4bc3-bee2-c2cc-aff456c387e0/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.supercell.clashofclans",
+      "appStore": "https://apps.apple.com/us/app/clash-of-clans/id529479190?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-genshin-impact",
+    "slug": "genshin-impact",
+    "title": "Genshin Impact",
+    "developer": "COGNOSPHERE PTE. LTD.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Large download",
+    "summary_ar": "استكشف عالماً مفتوحاً واسعاً مع قتال عناصر وشخصيات قابلة للجمع.",
+    "summary_en": "Explore a large open world with elemental combat and collectible heroes.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/61/14/5a/61145a81-aa5b-4976-ad4a-1e2c686f4925/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.miHoYo.GenshinImpact",
+      "appStore": "https://apps.apple.com/us/app/genshin-impact/id1517783697?uo=4"
+    },
+    "rating": 4.2
+  },
+  {
+    "id": "m-honkai-star-rail",
+    "slug": "honkai-star-rail",
+    "title": "Honkai: Star Rail",
+    "developer": "COGNOSPHERE PTE. LTD.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Large download",
+    "summary_ar": "رحلة خيال علمي بنظام قتال أدوار وشخصيات وقصص سينمائية.",
+    "summary_en": "A sci-fi journey featuring turn-based combat, characters, and story quests.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/b9/19/0a/b9190ac1-9dfc-6d88-5ac4-96dd4e6d6ff4/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.HoYoverse.hkrpgoversea",
+      "appStore": "https://apps.apple.com/us/app/honkai-star-rail/id1599719154?uo=4"
+    },
+    "rating": 4.4
+  },
+  {
+    "id": "m-asphalt-legends",
+    "slug": "asphalt-legends-unite",
+    "title": "Asphalt Legends Unite",
+    "developer": "Gameloft SE",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "racing",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Large download",
+    "summary_ar": "سباقات أركيد سريعة بسيارات مرخّصة ومسارات متعددة اللاعبين.",
+    "summary_en": "Arcade racing with licensed cars, dramatic tracks, and online competition.",
+    "coverUrl": "https://play-lh.googleusercontent.com/53ngsanoIl6vcppIwZD2LGMcjT9j5beVN_GakLncwrIr7WjTXYs6lnaSef-zlKmWr2NaaoSmMs1qQjtyXgLnSiw=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.gameloft.android.ANMP.GloftA9HM"
+    }
+  },
+  {
+    "id": "m-subway-surfers",
+    "slug": "subway-surfers",
+    "title": "Subway Surfers",
+    "developer": "SYBO Games",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "اركض واقفز وتفادَ القطارات في لعبة جري لا نهائي ملونة.",
+    "summary_en": "Run, jump, and dodge trains in a colorful endless runner.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/4c/bf/10/4cbf1024-3a28-cb55-3074-910201b14456/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.kiloo.subwaysurf",
+      "appStore": "https://apps.apple.com/us/app/subway-surfers/id512939461?uo=4"
+    },
+    "rating": 4.6
+  },
+  {
+    "id": "m-minecraft",
+    "slug": "minecraft",
+    "title": "Minecraft",
+    "developer": "Mojang",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "rpg",
+    "orientation": "both",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": true,
+    "sizeLabel": "~1.0 GB",
+    "summary_ar": "ابنِ واستكشف واصنع في عالم مكعبات مفتوح بوضعَي البقاء والإبداع.",
+    "summary_en": "Build, explore, and craft in a block-based world with survival and creative play.",
+    "coverUrl": "https://play-lh.googleusercontent.com/tI4StRSPVhpGJH5R013naszLUawOjao1ya8FvyaNO7XY_cJFHFqo1EFaEJv_7zz3rRJ5lEpLiw14ZqQLCOYc=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.mojang.minecraftpe"
+    }
+  },
+  {
+    "id": "m-roblox",
+    "slug": "roblox",
+    "title": "Roblox",
+    "developer": "Roblox Corporation",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by experience",
+    "summary_ar": "اكتشف تجارب يصنعها اللاعبون والعب مع الأصدقاء عبر عوالم متنوعة.",
+    "summary_en": "Explore player-made experiences and play with friends across countless worlds.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/02/c1/fd/02c1fd54-5fed-f825-0c62-6a5095301157/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.roblox.client",
+      "appStore": "https://apps.apple.com/us/app/roblox/id431946152?uo=4"
+    },
+    "rating": 4.5
+  },
+  {
+    "id": "m-mobile-legends",
+    "slug": "mobile-legends-bang-bang",
+    "title": "Mobile Legends: Bang Bang",
+    "developer": "MOONTON",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "strategy",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "مواجهات MOBA خمسة ضد خمسة مع أبطال وأدوار واستراتيجيات جماعية.",
+    "summary_en": "Five-on-five MOBA matches with heroes, roles, and coordinated team strategy.",
+    "coverUrl": "https://play-lh.googleusercontent.com/r3VU-78TGaJWewvEll8oNl0SF-ESsOiS--jQkdcSOSblzu9fY0j3xWA49pIjsGXOfheldafcPQHV_eegp_Z-MQ=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.mobile.legends"
+    }
+  },
+  {
+    "id": "m-free-fire",
+    "slug": "garena-free-fire",
+    "title": "Garena Free Fire",
+    "developer": "Garena International I",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "battle_royale",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "باتل رويال سريع بإعدادات مناسبة لمجموعة واسعة من الهواتف.",
+    "summary_en": "Quick battle royale rounds designed to run across a broad range of phones.",
+    "coverUrl": "https://play-lh.googleusercontent.com/pcsb/AEecphahcYvDOj9TY2n_Ow0PghMcPHDcOiya9n_yZAhusS4JmV60NpgnRx7omoGLwODEObmeX7WX2lsFvhIDBE-1bPysttMqviE=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.dts.freefireth"
+    }
+  },
+  {
+    "id": "m-fc-mobile",
+    "slug": "ea-sports-fc-mobile",
+    "title": "EA SPORTS FC Mobile Soccer",
+    "developer": "Electronic Arts",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "sports",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "كوّن فريق كرة قدم من نجوم العالم ونافس في مباريات وأحداث موسمية.",
+    "summary_en": "Build a football squad of global stars and compete in matches and seasonal events.",
+    "coverUrl": "https://play-lh.googleusercontent.com/uT1JkXWK9pv1DWWOuVebnsbATHMZmhG4LUDkvoXne9H2MDF1im00_-U4taZPifIBpJ47sA0i8IoCh5aEVuUG5JI=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.ea.gp.fifamobile"
+    }
+  },
+  {
+    "id": "m-efootball",
+    "slug": "efootball",
+    "title": "eFootball",
+    "developer": "KONAMI",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "sports",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "كرة قدم رقمية بمباريات مباشرة وأندية ولاعبين مرخّصين.",
+    "summary_en": "Digital football with live matches, licensed clubs, and featured players.",
+    "coverUrl": "https://play-lh.googleusercontent.com/jn-jaGEFUPiu0dBP9O6PjiRk-BCwFFLm0RdeOjLH-qLYjhHJlzNBMgl3Sah24htajj67_fdve-DzGsqmMUx1tqQ=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=jp.konami.pesam"
+    }
+  },
+  {
+    "id": "m-among-us",
+    "slug": "among-us",
+    "title": "Among Us!",
+    "developer": "Innersloth LLC",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~500 MB",
+    "summary_ar": "تعاون مع الطاقم لإتمام المهام واكشف المحتال في جولات اجتماعية.",
+    "summary_en": "Complete crew tasks together and uncover the impostor in social deduction rounds.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/2e/48/aa/2e48aacf-c312-dd8a-94f8-b772ed4d5a73/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.innersloth.spacemafia",
+      "appStore": "https://apps.apple.com/us/app/among-us/id1351168404?uo=4"
+    },
+    "rating": 4.1
+  },
+  {
+    "id": "m-stumble-guys",
+    "slug": "stumble-guys",
+    "title": "Stumble Guys",
+    "developer": "Scopely",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "تسابق في مسارات عوائق مرحة وحاول البقاء حتى نهاية الجولة.",
+    "summary_en": "Race through playful obstacle courses and try to survive each chaotic round.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ce/98/94/ce9894e5-642d-263b-1ed8-4d91497b2945/AppIcon-0-0-1x_U007emarketing-0-5-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.kitkagames.fallbuddies",
+      "appStore": "https://apps.apple.com/us/app/stumble-guys/id1541153375?uo=4"
+    },
+    "rating": 4.4
+  },
+  {
+    "id": "m-rocket-league-sideswipe",
+    "slug": "rocket-league-sideswipe",
+    "title": "Rocket League Sideswipe",
+    "developer": "Psyonix LLC",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "sports",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "كرة قدم بالسيارات في مباريات جانبية قصيرة ومنافسة عبر الإنترنت.",
+    "summary_en": "Car soccer in compact side-view matches with online competition.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/36/86/39/36863908-02dd-1790-3849-23128200d6ea/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/rocket-league-sideswipe/id1549027048?uo=4"
+    },
+    "rating": 4.3
+  },
+  {
+    "id": "m-wild-rift",
+    "slug": "league-of-legends-wild-rift",
+    "title": "League of Legends: Wild Rift",
+    "developer": "Riot Games, Inc.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "نسخة MOBA مصممة للهاتف بمباريات جماعية وأبطال معروفين.",
+    "summary_en": "A mobile-built MOBA with team matches and familiar champions.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4c/10/e5/4c10e5d1-2fbb-48f2-0851-49d5c0b30ee9/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.riotgames.league.wildrift",
+      "appStore": "https://apps.apple.com/us/app/league-of-legends-wild-rift/id1480616990?uo=4"
+    },
+    "rating": 4.2
+  },
+  {
+    "id": "m-geometry-dash",
+    "slug": "geometry-dash",
+    "title": "Geometry Dash",
+    "developer": "RobTop Games",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "landscape",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "اقفز بإيقاع الموسيقى وتجاوز مسارات منصات دقيقة وسريعة.",
+    "summary_en": "Jump to the beat and master precise, fast-paced platforming levels.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c2/54/50/c25450dd-65ad-c273-fec0-1ef0469968cb/AppIcon-1x_U007emarketing-0-11-0-85-220-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.robtopx.geometryjump",
+      "appStore": "https://apps.apple.com/us/app/geometry-dash/id625334537?uo=4"
+    },
+    "rating": 4.6
+  },
+  {
+    "id": "m-terraria",
+    "slug": "terraria",
+    "title": "Terraria",
+    "developer": "505 Games Srl",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "landscape",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": true,
+    "sizeLabel": "~250 MB",
+    "summary_ar": "استكشف عالماً ثنائي الأبعاد واجمع الموارد وابنِ وواجه الزعماء.",
+    "summary_en": "Explore a 2D world, gather resources, build, and face challenging bosses.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d3/a1/b5/d3a1b5b8-883f-bd91-7813-95e7b81a3adf/AppIcon-1x_U007emarketing-0-8-0-85-220-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.and.games505.TerrariaPaid",
+      "appStore": "https://apps.apple.com/us/app/terraria/id640364616?uo=4"
+    },
+    "rating": 4.5
+  },
+  {
+    "id": "m-stardew-valley",
+    "slug": "stardew-valley",
+    "title": "Stardew Valley",
+    "developer": "ConcernedApe",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "both",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~400 MB",
+    "summary_ar": "أدر مزرعتك وتعرّف على أهل البلدة واستكشف الكهوف في مغامرة هادئة.",
+    "summary_en": "Run a farm, meet the town, and explore caves in a relaxed life-sim adventure.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0e/df/12/0edf1230-3f6e-fbb3-7f72-f2aa844d100a/AppIcons-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.chucklefish.stardewvalley",
+      "appStore": "https://apps.apple.com/us/app/stardew-valley/id1406710800?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-dead-cells",
+    "slug": "dead-cells",
+    "title": "Dead Cells",
+    "developer": "Playdigious",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~1.5 GB",
+    "summary_ar": "قتال منصات سريع واستكشاف متجدد في مغامرة أكشن روغلايك.",
+    "summary_en": "Fast platform combat and shifting exploration in a roguelike action adventure.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/04/ab/60/04ab6088-ae26-0721-6a18-3fcece1bdec5/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.playdigious.deadcells.mobile",
+      "appStore": "https://apps.apple.com/us/app/dead-cells/id1389752090?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-vampire-survivors",
+    "slug": "vampire-survivors",
+    "title": "Vampire Survivors",
+    "developer": "Poncle",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~250 MB",
+    "summary_ar": "واجه أسراباً متزايدة واجمع الترقيات في جولات بقاء قصيرة.",
+    "summary_en": "Outlast growing enemy swarms and collect upgrades in compact survival runs.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/38/c0/8f/38c08f37-8371-9aec-3367-16144a4490cf/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.poncle.vampiresurvivors",
+      "appStore": "https://apps.apple.com/us/app/vampire-survivors/id6444525702?uo=4"
+    },
+    "rating": 4.6
+  },
+  {
+    "id": "m-balatro",
+    "slug": "balatro",
+    "title": "Balatro",
+    "developer": "Playstack Ltd",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "portrait",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~100 MB",
+    "summary_ar": "ابنِ مجموعات أوراق بوكر قوية مع مضاعفات وتآزرات روغلايك.",
+    "summary_en": "Build powerful poker hands using roguelike modifiers and card synergies.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/15/e9/5b/15e95bce-1dee-47dc-30b7-29920a1b5e16/iOS_AppIcon_Premium-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/balatro/id6502453075?uo=4"
+    },
+    "rating": 5
+  },
+  {
+    "id": "m-monument-valley",
+    "slug": "monument-valley",
+    "title": "Monument Valley",
+    "developer": "ustwo games",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~300 MB",
+    "summary_ar": "حل ألغازاً معمارية هادئة بالتلاعب بالمنظور والمسارات المستحيلة.",
+    "summary_en": "Solve serene architectural puzzles by shifting perspective and impossible paths.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/21/8e/d8/218ed8a3-c616-9ec7-419e-368073b9deb7/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/monument-valley/id728293409?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-altos-odyssey",
+    "slug": "altos-odyssey",
+    "title": "Alto's Odyssey",
+    "developer": "Snowman",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~200 MB",
+    "summary_ar": "انزلق عبر صحارى هادئة وسلاسل حركات في رحلة لا نهائية أنيقة.",
+    "summary_en": "Sandboard across tranquil deserts and chain tricks in an elegant endless journey.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c7/ab/8b/c7ab8bfc-54af-0115-f322-fcc09edeb2b0/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.noodlecake.altosodyssey",
+      "appStore": "https://apps.apple.com/us/app/altos-odyssey/id1182456409?uo=4"
+    },
+    "rating": 4.4
+  },
+  {
+    "id": "m-shadow-fight-4",
+    "slug": "shadow-fight-4-arena",
+    "title": "Shadow Fight 4: Arena",
+    "developer": "NEKKI",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "مبارزات قتال ثلاثية الأبعاد بشخصيات وأساليب لعب مختلفة.",
+    "summary_en": "3D fighting duels with distinct characters and combat styles.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/22/f3/bd/22f3bd36-3c67-f25c-b34a-1e3ed97655b1/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.nekki.shadowfightarena",
+      "appStore": "https://apps.apple.com/us/app/shadow-fight-4-arena/id1479050948?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-pvz-free",
+    "slug": "plants-vs-zombies-free",
+    "title": "Plants vs. Zombies FREE",
+    "developer": "ELECTRONIC ARTS",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "strategy",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~100 MB",
+    "summary_ar": "خطط للدفاع عن المنزل باستخدام نباتات بقدرات متنوعة ضد موجات الزومبي.",
+    "summary_en": "Defend your home with plants of varied abilities against waves of zombies.",
+    "coverUrl": "https://play-lh.googleusercontent.com/FGB00L2-aGHPAiRJPxbC3Th_KEaGvVroVF-tPSf_1Unh9kzzY-al4mp1yJT16I16FuLK6oJ-3H-KrVgTrg3ABFc=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.ea.game.pvzfree_row"
+    }
+  },
+  {
+    "id": "m-chess-com",
+    "slug": "chess-com",
+    "title": "Chess.com - Play and Learn",
+    "developer": "Chess.com",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": true,
+    "sizeLabel": "~100 MB",
+    "summary_ar": "العب الشطرنج وتدرّب على الألغاز والدروس وواجه لاعبين حول العالم.",
+    "summary_en": "Play chess, practice puzzles and lessons, and face players around the world.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ec/b1/60/ecb1601a-78f4-6fee-b8a4-861da7490450/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.chess",
+      "appStore": "https://apps.apple.com/us/app/chess-com-play-and-learn/id329218549?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-pokemon-go",
+    "slug": "pokemon-go",
+    "title": "Pokémon GO",
+    "developer": "Niantic, Inc.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "اكتشف بوكيمون في العالم الحقيقي واجمعها وشارك في الغارات.",
+    "summary_en": "Discover Pokémon in the real world, collect them, and join raids.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/7b/60/5f/7b605fca-78f5-3251-2642-19da7f55920c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.nianticlabs.pokemongo",
+      "appStore": "https://apps.apple.com/us/app/pok%C3%A9mon-go/id1094591345?uo=4"
+    },
+    "rating": 4
+  },
+  {
+    "id": "m-pokemon-tcg-pocket",
+    "slug": "pokemon-tcg-pocket",
+    "title": "Pokémon TCG Pocket",
+    "developer": "The Pokémon Company",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "اجمع بطاقات بوكيمون الرقمية وافتح الحزم وخض مباريات سريعة.",
+    "summary_en": "Collect digital Pokémon cards, open booster packs, and play quick matches.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cc/36/be/cc36be7e-34a8-367e-5ebb-343175027e2a/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/pok%C3%A9mon-tcg-pocket/id6479970832?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-candy-crush",
+    "slug": "candy-crush-saga",
+    "title": "Candy Crush Saga",
+    "developer": "King",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "طابق الحلوى وأكمل مراحل ألغاز متتابعة بآليات وتعزيزات متنوعة.",
+    "summary_en": "Match candies and solve a long series of puzzles with varied boosters.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/76/52/76/7652761b-c6e0-26f6-fde5-6e1b05f54929/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.king.candycrushsaga",
+      "appStore": "https://apps.apple.com/us/app/candy-crush-saga/id553834731?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-royal-match",
+    "slug": "royal-match",
+    "title": "Royal Match",
+    "developer": "Dream Games, Ltd.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~250 MB",
+    "summary_ar": "حل ألغاز المطابقة وساعد الملك على ترميم القصر وغرفه.",
+    "summary_en": "Solve match puzzles and help the king renovate his castle and rooms.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0a/67/ea/0a67eaa2-0764-187e-e676-e4afd73f46d8/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.dreamgames.royalmatch",
+      "appStore": "https://apps.apple.com/us/app/royal-match/id1482155847?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-monopoly-go",
+    "slug": "monopoly-go",
+    "title": "MONOPOLY GO!",
+    "developer": "Scopely",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~250 MB",
+    "summary_ar": "اجمع الموارد وابنِ معالمك في تجربة اجتماعية مستوحاة من مونوبولي.",
+    "summary_en": "Collect resources and build landmarks in a social game inspired by MONOPOLY.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/a4/2b/62/a42b62a6-e3a5-4279-a627-2a5bf59b2f48/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.scopely.monopolygo",
+      "appStore": "https://apps.apple.com/us/app/monopoly-go/id1621328561?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-gardenscapes",
+    "slug": "gardenscapes",
+    "title": "Gardenscapes",
+    "developer": "Playrix",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~200 MB",
+    "summary_ar": "طابق القطع وحل الألغاز لتجدد حديقة منزلية وتكشف قصتها.",
+    "summary_en": "Match pieces and solve puzzles to restore a garden and reveal its story.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7d/49/68/7d496824-4c7f-1a12-2c0a-cfdc0324ce22/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.playrix.gardenscapes",
+      "appStore": "https://apps.apple.com/us/app/gardenscapes/id1105855019?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-homescapes",
+    "slug": "homescapes",
+    "title": "Homescapes",
+    "developer": "Playrix",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~200 MB",
+    "summary_ar": "حل ألغاز المطابقة وجدّد غرف المنزل ضمن قصة عائلية مرحة.",
+    "summary_en": "Solve match puzzles and renovate rooms in a lighthearted family story.",
+    "coverUrl": "https://play-lh.googleusercontent.com/98F-rCvO3NbMvijqi_bRDAt4x9y3sBbTffMFxK0iOn8W0SlFqs7BkmKE9UsqgPH07yDNj2B2IrKeoYGjvGGYcHU=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.playrix.homescapes"
+    }
+  },
+  {
+    "id": "m-marvel-snap",
+    "slug": "marvel-snap",
+    "title": "MARVEL SNAP",
+    "developer": "Second Dinner",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "strategy",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~500 MB",
+    "summary_ar": "اجمع أبطال مارفل ونافس في مباريات بطاقات تكتيكية قصيرة.",
+    "summary_en": "Collect Marvel heroes and compete in short, tactical card matches.",
+    "coverUrl": "https://play-lh.googleusercontent.com/mvTNdrsMzaeieEWzy_ts9QnXlSi7SoAIBvJhpP1v-L7uOVwYPXTKI178--ffV1MPtZT6YWYiVQ7rAJz161-RGg=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.nvsgames.snap"
+    }
+  },
+  {
+    "id": "m-hearthstone",
+    "slug": "hearthstone",
+    "title": "Hearthstone",
+    "developer": "Blizzard Entertainment, Inc.",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~3 GB",
+    "summary_ar": "ابنِ مجموعة بطاقات وخض مواجهات استراتيجية في عالم Warcraft.",
+    "summary_en": "Build a card deck and battle strategically in the Warcraft universe.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/4a/73/b6/4a73b6b4-59f1-0e36-a577-396a9cab3332/AppIcon-1x_U007emarketing-0-8-0-85-220-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/hearthstone/id625257520?uo=4"
+    },
+    "rating": 4.2
+  },
+  {
+    "id": "m-diablo-immortal",
+    "slug": "diablo-immortal",
+    "title": "Diablo Immortal",
+    "developer": "Blizzard Entertainment, Inc.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Large download",
+    "summary_ar": "انطلق في مغامرة أكشن RPG مظلمة مع زعماء وغنائم وتعاون جماعي.",
+    "summary_en": "Enter a dark action-RPG adventure with bosses, loot, and cooperative play.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/50/c5/33/50c5334c-de66-e5d3-3ee6-c65afc23e350/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.blizzard.diablo.immortal",
+      "appStore": "https://apps.apple.com/us/app/diablo-immortal/id1492005122?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-sky",
+    "slug": "sky-children-of-the-light",
+    "title": "Sky: Children of the Light",
+    "developer": "thatgamecompany inc",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Large download",
+    "summary_ar": "حلّق في عوالم هادئة واكتشف الأسرار وساعد لاعبين آخرين.",
+    "summary_en": "Fly through peaceful realms, uncover secrets, and help other players.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/8d/80/42/8d8042c2-a62e-759b-ccf3-6a7bde46cea5/AppIcon-0-0-1x_U007emarketing-0-5-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.tgc.sky.android",
+      "appStore": "https://apps.apple.com/us/app/sky-children-of-the-light/id1462117269?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-honkai-impact-3rd",
+    "slug": "honkai-impact-3rd",
+    "title": "Honkai Impact 3rd",
+    "developer": "COGNOSPHERE PTE. LTD.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Large download",
+    "summary_ar": "قاتل بسلسلة حركات سريعة ضمن قصة خيال علمي وشخصيات قابلة للتطوير.",
+    "summary_en": "Fight with fast action combos in a sci-fi story with upgradeable characters.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/20/4b/e7/204be75d-5108-d55b-eac2-3dac080e7f3e/AppIcon-1x_U007emarketing-0-10-0-85-220-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.miHoYo.bh3global",
+      "appStore": "https://apps.apple.com/us/app/honkai-impact-3rd/id1336342304?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-zenless-zone-zero",
+    "slug": "zenless-zone-zero",
+    "title": "Zenless Zone Zero",
+    "developer": "COGNOSPHERE PTE. LTD.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Large download",
+    "summary_ar": "أكشن حضري سريع مع فرق شخصيات ومهمات في عالم خيال علمي أنيق.",
+    "summary_en": "Stylish urban action with character teams and missions in a sci-fi city.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ee/ae/db/eeaedbac-7857-3798-b6ff-de536ff16c77/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.HoYoverse.Nap",
+      "appStore": "https://apps.apple.com/us/app/zenless-zone-zero/id1606356401?uo=4"
+    },
+    "rating": 4.1
+  },
+  {
+    "id": "m-guardian-tales",
+    "slug": "guardian-tales",
+    "title": "Guardian Tales",
+    "developer": "Kakao Games Corp.",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~300 MB",
+    "summary_ar": "مغامرة RPG ببكسلات مرحة وألغاز ومراحل وقصص جانبية.",
+    "summary_en": "A playful pixel-art RPG with puzzles, stages, and side stories.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fa/b5/1f/fab51ffb-9563-03ee-ffd6-6e82ba2ab289/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.kakaogames.gdts",
+      "appStore": "https://apps.apple.com/us/app/guardian-tales/id1485526957?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-battle-cats",
+    "slug": "the-battle-cats",
+    "title": "The Battle Cats",
+    "developer": "PONOS Corporation",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "أرسل جيشاً من القطط الغريبة في معارك دفاع أبراج بسيطة ومضحكة.",
+    "summary_en": "Send an army of quirky cats into humorous, easy-to-learn tower battles.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/dc/2b/d6/dc2bd69e-2bcf-841d-373c-e09c59fb26d2/AppIcon-en-1x_U007epad-0-1-85-220-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=jp.co.ponos.battlecatsen",
+      "appStore": "https://apps.apple.com/us/app/the-battle-cats/id850057092?uo=4"
+    },
+    "rating": 4.5
+  },
+  {
+    "id": "m-brawlhalla",
+    "slug": "brawlhalla",
+    "title": "Brawlhalla",
+    "developer": "Ubisoft Entertainment",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Varies by device",
+    "summary_ar": "مقاتلات منصات مجانية تضم شخصيات وأطواراً تنافسية متعددة.",
+    "summary_en": "A free platform fighter with varied characters and competitive modes.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e2/e8/c7/e2e8c721-139b-86bd-267a-c37102dd837f/AppIcon-1x_U007emarketing-85-220-6.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=air.com.ubisoft.brawl.halla.platform.fighting.action.pvp",
+      "appStore": "https://apps.apple.com/us/app/brawlhalla/id1491520571?uo=4"
+    },
+    "rating": 4.1
+  },
+  {
+    "id": "m-afk-journey",
+    "slug": "afk-journey",
+    "title": "AFK Journey",
+    "developer": "FARLIGHT",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "rpg",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~2 GB",
+    "summary_ar": "استكشف مملكة خيالية واجمع الأبطال وخطط للمعارك في RPG تكتيكية.",
+    "summary_en": "Explore a fantasy realm, recruit heroes, and plan tactical RPG battles.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/47/27/68/472768e8-7e20-c1bf-7d0f-9cb2609a1f7a/AppIcon-Global-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.farlightgames.igame.gp",
+      "appStore": "https://apps.apple.com/us/app/afk-journey/id1628970855?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-pokemon-unite",
+    "slug": "pokemon-unite",
+    "title": "Pokémon UNITE",
+    "developer": "The Pokémon Company",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~1 GB",
+    "summary_ar": "قاتل ضمن فرق في مباريات MOBA قصيرة بشخصيات بوكيمون.",
+    "summary_en": "Team up for short MOBA matches featuring Pokémon characters.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e9/6d/fa/e96dfa81-0bbb-96bf-46a4-27764d8a857e/AppIcon-1x_U007emarketing-0-8-0-85-220-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=jp.pokemon.pokemonunite",
+      "appStore": "https://apps.apple.com/us/app/pok%C3%A9mon-unite/id1512321575?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-fruit-ninja",
+    "slug": "fruit-ninja",
+    "title": "Fruit Ninja",
+    "developer": "Halfbrick Studios",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "اقطع الفاكهة بحركات لمس دقيقة وتجنب القنابل في جولات أركيد سريعة.",
+    "summary_en": "Slice fruit with precise swipes and avoid bombs in quick arcade rounds.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fb/59/cf/fb59cf00-5a85-a617-fe87-90c3ba231713/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.halfbrick.fruitninja",
+      "appStore": "https://apps.apple.com/us/app/fruit-ninja/id403858572?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-crossy-road",
+    "slug": "crossy-road",
+    "title": "Crossy Road",
+    "developer": "HIPSTER WHALE",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "اعبر الطرق والأنهار بخطوات محسوبة في لعبة أركيد بسيطة لا تنتهي.",
+    "summary_en": "Time each step across roads and rivers in a simple endless arcade challenge.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/6f/cb/b5/6fcbb533-3c3a-dc4e-ee88-86d3d7b522d4/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.yodo1.crossyroad",
+      "appStore": "https://apps.apple.com/us/app/crossy-road/id924373886?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-temple-run-2",
+    "slug": "temple-run-2",
+    "title": "Temple Run 2",
+    "developer": "Imangi Studios",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "انطلق في مطاردة لا نهائية واقفز وانزلق لتفادي العقبات.",
+    "summary_en": "Sprint through an endless chase, jumping and sliding to dodge obstacles.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/b1/35/7b/b1357b16-9dbf-953a-0ce8-0b07c74e62be/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.imangi.templerun2",
+      "appStore": "https://apps.apple.com/us/app/temple-run-2/id572395608?uo=4"
+    },
+    "rating": 4.5
+  },
+  {
+    "id": "m-jetpack-joyride",
+    "slug": "jetpack-joyride",
+    "title": "Jetpack Joyride",
+    "developer": "Halfbrick Studios",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "حلّق بحقيبة نفاثة واجمع الأدوات وتفادَ أجهزة المختبر في جري لا نهائي.",
+    "summary_en": "Fly with a jetpack, collect gadgets, and dodge lab hazards in an endless run.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/1b/cc/14/1bcc14a2-12d8-844f-69f6-fec2bb00d047/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.halfbrick.jetpackjoyride",
+      "appStore": "https://apps.apple.com/us/app/jetpack-joyride/id457446957?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-cut-the-rope",
+    "slug": "cut-the-rope",
+    "title": "Cut the Rope",
+    "developer": "ZeptoLab",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~100 MB",
+    "summary_ar": "اقطع الحبال بالتوقيت الصحيح لإيصال الحلوى إلى الشخصية اللطيفة Om Nom.",
+    "summary_en": "Cut ropes at the right moment to deliver candy to the lovable Om Nom.",
+    "coverUrl": "https://play-lh.googleusercontent.com/eglHGTXTy89LcgSiJdqMi-k-AvhEMisV6-3BvKVwithdYuNoJxfL5YFgY6ZAMzonfmtykyZvDXu5N9p4IFoT2Q=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.zeptolab.ctr.ads"
+    }
+  },
+  {
+    "id": "m-plague-inc",
+    "slug": "plague-inc",
+    "title": "Plague Inc.",
+    "developer": "Ndemic Creations",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~100 MB",
+    "summary_ar": "طوّر استراتيجية محاكاة وانتشار مع سيناريوهات وتحديات متنوعة.",
+    "summary_en": "Develop a strategic simulation through varied scenarios and challenges.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/1f/27/b0/1f27b077-d0b0-8764-df71-91883769a1d2/AppIcon-0-0-1x_U007emarketing-0-8-0-sRGB-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.miniclip.plagueinc",
+      "appStore": "https://apps.apple.com/us/app/plague-inc/id525818839?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-mini-metro",
+    "slug": "mini-metro",
+    "title": "Mini Metro",
+    "developer": "Dinosaur Polo Club",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "landscape",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "صمّم شبكة مترو بسيطة ووازن الخطوط مع ازدياد حركة الركاب.",
+    "summary_en": "Design a minimal metro network and balance lines as passenger traffic grows.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/f8/51/c8/f851c84d-1e54-e03e-5eb3-d9f187a5d284/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=nz.co.codepoint.minimetro",
+      "appStore": "https://apps.apple.com/us/app/mini-metro/id837860959?uo=4"
+    },
+    "rating": 4.9
+  },
+  {
+    "id": "m-mini-motorways",
+    "slug": "mini-motorways",
+    "title": "Mini Motorways",
+    "developer": "Dinosaur Polo Club",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "landscape",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~300 MB",
+    "summary_ar": "ارسم طرقاً عملية واربط المنازل بالوجهات في لعبة تخطيط هادئة.",
+    "summary_en": "Draw useful roads and connect homes to destinations in a calm planning game.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/1b/25/fb/1b25fbfa-ad42-5471-255f-e24e31c4065f/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/mini-motorways/id1453901000?uo=4"
+    },
+    "rating": 4.1
+  },
+  {
+    "id": "m-bloons-td6",
+    "slug": "bloons-td-6",
+    "title": "Bloons TD 6",
+    "developer": "Ninja Kiwi",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "paid",
+    "offlinePlayable": true,
+    "multiplayer": true,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "ضع أبراجاً وقوّات بقدرات مختلفة لصد موجات البالونات.",
+    "summary_en": "Place towers and units with distinct abilities to stop waves of bloons.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7e/ea/cd/7eeacded-6caf-0345-d90e-fc2dee50affe/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.ninjakiwi.bloonstd6",
+      "appStore": "https://apps.apple.com/us/app/bloons-td-6/id1118115766?uo=4"
+    },
+    "rating": 4.9
+  },
+  {
+    "id": "m-wot-blitz",
+    "slug": "world-of-tanks-blitz",
+    "title": "World of Tanks Blitz",
+    "developer": "Wargaming Group",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Large download",
+    "summary_ar": "قد دبابات تاريخية في معارك جماعية تكتيكية قصيرة.",
+    "summary_en": "Command historic tanks in compact, tactical team battles.",
+    "coverUrl": "https://play-lh.googleusercontent.com/lKul9YKVt5iCq0FchXmZUDaIQuyYxUq5DUO1Ttp_k4ND7Ox4kRENUHlluvzIWIT9PhEgZlWAvAIfIpHaSZl3PrQ=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=net.wargaming.wot.blitz"
+    }
+  },
+  {
+    "id": "m-asphalt-8",
+    "slug": "asphalt-8-airborne",
+    "title": "Asphalt 8: Airborne",
+    "developer": "Gameloft SE",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "racing",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": true,
+    "sizeLabel": "Large download",
+    "summary_ar": "سباقات أركيد مليئة بالقفزات والسيارات الرياضية والمنافسة.",
+    "summary_en": "Arcade races packed with jumps, sports cars, and competitive events.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ad/6e/a4/ad6ea4b0-46b0-de6a-c3ec-785ea2d886bd/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.gameloft.android.ANMP.GloftA8HM",
+      "appStore": "https://apps.apple.com/us/app/asphalt-8-airborne/id610391947?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "m-8-ball-pool",
+    "slug": "8-ball-pool",
+    "title": "8 Ball Pool",
+    "developer": "Miniclip.com",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "sports",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~100 MB",
+    "summary_ar": "نافس في مباريات بلياردو مباشرة وطوّر عصاك ومهارتك.",
+    "summary_en": "Compete in live pool matches and upgrade your cue and skills.",
+    "coverUrl": "https://play-lh.googleusercontent.com/F2_Kbn1-vQePDh_Y0qNCDhkmpEK5qdEyPwcJqwXho54ZVG4w6Szt32VHsyPzeVLPR2kfYI62-hGmNpQoDxS-wQ=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.miniclip.eightballpool"
+    }
+  },
+  {
+    "id": "m-hill-climb-racing",
+    "slug": "hill-climb-racing",
+    "title": "Hill Climb Racing",
+    "developer": "Fingersoft",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "racing",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "قد مركبات عبر تضاريس وعرة واجمع العملات لترقية محركك.",
+    "summary_en": "Drive across rugged terrain, collect coins, and upgrade your vehicle.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/28/73/dd/2873ddb9-b48d-a3d1-0d03-8c12211029ff/AppIcon-0-0-1x_U007emarketing-0-5-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.fingersoft.hillclimb",
+      "appStore": "https://apps.apple.com/us/app/hill-climb-racing/id564540143?uo=4"
+    },
+    "rating": 4.6
+  },
+  {
+    "id": "m-uno-mobile",
+    "slug": "uno-mobile",
+    "title": "UNO!",
+    "developer": "Mattel163 Limited",
+    "mode": "store",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "genre": "strategy",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "~300 MB",
+    "summary_ar": "العب ورق UNO الكلاسيكي مع الأصدقاء وأطوار ومنافسات رقمية.",
+    "summary_en": "Play classic UNO with friends across digital modes and competitions.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/08/a5/25/08a5256e-b9f5-ddd7-5e4a-e92e1a0f3e07/app-0-0-1x_U007epad-0-1-sRGB-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.matteljv.uno",
+      "appStore": "https://apps.apple.com/us/app/uno/id6749636760?uo=4"
+    },
+    "rating": 4.8
+  },
+  {
+    "id": "m-wordscapes",
+    "slug": "wordscapes",
+    "title": "Wordscapes",
+    "developer": "PeopleFun",
+    "mode": "store",
+    "platforms": [
+      "android"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "~150 MB",
+    "summary_ar": "كوّن كلمات من أحرف محدودة وحل ألغازاً لغوية مريحة.",
+    "summary_en": "Form words from a small set of letters in relaxing vocabulary puzzles.",
+    "coverUrl": "https://play-lh.googleusercontent.com/BhdmZ3uVx7aYrJcEE9D8UoBmXMFpiXeAwB7UMXx1PF5ereMMB-WDoVIVwmvsTdmuk9LSWo1HeBiuZXxmDjk1=s0-br30",
+    "officialLinks": {
+      "googlePlay": "https://play.google.com/store/apps/details?id=com.peoplefun.wordcross"
+    }
+  },
+  {
+    "id": "m-hill-climb-racing-2",
+    "slug": "hill-climb-racing-2",
+    "title": "Hill Climb Racing 2",
+    "developer": "Fingersoft",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "racing",
+    "orientation": "landscape",
+    "pricing": "freemium",
+    "offlinePlayable": true,
+    "multiplayer": true,
+    "sizeLabel": "~200 MB",
+    "summary_ar": "تحدى السباقات على الطرق الوعرة مع مركبات قابلة للترقية ومنافسات جماعية.",
+    "summary_en": "Race over rugged tracks with upgradeable vehicles and multiplayer events.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/53/eb/7a/53eb7a47-8714-0858-02e9-15f8f4c71ec7/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/hill-climb-racing-2/id1146465836?uo=4"
+    },
+    "rating": 4.7
+  },
+  {
+    "id": "web-lichess",
+    "slug": "lichess",
+    "title": "Lichess",
+    "developer": "Lichess.org",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "العب الشطرنج مجاناً وتدرّب على الألغاز وواجه لاعبين عبر الإنترنت.",
+    "summary_en": "Play chess for free, solve puzzles, and challenge players online.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://lichess.org"
+    }
+  },
+  {
+    "id": "web-agar-io",
+    "slug": "agar-io",
+    "title": "Agar.io",
+    "developer": "Miniclip.com",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "arcade_io",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "تحرك بخلية صغيرة وكبُر بالتقاط الكتل ومنافسة اللاعبين.",
+    "summary_en": "Move a small cell, grow by collecting dots, and compete against players.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://agar.io"
+    }
+  },
+  {
+    "id": "web-skribbl-io",
+    "slug": "skribbl-io",
+    "title": "skribbl.io",
+    "developer": "ticedev",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "ارسم الكلمة السرية وخمّن رسومات الآخرين في لعبة جماعية خفيفة.",
+    "summary_en": "Draw a secret word and guess others' sketches in a casual party game.",
+    "coverUrl": "https://skribbl.io/img/thumbnail.png",
+    "officialLinks": {
+      "webPlay": "https://skribbl.io"
+    }
+  },
+  {
+    "id": "web-gartic-phone",
+    "slug": "gartic-phone",
+    "title": "Gartic Phone",
+    "developer": "Onrizon",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "ارسم عبارات أصدقائك وشاهد كيف تتحول التخمينات إلى مواقف مضحكة.",
+    "summary_en": "Draw friends' prompts and watch guesses turn into funny party moments.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://garticphone.com"
+    }
+  },
+  {
+    "id": "web-codenames",
+    "slug": "codenames-online",
+    "title": "Codenames Online",
+    "developer": "CGE Digital",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "أعطِ تلميحات ذكية وساعد فريقك على كشف الكلمات الصحيحة.",
+    "summary_en": "Give clever clues and help your team uncover the right words.",
+    "coverUrl": "https://codenames.game/img/ogimage.png",
+    "officialLinks": {
+      "webPlay": "https://codenames.game"
+    }
+  },
+  {
+    "id": "web-colonist",
+    "slug": "colonist-io",
+    "title": "Colonist.io",
+    "developer": "Colonist",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "strategy",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "اجمع الموارد وابنِ الطرق والمستوطنات في لعبة لوحية استراتيجية.",
+    "summary_en": "Gather resources and build roads and settlements in a strategy board game.",
+    "coverUrl": "https://cdn.colonist.io/dist/assets/square_logo_mobile.3cb79861ce292c48d8bb.png",
+    "officialLinks": {
+      "webPlay": "https://colonist.io"
+    }
+  },
+  {
+    "id": "web-wordle-nyt",
+    "slug": "wordle-nyt",
+    "title": "Wordle",
+    "developer": "The New York Times",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "خمّن كلمة اليوم في ست محاولات باستخدام مؤشرات الحروف الملونة.",
+    "summary_en": "Guess the daily word in six tries using colored letter clues.",
+    "coverUrl": "https://www.nytimes.com/games-assets/v2/assets/wordle/wordle_og_1200x630.png",
+    "officialLinks": {
+      "webPlay": "https://www.nytimes.com/games/wordle/index.html"
+    }
+  },
+  {
+    "id": "web-geoguessr",
+    "slug": "geoguessr",
+    "title": "GeoGuessr",
+    "developer": "GeoGuessr AB",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "استكشف مشاهد من العالم وخمّن موقعها على الخريطة.",
+    "summary_en": "Explore locations around the world and pinpoint them on a map.",
+    "coverUrl": "https://www.geoguessr.com/images/plain/media/sha256/0b7a24974948549a2fca3e5c617bb34c42bd6fa87a9d9795e14588b273683b4c.webp",
+    "officialLinks": {
+      "webPlay": "https://www.geoguessr.com"
+    }
+  },
+  {
+    "id": "web-board-game-arena",
+    "slug": "board-game-arena",
+    "title": "Board Game Arena",
+    "developer": "Board Game Arena",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "العب ألعاباً لوحية رقمية متنوعة مع أصدقائك أو لاعبين حول العالم.",
+    "summary_en": "Play a wide selection of digital board games with friends or online players.",
+    "coverUrl": "https://x.boardgamearena.net/data/themereleases/261221-1346/img/mainsite/hero-banner.png",
+    "officialLinks": {
+      "webPlay": "https://boardgamearena.com"
+    }
+  },
+  {
+    "id": "web-2048",
+    "slug": "2048",
+    "title": "2048",
+    "developer": "Gabriele Cirulli",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": true,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "ادمج البلاطات المتطابقة وحاول الوصول إلى الرقم 2048.",
+    "summary_en": "Merge matching tiles and work your way to the number 2048.",
+    "coverUrl": "https://play2048.co/ogImage.jpg",
+    "officialLinks": {
+      "webPlay": "https://play2048.co"
+    }
+  },
+  {
+    "id": "web-slow-roads",
+    "slug": "slow-roads",
+    "title": "Slow Roads",
+    "developer": "Anslo",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "racing",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "قد بهدوء عبر طرق مولّدة وإطلالات مفتوحة مباشرة في المتصفح.",
+    "summary_en": "Drive at your own pace along generated roads and open scenery in-browser.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://slowroads.io"
+    }
+  },
+  {
+    "id": "web-tetr-io",
+    "slug": "tetr-io",
+    "title": "TETR.IO",
+    "developer": "osk",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "تحديات تتريس سريعة مع أطوار منفردة ومنافسات مباشرة.",
+    "summary_en": "Fast block-stacking challenges with solo play and online competition.",
+    "coverUrl": "https://tetr.io/res/tetrio_social.png",
+    "officialLinks": {
+      "webPlay": "https://tetr.io"
+    }
+  },
+  {
+    "id": "web-jstris",
+    "slug": "jstris",
+    "title": "Jstris",
+    "developer": "Jezevec10",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "العب ألغاز ترتيب الكتل بسرعة وتحدى لاعبين في الوقت الحقيقي.",
+    "summary_en": "Stack falling blocks quickly and challenge players in real time.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://jstris.jezevec10.com"
+    }
+  },
+  {
+    "id": "web-chess-com",
+    "slug": "chess-com-web",
+    "title": "Chess.com Play",
+    "developer": "Chess.com",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "العب الشطرنج على الهاتف مع مباريات سريعة وألغاز وتدريب.",
+    "summary_en": "Play chess on mobile with quick games, puzzles, and practice tools.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://www.chess.com/play"
+    }
+  },
+  {
+    "id": "web-sudoku-com",
+    "slug": "sudoku-com",
+    "title": "Sudoku.com",
+    "developer": "Easybrain",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "حل ألغاز سودوكو يومية بمستويات صعوبة متعددة من المتصفح.",
+    "summary_en": "Solve daily Sudoku puzzles in multiple difficulty levels from your browser.",
+    "coverUrl": "https://sudoku.com/apple-touch-icon-57x57.png",
+    "officialLinks": {
+      "webPlay": "https://sudoku.com"
+    }
+  },
+  {
+    "id": "web-worldle",
+    "slug": "worldle",
+    "title": "Worldle",
+    "developer": "Teuteuf Games",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "تعرّف على شكل دولة اليوم باستخدام تلميحات المسافة والاتجاه.",
+    "summary_en": "Identify the daily country using distance and direction clues.",
+    "coverUrl": "https://worldle.teuteuf.fr/og-image.jpg",
+    "officialLinks": {
+      "webPlay": "https://worldle.teuteuf.fr"
+    }
+  },
+  {
+    "id": "web-globle",
+    "slug": "globle",
+    "title": "Globle",
+    "developer": "Trainwreck Labs",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "خمّن الدولة المخفية واستفد من تدرّج الألوان لمعرفة قربك.",
+    "summary_en": "Guess the hidden country and use color gradients to see how close you are.",
+    "coverUrl": "https://globle-game.com/globle-preview.png",
+    "officialLinks": {
+      "webPlay": "https://globle-game.com"
+    }
+  },
+  {
+    "id": "web-gartic-io",
+    "slug": "gartic-io",
+    "title": "Gartic.io",
+    "developer": "Onrizon",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "ارسم وخمّن مع أصدقاء أو لاعبين في جولات جماعية مباشرة.",
+    "summary_en": "Draw and guess with friends or online players in live party rounds.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://gartic.io"
+    }
+  },
+  {
+    "id": "web-drawasaurus",
+    "slug": "drawasaurus",
+    "title": "Drawasaurus",
+    "developer": "Drawasaurus",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "ارسم كلمة سرية وخمّن رسومات أصدقائك في لعبة هاتف جماعية.",
+    "summary_en": "Draw a secret word and guess friends' sketches in a mobile-friendly party game.",
+    "coverUrl": "https://www.drawasaurus.org/_next/static/media/cover.b97fbc1a.png",
+    "officialLinks": {
+      "webPlay": "https://drawasaurus.org"
+    }
+  },
+  {
+    "id": "web-a-dark-room",
+    "slug": "a-dark-room",
+    "title": "A Dark Room",
+    "developer": "Doublespeak Games",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "rpg",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "ابدأ بإشعال نار صغيرة واكتشف مغامرة نصية غامضة تدريجياً.",
+    "summary_en": "Start with a small fire and gradually uncover a mysterious text adventure.",
+    "coverUrl": "https://adarkroom.doublespeakgames.com/img/adr.png",
+    "officialLinks": {
+      "webPlay": "https://adarkroom.doublespeakgames.com"
+    }
+  },
+  {
+    "id": "web-cookie-clicker",
+    "slug": "cookie-clicker",
+    "title": "Cookie Clicker",
+    "developer": "Orteil",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "arcade_io",
+    "orientation": "portrait",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "اجمع ملفات تعريف الارتباط وافتح ترقيات في لعبة نقر تدريجية.",
+    "summary_en": "Collect cookies and unlock upgrades in an incremental clicking game.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://orteil.dashnet.org/cookieclicker"
+    }
+  },
+  {
+    "id": "web-territorial-io",
+    "slug": "territorial-io",
+    "title": "Territorial.io",
+    "developer": "David Tschacher",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "strategy",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "وسّع حدودك واتخذ قرارات استراتيجية في خرائط جماعية مباشرة.",
+    "summary_en": "Expand your borders and make strategic decisions on live multiplayer maps.",
+    "coverUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fterritorial.io&sz=256",
+    "officialLinks": {
+      "webPlay": "https://territorial.io"
+    }
+  },
+  {
+    "id": "web-krunker",
+    "slug": "krunker-io-mobile",
+    "title": "Krunker.io",
+    "developer": "FRVR Limited",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "action",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "تصويب سريع بمنظور الشخص الأول مع خرائط وأطوار مجتمعية.",
+    "summary_en": "Fast first-person shooting with community maps and competitive modes.",
+    "coverUrl": "https://assets.krunker.io/promo/og_1200x630.jpg",
+    "officialLinks": {
+      "webPlay": "https://krunker.io"
+    }
+  },
+  {
+    "id": "web-diep-io",
+    "slug": "diep-io",
+    "title": "Diep.io",
+    "developer": "Miniclip.com",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "arcade_io",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "قد دبابة وطورها واجمع النقاط في معارك ساحة متعددة اللاعبين.",
+    "summary_en": "Pilot and upgrade a tank while earning points in multiplayer arena battles.",
+    "coverUrl": "https://diep.io/assets/favicon/favicon-16x16.png",
+    "officialLinks": {
+      "webPlay": "https://diep.io"
+    }
+  },
+  {
+    "id": "web-deeeep-io",
+    "slug": "deeeep-io",
+    "title": "Deeeep.io",
+    "developer": "Miniclip.com",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "arcade_io",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "تطور ككائن بحري وتنافس للبقاء في نظام بيئي واسع.",
+    "summary_en": "Evolve as a sea creature and compete for survival in a broad ecosystem.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://deeeep.io"
+    }
+  },
+  {
+    "id": "web-haxball",
+    "slug": "haxball",
+    "title": "HaxBall",
+    "developer": "Basro",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "sports",
+    "orientation": "landscape",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": true,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "العب كرة قدم مصغرة سريعة مع تحكم بسيط ومباريات مباشرة.",
+    "summary_en": "Play fast mini-football with simple controls and live matches.",
+    "coverUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fwww.haxball.com&sz=256",
+    "officialLinks": {
+      "webPlay": "https://www.haxball.com"
+    }
+  }
+]

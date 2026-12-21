@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:catalog": "node ./scripts/verify-catalog.mjs",
+    "verify:mobile-catalog": "node ./scripts/verify-mobile-catalog.mjs",
     "generate:sitemap": "node ./scripts/generate-sitemap.mjs",
     "verify": "npm run typecheck && npm run test:catalog && npm run test && npm run build"
   },

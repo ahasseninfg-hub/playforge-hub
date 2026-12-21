@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Smartphone,
   Search,
   Sun,
   User,
@@ -49,6 +50,7 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [touchViewport, setTouchViewport] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -58,6 +60,14 @@ export const Navbar: React.FC = () => {
   const [commResults, setCommResults] = useState<CommunityGame[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const pointer = window.matchMedia('(pointer: coarse)');
+    const updatePointer = () => setTouchViewport(pointer.matches);
+    updatePointer();
+    pointer.addEventListener('change', updatePointer);
+    return () => pointer.removeEventListener('change', updatePointer);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -225,6 +235,7 @@ export const Navbar: React.FC = () => {
     { to: '/', label: t.nav.home, matchPaths: ['/'] },
     { to: '/web-arcade', label: t.nav.explore, matchPaths: ['/web-arcade', '/explore'] },
     { to: '/free-games', label: t.nav.freeGames, matchPaths: ['/free-games'], live: true },
+    { to: '/mobile-games', label: t.nav.mobileGames, matchPaths: ['/mobile-games'] },
     { to: '/ai-radar', label: t.nav.aiRadar, matchPaths: ['/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack'] },
     {
       to: '/daily-guess',
@@ -266,7 +277,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Zone 2: Clean Single-Line Typography Navigation */}
-          <nav aria-label="Primary Navigation" className="hidden items-center gap-6 lg:flex">
+          <nav aria-label="Primary Navigation" className="hidden items-center gap-4 2xl:gap-6 xl:flex">
             {navItems.map((item) => {
               const isActive = isNavItemActive(item.matchPaths);
               if (item.submenu) {
@@ -429,12 +440,18 @@ export const Navbar: React.FC = () => {
             )}
 
             {/* Mobile Hamburger */}
+            {touchViewport && <Link
+              to="/mobile-games"
+              aria-label={t.nav.mobileGames}
+              title={t.nav.mobileGames}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)] text-[var(--accent)] lg:hidden"
+            ><Smartphone aria-hidden="true" className="h-4 w-4" /></Link>}
             <button
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
               aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
               aria-expanded={mobileOpen}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)] lg:hidden"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)] xl:hidden"
             >
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -445,7 +462,7 @@ export const Navbar: React.FC = () => {
         {mobileOpen && (
           <nav
             aria-label="Mobile Navigation"
-            className="border-t border-[var(--border-hairline)] bg-[var(--surface-container)] px-4 py-3 lg:hidden"
+            className="border-t border-[var(--border-hairline)] bg-[var(--surface-container)] px-4 py-3 xl:hidden"
           >
             <div className="flex flex-col gap-1">
               {navItems.map((item) => {

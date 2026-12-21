@@ -39,4 +39,10 @@ describe('canonical URLs', () => {
     expect(getDefaultSeoMetadata('en', '/pc-deals').title).toContain('PC Game Deals');
     expect(getDefaultSeoMetadata('en', '/steam-updates').title).toContain('Official Steam Updates');
   });
+
+  it('uses localized Mobile Games metadata for the hub and game detail routes', () => {
+    expect(getDefaultSeoMetadata('en', '/mobile-games').title).toContain('Mobile Games');
+    expect(getDefaultSeoMetadata('ar', '/mobile-games').title).toContain('ألعاب الهاتف');
+    expect(getDefaultSeoMetadata('en', '/mobile-games/rocket-league-sideswipe').title).toContain('rocket league sideswipe');
+  });
 });

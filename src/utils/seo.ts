@@ -33,6 +33,14 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
     };
     return metadata[freeHubTab];
   }
+  if (pathname === '/mobile-games' || pathname.startsWith('/mobile-games/')) {
+    const segments = pathname.split('/').filter(Boolean);
+    const slug = segments[segments.length - 1];
+    const game = slug && slug !== 'mobile-games' ? slug.replace(/-/g, ' ') : '';
+    return lang === 'ar'
+      ? { title: game ? `${game} — ألعاب الهاتف | PlayForge Hub` : 'ألعاب الهاتف — PlayForge Hub', description: 'اكتشف ألعاب الهاتف بروابط مباشرة من Google Play وApp Store وألعاب لمس تعمل في متصفح الهاتف.' }
+      : { title: game ? `${game} — Mobile Games | PlayForge Hub` : 'Mobile Games — PlayForge Hub', description: 'Discover mobile games with direct Google Play and App Store links, plus touch games that run in your browser.' };
+  }
   const requestedTab = params.get('tab');
   const selectedTab = pathname === '/ai-radar'
     ? requestedTab === 'offers' || requestedTab === 'student-pack' ? requestedTab : 'news'

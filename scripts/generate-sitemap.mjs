@@ -39,6 +39,7 @@ async function generateSitemap() {
     '/explore',
     '/web-arcade',
     '/free-games',
+    '/mobile-games',
     '/ai-radar',
     '/weekly-jam',
     '/daily-guess',

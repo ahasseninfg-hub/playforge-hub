@@ -16,6 +16,7 @@
   ],
   "shortcuts": [
     { "name": "PC Deals", "short_name": "Deals", "url": "/free-games?tab=deals", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Mobile Games", "short_name": "Mobile", "url": "/mobile-games", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Daily Guess", "short_name": "Guess", "url": "/daily-guess", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "AI Radar", "short_name": "AI Radar", "url": "/ai-radar", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Game Studio", "short_name": "Studio", "url": "/studio", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }

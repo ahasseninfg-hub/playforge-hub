@@ -75,9 +75,9 @@ describe('dynamic social metadata handler', () => {
 
   it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(15);
+    expect(crawlerRules).toHaveLength(17);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
-      '/play/:slug', '/pc-game/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam',
+      '/play/:slug', '/pc-game/:slug', '/mobile-games', '/mobile-games/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam',
       '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games',
       '/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
     ]);
@@ -90,18 +90,31 @@ describe('dynamic social metadata handler', () => {
       expect(matcher.test('Twitterbot')).toBe(true);
     }
     expect(vercelConfig.rewrites[vercelConfig.rewrites.length - 1]?.destination).toBe('/index.html');
+    const appShellIndex = vercelConfig.rewrites.findIndex((rule) => rule.destination === '/index.html');
+    expect(vercelConfig.rewrites.findIndex((rule) => rule.source === '/icons/icon-192.png')).toBeLessThan(appShellIndex);
+    expect(vercelConfig.rewrites.find((rule) => rule.source === '/icons/icon-192.png')?.destination).toBe('/icon-192.png');
+    expect(vercelConfig.rewrites.find((rule) => rule.source === '/icons/icon-512.png')?.destination).toBe('/icon-512.png');
   });
 
   it.each([
     ['/daily-guess', 'Guess the Daily Game'],
     ['/daily-trivia', 'Daily Gaming Trivia'],
     ['/free-games', 'Free Games'],
+    ['/mobile-games', 'Mobile Games'],
   ])('returns branded route metadata for %s', async (route, title) => {
     const response = await invoke({ route, lang: 'en' });
     expect(response.statusCode).toBe(200);
     expect(response.headers.vary).toBe('User-Agent');
     expect(response.body).toContain(title);
     expect(response.body).toContain('property="og:image:width" content="1200"');
+  });
+
+  it('creates safe bilingual-compatible metadata for mobile game detail slugs', async () => {
+    const response = await invoke({ route: '/mobile-games/rocket-league-sideswipe', slug: 'rocket-league-sideswipe', lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('rocket league sideswipe — Mobile Games');
+    expect(response.body).toContain('https://www.playforgehub.me/mobile-games/rocket-league-sideswipe');
+    expect(response.body).toContain('og-playforge.png');
   });
 
   it.each([
