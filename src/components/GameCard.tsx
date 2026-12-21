@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Heart, Play, Repeat2 } from 'lucide-react';
+import { Bookmark, Heart, Play, Repeat2, Users } from 'lucide-react';
 import { getPlatformLabel } from '../config/platforms';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { CommunityGame, ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
+import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
 import { GameCoverImage } from './GameCoverImage';
 
 /**
@@ -90,6 +91,12 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
           fetchPriority={priority ? 'high' : 'auto'}
           className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
         />
+        {isLocalTwoPlayerGame(game) && (
+          <span className="pointer-events-none absolute bottom-2.5 end-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-violet-300/25 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold text-violet-100 backdrop-blur-sm">
+            <Users className="h-3 w-3" />
+            {t.community.localTwoPlayer}
+          </span>
+        )}
 
         {/* Minimal Centered Play Icon on Hover */}
         <div
@@ -204,6 +211,12 @@ export const CommunityGameCard: React.FC<CommunityGameCardProps> = ({
             #{rank}
           </span>
         ) : null}
+        {game.player_mode === 'local_2p' && (
+          <span className="pointer-events-none absolute top-2.5 start-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-violet-300/25 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold text-violet-100 backdrop-blur-sm">
+            <Users className="h-3 w-3" />
+            {t.community.localTwoPlayer}
+          </span>
+        )}
         {(game.remix_count ?? 0) > 0 && (
           <span className="pointer-events-none absolute bottom-2.5 start-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-violet-300/25 bg-slate-950/80 px-2.5 py-1 text-[10px] font-semibold text-violet-100 backdrop-blur-sm">
             <Repeat2 className="h-3 w-3" />

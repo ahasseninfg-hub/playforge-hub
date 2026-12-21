@@ -305,6 +305,8 @@ export interface CreateCommunityGameInput {
   html_code: string;
   cover_image: string;
   tags: string[];
+  player_mode?: 'single' | 'local_2p';
+  weekly_jam_id?: string | null;
   remixed_from_slug?: string | null;
   remixed_from_title?: string | null;
   remixed_from_author?: string | null;
@@ -713,6 +715,8 @@ export const dataProvider = {
         plays_count: 1,
         likes_count: 0,
         status: 'published',
+        player_mode: input.player_mode ?? 'single',
+        weekly_jam_id: input.weekly_jam_id ?? null,
         ...(remixAttribution ?? {}),
         ...(remixAttribution ? { remix_generation_id: input.remix_generation_id ?? null } : {}),
         remix_count: 0,
@@ -743,6 +747,8 @@ export const dataProvider = {
         html_code: check.sanitizedHtml,
         cover_image: cover,
         tags: input.tags,
+        player_mode: input.player_mode ?? 'single',
+        weekly_jam_id: input.weekly_jam_id ?? null,
         ...(remixAttribution ?? {}),
         ...(remixAttribution ? { remix_generation_id: input.remix_generation_id ?? null } : {}),
       })

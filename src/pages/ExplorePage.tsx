@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Flame, Trophy } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Flame, Trophy, Users } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
 import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
 import { HeroShowcase, type HeroSlide } from '../components/HeroShowcase';
+import { WeeklyJamSpotlight } from '../components/WeeklyJamSpotlight';
 import { SkeletonCard } from '../components/SkeletonCard';
 import { WebArcadeHeader } from '../components/WebArcadeHeader';
 import { GAME_PLATFORMS, getPlatformLabel } from '../config/platforms';
@@ -19,6 +20,7 @@ import { getFreeGamesData, type FreeGamesData } from '../services/freeGamesServi
 import type { CommunityGame, DifficultyLevel, ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { searchAllGames } from '../utils/searchGames';
+import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
 
 interface ExplorePageProps {
   showHero?: boolean;
@@ -81,6 +83,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [platform, setPlatform] = useState('ALL');
   const [difficulty, setDifficulty] = useState('ALL');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [localTwoPlayerOnly, setLocalTwoPlayerOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'featured' | 'rating' | 'newest' | 'title' | 'difficulty'>('featured');
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [homeCategory, setHomeCategory] = useState<HomeCategoryTab>('all');
@@ -163,7 +166,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
 
   useEffect(() => {
     setVisibleLimit(PAGE_SIZE);
-  }, [search, genre, platform, difficulty, favoritesOnly, sortBy]);
+  }, [search, genre, platform, difficulty, favoritesOnly, localTwoPlayerOnly, sortBy]);
 
   const updateUrlFilters = (nextQuery: string, nextGenre: string) => {
     const params = new URLSearchParams(searchParams);
@@ -196,6 +199,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     setPlatform('ALL');
     setDifficulty('ALL');
     setFavoritesOnly(false);
+    setLocalTwoPlayerOnly(false);
     setVisibleLimit(PAGE_SIZE);
     updateUrlFilters('', 'ALL');
   };
@@ -271,6 +275,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       if (platform !== 'ALL' && g.platform !== platform) return false;
       if (difficulty !== 'ALL' && g.difficulty !== difficulty) return false;
       if (favoritesOnly && !favoriteIds.includes(g.id)) return false;
+      if (localTwoPlayerOnly && !isLocalTwoPlayerGame(g)) return false;
       return true;
     });
 
@@ -305,21 +310,23 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     platform,
     difficulty,
     favoritesOnly,
+    localTwoPlayerOnly,
     favoriteIds,
     sortBy,
     lang,
   ]);
 
   const filteredCommunity = useMemo(() => {
-    if (!search.trim() && !favoritesOnly) return [];
+    if (!search.trim() && !favoritesOnly && !localTwoPlayerOnly) return [];
     const base = search.trim() ? searchMatches.community : communityGames;
     return base.filter((g) => {
       if (genre !== 'ALL' && g.genre !== genre) return false;
       if (platform !== 'ALL' && platform !== 'Web') return false;
       if (favoritesOnly && !favoriteIds.includes(g.id)) return false;
+      if (localTwoPlayerOnly && !isLocalTwoPlayerGame(g)) return false;
       return true;
     });
-  }, [search, searchMatches.community, communityGames, genre, platform, favoritesOnly, favoriteIds]);
+  }, [search, searchMatches.community, communityGames, genre, platform, favoritesOnly, favoriteIds, localTwoPlayerOnly]);
 
   const categorizedShelves = useMemo(() => {
     const byGenre = (targetGenres: string[]) =>
@@ -379,7 +386,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   }, [externalGames, t]);
 
   const hasActiveFilter = Boolean(
-    search.trim() || genre !== 'ALL' || platform !== 'ALL' || difficulty !== 'ALL' || favoritesOnly
+    search.trim() || genre !== 'ALL' || platform !== 'ALL' || difficulty !== 'ALL' || favoritesOnly || localTwoPlayerOnly
   );
   const totalFilteredCount = filteredExternal.length + filteredCommunity.length;
   const globalMatchCount = searchMatches.all.length;
@@ -486,6 +493,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               freeGamesLoading={freeGamesLoading}
             />
           )}
+
+          <WeeklyJamSpotlight />
 
           {/* Interactive Home Category / Recommendation Filter Strip */}
           <nav
@@ -641,6 +650,16 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               favoritesCount={externalFavoriteCount}
             />
 
+            {localTwoPlayerOnly && (
+              <Link
+                to="/studio?playerMode=local_2p"
+                className="inline-flex items-center gap-2 rounded-xl border border-violet-500/25 bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-violet-800 transition hover:border-violet-500/60 dark:text-violet-200"
+              >
+                <Users className="h-4 w-4" />
+                {t.community.createTwoPlayer}
+              </Link>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <select
@@ -669,6 +688,19 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   ))}
                 </select>
 
+                <button
+                  type="button"
+                  aria-pressed={localTwoPlayerOnly}
+                  onClick={() => setLocalTwoPlayerOnly((current) => !current)}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${localTwoPlayerOnly
+                    ? 'border-violet-500 bg-[var(--accent-soft)] text-violet-800 dark:text-violet-200'
+                    : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-violet-500/50'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  {t.community.localTwoPlayer}
+                </button>
+
                 {hasActiveFilter && (
                   <button
                     type="button"
@@ -686,15 +718,14 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   .replace(
                     '{shown}',
                     String(
-                      Math.min(
-                        visibleLimit,
-                        hasActiveFilter ? filteredExternal.length : sortedExternalCatalog.length
-                      )
+                      hasActiveFilter
+                        ? Math.min(visibleLimit, filteredExternal.length) + filteredCommunity.length
+                        : Math.min(visibleLimit, sortedExternalCatalog.length)
                     )
                   )
                   .replace(
                     '{total}',
-                    String(hasActiveFilter ? filteredExternal.length : sortedExternalCatalog.length)
+                    String(hasActiveFilter ? totalFilteredCount : sortedExternalCatalog.length)
                   )}
               </span>
             </div>
@@ -713,6 +744,15 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                 subtitle={t.explore.emptySubtitle}
                 action={
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    {localTwoPlayerOnly && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/studio?playerMode=local_2p')}
+                        className="rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                      >
+                        {t.community.createTwoPlayer}
+                      </button>
+                    )}
                     {search.trim() && globalMatchCount > 0 && (
                       <button
                         type="button"

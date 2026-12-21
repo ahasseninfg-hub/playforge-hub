@@ -33,7 +33,11 @@ export const BLUEPRINT_CONTROLS = [
  * Compiles user blueprint selections into a strict, single-file HTML5 Canvas
  * engineering prompt for Google AI Studio (Gemini).
  */
-export function buildMasterPrompt(bp: GameBlueprint): string {
+export function buildMasterPrompt(
+  bp: GameBlueprint,
+  playerMode: 'single' | 'local_2p' = 'single',
+  jamTheme = ''
+): string {
   const langInstruction =
     bp.inGameLanguage === 'ar'
       ? 'Arabic (set dir="rtl", lang="ar", render crisp Arabic HUD labels, start button, score, and game-over text inside the canvas/UI)'
@@ -47,6 +51,18 @@ export function buildMasterPrompt(bp: GameBlueprint): string {
   const conceptLine = bp.customConcept.trim()
     ? bp.customConcept.trim()
     : `A creative, satisfying ${bp.visualStyle} ${bp.genre} game with escalating challenge and crisp feedback.`;
+  const localMultiplayerInstructions = playerMode === 'local_2p'
+    ? `
+LOCAL 2-PLAYER MODE:
+- Both players share one screen. Use unmistakable P1 violet/cyan and P2 gold/amber visual coding.
+- P1 controls: W/A/S/D plus Space or F. P2 controls: Arrow Keys plus Enter or /. Call event.preventDefault() for handled arrows and Space so the page never scrolls.
+- Add responsive opposite-side or split-bottom touch controls usable by two players on one mobile/tablet screen.
+- Show a P1-vs-P2 score HUD, match/round winner banner, and instant rematch button.
+- Preserve live calls to window.playforgeReportScore?.(score, 'playing') and report the top score with window.playforgeReportScore?.(topScore, 'gameover') on win/game over.`
+    : '';
+  const jamThemeInstruction = jamTheme.trim()
+    ? `\nWEEKLY GAME JAM THEME: ${jamTheme.trim().slice(0, 180)}`
+    : '';
 
   return `You are a Principal HTML5 Game Engineer. Build a complete, bug-free, visually polished 2D browser game matching this exact specification:
 
@@ -69,7 +85,7 @@ ${touchInstruction}
 7. Viewport & Sandboxed Iframe Compatibility:
    - Use html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; } and dynamically resize the canvas to fill 100% of the viewport cleanly while preserving crisp aspect/scaling.
    - Call e.preventDefault() on ArrowUp, ArrowDown, ArrowLeft, ArrowRight, and Spacebar keydown events so the parent page never scrolls.
-   - Do NOT reference window.parent, window.top, or external network requests.`;
+   - Do NOT reference window.parent, window.top, or external network requests.${localMultiplayerInstructions}${jamThemeInstruction}`;
 }
 
 export const TROUBLESHOOT_PROMPTS = {

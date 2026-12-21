@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
+  CalendarClock,
   Gamepad2,
   Loader2,
   Mail,
@@ -43,8 +44,9 @@ import type {
 } from '../types';
 import { normalizeOfficialStoreLinks, OFFICIAL_STORE_PLATFORMS } from '../utils/pcGameCatalog';
 import { detectAdminStorePlatform, sortAdminStoreLinks } from '../utils/pcStorefronts';
+import { WeeklyJamAdminPanel } from '../components/WeeklyJamAdminPanel';
 
-type AdminTab = 'games' | 'pc-games' | 'settings' | 'ownership' | 'tickets';
+type AdminTab = 'games' | 'pc-games' | 'weekly-jam' | 'settings' | 'ownership' | 'tickets';
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
 type CoverFilter = 'all' | 'missing';
 type CompressionStats = { originalSize: number; compressedSize: number; savingsPercent: number };
@@ -273,6 +275,7 @@ export const AdminDashboard: React.FC = () => {
   const canEditGames = isOwner || Boolean(access?.permissions.can_edit_games);
   const canDeleteGames = isOwner || Boolean(access?.permissions.can_delete_games);
   const canManageSettings = isOwner || Boolean(access?.permissions.can_manage_settings);
+  const canManageWeeklyJam = isOwner || Boolean(access?.permissions.can_edit_games);
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox);
   const canViewGames = canAddGames || canEditGames || canDeleteGames;
 
@@ -604,6 +607,7 @@ export const AdminDashboard: React.FC = () => {
       { id: 'games' as const, label: txt('صالة المتصفح', 'Web Arcade'), icon: <Gamepad2 className="h-4 w-4" /> },
       { id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> },
     ] : []),
+    ...(canManageWeeklyJam ? [{ id: 'weekly-jam' as const, label: txt('تحدي الأسبوع', 'Weekly Jam'), icon: <CalendarClock className="h-4 w-4" /> }] : []),
     ...(canManageSettings ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
     ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" /> }] : []),
@@ -1016,6 +1020,8 @@ export const AdminDashboard: React.FC = () => {
           )}
         </div>
       )}
+
+      {tab === 'weekly-jam' && canManageWeeklyJam && <WeeklyJamAdminPanel />}
 
       {tab === 'settings' && canManageSettings && (
         <form onSubmit={saveSettings} className="max-w-3xl space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5">

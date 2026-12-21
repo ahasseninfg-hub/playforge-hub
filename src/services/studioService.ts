@@ -19,6 +19,8 @@ export interface StudioGenerationPayload {
   language: 'ar' | 'en';
   mode?: 'generate' | 'remix';
   sourceSlug?: string;
+  playerMode?: 'single' | 'local_2p';
+  jamTheme?: string;
 }
 
 export interface StudioGenerationResult {
@@ -42,6 +44,7 @@ export interface StudioPolishPayload {
   language: 'ar' | 'en';
   preset?: StudioPolishPreset;
   customFix?: string;
+  playerMode?: 'single' | 'local_2p';
 }
 
 export type StudioServiceErrorCode =

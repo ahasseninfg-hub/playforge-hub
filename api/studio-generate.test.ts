@@ -11,8 +11,10 @@ vi.mock('@supabase/supabase-js', () => ({ createClient: supabaseMocks.createClie
 
 import handler, {
   buildPolishInstruction,
+  buildStudioSystemInstruction,
   getNextPolishPass,
   hasRequiredScoreBridge,
+  isValidPlayerMode,
   isValidGameHtml,
   stripMarkdownFences,
 } from './studio-generate.js';
@@ -124,6 +126,44 @@ describe('/api/studio-generate', () => {
       from: supabaseMocks.from,
     });
     vi.stubGlobal('fetch', vi.fn(async () => geminiResponse(VALID_GAME_HTML)));
+  });
+
+  it('validates the supported player modes and injects complete local multiplayer controls', () => {
+    expect(isValidPlayerMode('single')).toBe(true);
+    expect(isValidPlayerMode('local_2p')).toBe(true);
+    expect(isValidPlayerMode('online')).toBe(false);
+    const instructions = buildStudioSystemInstruction('generate', 'local_2p');
+    expect(instructions).toContain('Player 1 uses W/A/S/D');
+    expect(instructions).toContain('Arrow Keys plus Enter or /');
+    expect(instructions).toContain('event.preventDefault()');
+    expect(instructions).toContain('split-side or opposite-side touch controls');
+    expect(instructions).toContain("window.playforgeReportScore?.(topScore, 'gameover')");
+    expect(buildStudioSystemInstruction('generate', 'single')).not.toContain('local two-player game');
+  });
+
+  it('rejects invalid player modes before calling Gemini', async () => {
+    const writer = responseWriter();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-access-token' },
+      body: { prompt: 'Build a game', language: 'en', playerMode: 'online' },
+    }, writer.response);
+    expect(writer.getStatus()).toBe(400);
+    expect(writer.getBody()).toEqual({ error: 'INVALID_PROMPT' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('passes validated 2P controls and the selected jam theme into Gemini', async () => {
+    const writer = responseWriter();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-access-token' },
+      body: { prompt: 'Create a duel', language: 'en', playerMode: 'local_2p', jamTheme: 'Neon Rush Showdown' },
+    }, writer.response);
+    expect(writer.getStatus()).toBe(200);
+    const requestBody = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string);
+    expect(requestBody.systemInstruction.parts[0].text).toContain('Player 1 uses W/A/S/D');
+    expect(requestBody.contents[0].parts[0].text).toContain('Neon Rush Showdown');
   });
 
   afterEach(() => {

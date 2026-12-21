@@ -36,6 +36,9 @@ const PcGameDetailPage = lazy(() =>
 const PlayGamePage = lazy(() =>
   import('./pages/PlayGamePage').then((m) => ({ default: m.PlayGamePage }))
 );
+const WeeklyJamPage = lazy(() =>
+  import('./pages/WeeklyJamPage').then((m) => ({ default: m.WeeklyJamPage }))
+);
 const UserProfilePage = lazy(() =>
   import('./pages/UserProfilePage').then((m) => ({ default: m.UserProfilePage }))
 );
@@ -154,6 +157,7 @@ const AppShell: React.FC = () => {
               <Route path="/edit/:id" element={<CreateGamePage />} />
               <Route path="/community" element={<CommunityArcadePage />} />
               <Route path="/play/:slug" element={<PlayGamePage />} />
+              <Route path="/weekly-jam" element={<WeeklyJamPage />} />
               <Route path="/u/:username" element={<UserProfilePage />} />
               <Route path="/profile" element={<UserProfilePage />} />
               <Route path="/auth" element={<AuthRouteGate />} />

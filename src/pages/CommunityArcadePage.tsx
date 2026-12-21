@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Sparkles, Trophy } from 'lucide-react';
+import { Search, Sparkles, Trophy, Users } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { CommunityGameCard } from '../components/GameCard';
 import { SkeletonCard } from '../components/SkeletonCard';
@@ -8,6 +8,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { dataProvider } from '../services/dataProvider';
 import type { CommunityGame } from '../types';
 import { BLUEPRINT_GENRES } from '../utils/promptBuilder';
+import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
 
 export const CommunityArcadePage: React.FC = () => {
   const { t } = useLanguage();
@@ -18,6 +19,7 @@ export const CommunityArcadePage: React.FC = () => {
   const [genre, setGenre] = useState('ALL');
   const [gameLang, setGameLang] = useState<'ALL' | 'en' | 'ar'>('ALL');
   const [sortBy, setSortBy] = useState<'trending' | 'likes' | 'newest'>('trending');
+  const [localTwoPlayerOnly, setLocalTwoPlayerOnly] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -39,6 +41,7 @@ export const CommunityArcadePage: React.FC = () => {
     const q = search.trim().toLowerCase();
     return games
       .filter((g) => {
+        if (localTwoPlayerOnly && !isLocalTwoPlayerGame(g)) return false;
         if (genre !== 'ALL' && g.genre !== genre) return false;
         if (gameLang !== 'ALL' && g.game_language !== gameLang) return false;
         if (q) {
@@ -52,7 +55,7 @@ export const CommunityArcadePage: React.FC = () => {
         if (sortBy === 'likes') return b.likes_count - a.likes_count;
         return b.created_at.localeCompare(a.created_at);
       });
-  }, [games, search, genre, gameLang, sortBy]);
+  }, [games, search, genre, gameLang, sortBy, localTwoPlayerOnly]);
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-4 pt-8 pb-16 md:px-8">
@@ -70,11 +73,11 @@ export const CommunityArcadePage: React.FC = () => {
         </div>
 
         <Link
-          to="/create"
+          to={localTwoPlayerOnly ? '/studio?playerMode=local_2p' : '/create'}
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
         >
           <Sparkles className="h-4 w-4" />
-          <span>{t.nav.create}</span>
+          <span>{localTwoPlayerOnly ? t.community.createTwoPlayer : t.nav.create}</span>
         </Link>
       </div>
 
@@ -104,6 +107,19 @@ export const CommunityArcadePage: React.FC = () => {
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            aria-pressed={localTwoPlayerOnly}
+            onClick={() => setLocalTwoPlayerOnly((current) => !current)}
+            className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition ${localTwoPlayerOnly
+              ? 'border-violet-500 bg-[var(--accent-soft)] text-violet-800 dark:text-violet-200'
+              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-violet-500/50'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            {t.community.localTwoPlayer}
+          </button>
 
           <select
             value={gameLang}
@@ -139,12 +155,10 @@ export const CommunityArcadePage: React.FC = () => {
           title={t.community.emptyTitle}
           subtitle={t.community.emptySubtitle}
           action={
-            <Link
-              to="/create"
-              className="rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--on-accent)]"
-            >
-              {t.nav.create}
-            </Link>
+            <div className="flex flex-wrap justify-center gap-2">
+              {localTwoPlayerOnly && <Link to="/studio?playerMode=local_2p" className="rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--on-accent)]">{t.community.createTwoPlayer}</Link>}
+              <Link to="/create" className="rounded-lg border border-[var(--border-strong)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]">{t.nav.create}</Link>
+            </div>
           }
         />
       ) : (

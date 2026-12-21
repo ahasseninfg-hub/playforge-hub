@@ -18,6 +18,7 @@ import {
   Trophy,
   UserCheck,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
@@ -429,6 +430,11 @@ export const PlayGamePage: React.FC = () => {
 
       {/* Cinema Theater Player */}
       <div className={`transition-all duration-300 ${theaterMode ? 'mx-auto max-w-6xl' : ''}`}>
+        {game.player_mode === 'local_2p' && (
+          <p className="mb-2 inline-flex items-center gap-2 rounded-lg border border-violet-500/25 bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-violet-800 dark:text-violet-200">
+            <Users className="h-3.5 w-3.5" />{t.playPage.localTwoPlayer} · {t.playPage.localControls}
+          </p>
+        )}
         <SandboxedGamePlayer
           htmlCode={game.html_code}
           title={game.title}

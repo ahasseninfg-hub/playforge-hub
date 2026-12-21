@@ -66,6 +66,8 @@ import {
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
 import { generateSmartGameCover } from '../utils/smartGameCoverGenerator';
 import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
+import { fetchWeeklyJamSpotlight } from '../services/weeklyJamService';
+import type { WeeklyJam } from '../types';
 
 const DRAFT_STORAGE_KEY = 'playforge_studio_draft_v1';
 const ALLOWED_COVER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -82,6 +84,9 @@ interface StudioDraft {
   hasCustomCover?: boolean;
   aiDraftId?: string | null;
   polishesRemaining?: number;
+  playerMode?: 'single' | 'local_2p';
+  jamOptIn?: boolean;
+  jamSlug?: string;
 }
 
 const DEFAULT_BLUEPRINT: GameBlueprint = {
@@ -172,6 +177,7 @@ export const CreateGamePage: React.FC = () => {
 
   const prefill = (location.state as { prefill?: StudioBridgePrefill } | null)?.prefill;
   const remixSourceSlug = useMemo(() => new URLSearchParams(location.search).get('remix') ?? '', [location.search]);
+  const requestedJamSlug = useMemo(() => new URLSearchParams(location.search).get('jam') ?? '', [location.search]);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [blueprint, setBlueprint] = useState<GameBlueprint>(() => ({
@@ -212,6 +218,13 @@ export const CreateGamePage: React.FC = () => {
   const [customFix, setCustomFix] = useState('');
   const [previousHtml, setPreviousHtml] = useState<string | null>(null);
   const [polishError, setPolishError] = useState<StudioServiceErrorCode | null>(null);
+  const [playerMode, setPlayerMode] = useState<'single' | 'local_2p'>(() =>
+    new URLSearchParams(location.search).get('playerMode') === 'local_2p' ? 'local_2p' : 'single'
+  );
+  const [weeklyJam, setWeeklyJam] = useState<WeeklyJam | null>(null);
+  const [jamOptIn, setJamOptIn] = useState(false);
+  const [weeklyJamLoading, setWeeklyJamLoading] = useState(false);
+  const [existingWeeklyJamId, setExistingWeeklyJamId] = useState<string | null>(null);
 
   // Load existing game in edit mode, or restore draft / prefill in create mode
   useEffect(() => {
@@ -231,6 +244,8 @@ export const CreateGamePage: React.FC = () => {
             visualStyle: game.art_style,
             inGameLanguage: game.game_language,
           }));
+          setPlayerMode(game.player_mode === 'local_2p' ? 'local_2p' : 'single');
+          setExistingWeeklyJamId(game.weekly_jam_id ?? null);
           setRawHtml(game.html_code);
           setTitle(game.title);
           setDescription(game.description);
@@ -270,12 +285,36 @@ export const CreateGamePage: React.FC = () => {
         }
         if (typeof draft.aiDraftId === 'string') setAiDraftId(draft.aiDraftId);
         if (typeof draft.polishesRemaining === 'number') setPolishesRemaining(Math.max(0, Math.min(2, draft.polishesRemaining)));
+        if (draft.playerMode === 'single' || draft.playerMode === 'local_2p') setPlayerMode(draft.playerMode);
         if (draft.step === 1 || draft.step === 2 || draft.step === 3) setStep(draft.step);
       }
     } catch {
       // ignore draft restore errors
     }
   }, [editGameId, isEditMode, prefill, remixSourceSlug, navigate, showToast, t.playPage.notFoundTitle]);
+
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('playerMode') === 'local_2p') setPlayerMode('local_2p');
+    if (!requestedJamSlug) setJamOptIn(false);
+    let active = true;
+    setWeeklyJamLoading(true);
+    fetchWeeklyJamSpotlight(requestedJamSlug || null)
+      .then(({ jam }) => {
+        if (!active) return;
+        const eligible = jam?.status === 'active'
+          && Date.parse(jam.starts_at) <= Date.now()
+          && Date.parse(jam.ends_at) > Date.now();
+        setWeeklyJam(eligible ? jam : null);
+        if (requestedJamSlug) setJamOptIn(Boolean(eligible && jam?.slug === requestedJamSlug));
+      })
+      .catch(() => {
+        if (active) setWeeklyJam(null);
+      })
+      .finally(() => {
+        if (active) setWeeklyJamLoading(false);
+      });
+    return () => { active = false; };
+  }, [location.search, requestedJamSlug]);
 
   useEffect(() => {
     if (!remixSourceSlug || isEditMode) return;
@@ -345,12 +384,15 @@ export const CreateGamePage: React.FC = () => {
         hasCustomCover,
         aiDraftId,
         polishesRemaining,
+        playerMode,
+        jamOptIn,
+        jamSlug: weeklyJam?.slug,
       };
       sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     } catch {
       // ignore storage quota errors
     }
-  }, [isEditMode, step, blueprint, rawHtml, title, description, tags, coverImage, hasCustomCover, aiDraftId, polishesRemaining]);
+  }, [isEditMode, step, blueprint, rawHtml, title, description, tags, coverImage, hasCustomCover, aiDraftId, polishesRemaining, playerMode, jamOptIn, weeklyJam?.slug]);
 
   useEffect(() => {
     let active = true;
@@ -390,7 +432,13 @@ export const CreateGamePage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [generating]);
 
-  const masterPrompt = useMemo(() => buildMasterPrompt(blueprint), [blueprint]);
+  const masterPrompt = useMemo(() => buildMasterPrompt(
+    blueprint,
+    playerMode,
+    jamOptIn && weeklyJam
+      ? blueprint.inGameLanguage === 'ar' ? weeklyJam.theme_ar : weeklyJam.theme_en
+      : ''
+  ), [blueprint, playerMode, jamOptIn, weeklyJam]);
   const sanitizeResult = useMemo(() => sanitizeGameHtml(rawHtml), [rawHtml]);
 
   const autoGuessedCover = useMemo(
@@ -454,6 +502,10 @@ export const CreateGamePage: React.FC = () => {
           titleHint: title.trim().slice(0, 120),
           genre: remixSource?.genre ?? blueprint.genre,
           language: blueprint.inGameLanguage,
+          playerMode,
+          ...(jamOptIn && weeklyJam ? {
+            jamTheme: blueprint.inGameLanguage === 'ar' ? weeklyJam.theme_ar : weeklyJam.theme_en,
+          } : {}),
           ...(remixSource ? { mode: 'remix' as const, sourceSlug: remixSource.slug } : {}),
         },
         session.access_token
@@ -520,6 +572,7 @@ export const CreateGamePage: React.FC = () => {
         draftId: aiDraftId,
         html: rawHtml,
         language: blueprint.inGameLanguage,
+        playerMode,
         ...(preset ? { preset } : { customFix: custom?.trim() }),
       }, session.access_token);
       const sanitized = sanitizeGameHtml(result.html);
@@ -684,6 +737,8 @@ export const CreateGamePage: React.FC = () => {
           genre: blueprint.genre,
           art_style: blueprint.visualStyle,
           game_language: blueprint.inGameLanguage,
+          player_mode: playerMode,
+          weekly_jam_id: existingWeeklyJamId,
           html_code: sanitizeResult.sanitizedHtml,
           cover_image: finalCoverUrl,
           tags,
@@ -701,6 +756,8 @@ export const CreateGamePage: React.FC = () => {
           html_code: sanitizeResult.sanitizedHtml,
           cover_image: finalCoverUrl,
           tags,
+          player_mode: playerMode,
+          weekly_jam_id: jamOptIn && weeklyJam?.status === 'active' ? weeklyJam.id : null,
           ...(remixSource ? {
             remixed_from_slug: remixSource.slug,
             remixed_from_title: remixSource.title,
@@ -887,6 +944,77 @@ export const CreateGamePage: React.FC = () => {
                     ))}
                   </div>
                 </div>
+              )}
+            </section>
+          )}
+
+          <section className="glass-surface space-y-4 rounded-2xl border border-violet-500/25 p-5 dark:border-violet-400/20">
+            <div>
+              <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">{t.studio.localMultiplayer.heading}</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{t.studio.localMultiplayer.description}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {([
+                { value: 'single' as const, label: t.studio.localMultiplayer.solo },
+                { value: 'local_2p' as const, label: t.studio.localMultiplayer.local },
+              ]).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={playerMode === option.value}
+                  onClick={() => setPlayerMode(option.value)}
+                  className={`rounded-xl border px-4 py-2.5 text-xs font-bold transition ${playerMode === option.value
+                    ? 'border-violet-500 bg-[var(--accent-soft)] text-violet-800 dark:text-violet-200'
+                    : 'border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-violet-500/50'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {playerMode === 'local_2p' && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-violet-800 dark:text-violet-200">{t.studio.localMultiplayer.startersHeading}</p>
+                <div className="flex flex-wrap gap-2">
+                  {t.studio.localMultiplayer.starters.map((starter) => (
+                    <button
+                      key={starter.title}
+                      type="button"
+                      onClick={() => setBlueprint((current) => ({ ...current, customConcept: starter.concept }))}
+                      className="rounded-full border border-violet-500/25 bg-[var(--accent-soft)] px-3 py-1.5 text-[11px] font-semibold text-violet-800 transition hover:border-violet-500/60 dark:text-violet-200"
+                    >
+                      {starter.title}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {(weeklyJam || weeklyJamLoading || requestedJamSlug) && (
+            <section className="glass-surface flex flex-col gap-3 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/[0.08] to-indigo-500/[0.04] p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">{t.studio.localMultiplayer.jamTitle}</h2>
+                {weeklyJamLoading ? (
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.studio.localMultiplayer.jamLoading}</p>
+                ) : weeklyJam ? (
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    {t.studio.localMultiplayer.jamTheme.replace('{theme}', lang === 'ar' ? weeklyJam.theme_ar : weeklyJam.theme_en)}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.studio.localMultiplayer.noActiveJam}</p>
+                )}
+              </div>
+              {weeklyJam && (
+                <label className="inline-flex shrink-0 items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={jamOptIn}
+                    onChange={(event) => setJamOptIn(event.target.checked)}
+                    className="h-4 w-4 accent-violet-600"
+                  />
+                  {t.studio.localMultiplayer.jamOptIn}
+                </label>
               )}
             </section>
           )}

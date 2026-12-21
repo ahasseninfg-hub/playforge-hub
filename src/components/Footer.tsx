@@ -67,6 +67,9 @@ export const Footer: React.FC = () => {
           <Link to="/free-games" className="transition-colors hover:text-[var(--accent)]">
             {txt('ألعاب مجانية', 'Free Games')}
           </Link>
+          <Link to="/weekly-jam" className="transition-colors hover:text-[var(--accent)]">
+            {t.nav.weeklyJam}
+          </Link>
           <Link to="/community" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.community}
           </Link>

@@ -433,6 +433,7 @@ $$;
 revoke all on function public.sync_and_get_studio_credits() from public, anon, authenticated;
 grant execute on function public.sync_and_get_studio_credits() to authenticated;
 
+drop function if exists public.consume_studio_quota(uuid, integer);
 create or replace function public.consume_studio_quota(p_user_id uuid, p_max integer)
 returns jsonb
 language plpgsql
