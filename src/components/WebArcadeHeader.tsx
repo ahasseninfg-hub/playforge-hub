@@ -1,6 +1,7 @@
 import React from 'react';
 import { Heart, Search, X } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { countActiveFilters, ResponsiveFilters } from './ResponsiveFilters';
 
 export interface WebArcadeHeaderProps {
   totalGames: number;
@@ -48,13 +49,35 @@ export const WebArcadeHeader: React.FC<WebArcadeHeaderProps> = ({
       </div>
 
       {/* Genre Pills + Search + Sort Bar */}
-      <div className="flex flex-col gap-4">
-        <div className="scrollbar-none flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex flex-col gap-3">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={t.explore.searchPlaceholder}
+            className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] pe-9 ps-10 text-base text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--accent)] focus:outline-none sm:text-sm"
+          />
+          {search && (
+            <button type="button" onClick={() => onSearchChange('')} aria-label={t.explore.clearFilters} className="absolute top-1/2 end-2 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        <ResponsiveFilters
+          id="web-arcade-secondary-filters"
+          isArabic={lang === 'ar'}
+          activeCount={countActiveFilters([activeGenre !== 'ALL', favoritesOnly, sortBy !== 'featured'])}
+        >
+        <div className="flex flex-col gap-4">
+        <div className="scrollbar-none flex snap-x items-center gap-2 overflow-x-auto pb-1">
           <button
             type="button"
             aria-pressed={activeGenre === 'ALL'}
             onClick={() => onGenreChange('ALL')}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
+            className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
               activeGenre === 'ALL'
                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -72,7 +95,7 @@ export const WebArcadeHeader: React.FC<WebArcadeHeaderProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onGenreChange(g)}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
+                className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
                   isActive
                     ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                     : 'border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -88,7 +111,7 @@ export const WebArcadeHeader: React.FC<WebArcadeHeaderProps> = ({
             type="button"
             aria-pressed={favoritesOnly}
             onClick={onToggleFavorites}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
+            className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
               favoritesOnly
                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -101,27 +124,6 @@ export const WebArcadeHeader: React.FC<WebArcadeHeaderProps> = ({
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={t.explore.searchPlaceholder}
-              className="h-10 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] pe-9 ps-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--accent)] focus:outline-none"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => onSearchChange('')}
-                aria-label={t.explore.clearFilters}
-                className="absolute top-1/2 end-2 -translate-y-1/2 rounded p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
           <div className="shrink-0">
             <select
               value={sortBy}
@@ -131,7 +133,7 @@ export const WebArcadeHeader: React.FC<WebArcadeHeaderProps> = ({
                 )
               }
               aria-label={t.explore.sortLabel}
-              className="h-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+              className="min-h-11 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors focus:border-[var(--accent)] focus:outline-none"
             >
               <option value="featured">{t.explore.sortFeatured}</option>
               <option value="rating">{t.explore.sortRating}</option>
@@ -142,6 +144,8 @@ export const WebArcadeHeader: React.FC<WebArcadeHeaderProps> = ({
           </div>
         </div>
       </div>
+      </ResponsiveFilters>
+    </div>
     </div>
   );
 };

@@ -2,8 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Apple,
-  ArrowLeft,
-  ArrowRight,
   ExternalLink,
   Gamepad2,
   Globe2,
@@ -19,6 +17,9 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { getMobileGameCatalog } from '../services/mobileGameService';
 import type { MobileGame, MobileGameGenre } from '../types/mobileGame';
 import { filterMobileGames, paginateMobileGames, type MobileGameModeFilter, type MobileGameSort, type MobilePlatformFilter } from '../utils/mobileGameFilters';
+import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
+import { ResponsivePagination } from '../components/ResponsivePagination';
+import { getMobileScrollBehavior } from '../utils/mobileLayout';
 
 const PAGE_SIZE = 24;
 const GENRES: MobileGameGenre[] = ['action', 'battle_royale', 'racing', 'puzzle', 'sports', 'strategy', 'rpg', 'arcade_io'];
@@ -41,8 +42,8 @@ function ExternalActions({ game, isArabic }: { game: MobileGame; isArabic: boole
   if (game.officialLinks.webPlay) links.push({ url: game.officialLinks.webPlay, label: isArabic ? 'العب الآن' : 'Play now', icon: <Globe2 aria-hidden="true" className="h-3.5 w-3.5" /> });
   if (game.officialLinks.officialSite) links.push({ url: game.officialLinks.officialSite, label: isArabic ? 'الموقع الرسمي' : 'Official site', icon: <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /> });
 
-  return <div className="flex flex-wrap gap-2">
-    {links.map((link) => <a key={link.label} href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-[11px] font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
+  return <div className="grid gap-2 sm:flex sm:flex-wrap">
+    {links.map((link) => <a key={link.label} href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)] sm:text-[11px]">
       {link.icon}{link.label}<ExternalLink aria-hidden="true" className="h-3 w-3 opacity-75" />
     </a>)}
   </div>;
@@ -114,7 +115,7 @@ export const MobileGamesPage: React.FC = () => {
     }
   }, [requestedMode, setSearchParams]);
   useEffect(() => { setPage(1); }, [mode, query, platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort]);
-  useEffect(() => { if (page > 1) window.scrollTo({ top: 0, behavior: 'smooth' }); }, [page]);
+  useEffect(() => { if (page > 1) window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) }); }, [page]);
 
   const filteredGames = useMemo(() => filterMobileGames(games, { mode, query, platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort }), [games, mode, query, platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort]);
   const pageData = useMemo(() => paginateMobileGames(filteredGames, page, PAGE_SIZE), [filteredGames, page]);
@@ -131,7 +132,7 @@ export const MobileGamesPage: React.FC = () => {
     { id: 'mobile_web', label: isArabic ? 'متصفح الهاتف' : 'Mobile web' },
   ];
   const selectMode = (nextMode: MobileGameModeFilter) => setSearchParams((current) => { const next = new URLSearchParams(current); if (nextMode === 'all') next.delete('mode'); else next.set('mode', nextMode); return next; });
-  const chipClass = (active: boolean) => `rounded-full border px-3 py-1.5 text-xs font-semibold transition ${active ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`;
+  const chipClass = (active: boolean) => `inline-flex min-h-11 items-center justify-center rounded-full border px-3 py-1.5 text-xs font-semibold transition ${active ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`;
 
   return <main dir={isArabic ? 'rtl' : 'ltr'} className="relative isolate mx-auto min-h-[70vh] w-full max-w-7xl overflow-hidden px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute -top-20 start-1/4 h-72 w-72 rounded-full bg-[var(--accent-soft)] blur-[110px]" /><div className="absolute end-0 top-64 h-72 w-72 rounded-full bg-[var(--accent-soft)] blur-[100px]" /></div>
@@ -149,25 +150,29 @@ export const MobileGamesPage: React.FC = () => {
       </div>
     </header>
 
-    <div role="tablist" aria-label={isArabic ? 'نوع ألعاب الهاتف' : 'Mobile game mode'} className="mb-5 grid gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 sm:grid-cols-3">
-      {modeTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={mode === tab.id} onClick={() => selectMode(tab.id)} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-bold transition ${mode === tab.id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)]'}`}><span>{tab.label}</span><span className="rounded-full bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px]">{tab.count}</span></button>)}
+    <div role="tablist" aria-label={isArabic ? 'نوع ألعاب الهاتف' : 'Mobile game mode'} className="scrollbar-none mb-5 flex snap-x gap-2 overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2">
+      {modeTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={mode === tab.id} onClick={() => selectMode(tab.id)} className={`flex min-h-11 min-w-max shrink-0 snap-start items-center justify-center gap-2 rounded-xl px-3 text-xs font-bold transition ${mode === tab.id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)]'}`}><span>{tab.label}</span><span className="rounded-full bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px]">{tab.count}</span></button>)}
     </div>
 
-    <section aria-label={isArabic ? 'تصفية الألعاب' : 'Filter games'} className="mb-6 space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
-      <label className="flex h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-[var(--text-secondary)] focus-within:border-[var(--accent)]"><Search aria-hidden="true" className="h-4 w-4 shrink-0" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={isArabic ? 'ابحث عن اسم اللعبة أو المطور أو الوصف...' : 'Search title, developer, or description...'} className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none" /></label>
+    <section aria-label={isArabic ? 'تصفية الألعاب' : 'Filter games'} className="mb-6 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
+      <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-[var(--text-secondary)] focus-within:border-[var(--accent)]"><Search aria-hidden="true" className="h-4 w-4 shrink-0" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={isArabic ? 'ابحث عن اسم اللعبة أو المطور أو الوصف...' : 'Search title, developer, or description...'} className="min-w-0 w-full bg-transparent text-base text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none sm:text-sm" /></label>
+      <ResponsiveFilters id="mobile-games-filters" isArabic={isArabic} activeCount={countActiveFilters([platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort !== 'featured'])} className="mt-3">
+      <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isArabic ? 'المنصة' : 'Platform'}>{platforms.map((item) => <button key={item.id} type="button" aria-pressed={platform === item.id} onClick={() => setPlatform(item.id)} className={chipClass(platform === item.id)}>{item.label}</button>)}</div>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isArabic ? 'التصنيف' : 'Genre'}><button type="button" aria-pressed={!genre} onClick={() => setGenre('')} className={chipClass(!genre)}>{isArabic ? 'كل الأنواع' : 'All genres'}</button>{GENRES.map((item) => <button key={item} type="button" aria-pressed={genre === item} onClick={() => setGenre(genre === item ? '' : item)} className={chipClass(genre === item)}>{isArabic ? genreLabels[item].ar : genreLabels[item].en}</button>)}</div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2" role="group" aria-label={isArabic ? 'خيارات سريعة' : 'Quick filters'}>
           {[[freeOnly, setFreeOnly, isArabic ? 'مجانية 100%' : 'Free'], [offlineOnly, setOfflineOnly, isArabic ? 'بدون إنترنت' : 'Offline'], [multiplayerOnly, setMultiplayerOnly, isArabic ? 'جماعية' : 'Multiplayer']].map(([active, setter, label]) => <button key={String(label)} type="button" aria-pressed={Boolean(active)} onClick={() => (setter as React.Dispatch<React.SetStateAction<boolean>>)(!active)} className={chipClass(Boolean(active))}>{String(label)}</button>)}
         </div>
-        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">{isArabic ? 'الترتيب' : 'Sort'}<select value={sort} onChange={(event) => setSort(event.target.value as MobileGameSort)} className="h-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)]"><option value="featured">{isArabic ? 'الأشهر' : 'Featured'}</option><option value="rating">{isArabic ? 'الأعلى تقييماً' : 'Top rated'}</option><option value="alphabetical">{isArabic ? 'الأبجدية' : 'A–Z'}</option></select></label>
+        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">{isArabic ? 'الترتيب' : 'Sort'}<select value={sort} onChange={(event) => setSort(event.target.value as MobileGameSort)} className="min-h-11 min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] sm:flex-none"><option value="featured">{isArabic ? 'الأشهر' : 'Featured'}</option><option value="rating">{isArabic ? 'الأعلى تقييماً' : 'Top rated'}</option><option value="alphabetical">{isArabic ? 'الأبجدية' : 'A–Z'}</option></select></label>
       </div>
+      </div>
+      </ResponsiveFilters>
     </section>
 
     <div className="mb-4 flex items-center justify-between gap-3 text-xs text-[var(--text-secondary)]"><span>{isArabic ? `${filteredGames.length} لعبة` : `${filteredGames.length} games`}</span><span>{isArabic ? `صفحة ${pageData.page} من ${Math.max(pageData.pageCount, 1)}` : `Page ${pageData.page} of ${Math.max(pageData.pageCount, 1)}`}</span></div>
-    {loading ? <MobileGamesSkeleton /> : loadError ? <div role="alert" className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-6 py-10 text-center"><Gamepad2 aria-hidden="true" className="mx-auto h-8 w-8 text-amber-500" /><p className="mt-3 text-sm font-semibold">{isArabic ? 'تعذر تحميل كتالوج ألعاب الهاتف' : 'Mobile games catalog could not be loaded'}</p><button type="button" onClick={() => void loadCatalog(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)]"><RotateCw aria-hidden="true" className="h-4 w-4" />{isArabic ? 'إعادة المحاولة' : 'Retry'}</button></div> : pageData.items.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{pageData.items.map((game) => <MobileGameCard key={game.id} game={game} isArabic={isArabic} />)}</div> : <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-6 py-12 text-center text-sm text-[var(--text-secondary)]">{isArabic ? 'لا توجد ألعاب تطابق هذه الفلاتر.' : 'No games match these filters.'}</div>}
+    {loading ? <MobileGamesSkeleton /> : loadError ? <div role="alert" className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-6 py-10 text-center"><Gamepad2 aria-hidden="true" className="mx-auto h-8 w-8 text-amber-500" /><p className="mt-3 text-sm font-semibold">{isArabic ? 'تعذر تحميل كتالوج ألعاب الهاتف' : 'Mobile games catalog could not be loaded'}</p><button type="button" onClick={() => void loadCatalog(true)} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)]"><RotateCw aria-hidden="true" className="h-4 w-4" />{isArabic ? 'إعادة المحاولة' : 'Retry'}</button></div> : pageData.items.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{pageData.items.map((game) => <MobileGameCard key={game.id} game={game} isArabic={isArabic} />)}</div> : <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-6 py-12 text-center text-sm text-[var(--text-secondary)]">{isArabic ? 'لا توجد ألعاب تطابق هذه الفلاتر.' : 'No games match these filters.'}</div>}
 
-    {!loading && !loadError && pageData.pageCount > 1 && <nav aria-label={isArabic ? 'صفحات الألعاب' : 'Mobile games pages'} className="mt-7 flex items-center justify-center gap-3"><button type="button" disabled={pageData.page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"><ArrowLeft aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />{isArabic ? 'السابق' : 'Previous'}</button><span className="font-mono-tabular text-xs text-[var(--text-secondary)]">{pageData.page} / {pageData.pageCount}</span><button type="button" disabled={pageData.page >= pageData.pageCount} onClick={() => setPage((current) => Math.min(pageData.pageCount, current + 1))} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40">{isArabic ? 'التالي' : 'Next'}<ArrowRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" /></button></nav>}
+    {!loading && !loadError && pageData.pageCount > 1 && <ResponsivePagination page={pageData.page} pageCount={pageData.pageCount} isArabic={isArabic} label={isArabic ? 'صفحات الألعاب' : 'Mobile games pages'} onPageChange={(nextPage) => setPage(Math.max(1, Math.min(pageData.pageCount, nextPage)))} />}
   </main>;
 };

@@ -46,7 +46,7 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="theme-surface border-t border-[var(--border-hairline)] bg-[var(--surface-glass)] backdrop-blur-md">
+    <footer className="theme-surface border-t border-[var(--border-hairline)] bg-[var(--surface-glass)] pb-[calc(4.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-md md:pb-0">
       <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center md:px-8">
         <div className="flex items-center gap-2.5">
           <img
@@ -76,10 +76,10 @@ export const Footer: React.FC = () => {
           <Link to="/create" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.create}
           </Link>
-          <button type="button" onClick={() => { setSubmitted(false); setDialog('privacy'); }} className="transition-colors hover:text-[var(--accent)]">
+          <button type="button" onClick={() => { setSubmitted(false); setDialog('privacy'); }} className="min-h-11 transition-colors hover:text-[var(--accent)]">
             {txt('سياسة الخصوصية', 'Privacy Policy')}
           </button>
-          <button type="button" onClick={() => { setSubmitted(false); setDialog('support'); }} className="transition-colors hover:text-[var(--accent)]">
+          <button type="button" onClick={() => { setSubmitted(false); setDialog('support'); }} className="min-h-11 transition-colors hover:text-[var(--accent)]">
             {txt('التواصل مع فريق الصيانة / إرسال شكوى', 'Contact Maintenance / Submit a Complaint')}
           </button>
           <span className="inline-flex items-center gap-1 text-[var(--verified)]">
@@ -112,7 +112,7 @@ export const Footer: React.FC = () => {
                   ? txt('سياسة الخصوصية', 'Privacy Policy')
                   : txt('التواصل مع فريق الصيانة / إرسال شكوى', 'Contact Maintenance / Submit a Complaint')}
               </h2>
-              <button type="button" onClick={() => setDialog(null)} aria-label={txt('إغلاق', 'Close')} className="rounded-md p-1 hover:bg-[var(--surface-container-high)]">
+              <button type="button" onClick={() => setDialog(null)} aria-label={txt('إغلاق', 'Close')} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1 hover:bg-[var(--surface-container-high)]">
                 <X className="h-5 w-5" />
               </button>
             </header>
@@ -154,15 +154,15 @@ export const Footer: React.FC = () => {
               <form onSubmit={submitTicket} className="space-y-4">
                 <label className="block text-sm font-medium">
                   {txt('الاسم (اختياري)', 'Name (optional)')}
-                  <input value={ticket.name} onChange={(event) => setTicket({ ...ticket, name: event.target.value })} maxLength={120} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" />
+                  <input value={ticket.name} onChange={(event) => setTicket({ ...ticket, name: event.target.value })} maxLength={120} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" />
                 </label>
                 <label className="block text-sm font-medium">
                   {txt('البريد الإلكتروني', 'Email')}
-                  <input type="email" required value={ticket.email} onChange={(event) => setTicket({ ...ticket, email: event.target.value })} maxLength={320} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" />
+                  <input type="email" required value={ticket.email} onChange={(event) => setTicket({ ...ticket, email: event.target.value })} maxLength={320} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" />
                 </label>
                 <label className="block text-sm font-medium">
                   {txt('نوع الرسالة', 'Message type')}
-                  <select value={ticket.type} onChange={(event) => setTicket({ ...ticket, type: event.target.value as SupportTicketType })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                  <select value={ticket.type} onChange={(event) => setTicket({ ...ticket, type: event.target.value as SupportTicketType })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm">
                     <option value="complaint">{txt('شكوى', 'Complaint')}</option>
                     <option value="game_issue">{txt('مشكلة في لعبة', 'Game issue')}</option>
                     <option value="maintenance">{txt('طلب صيانة أو اقتراح', 'Maintenance request or suggestion')}</option>
@@ -170,10 +170,10 @@ export const Footer: React.FC = () => {
                 </label>
                 <label className="block text-sm font-medium">
                   {txt('تفاصيل الشكوى أو الطلب', 'Complaint or request details')}
-                  <textarea required minLength={1} maxLength={5000} rows={5} value={ticket.details} onChange={(event) => setTicket({ ...ticket, details: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" />
+                  <textarea required minLength={1} maxLength={5000} rows={5} value={ticket.details} onChange={(event) => setTicket({ ...ticket, details: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="submit" disabled={sending} className="rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] disabled:opacity-60">
+                  <button type="submit" disabled={sending} className="min-h-11 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] disabled:opacity-60">
                     {sending ? txt('جارٍ الإرسال...', 'Submitting...') : txt('إرسال', 'Submit')}
                   </button>
                   {supportEmail && (

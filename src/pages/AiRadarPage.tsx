@@ -27,6 +27,7 @@ import {
   type AiRadarTab,
   type StudentPerkCategory,
 } from '../services/aiRadarService';
+import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
 
 const CHECKLIST_KEY = 'playforge_ai_radar_student_checklist';
 const NEWS_CATEGORIES: Array<AiNewsCategory | 'all'> = ['all', 'models', 'gamedev_ai', 'dev_tools', 'open_source'];
@@ -204,7 +205,7 @@ export const AiRadarPage: React.FC = () => {
               {txt('تابع أخبار الذكاء الاصطناعي، واكتشف موارد مجانية، وطوّر مهاراتك — ثم حوّل فكرتك إلى لعبة في استوديو PlayForge.', 'Follow AI news, find free creator resources, and level up your dev skills—then turn an idea into a game in PlayForge Studio.')}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Link to="/studio" className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
+              <Link to="/studio" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
                 <Sparkles className="h-4 w-4" />{txt('جرّب بناء لعبتك في الاستوديو', 'Build a game in Studio')}
                 <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" />
               </Link>
@@ -219,10 +220,10 @@ export const AiRadarPage: React.FC = () => {
         </div>
       </header>
 
-      <div role="tablist" aria-label={txt('أقسام الرادار', 'Radar sections')} className="mb-6 grid grid-cols-1 gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 sm:grid-cols-3">
+      <div role="tablist" aria-label={txt('أقسام الرادار', 'Radar sections')} className="scrollbar-none mb-6 flex snap-x gap-2 overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2">
         {tabConfig.map((tab) => (
           <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => setTab(tab.id)}
-            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${activeTab === tab.id ? 'border border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}>
+            className={`inline-flex min-h-11 min-w-max shrink-0 snap-start items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition sm:flex-1 ${activeTab === tab.id ? 'border border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}>
             {tab.icon}<span>{tab.label}</span><span className="rounded-full bg-[var(--surface-container-high)] px-2 py-0.5 text-[10px] tabular-nums">{tab.count}</span>
           </button>
         ))}
@@ -233,7 +234,7 @@ export const AiRadarPage: React.FC = () => {
           <Bot className="mx-auto h-9 w-9 text-[var(--accent)]" />
           <h2 className="mt-3 font-display text-lg font-bold">{txt('تعذر تحميل الرادار', 'Radar could not be loaded')}</h2>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">{txt('تحقق من اتصالك وحاول مجدداً.', 'Check your connection and try again.')}</p>
-          <button type="button" onClick={() => void load(true)} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]"><RefreshCw className="h-4 w-4" />{txt('إعادة المحاولة', 'Retry')}</button>
+          <button type="button" onClick={() => void load(true)} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]"><RefreshCw className="h-4 w-4" />{txt('إعادة المحاولة', 'Retry')}</button>
         </section>
       ) : loading && !data ? <LoadingCards /> : (
         <>
@@ -242,11 +243,13 @@ export const AiRadarPage: React.FC = () => {
               <div className="mb-5 flex flex-col gap-3">
                 <label className="relative block max-w-xl">
                   <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]" />
-                  <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={txt('ابحث في الأخبار والمصادر...', 'Search news and sources...')} className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] py-3 ps-10 pe-4 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)]" />
+                  <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={txt('ابحث في الأخبار والمصادر...', 'Search news and sources...')} className="min-h-11 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] py-3 ps-10 pe-4 text-base text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)] sm:text-sm" />
                 </label>
-                <div className="flex flex-wrap gap-2" aria-label={txt('تصفية الأخبار حسب التصنيف', 'Filter news by category')}>
-                  {NEWS_CATEGORIES.map((category) => <button key={category} type="button" onClick={() => setNewsCategory(category)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${newsCategory === category ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}>{categoryLabel(category)}</button>)}
+                <ResponsiveFilters id="ai-radar-news-filters" isArabic={isArabic} activeCount={countActiveFilters([newsCategory !== 'all'])}>
+                <div className="scrollbar-none flex snap-x gap-2 overflow-x-auto pb-1" aria-label={txt('تصفية الأخبار حسب التصنيف', 'Filter news by category')}>
+                  {NEWS_CATEGORIES.map((category) => <button key={category} type="button" onClick={() => setNewsCategory(category)} className={`min-h-11 min-w-max shrink-0 snap-start rounded-full border px-3 py-1.5 text-xs font-semibold transition ${newsCategory === category ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}>{categoryLabel(category)}</button>)}
                 </div>
+                </ResponsiveFilters>
               </div>
               {data?.sourceMode === 'fallback' && <p className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-[var(--text-secondary)]">{txt('تعذّر الوصول إلى الخلاصات مؤقتاً؛ تعرض هذه القائمة روابط غرف الأخبار الرسمية.', 'Live feeds are temporarily unavailable; showing official newsroom links instead.')}</p>}
               {filteredNews.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -261,8 +264,8 @@ export const AiRadarPage: React.FC = () => {
                     <h2 dir="ltr" className="mt-1 text-start font-display text-base font-bold leading-6 text-[var(--text-primary)]">{item.title}</h2>
                     <p dir="ltr" className="mt-2 line-clamp-3 text-start text-xs leading-5 text-[var(--text-secondary)]">{item.summary || item.title}</p>
                     <div className="mt-auto flex items-center justify-between gap-2 pt-5">
-                      {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)]">{txt('اقرأ المصدر', 'Read Source')}<ExternalLink className="h-3.5 w-3.5" /></a> : <span />}
-                      <button type="button" onClick={() => void shareNews(item)} aria-label={txt('مشاركة الخبر', 'Share news')} className="rounded-lg border border-[var(--border-hairline)] p-2 text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"><Share2 className="h-4 w-4" /></button>
+                      {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)]">{txt('اقرأ المصدر', 'Read Source')}<ExternalLink className="h-3.5 w-3.5" /></a> : <span />}
+                      <button type="button" onClick={() => void shareNews(item)} aria-label={txt('مشاركة الخبر', 'Share news')} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"><Share2 className="h-4 w-4" /></button>
                     </div>
                   </article>;
                 })}
@@ -272,9 +275,11 @@ export const AiRadarPage: React.FC = () => {
 
           {activeTab === 'offers' && (
             <section role="tabpanel" aria-label={txt('عروض الذكاء الاصطناعي', 'AI offers')}>
-              <div className="mb-5 flex flex-wrap gap-2">
-                {OFFER_CATEGORIES.map((category) => <button key={category} type="button" onClick={() => setOfferCategory(category)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${offerCategory === category ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}>{categoryLabel(category)}</button>)}
-              </div>
+              <ResponsiveFilters id="ai-radar-offer-filters" isArabic={isArabic} activeCount={countActiveFilters([offerCategory !== 'all'])} className="mb-5">
+                <div className="scrollbar-none flex snap-x gap-2 overflow-x-auto pb-1">
+                  {OFFER_CATEGORIES.map((category) => <button key={category} type="button" onClick={() => setOfferCategory(category)} className={`min-h-11 min-w-max shrink-0 snap-start rounded-full border px-3 py-1.5 text-xs font-semibold transition ${offerCategory === category ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}>{categoryLabel(category)}</button>)}
+                </div>
+              </ResponsiveFilters>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {filteredOffers.map((offer) => {
                   const href = safeExternalUrl(offer.url);
@@ -289,7 +294,7 @@ export const AiRadarPage: React.FC = () => {
                     <p className="mt-2 text-xs leading-5 text-[var(--text-secondary)]">{isArabic ? offer.summary_ar : offer.summary_en}</p>
                     <div className="mt-auto flex items-center justify-between gap-3 pt-5">
                       <span className="text-[10px] font-semibold text-[var(--text-tertiary)]">{offer.free_forever ? txt('خطة مجانية · قد تُطبق حدود', 'Free tier · limits may apply') : txt('عرض محدود', 'Limited offer')}</span>
-                      {href && <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)]">{txt('الموقع الرسمي', 'Official site')}<ExternalLink className="h-3.5 w-3.5" /></a>}
+                      {href && <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-[var(--accent)]">{txt('الموقع الرسمي', 'Official site')}<ExternalLink className="h-3.5 w-3.5" /></a>}
                     </div>
                   </article>;
                 })}
@@ -307,21 +312,23 @@ export const AiRadarPage: React.FC = () => {
                     <h2 className="mt-2 font-display text-xl font-bold">{txt('دليل تفعيل باقة GitHub Student Developer Pack', 'GitHub Student Developer Pack activation guide')}</h2>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">{txt('تحقق من أهليتك ومزايا كل شريك مباشرةً؛ تختلف العروض حسب البلد والمرحلة الدراسية وقد تتغير.', 'Verify eligibility and each partner’s current benefits directly; offers vary by country and study level and may change.')}</p>
                   </div>
-                  {safeExternalUrl(data.studentPack.url) && <a href={safeExternalUrl(data.studentPack.url)} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"><GraduationCap className="h-4 w-4" />{txt('افتح GitHub Education', 'Open GitHub Education')}<ExternalLink className="h-4 w-4" /></a>}
+                  {safeExternalUrl(data.studentPack.url) && <a href={safeExternalUrl(data.studentPack.url)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"><GraduationCap className="h-4 w-4" />{txt('افتح GitHub Education', 'Open GitHub Education')}<ExternalLink className="h-4 w-4" /></a>}
                 </div>
                 <ol className="mt-6 grid gap-3 sm:grid-cols-2">
                   {data.studentPack.activationGuide.map((step, index) => (
                     <li key={step.title_en} className="flex items-start gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)] p-4">
-                      <button type="button" onClick={() => setChecklist((current) => current.map((checked, stepIndex) => stepIndex === index ? !checked : checked))} aria-pressed={checklist[index]} aria-label={txt(`تحديد الخطوة ${index + 1}`, `Mark step ${index + 1}`)} className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition ${checklist[index] ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[var(--border-strong)] text-[var(--text-tertiary)]'}`}>{checklist[index] ? <Check className="h-3.5 w-3.5" /> : index + 1}</button>
+                      <button type="button" onClick={() => setChecklist((current) => current.map((checked, stepIndex) => stepIndex === index ? !checked : checked))} aria-pressed={checklist[index]} aria-label={txt(`تحديد الخطوة ${index + 1}`, `Mark step ${index + 1}`)} className={`flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition ${checklist[index] ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[var(--border-strong)] text-[var(--text-tertiary)]'}`}>{checklist[index] ? <Check className="h-3.5 w-3.5" /> : index + 1}</button>
                       <div><h3 className={`text-sm font-bold ${checklist[index] ? 'text-[var(--text-tertiary)] line-through' : 'text-[var(--text-primary)]'}`}>{isArabic ? step.title_ar : step.title_en}</h3><p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{isArabic ? step.description_ar : step.description_en}</p></div>
                     </li>
                   ))}
                 </ol>
               </div>
 
-              <div className="flex flex-wrap gap-2" aria-label={txt('تصفية مزايا الطلاب', 'Filter student perks')}>
-                {STUDENT_CATEGORIES.map((category) => <button key={category} type="button" onClick={() => setStudentCategory(category)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${studentCategory === category ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}>{categoryLabel(category)}</button>)}
-              </div>
+              <ResponsiveFilters id="ai-radar-student-filters" isArabic={isArabic} activeCount={countActiveFilters([studentCategory !== 'all'])}>
+                <div className="scrollbar-none flex snap-x gap-2 overflow-x-auto pb-1" aria-label={txt('تصفية مزايا الطلاب', 'Filter student perks')}>
+                  {STUDENT_CATEGORIES.map((category) => <button key={category} type="button" onClick={() => setStudentCategory(category)} className={`min-h-11 min-w-max shrink-0 snap-start rounded-full border px-3 py-1.5 text-xs font-semibold transition ${studentCategory === category ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}>{categoryLabel(category)}</button>)}
+                </div>
+              </ResponsiveFilters>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {filteredPerks.map((perk) => {
                   const href = safeExternalUrl(perk.url);

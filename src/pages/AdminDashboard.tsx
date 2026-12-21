@@ -49,6 +49,7 @@ import { detectAdminStorePlatform, sortAdminStoreLinks } from '../utils/pcStoref
 import { WeeklyJamAdminPanel } from '../components/WeeklyJamAdminPanel';
 import { RadarBroadcastAdminPanel } from '../components/RadarBroadcastAdminPanel';
 import { MobileGamesAdminPanel } from '../components/MobileGamesAdminPanel';
+import { ResponsivePagination } from '../components/ResponsivePagination';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets';
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
@@ -78,6 +79,7 @@ const REQUIREMENT_FIELDS: Array<[keyof PcSystemRequirements, string, string]> = 
   ['gpu', 'بطاقة الرسومات', 'GPU'],
   ['storage', 'المساحة التخزينية', 'Storage'],
 ];
+const ADMIN_GAMES_PAGE_SIZE = 24;
 
 function emptyGame(catalog: ManagedGame['catalog'] = 'web_arcade'): ManagedGame {
   return {
@@ -122,6 +124,7 @@ export const AdminDashboard: React.FC = () => {
   const [gameSearch, setGameSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
   const [coverFilter, setCoverFilter] = useState<CoverFilter>('all');
+  const [gamePage, setGamePage] = useState(1);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [currentEmail, setCurrentEmail] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
@@ -256,6 +259,9 @@ export const AdminDashboard: React.FC = () => {
         .some((value) => value.toLocaleLowerCase().includes(query));
     });
   }, [coverFilter, gameSearch, gamesForTab, statusFilter]);
+  useEffect(() => { setGamePage(1); }, [tab, gameSearch, statusFilter, coverFilter]);
+  const gamePageCount = Math.max(1, Math.ceil(filteredGames.length / ADMIN_GAMES_PAGE_SIZE));
+  const visibleManagedGames = filteredGames.slice((gamePage - 1) * ADMIN_GAMES_PAGE_SIZE, gamePage * ADMIN_GAMES_PAGE_SIZE);
 
   const missingCoverCount = useMemo(
     () =>
@@ -666,7 +672,7 @@ export const AdminDashboard: React.FC = () => {
         </p>
       )}
 
-      <nav className="flex flex-wrap gap-2 border-b border-[var(--border-hairline)] pb-3" aria-label={pageTitle}>
+      <nav className="scrollbar-none flex snap-x gap-2 overflow-x-auto border-b border-[var(--border-hairline)] pb-3" aria-label={pageTitle}>
         {tabs.map((item) => (
           <button
             key={item.id}
@@ -678,7 +684,7 @@ export const AdminDashboard: React.FC = () => {
                 resetForm(item.id === 'pc-games' ? 'pc_official' : 'web_arcade');
               }
             }}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${
+            className={`inline-flex min-h-11 min-w-max shrink-0 snap-start items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${
               tab === item.id
                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'bg-[var(--surface-container)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -706,7 +712,7 @@ export const AdminDashboard: React.FC = () => {
                 onChange={(event) => setGameSearch(event.target.value)}
                 placeholder={txt('ابحث بالاسم أو الرابط أو النوع...', 'Search title, slug, or genre...')}
                 aria-label={txt('البحث في جميع الألعاب', 'Search all games')}
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] py-2.5 pe-3 ps-10 text-sm"
+                className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] py-2.5 pe-3 ps-10 text-base sm:text-sm"
               />
             </label>
             <div className="flex flex-wrap gap-2" aria-label={txt('تصفية حسب الحالة', 'Filter by status')}>
@@ -721,14 +727,14 @@ export const AdminDashboard: React.FC = () => {
                   type="button"
                   aria-pressed={statusFilter === value}
                   onClick={() => setStatusFilter(value)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${statusFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
+                  className={`min-h-11 shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${statusFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
                 >
                   {label}
                 </button>
               ))}
             </div>
             <div
-              className="flex flex-wrap gap-2"
+              className="scrollbar-none flex snap-x gap-2 overflow-x-auto"
               aria-label={txt('تصفية حسب صورة الغلاف', 'Filter by cover image')}
             >
               {([
@@ -740,7 +746,7 @@ export const AdminDashboard: React.FC = () => {
                   type="button"
                   aria-pressed={coverFilter === value}
                   onClick={() => setCoverFilter(value)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${coverFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
+                  className={`min-h-11 shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${coverFilter === value ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}
                 >
                   {label}
                 </button>
@@ -751,7 +757,7 @@ export const AdminDashboard: React.FC = () => {
                 {txt('لا توجد ألعاب تطابق البحث أو عوامل التصفية.', 'No games match this search or filters.')}
               </p>
             )}
-            {filteredGames.map((entry) => {
+            {visibleManagedGames.map((entry) => {
               const { game } = entry;
               return (
                 <article key={`${game.catalog}:${game.slug}`} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
@@ -803,6 +809,7 @@ export const AdminDashboard: React.FC = () => {
                 </article>
               );
             })}
+            {gamePageCount > 1 && <ResponsivePagination page={gamePage} pageCount={gamePageCount} isArabic={isArabic} label={txt('صفحات إدارة الألعاب', 'Game management pages')} onPageChange={setGamePage} />}
           </section>
 
           {(canAddGames || (editingEntry && canEditGames)) && (

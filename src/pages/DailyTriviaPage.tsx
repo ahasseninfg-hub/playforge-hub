@@ -373,9 +373,9 @@ export const DailyTriviaPage: React.FC = () => {
                     : 'border-[var(--border-hairline)] bg-[var(--surface-container-high)]/50 text-[var(--text-secondary)]'
                 : 'border-[var(--border-hairline)] bg-[var(--surface-container-high)]/55 text-[var(--text-primary)] hover:border-violet-500/50 hover:bg-[var(--accent-soft)]';
               return (
-                <button key={`${index}-${option}`} type="button" disabled={Boolean(feedback) || submitting} onClick={() => void submitAnswer(index)} dir={lang === 'ar' && currentQuestion.options_ar ? 'rtl' : 'ltr'} className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-start text-sm font-semibold transition disabled:cursor-default sm:p-4 ${optionClass}`}>
+                <button key={`${index}-${option}`} type="button" disabled={Boolean(feedback) || submitting} onClick={() => void submitAnswer(index)} dir={lang === 'ar' && currentQuestion.options_ar ? 'rtl' : 'ltr'} className={`flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl border p-3.5 text-start text-sm font-semibold transition disabled:cursor-default sm:p-4 ${optionClass}`}>
                   <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border font-mono-tabular text-xs font-extrabold ${isCorrect ? 'border-amber-400/40 bg-amber-400/10 text-amber-700 dark:text-amber-200' : isWrongSelection ? 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-200' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-tertiary)]'}`}>{index + 1}</span>
-                  <span className="flex-1">{option}</span>
+                  <span className="min-w-0 flex-1 break-words">{option}</span>
                   {feedback && isCorrect && <Check className="h-4 w-4 shrink-0 text-amber-500" />}
                   {submitting && !feedback && <span className="h-4 w-4 animate-spin rounded-full border-2 border-violet-400/30 border-t-violet-500" />}
                 </button>
@@ -387,7 +387,7 @@ export const DailyTriviaPage: React.FC = () => {
                 <p className={`text-sm font-extrabold ${feedback.correct ? 'text-amber-800 dark:text-amber-200' : 'text-rose-700 dark:text-rose-200'}`}>{feedback.correct ? t.dailyTrivia.correct : t.dailyTrivia.incorrect}</p>
                 <p className="mt-2 text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{t.dailyTrivia.explanation}</p>
                 <p dir={lang === 'ar' && feedback.explanation_ar ? 'rtl' : 'ltr'} className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">{lang === 'ar' && feedback.explanation_ar ? feedback.explanation_ar : feedback.explanation_en}</p>
-                {answers.length < 5 && <button type="button" onClick={goToNextQuestion} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">{t.dailyTrivia.nextQuestion}<ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" /></button>}
+                {answers.length < 5 && <button type="button" onClick={goToNextQuestion} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">{t.dailyTrivia.nextQuestion}<ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" /></button>}
               </div>
             )}
             {errorMessage && <p role="alert" className="mt-2 text-xs font-semibold text-rose-700 dark:text-rose-300">{errorMessage}</p>}
@@ -415,10 +415,10 @@ export const DailyTriviaPage: React.FC = () => {
               <p className="mb-2 text-center text-[10px] font-bold text-[var(--text-secondary)]">{t.dailyTrivia.shareHeading}</p>
               <pre dir="auto" className="whitespace-pre-wrap break-words rounded-lg bg-[var(--bg-canvas)] p-3 font-sans text-xs leading-relaxed text-[var(--text-primary)]">{shareText}</pre>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <button type="button" onClick={() => void copyResult()} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--on-accent)]"><Copy className="h-3.5 w-3.5" />{t.dailyTrivia.copyResult}</button>
-                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyTrivia.whatsapp}</a>
-                <button type="button" onClick={() => void copyForDiscord()} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyTrivia.discord}</button>
-                <a href={xUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyTrivia.shareX}</a>
+                <button type="button" onClick={() => void copyResult()} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--on-accent)]"><Copy className="h-3.5 w-3.5" />{t.dailyTrivia.copyResult}</button>
+                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyTrivia.whatsapp}</a>
+                <button type="button" onClick={() => void copyForDiscord()} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyTrivia.discord}</button>
+                <a href={xUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyTrivia.shareX}</a>
               </div>
             </div>
           </div>

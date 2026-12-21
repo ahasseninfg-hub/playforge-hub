@@ -4,6 +4,7 @@ import { DemoBanner } from './components/DemoBanner';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { PwaStatusBar } from './components/PwaStatusBar';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
@@ -161,7 +162,7 @@ const AppShell: React.FC = () => {
         <DemoBanner />
         <Navbar />
         <PwaStatusBar />
-        <main className="flex-1">
+        <main className="min-w-0 flex-1 pb-[calc(4.5rem_+_env(safe-area-inset-bottom))] md:pb-0">
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/" element={<ExplorePage showHero />} />
@@ -201,6 +202,7 @@ const AppShell: React.FC = () => {
         </main>
         <Footer />
       </div>
+      <MobileBottomNav pathname={location.pathname} lang={lang} />
       {authModalOpen && (
         <Suspense fallback={null}>
           <AuthModal />

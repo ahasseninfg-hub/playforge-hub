@@ -517,14 +517,14 @@ export const DailyGuessPage: React.FC = () => {
                         void handleGuess(selectedCandidateId || candidate?.id || query.trim());
                       }
                     }}
-                    className="h-12 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)] ps-10 pe-3 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-tertiary)] focus:border-violet-500/55 focus:ring-2 focus:ring-violet-500/10 disabled:opacity-60"
+                    className="min-h-12 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)] ps-10 pe-3 text-base text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-tertiary)] focus:border-violet-500/55 focus:ring-2 focus:ring-violet-500/10 disabled:opacity-60 sm:text-sm"
                   />
                   {suggestionsOpen && query.trim() && filteredCandidates.length > 0 && !finished && (
                     <ul id="daily-guess-suggestions" role="listbox" className="absolute inset-x-0 top-[calc(100%+6px)] z-20 max-h-64 overflow-auto rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl">
                       {filteredCandidates.map((candidate, index) => (
                         <li key={candidate.id} id={`daily-guess-option-${index}`} role="option" aria-selected={index === activeOption}>
-                          <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseCandidate(candidate.id)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-start text-xs transition ${index === activeOption ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-primary)] hover:bg-[var(--surface-container-high)]'}`}>
-                            <span className="truncate font-semibold">{lang === 'ar' ? candidate.titleAr : candidate.title}</span>
+                          <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseCandidate(candidate.id)} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-start text-xs transition ${index === activeOption ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-primary)] hover:bg-[var(--surface-container-high)]'}`}>
+                            <span className="min-w-0 break-words text-start font-semibold">{lang === 'ar' ? candidate.titleAr : candidate.title}</span>
                             <span className="shrink-0 text-[10px] text-[var(--text-tertiary)]">{lang === 'ar' ? candidate.title : candidate.titleAr}</span>
                           </button>
                         </li>
@@ -532,7 +532,7 @@ export const DailyGuessPage: React.FC = () => {
                     </ul>
                   )}
                 </div>
-                <button type="button" onClick={() => void handleGuess()} disabled={finished || submitting || !query.trim()} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45 sm:px-4">
+                <button type="button" aria-label={t.dailyGuess.submit} onClick={() => void handleGuess()} disabled={finished || submitting || !query.trim()} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45 sm:px-4">
                   {submitting ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Check className="h-4 w-4" />}
                   <span className="hidden sm:inline">{t.dailyGuess.submit}</span>
                 </button>
@@ -577,7 +577,7 @@ export const DailyGuessPage: React.FC = () => {
                 <h2 className="font-bold text-[var(--text-primary)]">{t.dailyGuess.otherChallengeTitle}</h2>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.dailyGuess.otherChallengeDescription}</p>
               </div>
-              <Link to="/daily-trivia" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-500/25 bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent)]">
+              <Link to="/daily-trivia" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-500/25 bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent)]">
                 <Sparkles className="h-4 w-4" />{t.dailyGuess.playTrivia}
               </Link>
             </div>
@@ -591,7 +591,7 @@ export const DailyGuessPage: React.FC = () => {
         <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="daily-result-title" onClick={() => setShowResult(false)}>
           <div className="relative my-auto w-full max-w-xl overflow-hidden rounded-2xl border border-violet-400/30 bg-[var(--surface-container)] shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div aria-hidden="true" className="pointer-events-none absolute -end-24 -top-24 h-56 w-56 rounded-full bg-violet-500/15 blur-3xl" />
-            <button type="button" aria-label={t.common.close} onClick={() => setShowResult(false)} className="absolute end-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container-high)] text-[var(--text-secondary)]"><X className="h-4 w-4" /></button>
+            <button type="button" aria-label={t.common.close} onClick={() => setShowResult(false)} className="absolute end-3 top-3 z-10 inline-flex h-11 min-h-11 w-11 min-w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container-high)] text-[var(--text-secondary)]"><X className="h-4 w-4" /></button>
             <div className="relative p-5 pt-9 sm:p-7 sm:pt-10">
               <div className={`mx-auto grid h-14 w-14 place-items-center rounded-2xl border ${won ? 'border-amber-400/35 bg-amber-400/10 text-amber-500' : 'border-violet-400/30 bg-violet-400/10 text-violet-500'}`}>
                 {won ? <Trophy className="h-7 w-7" /> : <Gamepad2 className="h-7 w-7" />}
@@ -614,10 +614,10 @@ export const DailyGuessPage: React.FC = () => {
                 <p className="mb-2 text-center text-[10px] font-bold text-[var(--text-secondary)]">{t.dailyGuess.shareHeading}</p>
                 <pre dir="auto" className="whitespace-pre-wrap break-words rounded-lg bg-[var(--bg-canvas)] p-3 font-sans text-xs leading-relaxed text-[var(--text-primary)]">{shareText}</pre>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <button type="button" onClick={() => void copyResult()} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--on-accent)]"><Copy className="h-3.5 w-3.5" />{t.dailyGuess.copyResult}</button>
-                  <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyGuess.whatsapp}</a>
-                  <button type="button" onClick={() => void copyResult(true)} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyGuess.discord}</button>
-                  <a href={xUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyGuess.shareX}</a>
+                  <button type="button" onClick={() => void copyResult()} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--on-accent)]"><Copy className="h-3.5 w-3.5" />{t.dailyGuess.copyResult}</button>
+                  <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyGuess.whatsapp}</a>
+                  <button type="button" onClick={() => void copyResult(true)} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyGuess.discord}</button>
+                  <a href={xUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-2.5 text-[10px] font-bold text-[var(--text-primary)]">{t.dailyGuess.shareX}</a>
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap justify-center gap-2">

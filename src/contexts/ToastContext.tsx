@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { useLanguage } from './LanguageContext';
 
 export type ToastType = 'success' | 'info' | 'error';
 
@@ -16,6 +17,8 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { lang } = useLanguage();
+  const isArabic = lang === 'ar';
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const removeToast = useCallback((id: string) => {
@@ -36,7 +39,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-4 end-4 z-[100] flex max-w-sm flex-col gap-2 pointer-events-none"
+        className="pointer-events-none fixed inset-x-3 bottom-[calc(5.5rem_+_env(safe-area-inset-bottom))] z-[100] mx-auto flex max-w-sm flex-col gap-2 sm:inset-x-auto sm:bottom-4 sm:end-4"
       >
         {toasts.map((toast) => {
           const icon =
@@ -51,14 +54,15 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return (
             <div
               key={toast.id}
-              className="pointer-events-auto flex items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 text-sm font-medium text-slate-900 shadow-xl backdrop-blur-md dark:border-white/15 dark:bg-[#111827]/95 dark:text-slate-100"
+              className="pointer-events-auto flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 text-sm font-medium text-slate-900 shadow-xl backdrop-blur-md dark:border-white/15 dark:bg-[#111827]/95 dark:text-slate-100"
             >
               {icon}
               <span className="flex-1 text-start">{toast.message}</span>
               <button
                 type="button"
                 onClick={() => removeToast(toast.id)}
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                aria-label={isArabic ? 'إغلاق الإشعار' : 'Dismiss notification'}
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>

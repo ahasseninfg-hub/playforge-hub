@@ -12,6 +12,7 @@ import {
 } from '../services/freeGamesService';
 import type { ManagedGame } from '../types';
 import { getFreeToGameSlug } from '../utils/pcGameCatalog';
+import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
 
 type FreeGamesTab = 'live' | 'upcoming' | 'library';
 type FreeGamesHubTab = 'free' | 'deals' | 'updates';
@@ -111,7 +112,7 @@ const GiveawayCard: React.FC<{
           </span>
         </div>
         <div className="flex min-h-[56px] items-start justify-between gap-3">
-          <h2 className="line-clamp-2 text-base font-bold leading-6 text-[var(--text-primary)]">{game.title}</h2>
+          <h2 className="min-w-0 flex-1 break-words line-clamp-2 text-base font-bold leading-6 text-[var(--text-primary)]">{game.title}</h2>
           {upcoming ? (
             <span className="shrink-0 rounded-md border border-[var(--border-strong)] bg-[var(--surface-container-high)] px-2 py-1 text-[10px] font-bold text-[var(--accent)]">{text.upcoming}</span>
           ) : (
@@ -130,7 +131,7 @@ const GiveawayCard: React.FC<{
             href={game.claimUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-tactile inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]"
+            className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]"
           >
             {text.claim}
             <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" />
@@ -391,10 +392,10 @@ export const FreeGamesPage: React.FC = () => {
         </div>
       </header>
 
-      <div role="tablist" aria-label={isArabic ? 'أقسام PlayForge للألعاب' : 'PlayForge game sections'} className="mb-7 grid grid-cols-1 gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 sm:grid-cols-3">
+      <div role="tablist" aria-label={isArabic ? 'أقسام PlayForge للألعاب' : 'PlayForge game sections'} className="scrollbar-none mb-7 flex snap-x gap-2 overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2">
         {hubTabs.map((tab) => (
           <button key={tab.id} type="button" role="tab" id={`games-hub-tab-${tab.id}`} aria-selected={activeHubTab === tab.id} aria-controls="games-hub-panel" onClick={() => selectHubTab(tab.id)}
-            className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition ${activeHubTab === tab.id ? 'border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm shadow-violet-500/5' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}>
+            className={`inline-flex min-h-11 min-w-max shrink-0 snap-start items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition sm:flex-1 ${activeHubTab === tab.id ? 'border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm shadow-violet-500/5' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}>
             {tab.icon}<span>{tab.label}</span>
           </button>
         ))}
@@ -403,7 +404,7 @@ export const FreeGamesPage: React.FC = () => {
       {activeHubTab === 'deals' && <section id="games-hub-panel" role="tabpanel" aria-labelledby="games-hub-tab-deals"><PcDealsPanel /></section>}
       {activeHubTab === 'updates' && <section id="games-hub-panel" role="tabpanel" aria-labelledby="games-hub-tab-updates"><SteamUpdatesPanel /></section>}
       {activeHubTab === 'free' && <section id="games-hub-panel" role="tabpanel" aria-labelledby="games-hub-tab-free">
-      <div role="tablist" aria-label={isArabic ? 'أقسام الألعاب المجانية' : 'Free games sections'} className="mb-7 grid grid-cols-1 gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 sm:grid-cols-3">
+      <div role="tablist" aria-label={isArabic ? 'أقسام الألعاب المجانية' : 'Free games sections'} className="scrollbar-none mb-7 flex snap-x gap-2 overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -413,7 +414,7 @@ export const FreeGamesPage: React.FC = () => {
             aria-selected={activeFreeTab === tab.id}
             aria-controls="free-games-panel"
             onClick={() => setActiveFreeTab(tab.id)}
-            className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition sm:px-4 ${activeFreeTab === tab.id ? 'border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm shadow-violet-500/5' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
+            className={`inline-flex min-h-11 min-w-max shrink-0 snap-start items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition sm:flex-1 sm:px-4 ${activeFreeTab === tab.id ? 'border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm shadow-violet-500/5' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
           >
             <span className="inline-flex min-w-0 items-center gap-2">{tab.icon}<span className="truncate">{tab.label}</span></span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${activeFreeTab === tab.id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}>{tab.count}</span>
@@ -427,25 +428,22 @@ export const FreeGamesPage: React.FC = () => {
         {activeFreeTab === 'library' && (
           <>
             <p className="mb-4 text-sm text-[var(--text-secondary)]">{copy.libraryInfo}</p>
-            <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]">
-              <label className="flex h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-[var(--text-secondary)] focus-within:border-[var(--accent)]">
+            <div className="mb-5">
+              <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-[var(--text-secondary)] focus-within:border-[var(--accent)]">
                 <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.search} className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none" />
+                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.search} className="min-w-0 w-full bg-transparent text-base text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none sm:text-sm" />
               </label>
-              <select aria-label={copy.allGenres} value={genre} onChange={(event) => setGenre(event.target.value)} className="h-11 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none">
-                <option value="">{copy.allGenres}</option>
-                {genres.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={lowEndOnly}
-                onClick={() => setLowEndOnly((value) => !value)}
-                className={`flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${lowEndOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'}`}
-              >
-                <span className={`h-2 w-2 rounded-full ${lowEndOnly ? 'bg-[var(--accent)] shadow-[0_0_10px_var(--accent-soft)]' : 'bg-[var(--text-tertiary)]'}`} />
-                {copy.lowEnd}
-              </button>
+              <ResponsiveFilters id="free-games-library-filters" isArabic={isArabic} activeCount={countActiveFilters([genre, lowEndOnly])} className="mt-2">
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <select aria-label={copy.allGenres} value={genre} onChange={(event) => setGenre(event.target.value)} className="min-h-11 min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none">
+                    <option value="">{copy.allGenres}</option>
+                    {genres.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                  <button type="button" role="switch" aria-checked={lowEndOnly} onClick={() => setLowEndOnly((value) => !value)} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${lowEndOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'}`}>
+                    <span className={`h-2 w-2 rounded-full ${lowEndOnly ? 'bg-[var(--accent)] shadow-[0_0_10px_var(--accent-soft)]' : 'bg-[var(--text-tertiary)]'}`} />{copy.lowEnd}
+                  </button>
+                </div>
+              </ResponsiveFilters>
             </div>
           </>
         )}
@@ -479,7 +477,7 @@ export const FreeGamesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setVisibleCount((count) => count + LOAD_MORE_COUNT)}
-              className="rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-5 py-3 text-sm font-bold text-[var(--accent)] transition hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="min-h-11 rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-5 py-3 text-sm font-bold text-[var(--accent)] transition hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             >
               {isArabic ? 'عرض المزيد' : 'Load More'}
             </button>
@@ -496,7 +494,7 @@ export const FreeGamesPage: React.FC = () => {
             <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{isArabic ? 'أخبار رسمية وأدوات مجانية وباقة GitHub للطلاب في مكان واحد.' : 'Official news, free creator tools, and the GitHub Student Pack in one hub.'}</p>
           </div>
         </div>
-        <Link to="/ai-radar" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--accent)] transition hover:border-[var(--accent)]">
+        <Link to="/ai-radar" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--accent)] transition hover:border-[var(--accent)]">
           {isArabic ? 'افتح الرادار' : 'Open Radar'}<ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" />
         </Link>
       </section>

@@ -247,7 +247,7 @@ export const ExternalGameDetailPage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-4 md:px-8">
           <Link
             to="/web-arcade"
-            className="absolute top-4 z-20 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0D10]/75 px-3.5 py-2 text-xs font-semibold text-[#F5F7FA] backdrop-blur-md transition-colors hover:border-white/35"
+            className="absolute top-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#0B0D10]/75 px-3.5 py-2 text-xs font-semibold text-[#F5F7FA] backdrop-blur-md transition-colors hover:border-white/35"
           >
             {lang === 'ar' ? (
               <ArrowRight className="h-3.5 w-3.5" />
@@ -308,13 +308,13 @@ export const ExternalGameDetailPage: React.FC = () => {
               </div>
 
               {/* Action CTA Row */}
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="grid gap-2 pt-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
                 {launchUrl && (
                   <a
                     href={launchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
+                    className="btn-tactile inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
                   >
                     <ExternalLink className="h-4 w-4" />
                     <span>{t.guide.playOfficial}</span>
@@ -324,7 +324,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleBuildSimilar}
-                  className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent-hover)] hover:bg-[var(--surface-container-high)]"
+                  className="btn-tactile inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent-hover)] hover:bg-[var(--surface-container-high)]"
                 >
                   <Sparkles className="h-4 w-4" />
                   <span>{t.guide.buildSimilar}</span>
@@ -335,7 +335,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                   onClick={() => toggleFavorite(externalGame.id)}
                   aria-pressed={favorited}
                   aria-label={favorited ? t.explore.removeFavorite : t.explore.addToFavorite}
-                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                  className={`inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                     favorited
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -349,7 +349,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                   onClick={handleBookmark}
                   aria-pressed={bookmarked}
                   aria-label={bookmarked ? t.guide.bookmarkSaved : t.guide.bookmarkSave}
-                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                  className={`inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                     bookmarked
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'

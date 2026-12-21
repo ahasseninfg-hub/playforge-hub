@@ -9,9 +9,12 @@ import { dataProvider } from '../services/dataProvider';
 import type { CommunityGame } from '../types';
 import { BLUEPRINT_GENRES } from '../utils/promptBuilder';
 import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
+import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
+import { ResponsivePagination } from '../components/ResponsivePagination';
 
 export const CommunityArcadePage: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const isArabic = lang === 'ar';
   const [games, setGames] = useState<CommunityGame[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -20,6 +23,8 @@ export const CommunityArcadePage: React.FC = () => {
   const [gameLang, setGameLang] = useState<'ALL' | 'en' | 'ar'>('ALL');
   const [sortBy, setSortBy] = useState<'trending' | 'likes' | 'newest'>('trending');
   const [localTwoPlayerOnly, setLocalTwoPlayerOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 24;
 
   useEffect(() => {
     let active = true;
@@ -56,6 +61,9 @@ export const CommunityArcadePage: React.FC = () => {
         return b.created_at.localeCompare(a.created_at);
       });
   }, [games, search, genre, gameLang, sortBy, localTwoPlayerOnly]);
+  useEffect(() => { setPage(1); }, [search, genre, gameLang, sortBy, localTwoPlayerOnly]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const visibleGames = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-4 pt-8 pb-16 md:px-8">
@@ -90,15 +98,23 @@ export const CommunityArcadePage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.community.searchPlaceholder}
-            className="h-10 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2 pe-4 ps-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+            className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2 pe-4 ps-10 text-base text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--accent)] focus:outline-none sm:text-sm"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={localTwoPlayerOnly}
+            onClick={() => setLocalTwoPlayerOnly((current) => !current)}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition ${localTwoPlayerOnly ? 'border-violet-500 bg-[var(--accent-soft)] text-violet-800 dark:text-violet-200' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-violet-500/50'}`}
+          ><Users className="h-3.5 w-3.5" />{t.community.localTwoPlayer}</button>
+          <ResponsiveFilters id="community-secondary-filters" isArabic={isArabic} activeCount={countActiveFilters([genre, gameLang, sortBy !== 'trending'])} className="w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-2">
           <select
             value={genre}
             onChange={(e) => setGenre(e.target.value)}
-            className="h-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+            className="min-h-11 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="ALL">{t.community.allGenres}</option>
             {BLUEPRINT_GENRES.map((g) => (
@@ -108,23 +124,10 @@ export const CommunityArcadePage: React.FC = () => {
             ))}
           </select>
 
-          <button
-            type="button"
-            aria-pressed={localTwoPlayerOnly}
-            onClick={() => setLocalTwoPlayerOnly((current) => !current)}
-            className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition ${localTwoPlayerOnly
-              ? 'border-violet-500 bg-[var(--accent-soft)] text-violet-800 dark:text-violet-200'
-              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-violet-500/50'
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            {t.community.localTwoPlayer}
-          </button>
-
           <select
             value={gameLang}
             onChange={(e) => setGameLang(e.target.value as 'ALL' | 'en' | 'ar')}
-            className="h-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+            className="min-h-11 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="ALL">{t.community.allLanguages}</option>
             <option value="en">English</option>
@@ -134,12 +137,14 @@ export const CommunityArcadePage: React.FC = () => {
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'trending' | 'likes' | 'newest')}
-            className="h-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+            className="min-h-11 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="trending">{t.community.sortTrending}</option>
             <option value="likes">{t.community.sortLikes}</option>
             <option value="newest">{t.community.sortNewest}</option>
           </select>
+          </div>
+          </ResponsiveFilters>
         </div>
       </div>
 
@@ -163,11 +168,12 @@ export const CommunityArcadePage: React.FC = () => {
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {filtered.map((game) => (
+          {visibleGames.map((game) => (
             <CommunityGameCard key={game.id} game={game} />
           ))}
         </div>
       )}
+      {!loading && pageCount > 1 && <ResponsivePagination page={page} pageCount={pageCount} isArabic={isArabic} label={t.nav.community} onPageChange={setPage} />}
     </main>
   );
 };

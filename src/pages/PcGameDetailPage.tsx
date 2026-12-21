@@ -306,20 +306,20 @@ export const PcGameDetailPage: React.FC = () => {
                 </p>
               )}
               {primaryStore && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <a href={primaryStore.url} target="_blank" rel="noopener noreferrer" className="btn-tactile inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
+                <div className="grid gap-2 pt-1 sm:flex sm:flex-wrap">
+                  <a href={primaryStore.url} target="_blank" rel="noopener noreferrer" className="btn-tactile inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)] sm:w-auto">
                     <StorefrontIcon platform={primaryStore.platform} />
-                    <span>{isArabic ? `احصل عليها عبر ${primaryStoreLabel}` : `Get on ${primaryStoreLabel}`}</span>
+                    <bdi dir={isArabic ? 'rtl' : 'ltr'} className="max-w-full break-words">{isArabic ? `احصل عليها عبر ${primaryStoreLabel}` : `Get on ${primaryStoreLabel}`}</bdi>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                   {safeStoreLinks.length > 1 && (
-                    <button type="button" onClick={scrollToStorefronts} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--accent)] transition hover:border-[var(--accent)]">
+                    <button type="button" onClick={scrollToStorefronts} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--accent)] transition hover:border-[var(--accent)] sm:w-auto">
                       +{safeStoreLinks.length - 1} {isArabic ? 'منصات أخرى' : 'more stores'}
                     </button>
                   )}
                 </div>
               )}
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="break-words text-xs leading-relaxed text-[var(--text-secondary)]">
                 {isArabic ? 'روابط المتاجر الرسمية فقط — تفتح في نافذة جديدة.' : 'Official storefront links only — each opens in a new tab.'}
               </p>
             </div>
@@ -340,7 +340,7 @@ export const PcGameDetailPage: React.FC = () => {
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {safeStoreLinks.map((link) => (
-                    <a key={link.platform} href={link.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-[72px] items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-3 transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]">
+                    <a key={link.platform} href={link.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-[72px] min-w-0 items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-3 transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)]"><StorefrontIcon platform={link.platform} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-bold text-[var(--text-primary)]">{isArabic ? STOREFRONT_DEFINITIONS.find(({ id }) => id === link.platform)?.labelAr : link.label}</span>

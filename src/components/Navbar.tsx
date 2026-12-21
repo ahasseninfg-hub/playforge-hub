@@ -9,7 +9,6 @@ import {
   LogOut,
   Menu,
   Moon,
-  Smartphone,
   Search,
   Sun,
   User,
@@ -50,7 +49,7 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [touchViewport, setTouchViewport] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,12 +61,28 @@ export const Navbar: React.FC = () => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const pointer = window.matchMedia('(pointer: coarse)');
-    const updatePointer = () => setTouchViewport(pointer.matches);
-    updatePointer();
-    pointer.addEventListener('change', updatePointer);
-    return () => pointer.removeEventListener('change', updatePointer);
-  }, []);
+    let active = true;
+    if (!user) {
+      setIsAdmin(false);
+      return () => { active = false; };
+    }
+    import('../services/dataProvider')
+      .then(({ dataProvider }) => dataProvider.isAdmin())
+      .then((authorized) => { if (active) setIsAdmin(authorized); })
+      .catch(() => { if (active) setIsAdmin(false); });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [mobileOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -77,6 +92,7 @@ export const Navbar: React.FC = () => {
       } else if (e.key === 'Escape') {
         setSearchOpen(false);
         setDropdownOpen(false);
+        setMobileOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -260,27 +276,27 @@ export const Navbar: React.FC = () => {
 
   return (
     <>
-      <header className="theme-surface sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--surface-glass)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 py-3.5 md:px-8">
+      <header className="theme-surface sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--surface-glass)] pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-2 py-2 sm:gap-6 sm:px-4 sm:py-3.5 md:px-8">
           {/* Zone 1: Custom PlayForge logo + brand wordmark */}
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
-            className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-1 py-0.5 text-start"
+            className="flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-0.5 py-0.5 text-start sm:gap-2.5 sm:px-1"
           >
             <img
               src="/logo.png?v=20261210"
               alt=""
               aria-hidden="true"
-              className="h-10 w-10 shrink-0 rounded-lg object-contain"
+              className="h-8 w-8 shrink-0 rounded-lg object-contain sm:h-10 sm:w-10"
             />
-            <span className="font-display text-base font-semibold tracking-tight text-[var(--text-primary)]">
+            <span className="max-[400px]:hidden font-display text-sm font-semibold tracking-tight text-[var(--text-primary)] sm:text-base">
               {t.brand.name}
             </span>
           </Link>
 
           {/* Zone 2: Clean Single-Line Typography Navigation */}
-          <nav aria-label="Primary Navigation" className="hidden items-center gap-4 2xl:gap-6 xl:flex">
+          <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden items-center gap-4 2xl:gap-6 xl:flex">
             {navItems.map((item) => {
               const isActive = isNavItemActive(item.matchPaths);
               if (item.submenu) {
@@ -335,7 +351,7 @@ export const Navbar: React.FC = () => {
           </nav>
 
           {/* Zone 3: Search, Theme, Language & Account Controls */}
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {/* Desktop Ctrl+K Search Trigger */}
             <button
               type="button"
@@ -355,7 +371,7 @@ export const Navbar: React.FC = () => {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label={t.nav.searchPlaceholder}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] xl:hidden"
+              className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] xl:hidden sm:h-10 sm:min-h-10 sm:w-10 sm:min-w-10"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -365,7 +381,7 @@ export const Navbar: React.FC = () => {
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? t.nav.lightMode : t.nav.darkMode}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:h-10 sm:min-h-10 sm:w-10 sm:min-w-10"
             >
               {theme === 'dark' ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -378,7 +394,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={toggleLanguage}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] sm:w-auto sm:px-3"
+              className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] sm:h-10 sm:min-h-10 sm:w-auto sm:min-w-0 sm:px-3"
             >
               <Languages className="h-3.5 w-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
               <span className="hidden sm:inline">{t.nav.language}</span>
@@ -443,18 +459,13 @@ export const Navbar: React.FC = () => {
             )}
 
             {/* Mobile Hamburger */}
-            {touchViewport && <Link
-              to="/mobile-games"
-              aria-label={t.nav.mobileGames}
-              title={t.nav.mobileGames}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)] text-[var(--accent)] lg:hidden"
-            ><Smartphone aria-hidden="true" className="h-4 w-4" /></Link>}
             <button
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
               aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
               aria-expanded={mobileOpen}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)] xl:hidden"
+              aria-controls="mobile-navigation-drawer"
+              className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)] xl:hidden sm:h-10 sm:min-h-10 sm:w-10 sm:min-w-10"
             >
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -463,9 +474,12 @@ export const Navbar: React.FC = () => {
 
         {/* Mobile Navigation Drawer */}
         {mobileOpen && (
+          <>
+          <button type="button" aria-label={t.nav.closeMenu} onClick={() => setMobileOpen(false)} className="fixed inset-0 z-30 bg-slate-950/55 xl:hidden" />
           <nav
-            aria-label="Mobile Navigation"
-            className="border-t border-[var(--border-hairline)] bg-[var(--surface-container)] px-4 py-3 xl:hidden"
+            id="mobile-navigation-drawer"
+            aria-label={lang === 'ar' ? 'قائمة التنقل' : 'Mobile navigation'}
+            className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh_-_4.5rem_-_env(safe-area-inset-top))] overflow-y-auto overscroll-contain border-t border-[var(--border-hairline)] bg-[var(--surface-container)] px-4 py-3 pb-[calc(1rem_+_env(safe-area-inset-bottom))] shadow-2xl xl:hidden"
           >
             <div className="flex flex-col gap-1">
               {navItems.map((item) => {
@@ -475,7 +489,7 @@ export const Navbar: React.FC = () => {
                     <NavLink
                       to={item.to}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                      className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                         isActive
                           ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'
@@ -491,7 +505,7 @@ export const Navbar: React.FC = () => {
                         key={subItem.to}
                         to={subItem.to}
                         onClick={() => setMobileOpen(false)}
-                        className={({ isActive: subActive }) => `ms-4 flex rounded-lg border-s border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold transition ${subActive ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
+                        className={({ isActive: subActive }) => `ms-4 flex min-h-11 items-center rounded-lg border-s border-[var(--border-hairline)] px-3 py-2 text-sm font-semibold transition ${subActive ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
                       >
                         {subItem.label}
                       </NavLink>
@@ -500,13 +514,15 @@ export const Navbar: React.FC = () => {
                 );
               })}
 
+              {isAdmin && <Link to="/forge-admin" onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)]">{lang === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'}</Link>}
+
               <div className="mt-2 border-t border-[var(--border-hairline)] pt-2">
                 {user ? (
                   <div className="flex flex-col gap-1">
                     <Link
                       to="/profile"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-container-high)]"
+                      className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-container-high)]"
                     >
                       <User className="h-4 w-4 text-[var(--accent)]" />
                       <span>{t.nav.myProfile}</span>
@@ -514,7 +530,7 @@ export const Navbar: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-medium text-rose-500 hover:bg-rose-500/10"
+                      className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-medium text-rose-500 hover:bg-rose-500/10"
                     >
                       <LogOut className="h-4 w-4" />
                       <span>{t.nav.signOut}</span>
@@ -527,7 +543,7 @@ export const Navbar: React.FC = () => {
                       setMobileOpen(false);
                       openAuthModal('default');
                     }}
-                    className="w-full rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--on-accent)]"
+                    className="min-h-11 w-full rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--on-accent)]"
                   >
                     {t.nav.signIn}
                   </button>
@@ -535,6 +551,7 @@ export const Navbar: React.FC = () => {
               </div>
             </div>
           </nav>
+          </>
         )}
       </header>
 

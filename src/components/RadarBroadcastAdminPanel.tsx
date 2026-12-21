@@ -94,15 +94,15 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
 
   return (
     <section className="space-y-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 sm:p-6" dir={isArabic ? 'rtl' : 'ltr'}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Radio className="h-5 w-5" /></span>
-          <div>
+          <div className="min-w-0">
             <h2 className="font-display text-lg font-bold">{txt('رادار البوت (تيليجرام / ديسكورد)', 'Radar Bot (Telegram / Discord)')}</h2>
             <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('عاين الألعاب المجانية وأخبار وأدوات الذكاء الاصطناعي الجديدة، أو جهّز خط الأساس، أو انشر ما لم يُرسل سابقاً.', 'Preview new free games, AI news, and creator tools; seed the baseline or broadcast unseen items.')}</p>
           </div>
         </div>
-        <button type="button" onClick={() => void refreshLogs()} disabled={action !== null || logsLoading} aria-label={txt('تحديث السجل', 'Refresh logs')} className="rounded-lg border border-[var(--border-hairline)] p-2 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50">
+        <button type="button" onClick={() => void refreshLogs()} disabled={action !== null || logsLoading} aria-label={txt('تحديث السجل', 'Refresh logs')} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] p-2 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50">
           {logsLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
         </button>
       </header>
@@ -112,14 +112,14 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
         <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container-high)] px-3 py-1.5 text-xs">Discord {configBadge(result?.discordConfigured)}</span>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={action !== null} onClick={() => void run('dry-run')} className="inline-flex items-center gap-2 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)] disabled:opacity-50">
+      <div className="grid gap-2 sm:flex sm:flex-wrap">
+        <button type="button" disabled={action !== null} onClick={() => void run('dry-run')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)] disabled:opacity-50">
           {action === 'dry-run' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{txt('معاينة العناصر الجديدة (Dry Run)', 'Preview New Items (Dry Run)')}
         </button>
-        <button type="button" disabled={action !== null} onClick={() => void run('seed')} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+        <button type="button" disabled={action !== null} onClick={() => void run('seed')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
           {action === 'seed' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{txt('تخطي القديم وتهيئة السجل', 'Seed Baseline')}
         </button>
-        <button type="button" disabled={action !== null} onClick={() => void run('broadcast')} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50">
+        <button type="button" disabled={action !== null} onClick={() => void run('broadcast')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50">
           {action === 'broadcast' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{txt('نشر الجديد الآن', 'Broadcast Now')}
         </button>
       </div>
@@ -162,10 +162,10 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
         ) : (
           <ul className="divide-y divide-[var(--border-hairline)]">
             {logs.slice(0, 10).map((log) => (
-              <li key={log.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-xs">
-                <span className="min-w-0 flex-1 truncate font-medium">{log.title}</span>
-                <span className="shrink-0 text-[var(--text-tertiary)]">{new Date(log.sent_at).toLocaleString(isArabic ? 'ar' : 'en-US')}</span>
-                <span className="shrink-0 text-[var(--text-secondary)]">{log.telegram_sent ? 'TG ✓' : 'TG —'} · {log.discord_sent ? 'DC ✓' : 'DC —'}</span>
+              <li key={log.id} className="grid min-w-0 gap-1.5 rounded-lg border border-[var(--border-hairline)] px-3 py-2.5 text-xs sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-1 sm:rounded-none sm:border-0 sm:border-b sm:px-0 sm:py-2">
+                <span className="min-w-0 break-words font-medium">{log.title}</span>
+                <span className="break-words text-[var(--text-tertiary)]">{new Date(log.sent_at).toLocaleString(isArabic ? 'ar' : 'en-US')}</span>
+                <span className="text-[var(--text-secondary)]">{log.telegram_sent ? 'TG ✓' : 'TG —'} · {log.discord_sent ? 'DC ✓' : 'DC —'}</span>
               </li>
             ))}
           </ul>

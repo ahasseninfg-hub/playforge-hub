@@ -11,6 +11,7 @@ import { GameCoverImage } from './GameCoverImage';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { FreeGamesData } from '../services/freeGamesService';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
+import { formatCompactCounter } from '../utils/mobileLayout';
 
 type HeroSlideKind = 'free-now' | 'upcoming-free';
 
@@ -314,50 +315,27 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
           {/* Measured Dark Scrim for >= 4.5:1 Contrast in Both Dark & Light Themes */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-[#090B0E]/95 via-[#090B0E]/55 to-transparent"
+            className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-[#090B0E]/[0.98] via-[#090B0E]/75 to-[#090B0E]/5"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-r from-[#090B0E]/90 via-[#090B0E]/35 to-transparent rtl:bg-gradient-to-l"
+            className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-r from-[#090B0E]/90 via-[#090B0E]/45 to-transparent rtl:bg-gradient-to-l"
           />
         </div>
-
-        {/* Translucent Prev / Next Arrows */}
-        {count > 1 && (
-          <div className="pointer-events-none absolute inset-x-3 top-4 z-30 flex items-center justify-between rtl:flex-row-reverse md:inset-x-5 md:top-1/2 md:-translate-y-1/2">
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label={prevLabel}
-              className="z-30 pointer-events-auto inline-flex h-10 min-h-10 w-10 min-w-10 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/65 text-[#F5F7FA] backdrop-blur-md transition-colors duration-150 hover:border-white/40 hover:bg-[#090B0E]/90"
-            >
-              <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label={nextLabel}
-              className="z-30 pointer-events-auto inline-flex h-10 min-h-10 w-10 min-w-10 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/65 text-[#F5F7FA] backdrop-blur-md transition-colors duration-150 hover:border-white/40 hover:bg-[#090B0E]/90"
-            >
-              <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-            </button>
-          </div>
-        )}
 
         {/* Active Slide Content & Dynamic CTAs */}
         <div
           key={current.id}
-          className="pf-hero-fade-up pointer-events-none absolute inset-x-0 bottom-0 z-20 flex max-w-2xl flex-col items-start gap-2 px-12 py-4 pb-8 sm:px-16 md:px-16 md:py-7 md:pb-8"
+          className="pf-hero-fade-up pointer-events-none absolute inset-x-0 bottom-0 z-20 flex max-w-2xl flex-col items-start gap-2 px-4 py-4 pb-16 sm:px-12 md:px-16 md:py-7 md:pb-16"
         >
-          <p className="text-xs font-medium tracking-wide text-[#CBD5E1]">{current.kicker}</p>
+          <p className="max-w-full break-words text-xs font-medium tracking-wide text-[#E2E8F0]">{current.kicker}</p>
 
           <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-[#F5F7FA] sm:text-3xl md:text-4xl md:leading-[1.15]">
-            <bdi dir="ltr">{current.title}</bdi>
+            <bdi dir="auto" className="break-words">{current.title}</bdi>
           </h1>
 
           {current.tagline && (
-            <p className="max-w-prose text-xs leading-relaxed text-[#CBD5E1] line-clamp-2 sm:text-sm md:text-[15px]">
+            <p className="max-w-prose text-xs leading-relaxed text-[#E2E8F0] line-clamp-2 sm:text-sm md:text-[15px]">
               {current.tagline}
             </p>
           )}
@@ -400,14 +378,14 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
             </div>
           )}
 
-          <div className="pointer-events-auto flex flex-wrap items-center gap-3 pt-1.5">
+          <div className="pointer-events-auto flex w-full flex-wrap items-center gap-2 pt-1.5 sm:w-auto sm:gap-3">
             {current.primaryHref ? (
               current.kind === 'free-now' ? (
                 <a
                   href={current.primaryHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                  className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)] sm:px-5 sm:text-sm"
                 >
                   <Gift className="h-4 w-4" aria-hidden="true" />
                   <span>{current.primaryLabel}</span>
@@ -415,7 +393,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
               ) : (
                 <Link
                   to={current.primaryHref}
-                  className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                  className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)] sm:px-5 sm:text-sm"
                 >
                   <Gift className="h-4 w-4" aria-hidden="true" />
                   <span>{current.primaryLabel}</span>
@@ -425,7 +403,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
               <button
                 type="button"
                 onClick={current.onPrimaryAction}
-                className="btn-tactile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
+                className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)] sm:px-5 sm:text-sm"
               >
                 <Play className="h-4 w-4 fill-current rtl:rotate-180" aria-hidden="true" />
                 <span>{current.primaryLabel}</span>
@@ -436,7 +414,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
               <button
                 type="button"
                 onClick={current.onSecondaryAction}
-                className={`btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-5 py-2.5 text-sm font-semibold backdrop-blur-sm ${current.kind ? 'border-[var(--border-hairline)] bg-[var(--surface-glass)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--surface-container-high)]' : 'border-white/20 bg-[#0B0D10]/65 text-[#F5F7FA] hover:border-white/40 hover:bg-[#0B0D10]/85'}`}
+                className={`btn-tactile inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-semibold backdrop-blur-sm sm:px-5 sm:text-sm ${current.kind ? 'border-[var(--border-hairline)] bg-[var(--surface-glass)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--surface-container-high)]' : 'border-white/20 bg-[#0B0D10]/65 text-[#F5F7FA] hover:border-white/40 hover:bg-[#0B0D10]/85'}`}
               >
                 <span>{current.secondaryLabel}</span>
                 <ArrowUpRight className={`h-4 w-4 rtl:-scale-x-100 ${current.kind ? 'text-[var(--accent)]' : 'text-[#94A3B8]'}`} aria-hidden="true" />
@@ -445,7 +423,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
             {current.secondaryLabel && current.secondaryHref && (
               <Link
                 to={current.secondaryHref}
-                className={`btn-tactile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-5 py-2.5 text-sm font-semibold backdrop-blur-sm ${current.kind ? 'border-[var(--border-hairline)] bg-[var(--surface-glass)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--surface-container-high)]' : 'border-white/20 bg-[#0B0D10]/65 text-[#F5F7FA] hover:border-white/40 hover:bg-[#0B0D10]/85'}`}
+                className={`btn-tactile inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-semibold backdrop-blur-sm sm:px-5 sm:text-sm ${current.kind ? 'border-[var(--border-hairline)] bg-[var(--surface-glass)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--surface-container-high)]' : 'border-white/20 bg-[#0B0D10]/65 text-[#F5F7FA] hover:border-white/40 hover:bg-[#0B0D10]/85'}`}
               >
                 <span>{current.secondaryLabel}</span>
                 <ArrowUpRight className={`h-4 w-4 rtl:-scale-x-100 ${current.kind ? 'text-[var(--accent)]' : 'text-[#94A3B8]'}`} aria-hidden="true" />
@@ -456,8 +434,11 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
 
         {/* Sleek Bottom Indicator Strip */}
         {count > 1 && (
-          <div className="absolute inset-x-5 bottom-4 z-30 flex items-center justify-between gap-4 md:inset-x-10">
-            <div className="flex max-w-[72vw] flex-1 items-center gap-1.5 overflow-x-auto sm:max-w-xs" role="tablist" aria-label={lang === 'ar' ? 'الألعاب المميزة' : 'Featured games'}>
+          <div className="absolute inset-x-3 bottom-3 z-30 flex items-center justify-between gap-2 sm:inset-x-5 sm:gap-4 md:inset-x-10">
+            <button type="button" onClick={goPrev} aria-label={prevLabel} className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/75 text-white backdrop-blur-md transition hover:border-white/40 hover:bg-[#090B0E]/95">
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+            </button>
+            <div className="hidden min-w-0 max-w-[72vw] flex-1 items-center justify-center gap-1.5 overflow-x-auto scrollbar-none sm:flex" role="tablist" aria-label={lang === 'ar' ? 'الألعاب المميزة' : 'Featured games'}>
               {allSlides.map((slide, idx) => {
                 const isActive = idx === safeIndex;
                 return (
@@ -469,7 +450,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                     aria-label={slide.title}
                     title={slide.title}
                     onClick={() => setActiveIndex(idx)}
-                    className={`relative h-1.5 min-w-1.5 shrink-0 overflow-hidden rounded-full transition-all duration-300 ${
+                    className={`relative h-2 min-w-2 shrink-0 overflow-hidden rounded-full transition-all duration-300 ${
                       isActive
                         ? 'flex-[2.4] bg-white/25'
                         : 'flex-1 bg-white/20 hover:bg-white/40'
@@ -492,15 +473,21 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
             </div>
 
             <span className="font-mono-tabular hidden text-[11px] font-medium text-[#CBD5E1] sm:inline">
+              {formatCompactCounter(safeIndex + 1, count)}
+            </span>
+            <span className="font-mono-tabular rounded-full border border-white/15 bg-[#090B0E]/75 px-3 py-2 text-[11px] font-bold text-white sm:hidden" aria-live="polite">
               {String(safeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
             </span>
+            <button type="button" onClick={goNext} aria-label={nextLabel} className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/75 text-white backdrop-blur-md transition hover:border-white/40 hover:bg-[#090B0E]/95">
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+            </button>
           </div>
         )}
       </div>
 
       <div
         aria-label={lang === 'ar' ? 'آخر أخبار الألعاب المجانية' : 'Free games news'}
-        className="mt-3 flex h-[76px] items-center gap-3 overflow-hidden rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 sm:px-4"
+        className="mt-3 flex h-[76px] min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 sm:gap-3 sm:px-4"
       >
         <Link to="/free-games" className="flex shrink-0 items-center gap-2.5">
           <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)] text-[var(--accent)]">
@@ -526,13 +513,13 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                 <Link
                   key={item.id}
                   to="/free-games"
-                  className="flex max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 py-2 text-xs transition hover:border-[var(--accent)]"
+                  className="flex min-w-0 max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 py-2 text-xs transition hover:border-[var(--accent)]"
                 >
                   <span className={`shrink-0 font-bold ${item.kind === 'free-now' ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
                     {item.kind === 'free-now' ? (lang === 'ar' ? 'مجاناً' : 'FREE') : (lang === 'ar' ? 'قريباً' : 'SOON')}
                   </span>
                   <span className="min-w-0 truncate text-[var(--text-primary)]">{item.title}</span>
-                  {date && <span className="shrink-0 text-[var(--text-secondary)]">{date}</span>}
+                  {date && <span className="shrink-0 rounded-full bg-[var(--surface-container-high)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">{date}</span>}
                 </Link>
               );
             })}

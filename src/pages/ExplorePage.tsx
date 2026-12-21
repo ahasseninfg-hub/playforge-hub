@@ -22,6 +22,8 @@ import { useFavorites } from '../utils/favorites';
 import { searchAllGames } from '../utils/searchGames';
 import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
 import { filterCatalogItems } from '../utils/catalogFiltering';
+import { ResponsivePagination } from '../components/ResponsivePagination';
+import { getMobileScrollBehavior } from '../utils/mobileLayout';
 
 interface ExplorePageProps {
   showHero?: boolean;
@@ -384,7 +386,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const pagedExternalGames = catalogList.slice((currentListPage - 1) * PAGE_SIZE, currentListPage * PAGE_SIZE);
 
   useEffect(() => {
-    if (gamePage > 1) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (gamePage > 1) window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) });
   }, [gamePage]);
 
   // Session-specific ranking keeps admin-featured picks first and varies the remaining pool.
@@ -823,13 +825,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   ))}
                 </div>
 
-                {listPageCount > 1 && (
-                  <nav aria-label={lang === 'ar' ? 'صفحات ألعاب المتصفح' : 'Web Arcade pages'} className="flex items-center justify-center gap-3 pt-2">
-                    <button type="button" disabled={currentListPage === 1} onClick={() => setGamePage(currentListPage - 1)} className="rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-40">{lang === 'ar' ? 'السابق' : 'Previous'}</button>
-                    <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">{currentListPage} / {listPageCount}</span>
-                    <button type="button" disabled={currentListPage === listPageCount} onClick={() => setGamePage(currentListPage + 1)} className="rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-40">{lang === 'ar' ? 'التالي' : 'Next'}</button>
-                  </nav>
-                )}
+                {listPageCount > 1 && <ResponsivePagination page={currentListPage} pageCount={listPageCount} isArabic={lang === 'ar'} label={lang === 'ar' ? 'صفحات ألعاب المتصفح' : 'Web Arcade pages'} onPageChange={setGamePage} />}
               </section>
             </div>
           )}
