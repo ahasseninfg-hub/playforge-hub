@@ -20,6 +20,7 @@ describe('dynamic sitemap paths', () => {
     expect(paths).toContain('/free-games');
     expect(paths).toContain('/weekly-jam');
     expect(paths).toContain('/daily-guess');
+    expect(paths).toContain('/daily-trivia');
     expect(paths).toContain('/game/visible-web');
     expect(paths).toContain('/game/custom-game');
     expect(paths).toContain('/pc-game/seed-pc-game');

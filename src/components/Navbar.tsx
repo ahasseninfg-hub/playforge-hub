@@ -215,11 +215,25 @@ export const Navbar: React.FC = () => {
       return item.type === 'viewAll';
     });
 
-  const navItems: Array<{ to: string; label: string; matchPaths: string[]; live?: boolean }> = [
+  const navItems: Array<{
+    to: string;
+    label: string;
+    matchPaths: string[];
+    live?: boolean;
+    submenu?: Array<{ to: string; label: string }>;
+  }> = [
     { to: '/', label: t.nav.home, matchPaths: ['/'] },
     { to: '/web-arcade', label: t.nav.explore, matchPaths: ['/web-arcade', '/explore'] },
     { to: '/free-games', label: t.nav.freeGames, matchPaths: ['/free-games'], live: true },
-    { to: '/daily-guess', label: t.nav.dailyGuess, matchPaths: ['/daily-guess'] },
+    {
+      to: '/daily-guess',
+      label: t.nav.dailyChallenges,
+      matchPaths: ['/daily-guess', '/daily-trivia'],
+      submenu: [
+        { to: '/daily-guess', label: t.nav.dailyGuessLink },
+        { to: '/daily-trivia', label: t.nav.dailyTriviaLink },
+      ],
+    },
     { to: '/community', label: t.nav.community, matchPaths: ['/community', '/play'] },
     { to: '/create', label: t.nav.create, matchPaths: ['/create', '/studio', '/edit'] },
   ];
@@ -254,6 +268,31 @@ export const Navbar: React.FC = () => {
           <nav aria-label="Primary Navigation" className="hidden items-center gap-6 lg:flex">
             {navItems.map((item) => {
               const isActive = isNavItemActive(item.matchPaths);
+              if (item.submenu) {
+                return (
+                  <div key={item.to} className="group relative">
+                    <NavLink
+                      to={item.to}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm py-1.5 text-sm font-medium transition-colors duration-150 ${isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                    >
+                      {item.label}<ChevronDown className="h-3 w-3" aria-hidden="true" />
+                      <span aria-hidden="true" className={`absolute inset-x-0 -bottom-[15px] h-[2px] transition-all duration-300 ${isActive ? 'bg-[var(--accent)] opacity-100' : 'bg-transparent opacity-0'}`} />
+                    </NavLink>
+                    <div className="absolute start-0 top-full z-50 hidden min-w-52 flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-1.5 shadow-xl group-hover:flex group-focus-within:flex">
+                      {item.submenu.map((subItem) => (
+                        <NavLink
+                          key={subItem.to}
+                          to={subItem.to}
+                          className={({ isActive: subActive }) => `rounded-lg px-3 py-2 text-xs font-semibold transition ${subActive ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
+                        >
+                          {subItem.label}
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
               return (
                 <NavLink
                   key={item.to}
@@ -411,21 +450,32 @@ export const Navbar: React.FC = () => {
               {navItems.map((item) => {
                 const isActive = isNavItemActive(item.matchPaths);
                 return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      {item.label}
-                      {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent-soft)]" />}
-                    </span>
-                  </NavLink>
+                  <React.Fragment key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        {item.label}
+                        {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent-soft)]" />}
+                      </span>
+                    </NavLink>
+                    {item.submenu?.map((subItem) => (
+                      <NavLink
+                        key={subItem.to}
+                        to={subItem.to}
+                        onClick={() => setMobileOpen(false)}
+                        className={({ isActive: subActive }) => `ms-4 flex rounded-lg border-s border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold transition ${subActive ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
+                      >
+                        {subItem.label}
+                      </NavLink>
+                    ))}
+                  </React.Fragment>
                 );
               })}
 

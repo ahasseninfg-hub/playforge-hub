@@ -6,7 +6,7 @@ import { GameCarouselShelf } from '../components/GameCarouselShelf';
 import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
 import { HeroShowcase, type HeroSlide } from '../components/HeroShowcase';
 import { WeeklyJamSpotlight } from '../components/WeeklyJamSpotlight';
-import { DailyGuessHomeCard } from '../components/DailyGuessHomeCard';
+import { DailyChallengesHomeCard } from '../components/DailyChallengesHomeCard';
 import { SkeletonCard } from '../components/SkeletonCard';
 import { WebArcadeHeader } from '../components/WebArcadeHeader';
 import { GAME_PLATFORMS, getPlatformLabel } from '../config/platforms';
@@ -495,7 +495,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
             />
           )}
 
-          <DailyGuessHomeCard />
+          <DailyChallengesHomeCard />
           <WeeklyJamSpotlight />
 
           {/* Interactive Home Category / Recommendation Filter Strip */}

@@ -59,8 +59,15 @@ export interface DailyProfileSnapshot {
   guessWins: number;
   guessPlayed: number;
   guessLastDate: string | null;
+  triviaCurrentStreak: number;
+  triviaBestStreak: number;
+  triviaWins: number;
+  triviaPlayed: number;
+  triviaLastDate: string | null;
   todayCompleted: boolean;
   todayWon: boolean;
+  todayTriviaCompleted: boolean;
+  todayTriviaWon: boolean;
 }
 
 export interface RecordedDailyResult {
@@ -146,10 +153,27 @@ export async function getDailyGuessAccessToken(expectedUserId: string): Promise<
 
 function normalizeDailyProfile(value: unknown): DailyProfileSnapshot {
   if (!isRecord(value)) {
-    return { totalXp: 0, guessCurrentStreak: 0, guessBestStreak: 0, guessWins: 0, guessPlayed: 0, guessLastDate: null, todayCompleted: false, todayWon: false };
+    return {
+      totalXp: 0,
+      guessCurrentStreak: 0,
+      guessBestStreak: 0,
+      guessWins: 0,
+      guessPlayed: 0,
+      guessLastDate: null,
+      triviaCurrentStreak: 0,
+      triviaBestStreak: 0,
+      triviaWins: 0,
+      triviaPlayed: 0,
+      triviaLastDate: null,
+      todayCompleted: false,
+      todayWon: false,
+      todayTriviaCompleted: false,
+      todayTriviaWon: false,
+    };
   }
   const records = Array.isArray(value.today_records) ? value.today_records : [];
   const todayGuess = records.find((record) => isRecord(record) && record.challenge_type === 'guess_game');
+  const todayTrivia = records.find((record) => isRecord(record) && record.challenge_type === 'daily_trivia');
   return {
     totalXp: numberValue(value.total_xp),
     guessCurrentStreak: numberValue(value.guess_current_streak),
@@ -157,8 +181,15 @@ function normalizeDailyProfile(value: unknown): DailyProfileSnapshot {
     guessWins: numberValue(value.guess_wins),
     guessPlayed: numberValue(value.guess_played),
     guessLastDate: typeof value.guess_last_date === 'string' ? value.guess_last_date : null,
+    triviaCurrentStreak: numberValue(value.trivia_current_streak),
+    triviaBestStreak: numberValue(value.trivia_best_streak),
+    triviaWins: numberValue(value.trivia_wins),
+    triviaPlayed: numberValue(value.trivia_played),
+    triviaLastDate: typeof value.trivia_last_date === 'string' ? value.trivia_last_date : null,
     todayCompleted: Boolean(todayGuess),
     todayWon: isRecord(todayGuess) && todayGuess.won === true,
+    todayTriviaCompleted: Boolean(todayTrivia),
+    todayTriviaWon: isRecord(todayTrivia) && todayTrivia.won === true,
   };
 }
 

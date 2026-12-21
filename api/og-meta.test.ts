@@ -1,0 +1,128 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import handler, { escapeHtml } from './og-meta';
+import vercelConfig from '../vercel.json';
+
+function makeResponse() {
+  const result: { statusCode: number; headers: Record<string, string>; body: string } = {
+    statusCode: 0,
+    headers: {},
+    body: '',
+  };
+  const response = {
+    setHeader(name: string, value: string) { result.headers[name.toLowerCase()] = value; },
+    status(code: number) { result.statusCode = code; return this; },
+    send(body: string) { result.body = body; },
+    json(body: unknown) { result.body = JSON.stringify(body); },
+  };
+  return { result, response };
+}
+
+async function invoke(query: Record<string, string>, method = 'GET') {
+  const { result, response } = makeResponse();
+  await handler({ method, query }, response);
+  return result;
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('dynamic social metadata handler', () => {
+  it('escapes HTML entities before metadata interpolation', () => {
+    expect(escapeHtml(`<script a="b">&'`)).toBe('&lt;script a=&quot;b&quot;&gt;&amp;&#39;');
+  });
+
+  it('creates a short-lived Beat My Score preview with sanitized challenger text', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{
+      title: 'Neon <Arena>',
+      description: 'Challenge description',
+      cover_image: 'https://cdn.example.test/neon.png',
+    }]), { status: 200 })));
+
+    const response = await invoke({ route: '/play/neon-arena', beat: '420', from: '<img src=x onerror=alert(1)>', lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toContain('s-maxage=30');
+    expect(response.body).toContain('Can you beat 420 points');
+    expect(response.body).toContain('Neon &lt;Arena&gt;');
+    expect(response.body).not.toContain('<img');
+    expect(response.body).toContain('cdn.example.test/neon.png');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['SVG', 'https://cdn.example.test/cover.svg'],
+    ['non-HTTPS', 'http://cdn.example.test/cover.png'],
+  ])('uses the branded PNG for %s cover URLs', async (_label, coverImage) => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response(JSON.stringify([{
+      title: 'Safe Game',
+      description: 'Game description',
+      ...(coverImage ? { cover_image: coverImage } : {}),
+    }]), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await invoke({ route: '/play/safe-game' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('https://www.playforgehub.me/og-playforge.png');
+    expect(response.body).not.toContain('cover.svg');
+    expect(response.body).not.toContain('cover.png');
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ apikey: 'public-key', Authorization: 'Bearer public-key' });
+  });
+
+  it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {
+    const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
+    expect(crawlerRules).toHaveLength(10);
+    for (const rule of crawlerRules) {
+      const userAgent = rule.has?.find((condition) => condition.type === 'header' && condition.key === 'user-agent')?.value;
+      expect(userAgent).toContain('Discordbot');
+      if (!userAgent) throw new Error('Social crawler rewrite must constrain user-agent.');
+      const matcher = new RegExp(userAgent.replace(/^\(\?i\)/, ''), 'i');
+      expect(matcher.test('Mozilla/5.0 Chrome/131 Safari/537.36')).toBe(false);
+      expect(matcher.test('Twitterbot')).toBe(true);
+    }
+    expect(vercelConfig.rewrites[vercelConfig.rewrites.length - 1]?.destination).toBe('/index.html');
+  });
+
+  it.each([
+    ['/daily-guess', 'Guess the Daily Game'],
+    ['/daily-trivia', 'Daily Gaming Trivia'],
+    ['/free-games', 'Free Games'],
+    ['/ai-news', 'AI News'],
+    ['/ai-offers', 'AI Tool Offers'],
+    ['/github-student-pack', 'GitHub Student Developer Pack'],
+  ])('returns branded route metadata for %s', async (route, title) => {
+    const response = await invoke({ route, lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers.vary).toBe('User-Agent');
+    expect(response.body).toContain(title);
+    expect(response.body).toContain('property="og:image:width" content="1200"');
+  });
+
+  it('includes the active Weekly Jam theme and falls back cleanly when data is unavailable', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{
+      title_en: 'Neon Rush',
+      theme_en: 'Fast Arcade Duel',
+    }]), { status: 200 })));
+    const jam = await invoke({ route: '/weekly-jam', lang: 'en' });
+    expect(jam.body).toContain('Neon Rush');
+    expect(jam.body).toContain('Fast Arcade Duel');
+
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    const fallback = await invoke({ route: '/weekly-jam' });
+    expect(fallback.statusCode).toBe(200);
+    expect(fallback.body).toContain('تحدي الألعاب الأسبوعي');
+    expect(fallback.body).toContain('og-playforge.png');
+  });
+
+  it('rejects non-GET methods without returning an upstream error', async () => {
+    const response = await invoke({ route: '/daily-guess' }, 'POST');
+    expect(response.statusCode).toBe(405);
+    expect(response.headers.allow).toBe('GET, HEAD');
+  });
+});

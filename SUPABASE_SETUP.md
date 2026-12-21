@@ -16,7 +16,9 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
 2. Copy the entire contents of [`supabase/schema.sql`](./supabase/schema.sql) and paste it into the editor.
 3. Click **Run** (`Ctrl+Enter`).
 4. Run [`supabase/migrations/20261220_studio_generation_quota.sql`](./supabase/migrations/20261220_studio_generation_quota.sql) to install the Studio quota and generation-log tables/RPCs.
-5. Verify in **Table Editor** that the following tables exist and `external_games` contains 6 pre-seeded games:
+5. To enable the daily challenges, run [`supabase/migrations/add_daily_challenges_xp_streaks.sql`](./supabase/migrations/add_daily_challenges_xp_streaks.sql) first, followed by [`supabase/migrations/add_daily_trivia_xp.sql`](./supabase/migrations/add_daily_trivia_xp.sql). These migrations install the server-only daily quiz cache and authenticated profile reads; daily challenge results are recorded by Vercel server functions.
+6. To enable the social broadcast radar, run [`supabase/migrations/add_radar_broadcast_log.sql`](./supabase/migrations/add_radar_broadcast_log.sql). The broadcast log is service-role-only; authorized admins read it through a guarded RPC.
+7. Verify in **Table Editor** that the following tables exist and `external_games` contains 6 pre-seeded games:
    - `profiles`
    - `external_games`
    - `community_games`
@@ -27,6 +29,8 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
    - `game_reports`
    - `user_studio_quotas`
    - `studio_generation_logs`
+   - `daily_trivia_sets` (server-only; no client read policy)
+   - `radar_broadcast_log` (service-role-only; read through its admin RPC)
 
 ---
 
@@ -59,16 +63,18 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
 ## 5. Deploy to Vercel
 1. Import the GitHub repository into Vercel and keep the project root set to the repository root.
 2. Use `npm run build` as the build command and `dist` as the output directory.
-3. Add `VITE_SUPABASE_URL`, exactly one of `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_ADMIN_EMAIL` under **Project Settings → Environment Variables** for each deployment environment. For browser-based Studio generation, also configure server-only `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY`; `SUPABASE_URL` may be configured explicitly or server functions fall back to `VITE_SUPABASE_URL`. `GEMINI_MODEL` is optional and defaults to `gemini-2.5-flash`. The daily challenge also requires a dedicated high-entropy server-only `DAILY_GUESS_SECRET` for HMAC tokens; it must be separate from `SUPABASE_SERVICE_ROLE_KEY`. Never prefix server secrets with `VITE_` or expose them to browser code.
-4. The root `vercel.json` provides SPA fallback routing for direct links and security response headers.
-5. In Supabase **Authentication → URL Configuration**, set the production site URL and add `https://<your-domain>/auth/callback` to **Redirect URLs**. If Google sign-in is enabled, keep Supabase's own callback URL (`https://<your-project-ref>.supabase.co/auth/v1/callback`) in Google's **Authorized Redirect URIs**.
+3. Add `VITE_SUPABASE_URL`, exactly one of `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_ADMIN_EMAIL` under **Project Settings → Environment Variables** for each deployment environment. For browser-based Studio generation, also configure server-only `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY`; `SUPABASE_URL` may be configured explicitly or server functions fall back to `VITE_SUPABASE_URL`. `GEMINI_MODEL` is optional and defaults to `gemini-2.5-flash`. The daily challenges require a dedicated high-entropy server-only `DAILY_GUESS_SECRET`; Trivia uses `DAILY_TRIVIA_SECRET` when configured and otherwise falls back to `DAILY_GUESS_SECRET`. The optional Trivia Arabic translation also uses server-only `GEMINI_API_KEY`. Never use the service-role key for token signing, prefix server secrets with `VITE_`, or expose them to browser code.
+4. Configure server-only `CRON_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, and `DISCORD_WEBHOOK_URL` in Vercel for Radar broadcasts. Add the same high-entropy `CRON_SECRET` as a GitHub Actions repository secret named `CRON_SECRET`; the scheduled workflow skips safely until this secret is configured. Never prefix these secrets with `VITE_`.
+5. The root `vercel.json` provides crawler-only social metadata rewrites, SPA fallback routing for direct links, and security response headers.
+6. In Supabase **Authentication → URL Configuration**, set the production site URL and add `https://<your-domain>/auth/callback` to **Redirect URLs**. If Google sign-in is enabled, keep Supabase's own callback URL (`https://<your-project-ref>.supabase.co/auth/v1/callback`) in Google's **Authorized Redirect URIs**.
 
 ## 6. Admin Dashboard Setup
 1. Run [`supabase/admin_setup.sql`](./supabase/admin_setup.sql) in the Supabase SQL Editor.
    Re-run this idempotent setup after pulling updates that change admin catalog behavior.
 2. After creating and confirming your admin account, add the first admin row using the commented bootstrap SQL at the end of that migration, replacing `owner@example.com` with the account email. The database row is mandatory; `VITE_ADMIN_EMAIL` is an additional owner configuration, not a substitute for RLS.
 3. Sign in with that account and open `/forge-admin` directly. No public navigation link is provided.
-4. For ownership transfer, add the buyer's email, update `VITE_ADMIN_EMAIL` in Vercel, redeploy, then let the buyer sign in and remove the previous owner. The database prevents removing the last remaining administrator.
+4. The Radar Bot tab is restricted to owners and admins with `can_edit_games`; its read RPC and broadcast endpoint apply the same permission gate.
+5. For ownership transfer, add the buyer's email, update `VITE_ADMIN_EMAIL` in Vercel, redeploy, then let the buyer sign in and remove the previous owner. The database prevents removing the last remaining administrator.
 
 ## 7. Security Architecture Highlights
 - **Auto Profile Trigger:** `handle_new_user()` automatically creates a unique `@username` row in `public.profiles` on every sign-up.

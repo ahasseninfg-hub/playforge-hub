@@ -42,6 +42,9 @@ const WeeklyJamPage = lazy(() =>
 const DailyGuessPage = lazy(() =>
   import('./pages/DailyGuessPage').then((m) => ({ default: m.DailyGuessPage }))
 );
+const DailyTriviaPage = lazy(() =>
+  import('./pages/DailyTriviaPage').then((m) => ({ default: m.DailyTriviaPage }))
+);
 const UserProfilePage = lazy(() =>
   import('./pages/UserProfilePage').then((m) => ({ default: m.UserProfilePage }))
 );
@@ -162,6 +165,7 @@ const AppShell: React.FC = () => {
               <Route path="/play/:slug" element={<PlayGamePage />} />
               <Route path="/weekly-jam" element={<WeeklyJamPage />} />
               <Route path="/daily-guess" element={<DailyGuessPage />} />
+              <Route path="/daily-trivia" element={<DailyTriviaPage />} />
               <Route path="/u/:username" element={<UserProfilePage />} />
               <Route path="/profile" element={<UserProfilePage />} />
               <Route path="/auth" element={<AuthRouteGate />} />

@@ -181,8 +181,15 @@ export const DailyGuessPage: React.FC = () => {
           guessWins: result.gamesWon,
           guessPlayed: result.gamesPlayed,
           guessLastDate: puzzle.date,
+          triviaCurrentStreak: current?.triviaCurrentStreak ?? 0,
+          triviaBestStreak: current?.triviaBestStreak ?? 0,
+          triviaWins: current?.triviaWins ?? 0,
+          triviaPlayed: current?.triviaPlayed ?? 0,
+          triviaLastDate: current?.triviaLastDate ?? null,
           todayCompleted: true,
           todayWon: current?.todayWon ?? won,
+          todayTriviaCompleted: current?.todayTriviaCompleted ?? false,
+          todayTriviaWon: current?.todayTriviaWon ?? false,
         }));
         setXpEarned(result.xpEarned);
         setStreakAfter(result.currentStreak);
@@ -281,8 +288,15 @@ export const DailyGuessPage: React.FC = () => {
             guessWins: result.recordedProfile.gamesWon,
             guessPlayed: result.recordedProfile.gamesPlayed,
             guessLastDate: puzzle.date,
+            triviaCurrentStreak: profile?.triviaCurrentStreak ?? 0,
+            triviaBestStreak: profile?.triviaBestStreak ?? 0,
+            triviaWins: profile?.triviaWins ?? 0,
+            triviaPlayed: profile?.triviaPlayed ?? 0,
+            triviaLastDate: profile?.triviaLastDate ?? null,
             todayCompleted: true,
             todayWon: result.correct,
+            todayTriviaCompleted: profile?.todayTriviaCompleted ?? false,
+            todayTriviaWon: profile?.todayTriviaWon ?? false,
           });
           setXpEarned(result.recordedProfile.xpEarned);
           setStreakAfter(result.recordedProfile.currentStreak);
@@ -555,6 +569,18 @@ export const DailyGuessPage: React.FC = () => {
                 ))}
               </div>
             )}
+          </section>
+
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-bold text-[var(--text-primary)]">{t.dailyGuess.otherChallengeTitle}</h2>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.dailyGuess.otherChallengeDescription}</p>
+              </div>
+              <Link to="/daily-trivia" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-500/25 bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent)]">
+                <Sparkles className="h-4 w-4" />{t.dailyGuess.playTrivia}
+              </Link>
+            </div>
           </section>
 
           <p className="flex items-center justify-center gap-1.5 text-center text-[10px] text-[var(--text-tertiary)]"><Clock3 className="h-3 w-3" />{t.dailyGuess.resetAtUtc}</p>

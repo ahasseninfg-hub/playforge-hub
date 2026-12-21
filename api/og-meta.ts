@@ -1,0 +1,364 @@
+interface OgMetaRequest {
+  method?: string;
+  query?: Record<string, string | string[] | undefined>;
+}
+
+interface OgMetaResponse {
+  setHeader(name: string, value: string): void;
+  status(code: number): OgMetaResponse;
+  send(body: string): void;
+  json(body: unknown): void;
+}
+
+type RecordValue = Record<string, unknown>;
+
+interface RuntimeEnvironment {
+  process?: { env?: Record<string, string | undefined> };
+}
+
+interface PageMeta {
+  title: string;
+  description: string;
+  image: string;
+}
+
+const ORIGIN = 'https://www.playforgehub.me';
+const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
+const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
+const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
+const DEFAULT_EN: PageMeta = {
+  title: 'PlayForge Hub — Instant Web Arcade, Free Official Games & AI Studio',
+  description: 'Bilingual Arabic and English gaming platform featuring instant browser games, legal official PC freebies and giveaways, daily challenges, and an AI-powered HTML5 game studio.',
+  image: FALLBACK_IMAGE,
+};
+const DEFAULT_AR: PageMeta = {
+  title: 'PlayForge Hub — ألعاب متصفح فورية وألعاب مجانية رسمية واستوديو ذكاء اصطناعي',
+  description: 'منصة ألعاب عربية وإنجليزية تضم ألعاب متصفح فورية وعروض ألعاب PC رسمية وتحديات يومية واستوديو لصناعة ألعاب HTML5 بالذكاء الاصطناعي.',
+  image: FALLBACK_IMAGE,
+};
+
+function environment(): Record<string, string | undefined> {
+  return (globalThis as typeof globalThis & RuntimeEnvironment).process?.env ?? {};
+}
+
+function first(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? '' : value ?? '';
+}
+
+function isRecord(value: unknown): value is RecordValue {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function cleanText(value: unknown, maximum: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, maximum).trim();
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeImage(value: unknown): string {
+  if (typeof value !== 'string' || value.length > 2048) return FALLBACK_IMAGE;
+  try {
+    const url = new URL(value);
+    const imagePath = decodeURIComponent(url.pathname).toLowerCase();
+    const isSvg = imagePath.split('/').some((segment) => segment.endsWith('.svg'))
+      || url.searchParams.get('format')?.toLowerCase() === 'svg';
+    if (url.protocol !== 'https:' || url.username || url.password || isSvg) return FALLBACK_IMAGE;
+    return url.href;
+  } catch {
+    return FALLBACK_IMAGE;
+  }
+}
+
+function safeSlug(value: string): string {
+  return /^[a-z0-9][a-z0-9-]{0,119}$/i.test(value) ? value : '';
+}
+
+function getSupabaseCredentials(): { baseUrl: string; key: string } | null {
+  const env = environment();
+  const baseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const key = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || !key) return null;
+  try {
+    const url = new URL(baseUrl);
+    return url.protocol === 'https:' ? { baseUrl: url.href.replace(/\/$/, ''), key } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json', ...headers },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('Upstream unavailable');
+    return await response.json() as unknown;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function querySupabase(table: string, query: Record<string, string>): Promise<unknown[]> {
+  const credentials = getSupabaseCredentials();
+  if (!credentials) return [];
+  const params = new URLSearchParams({ select: '*', ...query });
+  const value = await fetchJson(`${credentials.baseUrl}/rest/v1/${table}?${params.toString()}`, {
+    apikey: credentials.key,
+    Authorization: `Bearer ${credentials.key}`,
+  });
+  return Array.isArray(value) ? value : [];
+}
+
+function valueFrom(row: RecordValue, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = row[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+async function gameMeta(slug: string, lang: 'ar' | 'en', isChallenge: boolean, beat: number | null, challenger: string): Promise<PageMeta> {
+  const fallback = lang === 'ar' ? DEFAULT_AR : DEFAULT_EN;
+  let title = slug.replace(/-/g, ' ');
+  let description = lang === 'ar' ? 'اكتشف اللعبة والعبها مباشرة على PlayForge Hub.' : 'Discover and play this community game on PlayForge Hub.';
+  let image = FALLBACK_IMAGE;
+
+  try {
+    const rows = await querySupabase('community_games', {
+      slug: `eq.${slug}`,
+      status: 'eq.published',
+      select: 'title,description,genre,player_mode,cover_image',
+      limit: '1',
+    });
+    const game = rows.find(isRecord);
+    if (game) {
+      title = valueFrom(game, 'title') || title;
+      description = valueFrom(game, 'description') || description;
+      image = safeImage(game.cover_image);
+    }
+  } catch {
+    // The branded route metadata remains available if Supabase is temporarily unavailable.
+  }
+
+  if (isChallenge && beat !== null) {
+    const safeChallenger = challenger ? `${challenger}: ` : '';
+    return {
+      title: lang === 'ar'
+        ? `🔥 تحدّي ${safeChallenger}هل تتجاوز ${beat} نقطة في ${title}؟ | PlayForge Hub`
+        : `🔥 ${safeChallenger}Can you beat ${beat} points in ${title}? | PlayForge Hub`,
+      description: lang === 'ar'
+        ? `تحدّ صديقك وحاول تجاوز ${beat} نقطة في ${title}. العب الآن وشارك رقمك القياسي على PlayForge Hub.`
+        : `Challenge a friend and beat ${beat} points in ${title}. Play now and share your high score on PlayForge Hub.`,
+      image,
+    };
+  }
+  return {
+    title: lang === 'ar' ? `${title} — ألعاب المجتمع | PlayForge Hub` : `${title} — Community Game | PlayForge Hub`,
+    description: `${description} · PlayForge Hub`,
+    image: image || fallback.image,
+  };
+}
+
+async function pcGameMeta(slug: string, lang: 'ar' | 'en'): Promise<PageMeta> {
+  const fallback = lang === 'ar' ? DEFAULT_AR : DEFAULT_EN;
+  let title = slug.replace(/-/g, ' ');
+  let description = lang === 'ar' ? 'تفاصيل اللعبة ومتطلباتها وروابط المتاجر الرسمية.' : 'Game details, system requirements, and verified official storefront links.';
+  let image = FALLBACK_IMAGE;
+  try {
+    const rows = await querySupabase('managed_games', {
+      catalog: 'eq.pc_official',
+      slug: `eq.${slug}`,
+      hidden: 'eq.false',
+      select: 'title_ar,title_en,summary_ar,summary_en,genre,cover_url,payload',
+      limit: '1',
+    });
+    const game = rows.find(isRecord);
+    if (game) {
+      title = valueFrom(game, lang === 'ar' ? 'title_ar' : 'title_en', 'title_en', 'title_ar') || title;
+      description = valueFrom(game, lang === 'ar' ? 'summary_ar' : 'summary_en', 'summary_en', 'summary_ar') || description;
+      image = safeImage(game.cover_url);
+    }
+  } catch {
+    // Continue with the public FreeToGame catalog fallback if the managed catalog is unavailable.
+  }
+
+  const ftgId = /^ftg-(\d{1,10})$/i.exec(slug)?.[1];
+  if (ftgId && image === FALLBACK_IMAGE) {
+    try {
+      const game = await fetchJson(`https://www.freetogame.com/api/game?id=${ftgId}`);
+      if (isRecord(game)) {
+        title = valueFrom(game, 'title') || title;
+        description = valueFrom(game, 'short_description', 'description') || description;
+        const thumbnail = typeof game.thumbnail === 'string'
+          ? game.thumbnail
+          : isRecord(game.thumbnail) && typeof game.thumbnail.url === 'string'
+            ? game.thumbnail.url
+            : '';
+        const screenshots = Array.isArray(game.screenshots) ? game.screenshots : [];
+        const firstScreenshot = screenshots.find((shot) => isRecord(shot) && typeof shot.url === 'string');
+        image = safeImage(thumbnail || (isRecord(firstScreenshot) ? firstScreenshot.url : ''));
+      }
+    } catch {
+      // Use the branded image below.
+    }
+  }
+  return {
+    title: `${title} — ${lang === 'ar' ? 'ألعاب PC الرسمية' : 'Official PC Games'} | PlayForge Hub`,
+    description: `${description} · PlayForge Hub`,
+    image: image || fallback.image,
+  };
+}
+
+async function weeklyJamMeta(lang: 'ar' | 'en'): Promise<PageMeta> {
+  try {
+    const rows = await querySupabase('weekly_jams', {
+      status: 'eq.active',
+      select: 'title_ar,title_en,theme_ar,theme_en,starts_at,ends_at',
+      order: 'starts_at.desc',
+      limit: '1',
+    });
+    const jam = rows.find(isRecord);
+    if (jam) {
+      const title = valueFrom(jam, lang === 'ar' ? 'title_ar' : 'title_en', 'title_en', 'title_ar');
+      const theme = valueFrom(jam, lang === 'ar' ? 'theme_ar' : 'theme_en', 'theme_en', 'theme_ar');
+      return {
+        title: `${title} — ${lang === 'ar' ? 'تحدي الألعاب الأسبوعي' : 'Weekly Game Jam'} | PlayForge Hub`,
+        description: `${theme} · ${lang === 'ar' ? 'شارك بلعبتك ونافس على جوائز الأسبوع.' : 'Join with your game and compete for this week’s prizes.'}`,
+        image: FALLBACK_IMAGE,
+      };
+    }
+  } catch {
+    // Return the branded fallback.
+  }
+  return {
+    title: lang === 'ar' ? 'تحدي الألعاب الأسبوعي — PlayForge Hub' : 'Weekly Game Jam — PlayForge Hub',
+    description: lang === 'ar' ? 'اصنع لعبة، شارك في التحدي الأسبوعي، واكتشف ألعاب المجتمع.' : 'Create a game, join the weekly challenge, and discover community entries.',
+    image: FALLBACK_IMAGE,
+  };
+}
+
+function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
+  const arabic = lang === 'ar';
+  const pages: Record<string, PageMeta> = {
+    '/daily-guess': {
+      title: arabic ? 'خمّن اللعبة اليومية — PlayForge Hub' : 'Guess the Daily Game — PlayForge Hub',
+      description: arabic ? 'خمّن لعبة اليوم عبر خمسة أدلة متدرجة، اكشف الغلاف، واجمع XP وحافظ على سلسلتك اليومية.' : 'Identify today’s mystery game with five progressive clues, reveal its cover, earn XP, and keep your daily streak.',
+      image: FALLBACK_IMAGE,
+    },
+    '/daily-trivia': {
+      title: arabic ? 'اختبار الألعاب اليومي — PlayForge Hub' : 'Daily Gaming Trivia — PlayForge Hub',
+      description: arabic ? 'خمسة أسئلة ألعاب يومية، نتائج فورية، XP، وسلسلة مشتركة مع تحدي خمّن اللعبة.' : 'Five daily gaming questions, instant results, XP, and streaks shared with Guess the Daily Game.',
+      image: FALLBACK_IMAGE,
+    },
+    '/free-games': {
+      title: arabic ? 'ألعاب مجانية وعروض رسمية — PlayForge Hub' : 'Free Games & Official Giveaways — PlayForge Hub',
+      description: arabic ? 'تابع الألعاب المجانية لفترة محدودة والعروض القادمة ومكتبة ألعاب PC المجانية القانونية.' : 'Track limited-time giveaways, upcoming drops, and a library of legal free-to-play PC games.',
+      image: FALLBACK_IMAGE,
+    },
+    '/ai-news': {
+      title: arabic ? 'أخبار وعروض الذكاء الاصطناعي — PlayForge Hub' : 'AI News & Offers — PlayForge Hub',
+      description: arabic ? 'اكتشف آخر أخبار الذكاء الاصطناعي والأدوات والعروض المختارة من PlayForge Hub.' : 'Discover curated AI news, tools, and offers from PlayForge Hub.',
+      image: FALLBACK_IMAGE,
+    },
+    '/ai-offers': {
+      title: arabic ? 'عروض أدوات الذكاء الاصطناعي — PlayForge Hub' : 'AI Tool Offers — PlayForge Hub',
+      description: arabic ? 'تابع العروض المجانية والخصومات على أدوات الذكاء الاصطناعي.' : 'Find free plans and discounts for useful AI tools and services.',
+      image: FALLBACK_IMAGE,
+    },
+    '/github-student-pack': {
+      title: arabic ? 'GitHub Student Developer Pack — PlayForge Hub' : 'GitHub Student Developer Pack — PlayForge Hub',
+      description: arabic ? 'دليل عربي للطلاب حول GitHub Student Developer Pack وأدوات المطورين والذكاء الاصطناعي.' : 'A student-friendly guide to the GitHub Student Developer Pack, developer tools, and AI resources.',
+      image: FALLBACK_IMAGE,
+    },
+    '/github-student-developer-pack': {
+      title: arabic ? 'GitHub Student Developer Pack — PlayForge Hub' : 'GitHub Student Developer Pack — PlayForge Hub',
+      description: arabic ? 'دليل عربي للطلاب حول GitHub Student Developer Pack وأدوات المطورين والذكاء الاصطناعي.' : 'A student-friendly guide to the GitHub Student Developer Pack, developer tools, and AI resources.',
+      image: FALLBACK_IMAGE,
+    },
+  };
+  return pages[route] ?? (arabic ? DEFAULT_AR : DEFAULT_EN);
+}
+
+function renderHtml(meta: PageMeta, canonical: string, lang: 'ar' | 'en'): string {
+  const title = escapeHtml(cleanText(meta.title, 180));
+  const description = escapeHtml(cleanText(meta.description, 400));
+  const url = escapeHtml(canonical);
+  const image = escapeHtml(safeImage(meta.image));
+  const locale = lang === 'ar' ? 'ar_AR' : 'en_US';
+  return `<!doctype html>
+<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title><meta name="description" content="${description}">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="PlayForge Hub">
+<meta property="og:locale" content="${locale}"><meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}"><meta property="og:url" content="${url}">
+<meta property="og:image" content="${image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}">
+</head><body><main><h1>${title}</h1><p>${description}</p><a href="${url}">PlayForge Hub</a></main></body></html>`;
+}
+
+export default async function handler(request: OgMetaRequest, response: OgMetaResponse): Promise<void> {
+  response.setHeader('Content-Type', 'text/html; charset=utf-8');
+  response.setHeader('Vary', 'User-Agent');
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.setHeader('Allow', 'GET, HEAD');
+    response.status(405).send('Method Not Allowed');
+    return;
+  }
+
+  const query = request.query ?? {};
+  const rawRoute = first(query.route);
+  const route = rawRoute.startsWith('/') && !rawRoute.startsWith('//') && rawRoute.length <= 512 && !/[?#\\]/.test(rawRoute)
+    ? rawRoute.replace(/\/$/, '') || '/'
+    : '/';
+  const lang = first(query.lang) === 'en' ? 'en' : 'ar';
+  const beatRaw = first(query.beat);
+  const beat = /^\d{1,10}$/.test(beatRaw) ? Number(beatRaw) : null;
+  const validBeat = beat !== null && Number.isSafeInteger(beat) && beat > 0 && beat <= 1_000_000_000 ? beat : null;
+  const from = cleanText(first(query.from).replace(/[<>]/g, ''), 24).replace(/[^\p{L}\p{N}\s._-]/gu, '').trim();
+  let meta: PageMeta;
+
+  const playMatch = /^\/play\/([^/]+)$/.exec(route);
+  const pcMatch = /^\/pc-game\/([^/]+)$/.exec(route);
+  if (playMatch && safeSlug(playMatch[1])) {
+    try {
+      meta = await gameMeta(safeSlug(playMatch[1]), lang, validBeat !== null, validBeat, from);
+    } catch {
+      meta = lang === 'ar' ? DEFAULT_AR : DEFAULT_EN;
+    }
+  } else if (pcMatch && safeSlug(pcMatch[1])) {
+    try {
+      meta = await pcGameMeta(safeSlug(pcMatch[1]), lang);
+    } catch {
+      meta = lang === 'ar' ? DEFAULT_AR : DEFAULT_EN;
+    }
+  } else if (route === '/weekly-jam') {
+    try {
+      meta = await weeklyJamMeta(lang);
+    } catch {
+      meta = staticMeta(route, lang);
+    }
+  } else {
+    meta = staticMeta(route, lang);
+  }
+
+  const url = new URL(route, ORIGIN);
+  if (validBeat !== null && playMatch) url.searchParams.set('beat', String(validBeat));
+  if (from && validBeat !== null && playMatch) url.searchParams.set('from', from);
+  response.setHeader('Cache-Control', validBeat !== null ? CHALLENGE_CACHE : CRAWLER_CACHE);
+  response.status(200).send(renderHtml(meta, url.href, lang));
+}

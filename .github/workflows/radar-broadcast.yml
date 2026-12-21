@@ -1,0 +1,41 @@
+name: PlayForge Radar Broadcast
+
+on:
+  schedule:
+    - cron: '0 */3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: radar-broadcast
+  cancel-in-progress: false
+
+jobs:
+  broadcast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send new Radar items
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::notice::Add the CRON_SECRET repository secret to enable Radar broadcasts."
+            exit 0
+          fi
+
+          if ! status=$(curl --silent --show-error --fail-with-body \
+            --max-time 120 \
+            --output /tmp/radar-broadcast-response.json \
+            --write-out '%{http_code}' \
+            --request POST \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            --header 'Content-Type: application/json' \
+            --data '{"dryRun":false,"maxFreeGames":3,"maxAiItems":2}' \
+            https://www.playforgehub.me/api/broadcast-radar); then
+            cat /tmp/radar-broadcast-response.json || true
+            echo "Radar broadcast request failed (HTTP ${status:-unknown})."
+            exit 1
+          fi
+
+          cat /tmp/radar-broadcast-response.json

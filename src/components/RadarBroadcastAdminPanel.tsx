@@ -1,0 +1,141 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, Loader2, Radio, RefreshCw, Send, Sparkles } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
+import { useToast } from '../contexts/ToastContext';
+import {
+  getRecentRadarBroadcasts,
+  runRadarBroadcast,
+  type RadarBroadcastLog,
+  type RadarBroadcastResult,
+} from '../services/radarBroadcastService';
+
+type Action = 'dry-run' | 'seed' | 'broadcast' | 'refresh' | null;
+
+export const RadarBroadcastAdminPanel: React.FC = () => {
+  const { lang } = useLanguage();
+  const { showToast } = useToast();
+  const isArabic = lang === 'ar';
+  const txt = (ar: string, en: string) => isArabic ? ar : en;
+  const [logs, setLogs] = useState<RadarBroadcastLog[]>([]);
+  const [result, setResult] = useState<RadarBroadcastResult | null>(null);
+  const [action, setAction] = useState<Action>(null);
+  const [logsError, setLogsError] = useState(false);
+  const [logsLoading, setLogsLoading] = useState(false);
+
+  const refreshLogs = useCallback(async () => {
+    setLogsLoading(true);
+    try {
+      setLogs(await getRecentRadarBroadcasts(10));
+      setLogsError(false);
+    } catch {
+      setLogsError(true);
+    } finally {
+      setLogsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void refreshLogs(); }, [refreshLogs]);
+
+  const run = async (mode: Exclude<Action, 'refresh' | null>) => {
+    if (mode === 'seed' && !window.confirm(txt(
+      'سيتم اعتبار العروض الحالية معروفة دون نشرها. هل تريد المتابعة؟',
+      'Existing items will be marked as seen without posting. Continue?'
+    ))) return;
+    if (mode === 'broadcast' && !window.confirm(txt(
+      'سيتم نشر العناصر الجديدة عبر القنوات المهيأة. هل تريد المتابعة؟',
+      'New items will be sent to configured channels. Continue?'
+    ))) return;
+
+    setAction(mode);
+    try {
+      const response = await runRadarBroadcast({ dryRun: mode === 'dry-run', seedOnly: mode === 'seed' });
+      setResult(response);
+      const message = mode === 'dry-run'
+        ? txt(`تم العثور على ${response.candidatesFound} عنصر جديد.`, `${response.candidatesFound} new items found.`)
+        : mode === 'seed'
+          ? txt(`تم تهيئة ${response.items.filter((item) => item.seeded).length} عنصر.`, `${response.items.filter((item) => item.seeded).length} items added to the baseline.`)
+          : txt(`تم نشر ${response.broadcastCount} عنصر.`, `${response.broadcastCount} items broadcast.`);
+      showToast(message, 'success');
+      if (mode !== 'dry-run') await refreshLogs();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : txt('تعذر تشغيل الرادار.', 'Could not run the radar.'), 'error');
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const configBadge = (configured: boolean | undefined) => (
+    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+      configured === undefined
+        ? 'border-[var(--border-hairline)] bg-[var(--surface-container-high)] text-[var(--text-secondary)]'
+        : configured
+          ? 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]'
+          : 'border-[var(--border-hairline)] bg-[var(--surface-container-high)] text-[var(--text-tertiary)]'
+    }`}>
+      {configured === undefined
+        ? txt('شغّل المعاينة للتحقق', 'Run preview to check')
+        : configured ? txt('مُفعّل', 'Configured') : txt('بانتظار المفاتيح', 'Awaiting setup')}
+    </span>
+  );
+
+  return (
+    <section className="space-y-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 sm:p-6" dir={isArabic ? 'rtl' : 'ltr'}>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Radio className="h-5 w-5" /></span>
+          <div>
+            <h2 className="font-display text-lg font-bold">{txt('رادار البوت (تيليجرام / ديسكورد)', 'Radar Bot (Telegram / Discord)')}</h2>
+            <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('عاين العروض الجديدة، أو جهّز خط الأساس، أو انشر ما لم يُرسل سابقاً.', 'Preview new items, seed the baseline, or broadcast items not sent before.')}</p>
+          </div>
+        </div>
+        <button type="button" onClick={() => void refreshLogs()} disabled={action !== null || logsLoading} aria-label={txt('تحديث السجل', 'Refresh logs')} className="rounded-lg border border-[var(--border-hairline)] p-2 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50">
+          {logsLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+        </button>
+      </header>
+
+      <div className="flex flex-wrap gap-2">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container-high)] px-3 py-1.5 text-xs">Telegram {configBadge(result?.telegramConfigured)}</span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container-high)] px-3 py-1.5 text-xs">Discord {configBadge(result?.discordConfigured)}</span>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={action !== null} onClick={() => void run('dry-run')} className="inline-flex items-center gap-2 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)] disabled:opacity-50">
+          {action === 'dry-run' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{txt('معاينة العناصر الجديدة (Dry Run)', 'Preview New Items (Dry Run)')}
+        </button>
+        <button type="button" disabled={action !== null} onClick={() => void run('seed')} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+          {action === 'seed' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{txt('تخطي القديم وتهيئة السجل', 'Seed Baseline')}
+        </button>
+        <button type="button" disabled={action !== null} onClick={() => void run('broadcast')} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50">
+          {action === 'broadcast' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{txt('نشر الجديد الآن', 'Broadcast Now')}
+        </button>
+      </div>
+
+      {result && (
+        <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)] p-3" role="status" aria-live="polite">
+          <p className="text-xs font-semibold">{txt(`العناصر الجديدة: ${result.candidatesFound} · المنشورة: ${result.broadcastCount}`, `New items: ${result.candidatesFound} · Broadcast: ${result.broadcastCount}`)}</p>
+          {result.items.length > 0 && <ul className="space-y-1 text-xs text-[var(--text-secondary)]">{result.items.slice(0, 5).map((item) => <li key={item.item_key} className="truncate">• {item.title}</li>)}</ul>}
+          {result.items.length === 0 && <p className="text-xs text-[var(--text-secondary)]">{txt('لا توجد عناصر جديدة حالياً.', 'No new items right now.')}</p>}
+        </div>
+      )}
+
+      <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+        <h3 className="text-sm font-bold">{txt('آخر 10 عمليات', 'Last 10 Broadcasts')}</h3>
+        {logsError ? (
+          <p className="flex items-center gap-2 text-xs text-[var(--text-secondary)]"><AlertCircle className="h-4 w-4" />{txt('تعذر تحميل السجل. تأكد من تشغيل ترحيل الرادار.', 'Could not load logs. Confirm the Radar migration has been applied.')}</p>
+        ) : logs.length === 0 ? (
+          <p className="text-xs text-[var(--text-secondary)]">{txt('لا توجد عمليات مسجلة بعد.', 'No broadcast entries yet.')}</p>
+        ) : (
+          <ul className="divide-y divide-[var(--border-hairline)]">
+            {logs.slice(0, 10).map((log) => (
+              <li key={log.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-xs">
+                <span className="min-w-0 flex-1 truncate font-medium">{log.title}</span>
+                <span className="shrink-0 text-[var(--text-tertiary)]">{new Date(log.sent_at).toLocaleString(isArabic ? 'ar' : 'en-US')}</span>
+                <span className="shrink-0 text-[var(--text-secondary)]">{log.telegram_sent ? 'TG ✓' : 'TG —'} · {log.discord_sent ? 'DC ✓' : 'DC —'}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+};
