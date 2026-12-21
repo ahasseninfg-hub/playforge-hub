@@ -14,9 +14,9 @@ describe('daily guess local persistence', () => {
   it('safely saves and restores a valid guest result and play state', () => {
     const store = storage();
     saveGuestDailyStats({ totalXp: 115, currentStreak: 3, bestStreak: 3, wins: 1, played: 1, lastDate: '2026-12-21' }, store);
-    saveDailyGuessState({ date: '2026-12-21', guesses: [], attemptToken: 'signed-token', finished: false }, store);
+    saveDailyGuessState({ date: '2026-12-21', guesses: [], attemptToken: 'signed-token', completionToken: 'signed-completion-token', finished: true, statsRecorded: false, answer: { title: 'Game', titleAr: 'لعبة', year: 2020, studio: 'Studio', genres_en: [], genres_ar: [], funFact_en: '', funFact_ar: '', blurLevel: 0 } }, store);
     expect(loadGuestDailyStats(store)).toMatchObject({ totalXp: 115, currentStreak: 3, played: 1 });
-    expect(loadDailyGuessState('2026-12-21', store)).toMatchObject({ date: '2026-12-21', finished: false });
+    expect(loadDailyGuessState('2026-12-21', store)).toMatchObject({ date: '2026-12-21', finished: true, completionToken: 'signed-completion-token', statsRecorded: false });
     expect(store.values.has(DAILY_GUESS_STATS_KEY)).toBe(true);
     expect(store.values.has(DAILY_GUESS_STATE_KEY)).toBe(true);
   });
@@ -30,6 +30,10 @@ describe('daily guess local persistence', () => {
     expect(loadDailyGuessState('2026-12-21', store)).toBeNull();
     const malicious = storage({ [DAILY_GUESS_STATS_KEY]: JSON.stringify({ totalXp: 999999, currentStreak: -3, bestStreak: 1, wins: 1, played: 0, lastDate: '<script>' }) });
     expect(loadGuestDailyStats(malicious)).toMatchObject({ totalXp: 0, currentStreak: 0, bestStreak: 0, played: 0, lastDate: null });
+    const invalidToken = storage({
+      [DAILY_GUESS_STATE_KEY]: JSON.stringify({ date: '2026-12-21', guesses: [], attemptToken: 'signed', completionToken: 'x'.repeat(8193), finished: false }),
+    });
+    expect(loadDailyGuessState('2026-12-21', invalidToken)).toBeNull();
   });
 
   it('calculates guest XP, streak bonuses, participation, and once-per-day protection', () => {

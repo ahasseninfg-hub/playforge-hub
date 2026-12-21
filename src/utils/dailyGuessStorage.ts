@@ -36,6 +36,7 @@ export interface DailyGuessSavedState {
   date: string;
   guesses: DailyGuessSavedAttempt[];
   attemptToken: string;
+  completionToken?: string;
   finished: boolean;
   won?: boolean;
   answer?: {
@@ -152,7 +153,16 @@ export function loadDailyGuessState(date: string, storage = browserStorage()): D
     const raw = storage.getItem(DAILY_GUESS_STATE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || parsed.date !== date || typeof parsed.attemptToken !== 'string' || !parsed.attemptToken || typeof parsed.finished !== 'boolean' || !Array.isArray(parsed.guesses) || parsed.guesses.length > 5 || !parsed.guesses.every(isSavedAttempt)) return null;
+    if (!isRecord(parsed)
+      || parsed.date !== date
+      || typeof parsed.attemptToken !== 'string'
+      || !parsed.attemptToken
+      || (parsed.completionToken !== undefined && (typeof parsed.completionToken !== 'string' || parsed.completionToken.length > 8192))
+      || (parsed.statsRecorded !== undefined && typeof parsed.statsRecorded !== 'boolean')
+      || typeof parsed.finished !== 'boolean'
+      || !Array.isArray(parsed.guesses)
+      || parsed.guesses.length > 5
+      || !parsed.guesses.every(isSavedAttempt)) return null;
     if (new Set(parsed.guesses.map((attempt) => (attempt as DailyGuessSavedAttempt).guess.id)).size !== parsed.guesses.length) return null;
     if (parsed.finished && (!isRecord(parsed.answer) || typeof parsed.answer.title !== 'string' || typeof parsed.answer.titleAr !== 'string')) return null;
     return parsed as unknown as DailyGuessSavedState;

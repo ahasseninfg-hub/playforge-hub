@@ -1,3 +1,6 @@
+// @ts-expect-error Node's crypto builtin is available in Vercel's server runtime; this client project omits @types/node.
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
 interface DailyGuessRequest {
   method?: string;
   query?: Record<string, string | string[] | undefined>;
@@ -178,7 +181,11 @@ const EPOCH_DATE = '2026-12-21';
 const MAX_ATTEMPTS = 5;
 const TOKEN_VERSION = 1;
 const COVER_TIMEOUT_MS = 3000;
+const SUPABASE_TIMEOUT_MS = 4000;
+const COMPLETION_TOKEN_TTL_SECONDS = 48 * 60 * 60;
 const DAILY_CACHE_CONTROL = 'public, s-maxage=86400, stale-while-revalidate=86400';
+
+class DailyGuessSecretNotConfigured extends Error {}
 
 function getServerEnv(name: string): string | undefined {
   const runtime = globalThis as typeof globalThis & { process?: { env?: Record<string, string | undefined> } };
@@ -186,8 +193,8 @@ function getServerEnv(name: string): string | undefined {
 }
 
 function signingSecret(): string {
-  const secret = getServerEnv('DAILY_GUESS_SECRET') || getServerEnv('SUPABASE_SERVICE_ROLE_KEY');
-  if (!secret || secret.length < 16) throw new Error('DAILY_GUESS_SIGNING_KEY_UNAVAILABLE');
+  const secret = getServerEnv('DAILY_GUESS_SECRET')?.trim();
+  if (!secret) throw new DailyGuessSecretNotConfigured();
   return secret;
 }
 
@@ -328,35 +335,88 @@ function base64UrlToBytes(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-async function hmacSignature(payload: string): Promise<Uint8Array> {
-  const secret = signingSecret();
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)));
+function hmacSignature(payload: string, secret = signingSecret()): Uint8Array {
+  return new Uint8Array(createHmac('sha256', secret).update(payload).digest());
 }
 
-async function createAttemptToken(date: string, guesses: string[]): Promise<string> {
+function createAttemptToken(date: string, guesses: string[]): string {
   const payload = bytesToBase64Url(new TextEncoder().encode(JSON.stringify({ version: TOKEN_VERSION, date, guesses })));
-  const signature = bytesToBase64Url(await hmacSignature(payload));
+  const signature = bytesToBase64Url(hmacSignature(payload));
   return `${payload}.${signature}`;
 }
 
-async function verifyAttemptToken(value: unknown, date: string): Promise<AttemptState | null> {
+function verifyAttemptToken(value: unknown, date: string): AttemptState | null {
+  const secret = signingSecret();
   if (typeof value !== 'string' || value.length > 2048) return null;
   const [payload, signature, extra] = value.split('.');
   if (!payload || !signature || extra !== undefined) return null;
   try {
-    const expected = await hmacSignature(payload);
+    const expected = hmacSignature(payload, secret);
     const provided = base64UrlToBytes(signature);
-    if (expected.length !== provided.length) return null;
-    let mismatch = 0;
-    for (let index = 0; index < expected.length; index += 1) mismatch |= expected[index] ^ provided[index];
-    if (mismatch !== 0) return null;
+    if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) return null;
     const parsed: unknown = JSON.parse(new TextDecoder().decode(base64UrlToBytes(payload)));
     if (!isRecord(parsed) || parsed.version !== TOKEN_VERSION || parsed.date !== date || !Array.isArray(parsed.guesses)) return null;
     const guesses = parsed.guesses;
     if (guesses.length >= MAX_ATTEMPTS || guesses.some((id) => typeof id !== 'string' || !GAME_POOL.some((game) => game.id === id))) return null;
     if (new Set(guesses).size !== guesses.length) return null;
     return { version: TOKEN_VERSION, date, guesses: [...guesses] as string[] };
+  } catch {
+    return null;
+  }
+}
+
+interface CompletionTokenPayload {
+  version: number;
+  date: string;
+  puzzleNumber: number;
+  won: boolean;
+  attemptsUsed: number;
+  maxAttempts: number;
+  summary: { guesses: string[] };
+  exp: number;
+}
+
+function createCompletionToken(input: Omit<CompletionTokenPayload, 'version' | 'exp'>): string {
+  const tokenPayload: CompletionTokenPayload = {
+    ...input,
+    version: TOKEN_VERSION,
+    exp: Math.floor(Date.now() / 1000) + COMPLETION_TOKEN_TTL_SECONDS,
+  };
+  const payload = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(tokenPayload)));
+  const signature = bytesToBase64Url(hmacSignature(payload));
+  return `${payload}.${signature}`;
+}
+
+function verifyCompletionToken(value: unknown): CompletionTokenPayload | null {
+  const secret = signingSecret();
+  if (typeof value !== 'string' || value.length > 8192) return null;
+  const [payload, signature, extra] = value.split('.');
+  if (!payload || !signature || extra !== undefined) return null;
+  try {
+    const expected = hmacSignature(payload, secret);
+    const provided = base64UrlToBytes(signature);
+    if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) return null;
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(base64UrlToBytes(payload)));
+    if (!isRecord(parsed)
+      || parsed.version !== TOKEN_VERSION
+      || typeof parsed.date !== 'string'
+      || parseDate(parsed.date) !== parsed.date
+      || !Number.isSafeInteger(parsed.puzzleNumber)
+      || parsed.puzzleNumber !== getPuzzleNumber(parsed.date)
+      || typeof parsed.won !== 'boolean'
+      || !Number.isInteger(parsed.attemptsUsed)
+      || (parsed.attemptsUsed as number) < 1
+      || (parsed.attemptsUsed as number) > MAX_ATTEMPTS
+      || parsed.maxAttempts !== MAX_ATTEMPTS
+      || !Number.isSafeInteger(parsed.exp)
+      || (parsed.exp as number) <= Math.floor(Date.now() / 1000)
+      || !isRecord(parsed.summary)
+      || !Array.isArray(parsed.summary.guesses)
+      || parsed.summary.guesses.length !== parsed.attemptsUsed
+      || parsed.summary.guesses.some((id) => typeof id !== 'string' || !GAME_POOL.some((game) => game.id === id))
+      || new Set(parsed.summary.guesses).size !== parsed.summary.guesses.length
+      || (parsed.won && parsed.summary.guesses[parsed.summary.guesses.length - 1] !== selectDailyGame(parsed.date).id)) return null;
+    return parsed as unknown as CompletionTokenPayload;
   } catch {
     return null;
   }
@@ -381,6 +441,110 @@ function parseBody(value: unknown): Record<string, unknown> | null {
     }
   }
   return isRecord(value) ? value : null;
+}
+
+function getBearerToken(request: DailyGuessRequest): string | null {
+  const authorization = Object.entries(request.headers ?? {})
+    .find(([name]) => name.toLowerCase() === 'authorization')?.[1];
+  const value = Array.isArray(authorization) ? authorization[0] : authorization;
+  if (typeof value !== 'string') return null;
+  return /^Bearer\s+([^\s]+)$/i.exec(value.trim())?.[1] ?? null;
+}
+
+function getSupabaseConfig(): { url: string; serviceRoleKey: string } | null {
+  const url = (getServerEnv('SUPABASE_URL') || getServerEnv('VITE_SUPABASE_URL'))?.trim().replace(/\/+$/, '');
+  const serviceRoleKey = getServerEnv('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+  return url && serviceRoleKey ? { url, serviceRoleKey } : null;
+}
+
+async function fetchSupabaseJson(url: string, init: RequestInit): Promise<{ ok: boolean; data: unknown }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SUPABASE_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const data: unknown = await response.json().catch(() => null);
+    return { ok: response.ok, data };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+type AccessTokenVerification =
+  | { userId: string }
+  | { error: 'AUTH_REQUIRED' | 'RESULT_RECORDING_UNAVAILABLE' };
+
+async function verifyAccessToken(accessToken: string): Promise<AccessTokenVerification> {
+  const config = getSupabaseConfig();
+  if (!config) return { error: 'RESULT_RECORDING_UNAVAILABLE' };
+  try {
+    const response = await fetchSupabaseJson(`${config.url}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        apikey: config.serviceRoleKey,
+        Authorization: `Bearer ${accessToken}`,
+        Accept: 'application/json',
+      },
+    });
+    return response.ok && isRecord(response.data) && typeof response.data.id === 'string'
+      ? { userId: response.data.id }
+      : { error: 'AUTH_REQUIRED' };
+  } catch {
+    return { error: 'RESULT_RECORDING_UNAVAILABLE' };
+  }
+}
+
+async function recordCompletionForUser(
+  userId: string,
+  completion: Omit<CompletionTokenPayload, 'version' | 'exp'>
+): Promise<Record<string, unknown>> {
+  const config = getSupabaseConfig();
+  if (!config) throw new Error('RESULT_RECORDING_UNAVAILABLE');
+  const response = await fetchSupabaseJson(`${config.url}/rest/v1/rpc/record_daily_challenge_result_for_user`, {
+    method: 'POST',
+    headers: {
+      apikey: config.serviceRoleKey,
+      Authorization: `Bearer ${config.serviceRoleKey}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_challenge_type: 'guess_game',
+      p_puzzle_date: completion.date,
+      p_puzzle_number: completion.puzzleNumber,
+      p_won: completion.won,
+      p_attempts_used: completion.attemptsUsed,
+      p_max_attempts: completion.maxAttempts,
+      p_result_summary: completion.summary,
+    }),
+  });
+  if (!response.ok || !isRecord(response.data)) throw new Error('RESULT_RECORDING_UNAVAILABLE');
+  return response.data;
+}
+
+async function handleClaim(request: DailyGuessRequest, response: DailyGuessResponse, body: Record<string, unknown>): Promise<void> {
+  const accessToken = getBearerToken(request);
+  if (!accessToken) {
+    sendJson(response, 401, { error: 'AUTH_REQUIRED' });
+    return;
+  }
+  const verification = await verifyAccessToken(accessToken);
+  if ('error' in verification) {
+    const status = verification.error === 'AUTH_REQUIRED' ? 401 : 503;
+    sendJson(response, status, { error: verification.error });
+    return;
+  }
+  const completion = verifyCompletionToken(body.completionToken);
+  if (!completion || isFutureDate(completion.date)) {
+    sendJson(response, 400, { error: 'INVALID_COMPLETION_TOKEN' });
+    return;
+  }
+  try {
+    const recordedProfile = await recordCompletionForUser(verification.userId, completion);
+    sendJson(response, 200, { recordedProfile });
+  } catch {
+    sendJson(response, 503, { error: 'RESULT_RECORDING_UNAVAILABLE' });
+  }
 }
 
 function sendJson(response: DailyGuessResponse, status: number, body: unknown): void {
@@ -449,13 +613,7 @@ async function handleGet(request: DailyGuessRequest, response: DailyGuessRespons
     return;
   }
 
-  let attemptToken: string;
-  try {
-    attemptToken = await createAttemptToken(date, []);
-  } catch {
-    sendJson(response, 503, { error: 'DAILY_CHALLENGE_UNAVAILABLE' });
-    return;
-  }
+  const attemptToken = createAttemptToken(date, []);
   response.setHeader('Cache-Control', DAILY_CACHE_CONTROL);
   response.setHeader('X-Content-Type-Options', 'nosniff');
   sendJson(response, 200, {
@@ -482,6 +640,10 @@ async function handlePost(request: DailyGuessRequest, response: DailyGuessRespon
     sendJson(response, 400, { error: 'INVALID_REQUEST' });
     return;
   }
+  if (body.action === 'claim') {
+    await handleClaim(request, response, body);
+    return;
+  }
   const date = parseDate(typeof body.date === 'string' ? body.date : getUtcDate());
   if (!date) {
     sendJson(response, 400, { error: 'INVALID_DATE' });
@@ -491,7 +653,7 @@ async function handlePost(request: DailyGuessRequest, response: DailyGuessRespon
     sendJson(response, 400, { error: 'FUTURE_DATE_NOT_ALLOWED' });
     return;
   }
-  const state = await verifyAttemptToken(body.attemptToken, date);
+  const state = verifyAttemptToken(body.attemptToken, date);
   if (!state) {
     sendJson(response, 400, { error: 'INVALID_ATTEMPT_TOKEN' });
     return;
@@ -521,13 +683,7 @@ async function handlePost(request: DailyGuessRequest, response: DailyGuessRespon
   const attemptNumber = state.guesses.length + 1;
   const finished = correct || attemptNumber >= MAX_ATTEMPTS;
   const nextGuesses = [...state.guesses, guess.id];
-  let nextToken: string;
-  try {
-    nextToken = await createAttemptToken(date, nextGuesses);
-  } catch {
-    sendJson(response, 503, { error: 'DAILY_CHALLENGE_UNAVAILABLE' });
-    return;
-  }
+  const nextToken = createAttemptToken(date, nextGuesses);
 
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -550,20 +706,53 @@ async function handlePost(request: DailyGuessRequest, response: DailyGuessRespon
     attemptsRemaining: Math.max(MAX_ATTEMPTS - attemptNumber, 0),
     attemptToken: nextToken,
   };
-  if (finished) result.answer = getAnswerPayload(answer);
+  if (finished) {
+    const completion = {
+      date,
+      puzzleNumber: getPuzzleNumber(date),
+      won: correct,
+      attemptsUsed: attemptNumber,
+      maxAttempts: MAX_ATTEMPTS,
+      summary: { guesses: nextGuesses },
+    };
+    const completionToken = createCompletionToken(completion);
+    result.answer = getAnswerPayload(answer);
+    result.completionToken = completionToken;
+
+    const accessToken = getBearerToken(request);
+    if (accessToken) {
+      const verification = await verifyAccessToken(accessToken);
+      if ('error' in verification) {
+        result.recordingError = verification.error;
+      } else {
+        try {
+          result.recordedProfile = await recordCompletionForUser(verification.userId, completion);
+        } catch {
+          result.recordingError = 'RESULT_RECORDING_UNAVAILABLE';
+        }
+      }
+    }
+  }
   sendJson(response, 200, result);
 }
 
 export default async function handler(request: DailyGuessRequest, response: DailyGuessResponse): Promise<void> {
-  const method = (request.method ?? 'GET').toUpperCase();
-  if (method === 'GET') {
-    await handleGet(request, response);
-    return;
+  try {
+    const method = (request.method ?? 'GET').toUpperCase();
+    if (method === 'GET') {
+      await handleGet(request, response);
+      return;
+    }
+    if (method === 'POST') {
+      await handlePost(request, response);
+      return;
+    }
+    sendJson(response, 405, { error: 'METHOD_NOT_ALLOWED' });
+  } catch (error) {
+    if (error instanceof DailyGuessSecretNotConfigured) {
+      sendJson(response, 500, { error: 'DAILY_GUESS_SECRET is not configured on the server.' });
+      return;
+    }
+    sendJson(response, 500, { error: 'DAILY_CHALLENGE_UNAVAILABLE' });
   }
-  if (method === 'POST') {
-    await handlePost(request, response);
-    return;
-  }
-  response.setHeader('Allow', 'GET, POST');
-  sendJson(response, 405, { error: 'METHOD_NOT_ALLOWED' });
 }

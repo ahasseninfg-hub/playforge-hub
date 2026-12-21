@@ -6,11 +6,12 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   fetchDailyGuessPuzzle,
+  claimDailyGuessCompletion,
   formatUtcResetCountdown,
+  getDailyGuessAccessToken,
   getMyDailyProfile,
   getPuzzleNumberLabel,
   getUtcDateString,
-  recordDailyGuessResult,
   submitDailyGuess,
   type DailyGuessAnswer,
   type DailyGuessPuzzle,
@@ -47,6 +48,7 @@ export const DailyGuessPage: React.FC = () => {
   const [puzzle, setPuzzle] = useState<DailyGuessPuzzle | null>(null);
   const [attempts, setAttempts] = useState<DailyGuessSavedAttempt[]>([]);
   const [attemptToken, setAttemptToken] = useState('');
+  const [completionToken, setCompletionToken] = useState('');
   const [unlockedClues, setUnlockedClues] = useState<Record<string, unknown>>({});
   const [answer, setAnswer] = useState<DailyGuessAnswer | null>(null);
   const [finished, setFinished] = useState(false);
@@ -71,7 +73,6 @@ export const DailyGuessPage: React.FC = () => {
   const [cloudSaveFailed, setCloudSaveFailed] = useState(false);
   const [retryCloudSave, setRetryCloudSave] = useState(0);
   const [statsRecorded, setStatsRecorded] = useState(false);
-  const cloudSaveKey = useRef('');
   const submissionInFlight = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -86,6 +87,7 @@ export const DailyGuessPage: React.FC = () => {
       if (saved) {
         setAttempts(saved.guesses);
         setAttemptToken(saved.attemptToken);
+        setCompletionToken(saved.completionToken ?? '');
         setUnlockedClues(saved.unlockedClues ?? data.initialClue);
         setAnswer(saved.answer ?? null);
         setFinished(saved.finished);
@@ -93,10 +95,12 @@ export const DailyGuessPage: React.FC = () => {
         setXpEarned(saved.xpEarned ?? 0);
         setStreakAfter(saved.streakAfter ?? null);
         setTotalXpAfter(saved.totalXpAfter ?? null);
+        setStatsRecorded(saved.statsRecorded ?? false);
         setShowResult(saved.finished);
       } else {
         setAttempts([]);
         setAttemptToken(data.attemptToken);
+        setCompletionToken('');
         setUnlockedClues(data.initialClue);
         setAnswer(null);
         setFinished(false);
@@ -104,9 +108,9 @@ export const DailyGuessPage: React.FC = () => {
         setXpEarned(0);
         setStreakAfter(null);
         setTotalXpAfter(null);
+        setStatsRecorded(false);
         setShowResult(false);
       }
-      setStatsRecorded(false);
       setCoverLoaded(false);
       setCoverFailed(false);
       setLoading(false);
@@ -149,6 +153,7 @@ export const DailyGuessPage: React.FC = () => {
       date: puzzle.date,
       guesses: attempts,
       attemptToken,
+      completionToken: completionToken || undefined,
       finished,
       won,
       answer: answer ?? undefined,
@@ -158,42 +163,39 @@ export const DailyGuessPage: React.FC = () => {
       totalXpAfter: totalXpAfter ?? undefined,
       statsRecorded,
     });
-  }, [puzzle, attempts, attemptToken, finished, won, answer, unlockedClues, xpEarned, streakAfter, totalXpAfter, statsRecorded]);
+  }, [puzzle, attempts, attemptToken, completionToken, finished, won, answer, unlockedClues, xpEarned, streakAfter, totalXpAfter, statsRecorded]);
 
   useEffect(() => {
-    if (!user || !puzzle || !finished || attempts.length === 0 || statsRecorded) return;
-    const saveKey = `${user.id}:${puzzle.date}`;
-    if (cloudSaveKey.current === saveKey) return;
-    cloudSaveKey.current = saveKey;
-    recordDailyGuessResult({
-      date: puzzle.date,
-      puzzleNumber: puzzle.puzzleNumber,
-      won,
-      attemptsUsed: attempts.length,
-      maxAttempts: puzzle.maxAttempts,
-      guesses: attempts,
-    }).then((result) => {
-      if (!result) throw new Error('DAILY_RESULT_SAVE_FAILED');
-      setProfile({
-        totalXp: result.totalXp,
-        guessCurrentStreak: result.currentStreak,
-        guessBestStreak: result.bestStreak,
-        guessWins: result.gamesWon,
-        guessPlayed: result.gamesPlayed,
-        guessLastDate: puzzle.date,
-        todayCompleted: true,
-        todayWon: won,
-      });
-      setXpEarned(result.xpEarned);
-      setStreakAfter(result.currentStreak);
-      setTotalXpAfter(result.totalXp);
-      setStatsRecorded(true);
-      setCloudSaveFailed(false);
-    }).catch(() => {
-      cloudSaveKey.current = '';
-      setCloudSaveFailed(true);
-    });
-  }, [user?.id, puzzle, finished, attempts, won, statsRecorded, retryCloudSave]);
+    if (!user || !puzzle || !finished || !completionToken || statsRecorded) return;
+    let active = true;
+    const claimResult = async () => {
+      try {
+        const accessToken = await getDailyGuessAccessToken(user.id);
+        if (!accessToken) throw new Error('AUTH_REQUIRED');
+        const result = await claimDailyGuessCompletion(completionToken, accessToken);
+        if (!active) return;
+        setProfile((current) => ({
+          totalXp: result.totalXp,
+          guessCurrentStreak: result.currentStreak,
+          guessBestStreak: result.bestStreak,
+          guessWins: result.gamesWon,
+          guessPlayed: result.gamesPlayed,
+          guessLastDate: puzzle.date,
+          todayCompleted: true,
+          todayWon: current?.todayWon ?? won,
+        }));
+        setXpEarned(result.xpEarned);
+        setStreakAfter(result.currentStreak);
+        setTotalXpAfter(result.totalXp);
+        setStatsRecorded(true);
+        setCloudSaveFailed(false);
+      } catch {
+        if (active) setCloudSaveFailed(true);
+      }
+    };
+    void claimResult();
+    return () => { active = false; };
+  }, [user?.id, puzzle, finished, completionToken, statsRecorded, retryCloudSave, won]);
 
   const guessedIds = useMemo(() => new Set(attempts.map((attempt) => attempt.guess.id)), [attempts]);
   const filteredCandidates = useMemo(() => {
@@ -245,12 +247,13 @@ export const DailyGuessPage: React.FC = () => {
     setSubmitting(true);
     setErrorMessage('');
     try {
+      const accessToken = user ? await getDailyGuessAccessToken(user.id) : null;
       const result = await submitDailyGuess({
         date: puzzle.date,
         guessId,
         previousGuesses: attempts.map((attempt) => attempt.guess.id),
         attemptToken,
-      });
+      }, accessToken ?? undefined);
       const nextAttempts: DailyGuessSavedAttempt[] = [...attempts, {
         guess: result.guessMeta,
         comparison: result.comparison,
@@ -267,8 +270,24 @@ export const DailyGuessPage: React.FC = () => {
         setWon(result.correct);
         setAnswer(result.answer ?? null);
         setShowResult(true);
-        setStatsRecorded(false);
-        cloudSaveKey.current = '';
+        setCompletionToken(result.completionToken ?? '');
+        setStatsRecorded(Boolean(result.recordedProfile));
+        setCloudSaveFailed(Boolean(user && result.recordingError));
+        if (result.recordedProfile) {
+          setProfile({
+            totalXp: result.recordedProfile.totalXp,
+            guessCurrentStreak: result.recordedProfile.currentStreak,
+            guessBestStreak: result.recordedProfile.bestStreak,
+            guessWins: result.recordedProfile.gamesWon,
+            guessPlayed: result.recordedProfile.gamesPlayed,
+            guessLastDate: puzzle.date,
+            todayCompleted: true,
+            todayWon: result.correct,
+          });
+          setXpEarned(result.recordedProfile.xpEarned);
+          setStreakAfter(result.recordedProfile.currentStreak);
+          setTotalXpAfter(result.recordedProfile.totalXp);
+        }
         if (!user && puzzle) {
           const previous = loadGuestDailyStats();
           const guestResult = recordGuestDailyResult(previous, puzzle.date, result.correct, nextAttempts.length, puzzle.maxAttempts);

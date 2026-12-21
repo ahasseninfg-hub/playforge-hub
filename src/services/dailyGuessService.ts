@@ -46,6 +46,9 @@ export interface DailyGuessAttemptResult {
   attemptNumber: number;
   attemptsRemaining: number;
   attemptToken: string;
+  completionToken?: string;
+  recordingError?: string;
+  recordedProfile?: RecordedDailyResult;
   answer?: DailyGuessAnswer;
 }
 
@@ -103,12 +106,42 @@ export async function submitDailyGuess(input: {
   guessId: string;
   previousGuesses: string[];
   attemptToken: string;
-}): Promise<DailyGuessAttemptResult> {
-  return requestJson<DailyGuessAttemptResult>('/api/daily-guess', {
+}, accessToken?: string): Promise<DailyGuessAttemptResult> {
+  const result = await requestJson<DailyGuessAttemptResult & { recordedProfile?: unknown }>('/api/daily-guess', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
     body: JSON.stringify(input),
   });
+  const recordedProfile = result.recordedProfile === undefined ? undefined : normalizeRecordedResult(result.recordedProfile) ?? undefined;
+  return { ...result, recordedProfile };
+}
+
+export async function claimDailyGuessCompletion(completionToken: string, accessToken: string): Promise<RecordedDailyResult> {
+  const result = await requestJson<{ recordedProfile?: unknown }>('/api/daily-guess', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ action: 'claim', completionToken }),
+  });
+  const profile = normalizeRecordedResult(result.recordedProfile);
+  if (!profile) throw new Error('INVALID_DAILY_RESULT_RESPONSE');
+  return profile;
+}
+
+export async function getDailyGuessAccessToken(expectedUserId: string): Promise<string | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || data.session?.user.id !== expectedUserId || !data.session.access_token) return null;
+    return data.session.access_token;
+  } catch {
+    return null;
+  }
 }
 
 function normalizeDailyProfile(value: unknown): DailyProfileSnapshot {
@@ -136,27 +169,9 @@ export async function getMyDailyProfile(): Promise<DailyProfileSnapshot | null> 
   return normalizeDailyProfile(data);
 }
 
-export async function recordDailyGuessResult(input: {
-  date: string;
-  puzzleNumber: number;
-  won: boolean;
-  attemptsUsed: number;
-  maxAttempts: number;
-  guesses: DailyGuessSavedAttempt[];
-}): Promise<RecordedDailyResult | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase.rpc('record_daily_challenge_result', {
-    p_challenge_type: 'guess_game',
-    p_puzzle_date: input.date,
-    p_puzzle_number: input.puzzleNumber,
-    p_won: input.won,
-    p_attempts_used: input.attemptsUsed,
-    p_max_attempts: input.maxAttempts,
-    p_result_summary: { guesses: input.guesses.map((attempt) => attempt.guess.id) },
-  });
-  if (error) throw new Error('DAILY_RESULT_SAVE_FAILED');
-  const result = Array.isArray(data) ? data[0] : data;
-  if (!isRecord(result)) throw new Error('INVALID_DAILY_RESULT_RESPONSE');
+function normalizeRecordedResult(value: unknown): RecordedDailyResult | null {
+  const result = Array.isArray(value) ? value[0] : value;
+  if (!isRecord(result)) return null;
   return {
     alreadyRecorded: result.already_recorded === true,
     xpEarned: numberValue(result.xp_earned),

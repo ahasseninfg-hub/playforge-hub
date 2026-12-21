@@ -51,7 +51,10 @@ create policy "Users can read their daily profile"
   to authenticated
   using (auth.uid() = user_id);
 
-create or replace function public.record_daily_challenge_result(
+drop function if exists public.record_daily_challenge_result(text, date, integer, boolean, smallint, smallint, jsonb);
+
+create or replace function public.record_daily_challenge_result_for_user(
+  p_user_id uuid,
   p_challenge_type text,
   p_puzzle_date date,
   p_puzzle_number integer,
@@ -66,9 +69,10 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  current_user_id uuid := auth.uid();
+  current_user_id uuid := p_user_id;
   existing_play public.daily_challenge_plays;
   daily_profile public.user_daily_profiles;
+  last_recorded_date date;
   server_xp integer := 0;
   streak_bonus integer := 0;
   next_streak integer := 0;
@@ -81,12 +85,12 @@ declare
   safe_summary jsonb := coalesce(p_result_summary, '{}'::jsonb);
 begin
   if current_user_id is null then
-    raise exception 'Authentication is required to record a daily challenge result.';
+    raise exception 'A verified user id is required to record a daily challenge result.';
   end if;
   if p_challenge_type is null or p_challenge_type not in ('guess_game', 'daily_trivia') then
     raise exception 'Invalid daily challenge type.';
   end if;
-  if p_puzzle_date is null or p_puzzle_date < utc_today - 1 or p_puzzle_date > utc_today + 1 then
+  if p_puzzle_date is null or p_puzzle_date < utc_today - 1 or p_puzzle_date > utc_today then
     raise exception 'Puzzle date is outside the allowed UTC window.';
   end if;
   if p_puzzle_number is null or p_puzzle_number < 1 then
@@ -102,6 +106,14 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(current_user_id::text || ':' || p_challenge_type, 0));
+
+  select max(puzzle_date) into last_recorded_date
+  from public.daily_challenge_plays
+  where user_id = current_user_id
+    and challenge_type = p_challenge_type;
+  if last_recorded_date is not null and p_puzzle_date < last_recorded_date then
+    raise exception 'An older puzzle date cannot be recorded after a newer result.';
+  end if;
 
   select * into existing_play
   from public.daily_challenge_plays
@@ -124,10 +136,16 @@ begin
     from public.daily_challenge_plays
     where user_id = current_user_id and challenge_type = p_challenge_type;
     if p_challenge_type = 'guess_game' then
-      current_streak := daily_profile.guess_current_streak;
+      current_streak := case
+        when daily_profile.guess_last_date is null or daily_profile.guess_last_date < utc_today - 1 then 0
+        else daily_profile.guess_current_streak
+      end;
       best_streak := daily_profile.guess_best_streak;
     else
-      current_streak := daily_profile.trivia_current_streak;
+      current_streak := case
+        when daily_profile.trivia_last_date is null or daily_profile.trivia_last_date < utc_today - 1 then 0
+        else daily_profile.trivia_current_streak
+      end;
       best_streak := daily_profile.trivia_best_streak;
     end if;
     return jsonb_build_object(
@@ -166,7 +184,7 @@ begin
         guess_best_streak = next_best_streak,
         guess_wins = guess_wins + case when p_won then 1 else 0 end,
         guess_played = guess_played + 1,
-        guess_last_date = p_puzzle_date,
+        guess_last_date = greatest(coalesce(guess_last_date, p_puzzle_date), p_puzzle_date),
         updated_at = now()
     where user_id = current_user_id
     returning * into daily_profile;
@@ -187,7 +205,7 @@ begin
     update public.user_daily_profiles
     set trivia_current_streak = next_streak,
         trivia_best_streak = next_best_streak,
-        trivia_last_date = p_puzzle_date,
+        trivia_last_date = greatest(coalesce(trivia_last_date, p_puzzle_date), p_puzzle_date),
         updated_at = now()
     where user_id = current_user_id
     returning * into daily_profile;
@@ -257,12 +275,18 @@ begin
 
   return jsonb_build_object(
     'total_xp', coalesce(daily_profile.total_xp, 0),
-    'guess_current_streak', coalesce(daily_profile.guess_current_streak, 0),
+    'guess_current_streak', case
+      when daily_profile.guess_last_date is null or daily_profile.guess_last_date < today_utc - 1 then 0
+      else coalesce(daily_profile.guess_current_streak, 0)
+    end,
     'guess_best_streak', coalesce(daily_profile.guess_best_streak, 0),
     'guess_wins', coalesce(daily_profile.guess_wins, 0),
     'guess_played', coalesce(daily_profile.guess_played, 0),
     'guess_last_date', daily_profile.guess_last_date,
-    'trivia_current_streak', coalesce(daily_profile.trivia_current_streak, 0),
+    'trivia_current_streak', case
+      when daily_profile.trivia_last_date is null or daily_profile.trivia_last_date < today_utc - 1 then 0
+      else coalesce(daily_profile.trivia_current_streak, 0)
+    end,
     'trivia_best_streak', coalesce(daily_profile.trivia_best_streak, 0),
     'trivia_last_date', daily_profile.trivia_last_date,
     'today_records', today_records
@@ -270,7 +294,7 @@ begin
 end;
 $$;
 
-revoke all on function public.record_daily_challenge_result(text, date, integer, boolean, smallint, smallint, jsonb) from public, anon, authenticated;
-grant execute on function public.record_daily_challenge_result(text, date, integer, boolean, smallint, smallint, jsonb) to authenticated;
+revoke all on function public.record_daily_challenge_result_for_user(uuid, text, date, integer, boolean, smallint, smallint, jsonb) from public, anon, authenticated;
+grant execute on function public.record_daily_challenge_result_for_user(uuid, text, date, integer, boolean, smallint, smallint, jsonb) to service_role;
 revoke all on function public.get_my_daily_profile() from public, anon, authenticated;
 grant execute on function public.get_my_daily_profile() to authenticated;

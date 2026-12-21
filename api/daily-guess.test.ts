@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import handler, {
   GAME_POOL,
   compareGames,
@@ -35,6 +35,12 @@ async function callHandler(request: Record<string, unknown>) {
 describe('/api/daily-guess', () => {
   beforeEach(() => {
     vi.stubEnv('DAILY_GUESS_SECRET', 'daily-guess-test-secret');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('uses the fixed UTC epoch and deterministic non-adjacent daily picks', () => {
@@ -124,5 +130,106 @@ describe('/api/daily-guess', () => {
     const wrong = GAME_POOL.find((game) => game.id !== selectDailyGame(date).id)!;
     const duplicate = await callHandler({ method: 'POST', body: { date, guessId: wrong.id, previousGuesses: [wrong.id], attemptToken: token } });
     expect(duplicate.statusCode).toBe(400);
+  });
+
+  it('requires the dedicated signing secret even when the service-role key exists', async () => {
+    vi.stubEnv('DAILY_GUESS_SECRET', '');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-role-key-that-must-not-sign');
+    const response = await callHandler({ method: 'GET', query: { date: '2026-12-21' } });
+    expect(response.statusCode).toBe(500);
+    expect(response.body).toEqual({ error: 'DAILY_GUESS_SECRET is not configured on the server.' });
+
+    vi.stubEnv('DAILY_GUESS_SECRET', 'daily-guess-test-secret');
+    const puzzle = await callHandler({ method: 'GET', query: { date: '2026-12-21' } });
+    const attemptToken = (puzzle.body as { attemptToken: string }).attemptToken;
+    vi.stubEnv('DAILY_GUESS_SECRET', '');
+    const verify = await callHandler({
+      method: 'POST',
+      body: { date: '2026-12-21', guessId: 'minecraft', previousGuesses: [], attemptToken },
+    });
+    expect(verify.statusCode).toBe(500);
+    expect(verify.body).toEqual({ error: 'DAILY_GUESS_SECRET is not configured on the server.' });
+  });
+
+  it('signs completion tokens and records using only the verified Supabase user id', async () => {
+    const date = '2026-12-21';
+    const answer = selectDailyGame(date);
+    const puzzle = await callHandler({ method: 'GET', query: { date } });
+    const attemptToken = (puzzle.body as { attemptToken: string }).attemptToken;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubEnv('SUPABASE_URL', 'https://project.supabase.co');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-role-secret');
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith('/auth/v1/user')) {
+        return { ok: true, json: async () => ({ id: 'verified-user-id' }) };
+      }
+      return { ok: true, json: async () => ({ already_recorded: false, xp_earned: 100, total_xp: 100, current_streak: 1, best_streak: 1, games_played: 1, games_won: 1 }) };
+    }));
+    const completed = await callHandler({
+      method: 'POST',
+      headers: { Authorization: 'Bearer verified-access-token' },
+      body: { date, guessId: answer.id, previousGuesses: [], attemptToken, userId: 'spoofed-user-id' },
+    });
+    expect(completed.statusCode).toBe(200);
+    expect(completed.body).toMatchObject({ recordedProfile: { already_recorded: false, total_xp: 100 } });
+    const completionToken = (completed.body as { completionToken: string }).completionToken;
+    expect(completionToken).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+
+    const claim = await callHandler({
+      method: 'POST',
+      headers: { authorization: 'Bearer verified-access-token' },
+      body: { action: 'claim', completionToken, userId: 'another-spoofed-id' },
+    });
+    expect(claim.statusCode).toBe(200);
+    expect(claim.body).toMatchObject({ recordedProfile: { already_recorded: false, total_xp: 100 } });
+    expect(calls.map((call) => call.url)).toEqual([
+      'https://project.supabase.co/auth/v1/user',
+      'https://project.supabase.co/rest/v1/rpc/record_daily_challenge_result_for_user',
+      'https://project.supabase.co/auth/v1/user',
+      'https://project.supabase.co/rest/v1/rpc/record_daily_challenge_result_for_user',
+    ]);
+    const rpcRequest = calls[1].init;
+    expect(JSON.parse(String(rpcRequest?.body))).toMatchObject({ p_user_id: 'verified-user-id', p_challenge_type: 'guess_game', p_puzzle_date: date, p_won: true });
+    expect((rpcRequest?.headers as Record<string, string>).Authorization).toBe('Bearer service-role-secret');
+  });
+
+  it('rejects unauthenticated, tampered, and expired completion claims', async () => {
+    const date = '2026-12-21';
+    const answer = selectDailyGame(date);
+    const puzzle = await callHandler({ method: 'GET', query: { date } });
+    const attemptToken = (puzzle.body as { attemptToken: string }).attemptToken;
+    const completed = await callHandler({ method: 'POST', body: { date, guessId: answer.id, previousGuesses: [], attemptToken } });
+    const completionToken = (completed.body as { completionToken: string }).completionToken;
+    const unauthorized = await callHandler({ method: 'POST', body: { action: 'claim', completionToken } });
+    expect(unauthorized.statusCode).toBe(401);
+
+    vi.stubEnv('SUPABASE_URL', 'https://project.supabase.co');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-role-secret');
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ id: 'verified-user-id' }) })));
+    const [payload, signature] = completionToken.split('.');
+    const changedSignature = `${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`;
+    const tampered = await callHandler({
+      method: 'POST',
+      headers: { Authorization: 'Bearer verified-access-token' },
+      body: { action: 'claim', completionToken: `${payload}.${changedSignature}` },
+    });
+    expect(tampered.statusCode).toBe(400);
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-21T12:00:00.000Z'));
+    const freshPuzzle = await callHandler({ method: 'GET', query: { date } });
+    const freshToken = (freshPuzzle.body as { attemptToken: string }).attemptToken;
+    const freshCompletion = await callHandler({ method: 'POST', body: { date, guessId: answer.id, previousGuesses: [], attemptToken: freshToken } });
+    const expiredToken = (freshCompletion.body as { completionToken: string }).completionToken;
+    vi.setSystemTime(new Date('2026-12-23T13:00:01.000Z'));
+    const expired = await callHandler({
+      method: 'POST',
+      headers: { Authorization: 'Bearer verified-access-token' },
+      body: { action: 'claim', completionToken: expiredToken },
+    });
+    expect(expired.statusCode).toBe(400);
+    vi.useRealTimers();
   });
 });
