@@ -5,6 +5,7 @@ import { useToast } from '../contexts/ToastContext';
 import {
   getRecentRadarBroadcasts,
   runRadarBroadcast,
+  RadarBroadcastRequestError,
   type RadarBroadcastLog,
   type RadarBroadcastResult,
 } from '../services/radarBroadcastService';
@@ -58,7 +59,20 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
       showToast(message, 'success');
       if (mode !== 'dry-run') await refreshLogs();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : txt('تعذر تشغيل الرادار.', 'Could not run the radar.'), 'error');
+      if (error instanceof RadarBroadcastRequestError && error.code) {
+        const messages: Record<string, [string, string]> = {
+          missing_supabase_env: ['إعدادات Supabase للخادم غير مكتملة.', 'Server-side Supabase configuration is incomplete.'],
+          supabase_auth_http_error: ['تعذر التحقق من جلسة Supabase.', 'Supabase could not verify the session.'],
+          rpc_permission_error: ['تعذر التحقق من صلاحية الإدارة.', 'The admin permission check failed.'],
+          auth_timeout: ['انتهت مهلة التحقق من الصلاحية.', 'The authorization check timed out.'],
+          admin_permission_required: ['حسابك لا يملك صلاحية إدارة الرادار.', 'Your account does not have permission to manage Radar.'],
+          invalid_session: ['انتهت جلستك؛ سجّل الدخول مجدداً.', 'Your session is invalid; please sign in again.'],
+        };
+        const message = messages[error.code];
+        showToast(`${message ? txt(message[0], message[1]) : txt('تعذر تشغيل الرادار.', 'Could not run the radar.')} (${error.code})`, 'error');
+      } else {
+        showToast(error instanceof Error ? error.message : txt('تعذر تشغيل الرادار.', 'Could not run the radar.'), 'error');
+      }
     } finally {
       setAction(null);
     }

@@ -7,6 +7,8 @@ interface MockOptions {
   aiFeed?: string;
   existingKeys?: string[];
   photoStatus?: number;
+  authStatus?: number;
+  rpcStatus?: number;
 }
 
 function makeResponse() {
@@ -47,8 +49,8 @@ function installFetch(options: MockOptions = {}) {
     const url = String(input);
     requests.push({ url, init });
     if (url.includes('gamerpower.com')) return new Response(JSON.stringify(giveaways), { status: 200 });
-    if (url.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'verified-user' }), { status: 200 });
-    if (url.includes('/rpc/has_admin_permission')) return new Response('true', { status: 200 });
+    if (url.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'verified-user' }), { status: options.authStatus ?? 200 });
+    if (url.includes('/rpc/has_admin_permission')) return new Response(options.rpcStatus && options.rpcStatus >= 400 ? JSON.stringify({ code: 'PGRST202' }) : 'true', { status: options.rpcStatus ?? 200 });
     if (url.includes('/rest/v1/ai_deals?')) return new Response(JSON.stringify(aiDeals), { status: 200 });
     if (url.includes('/rest/v1/ai_news?')) return new Response('[]', { status: 200 });
     if (url.includes('openai.com/news/rss.xml') || url.includes('huggingface.co/blog/feed.xml')
@@ -82,6 +84,7 @@ function giveaway(id: number, title: string, platforms = 'PC (Steam)', image = '
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('Radar broadcast endpoint security and delivery', () => {
@@ -97,14 +100,14 @@ describe('Radar broadcast endpoint security and delivery', () => {
     vi.stubEnv('CRON_SECRET', '');
     const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-token' }, body: {} });
     expect(response.statusCode).toBe(500);
-    expect(response.body).toEqual({ error: 'CRON_SECRET is not configured on the server.' });
+    expect(response.body).toEqual({ error: 'CRON_SECRET is not configured on the server.', code: 'cron_secret_missing' });
   });
 
   it('rejects an incorrect scheduler secret with 401 using the timing-safe comparison path', async () => {
     vi.stubEnv('CRON_SECRET', 'correct-scheduler-secret');
     const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer wrong-scheduler-secret' }, body: {} });
     expect(response.statusCode).toBe(401);
-    expect(response.body).toEqual({ error: 'Unauthorized.' });
+    expect(response.body).toEqual({ error: 'Unauthorized.', code: 'unauthorized' });
   });
 
   it('accepts a configured scheduler secret even when it resembles a JWT', async () => {
@@ -129,10 +132,89 @@ describe('Radar broadcast endpoint security and delivery', () => {
       body: { dryRun: true },
     });
     expect(response.statusCode).toBe(200);
-    expect(requests.some(({ url }) => url.endsWith('/auth/v1/user'))).toBe(true);
+    const userRequest = requests.find(({ url }) => url.endsWith('/auth/v1/user'));
+    expect(userRequest?.url).toBe('https://supabase.example.test/auth/v1/user');
+    expect(userRequest?.init?.headers).toMatchObject({ apikey: 'public-anon-test', Authorization: 'Bearer eyJhbGciOi.test.signature' });
     const permissionRequest = requests.find(({ url }) => url.endsWith('/rpc/has_admin_permission'));
-    expect(permissionRequest?.init?.headers).toMatchObject({ Authorization: 'Bearer eyJhbGciOi.test.signature' });
+    expect(permissionRequest?.url).toBe('https://supabase.example.test/rest/v1/rpc/has_admin_permission');
+    expect(permissionRequest?.init?.headers).toMatchObject({ apikey: 'public-anon-test', Authorization: 'Bearer eyJhbGciOi.test.signature' });
     expect(permissionRequest?.init?.body).toBe(JSON.stringify({ permission_key: 'can_edit_games' }));
+  });
+
+  it('uses the VITE URL and public-key fallbacks and normalizes trailing slashes', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'configured-cron-secret');
+    vi.stubEnv('SUPABASE_URL', '');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://vite-supabase.example.test///');
+    vi.stubEnv('SUPABASE_ANON_KEY', '');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'vite-public-anon');
+    const { requests } = installFetch();
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer eyJhbGciOi.test.signature' }, body: { dryRun: true } });
+
+    expect(response.statusCode).toBe(200);
+    expect(requests.find(({ url }) => url.endsWith('/auth/v1/user'))).toMatchObject({
+      url: 'https://vite-supabase.example.test/auth/v1/user',
+      init: { headers: { apikey: 'vite-public-anon', Authorization: 'Bearer eyJhbGciOi.test.signature' } },
+    });
+    expect(requests.find(({ url }) => url.endsWith('/rpc/has_admin_permission'))).toMatchObject({
+      url: 'https://vite-supabase.example.test/rest/v1/rpc/has_admin_permission',
+      init: {
+        headers: { apikey: 'vite-public-anon', Authorization: 'Bearer eyJhbGciOi.test.signature' },
+        body: JSON.stringify({ permission_key: 'can_edit_games' }),
+      },
+    });
+  });
+
+  it('keeps the user authorization check independent of the service-role storage key', async () => {
+    setupEnv();
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    vi.stubEnv('CRON_SECRET', 'configured-cron-secret');
+    const { requests } = installFetch();
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer eyJhbGciOi.test.signature' }, body: { dryRun: true } });
+
+    expect(requests.some(({ url }) => url.endsWith('/auth/v1/user'))).toBe(true);
+    expect(requests.some(({ url }) => url.endsWith('/rpc/has_admin_permission'))).toBe(true);
+    expect(response.statusCode).toBe(503);
+    expect(response.body).toEqual({ error: 'Radar storage is not configured.', code: 'missing_supabase_env' });
+  });
+
+  it('returns a safe RPC error code and emits a secret-free structured diagnostic', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'configured-cron-secret');
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    installFetch({ rpcStatus: 404 });
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer eyJhbGciOi.test.signature' }, body: { dryRun: true } });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body).toEqual({ error: 'Admin authorization is temporarily unavailable.', code: 'rpc_permission_error' });
+    expect(errorSpy).toHaveBeenCalledWith('[broadcast-radar] auth check failed', {
+      stage: 'admin_permission_rpc', status: 404, code: 'rpc_permission_error',
+    });
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('eyJhbGciOi.test.signature');
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('service-role-test-only');
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('public-anon-test');
+  });
+
+  it('returns a safe missing-environment code when no public Supabase key is configured', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'configured-cron-secret');
+    vi.stubEnv('SUPABASE_ANON_KEY', '');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+    vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', '');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', '');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY', '');
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer eyJhbGciOi.test.signature' }, body: { dryRun: true } });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body).toEqual({ error: 'Admin authorization is temporarily unavailable.', code: 'missing_supabase_env' });
+    expect(errorSpy).toHaveBeenCalledWith('[broadcast-radar] auth check failed', {
+      stage: 'configuration', status: 0, code: 'missing_supabase_env',
+    });
   });
 
   it('deduplicates stored items and applies the per-run free-game cap in dry-run mode', async () => {

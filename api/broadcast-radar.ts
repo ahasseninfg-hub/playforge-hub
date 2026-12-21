@@ -36,6 +36,7 @@ const AI_NEWS_URL = `${ORIGIN}/ai-radar?tab=news`;
 const AI_OFFERS_URL = `${ORIGIN}/ai-radar?tab=offers`;
 const GAMERPOWER_URL = 'https://www.gamerpower.com/api/giveaways?type=game&sort-by=popularity';
 const SOURCE_TIMEOUT_MS = 4000;
+const AUTH_TIMEOUT_MS = 5500;
 const RSS_TIMEOUT_MS = 3500;
 const RSS_FEEDS = [
   { url: 'https://openai.com/news/rss.xml', host: 'openai.com' },
@@ -123,19 +124,38 @@ async function fetchWithTimeout(
   }
 }
 
-function supabaseCredentials() {
+function supabaseBaseUrl(): string | null {
   const values = env();
-  const rawUrl = values.SUPABASE_URL || values.VITE_SUPABASE_URL;
-  const serviceKey = values.SUPABASE_SERVICE_ROLE_KEY;
-  const anonKey = values.SUPABASE_ANON_KEY || values.VITE_SUPABASE_ANON_KEY || values.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!rawUrl || !serviceKey) return null;
+  const rawUrl = [values.SUPABASE_URL, values.VITE_SUPABASE_URL]
+    .map((value) => value?.trim() ?? '')
+    .find(Boolean) ?? '';
+  if (!rawUrl) return null;
   try {
     const url = new URL(rawUrl);
     if (url.protocol !== 'https:') return null;
-    return { baseUrl: url.href.replace(/\/$/, ''), serviceKey, anonKey: anonKey || serviceKey };
+    return url.href.replace(/\/+$/, '');
   } catch {
     return null;
   }
+}
+
+function supabaseAuthCredentials() {
+  const baseUrl = supabaseBaseUrl();
+  const values = env();
+  const anonKey = [
+    values.SUPABASE_ANON_KEY,
+    values.VITE_SUPABASE_ANON_KEY,
+    values.SUPABASE_PUBLISHABLE_KEY,
+    values.VITE_SUPABASE_PUBLISHABLE_KEY,
+    values.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY,
+  ].map((value) => value?.trim() ?? '').find(Boolean) ?? '';
+  return baseUrl && anonKey ? { baseUrl, anonKey } : null;
+}
+
+function supabaseCredentials() {
+  const baseUrl = supabaseBaseUrl();
+  const serviceKey = (env().SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return baseUrl && serviceKey ? { baseUrl, serviceKey } : null;
 }
 
 function headerValue(request: BroadcastRequest, key: string): string {
@@ -144,7 +164,30 @@ function headerValue(request: BroadcastRequest, key: string): string {
   return first(name ? headers[name] : undefined);
 }
 
-async function authorize(request: BroadcastRequest): Promise<{ ok: true; mode: 'cron' | 'admin' } | { ok: false; status: number; error: string }> {
+type AuthorizationResult =
+  | { ok: true; mode: 'cron' | 'admin' }
+  | { ok: false; status: number; error: string; code?: string };
+
+function logAuthFailure(stage: string, status: number, code: string): void {
+  console.error('[broadcast-radar] auth check failed', { stage, status, code });
+}
+
+function authFailure(status: number, error: string, code: string, stage: string, diagnosticStatus = status): AuthorizationResult {
+  logAuthFailure(stage, diagnosticStatus, code);
+  return { ok: false, status, error, code };
+}
+
+function permissionResult(value: unknown): boolean | null {
+  if (typeof value === 'boolean') return value;
+  if (Array.isArray(value) && value.length === 1 && typeof value[0] === 'boolean') return value[0];
+  if (isRecord(value)) {
+    const values = Object.values(value);
+    if (values.length === 1 && typeof values[0] === 'boolean') return values[0];
+  }
+  return null;
+}
+
+async function authorize(request: BroadcastRequest): Promise<AuthorizationResult> {
   const authorization = headerValue(request, 'authorization').trim();
   const cronMatch = /^Bearer\s+(.+)$/i.exec(authorization);
   const bearerToken = cronMatch?.[1] ?? '';
@@ -153,23 +196,31 @@ async function authorize(request: BroadcastRequest): Promise<{ ok: true; mode: '
     const secret = env().CRON_SECRET;
     if (secret && safeCompare(bearerToken, secret)) return { ok: true, mode: 'cron' };
     if (!jwtLike) {
-      if (!secret) return { ok: false, status: 500, error: 'CRON_SECRET is not configured on the server.' };
-      return { ok: false, status: 401, error: 'Unauthorized.' };
+      if (!secret) return authFailure(500, 'CRON_SECRET is not configured on the server.', 'cron_secret_missing', 'cron_auth', 0);
+      return authFailure(401, 'Unauthorized.', 'unauthorized', 'cron_auth');
     }
   }
 
-  if (!authorization) return { ok: false, status: 401, error: 'Authentication is required.' };
+  if (!authorization) return authFailure(401, 'Authentication is required.', 'authentication_required', 'request_auth');
   const bearerMatch = /^Bearer\s+(.+)$/i.exec(authorization);
-  if (!bearerMatch) return { ok: false, status: 401, error: 'Authentication is required.' };
-  const credentials = supabaseCredentials();
-  if (!credentials) return { ok: false, status: 503, error: 'Admin authorization is temporarily unavailable.' };
+  if (!bearerMatch) return authFailure(401, 'Authentication is required.', 'authentication_required', 'request_auth');
+  const credentials = supabaseAuthCredentials();
+  if (!credentials) {
+    return authFailure(503, 'Admin authorization is temporarily unavailable.', 'missing_supabase_env', 'configuration', 0);
+  }
+  let stage = 'auth_user';
   try {
     const { response: userResponse, body: user } = await fetchWithTimeout(`${credentials.baseUrl}/auth/v1/user`, {
-      headers: { apikey: credentials.serviceKey, Authorization: `Bearer ${bearerMatch[1]}`, Accept: 'application/json' },
-    }, 'json');
-    if (!userResponse.ok) return { ok: false, status: 401, error: 'Invalid session.' };
-    if (!isRecord(user) || typeof user.id !== 'string') return { ok: false, status: 401, error: 'Invalid session.' };
+      headers: { apikey: credentials.anonKey, Authorization: `Bearer ${bearerMatch[1]}`, Accept: 'application/json' },
+    }, 'json', AUTH_TIMEOUT_MS);
+    if (!userResponse.ok) {
+      return authFailure(401, 'Invalid session.', 'supabase_auth_http_error', stage, userResponse.status);
+    }
+    if (!isRecord(user) || typeof user.id !== 'string') {
+      return authFailure(401, 'Invalid session.', 'invalid_session', stage, userResponse.status);
+    }
 
+    stage = 'admin_permission_rpc';
     const { response: permissionResponse, body: allowed } = await fetchWithTimeout(`${credentials.baseUrl}/rest/v1/rpc/has_admin_permission`, {
       method: 'POST',
       headers: {
@@ -179,12 +230,22 @@ async function authorize(request: BroadcastRequest): Promise<{ ok: true; mode: '
         Accept: 'application/json',
       },
       body: JSON.stringify({ permission_key: 'can_edit_games' }),
-    }, 'json');
-    if (!permissionResponse.ok) return { ok: false, status: 403, error: 'Admin permission is required.' };
-    if (allowed !== true) return { ok: false, status: 403, error: 'Admin permission is required.' };
+    }, 'json', AUTH_TIMEOUT_MS);
+    if (!permissionResponse.ok) {
+      return authFailure(503, 'Admin authorization is temporarily unavailable.', 'rpc_permission_error', stage, permissionResponse.status);
+    }
+    const hasPermission = permissionResult(allowed);
+    if (hasPermission === null) {
+      return authFailure(503, 'Admin authorization is temporarily unavailable.', 'rpc_permission_error', stage, permissionResponse.status);
+    }
+    if (!hasPermission) {
+      return authFailure(403, 'Admin permission is required.', 'admin_permission_required', stage, permissionResponse.status);
+    }
     return { ok: true, mode: 'admin' };
-  } catch {
-    return { ok: false, status: 503, error: 'Admin authorization is temporarily unavailable.' };
+  } catch (error) {
+    const timedOut = isRecord(error) && error.name === 'AbortError';
+    const code = timedOut ? 'auth_timeout' : stage === 'admin_permission_rpc' ? 'rpc_permission_error' : 'supabase_auth_http_error';
+    return authFailure(503, 'Admin authorization is temporarily unavailable.', code, stage, 0);
   }
 }
 
@@ -468,12 +529,12 @@ export default async function handler(request: BroadcastRequest, response: Broad
 
   const auth = await authorize(request);
   if (!auth.ok) {
-    response.status(auth.status).json({ error: auth.error });
+    response.status(auth.status).json({ error: auth.error, ...(auth.code ? { code: auth.code } : {}) });
     return;
   }
   const credentials = supabaseCredentials();
   if (!credentials) {
-    response.status(503).json({ error: 'Radar storage is not configured.' });
+    response.status(503).json({ error: 'Radar storage is not configured.', code: 'missing_supabase_env' });
     return;
   }
 

@@ -31,6 +31,13 @@ export interface RadarBroadcastResult {
   sourceStatus?: { freeGames: 'fulfilled' | 'rejected'; ai: 'fulfilled' | 'rejected' };
 }
 
+export class RadarBroadcastRequestError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+    this.name = 'RadarBroadcastRequestError';
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -79,7 +86,10 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
   try { payload = await response.json(); } catch { payload = null; }
   if (!response.ok || !isRecord(payload)) {
     const error = isRecord(payload) && typeof payload.error === 'string' ? payload.error : 'RADAR_REQUEST_FAILED';
-    throw new Error(error);
+    const code = isRecord(payload) && typeof payload.code === 'string' && /^[a-z0-9_]{1,60}$/i.test(payload.code)
+      ? payload.code
+      : undefined;
+    throw new RadarBroadcastRequestError(error, code);
   }
   return {
     dryRun: payload.dryRun === true,
