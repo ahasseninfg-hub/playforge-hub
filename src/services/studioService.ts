@@ -120,36 +120,133 @@ export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
     if (sessionResult.error) throw sessionResult.error;
     session = sessionResult.data.session;
     if (!session || session.user.id !== userId) throw new StudioServiceError('AUTH_REQUIRED');
-    if (session.expires_at && session.expires_at * 1000 < Date.now() + 60_000) {
-      const refreshed = await supabase.auth.refreshSession();
-      if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== userId) {
-        throw new StudioServiceError('AUTH_REQUIRED');
-      }
-      session = refreshed.data.session;
+    if (!session.expires_at || session.expires_at * 1000 <= Date.now() + 60_000) {
+      session = await refreshQuotaSession(userId) ?? session;
     }
     if (!session.access_token) throw new StudioServiceError('AUTH_REQUIRED');
 
-    let response = await requestStudioQuota(session.access_token);
-    if (response.status === 401) {
-      const refreshed = await supabase.auth.refreshSession();
-      if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== userId) {
-        throw new StudioServiceError('AUTH_REQUIRED');
-      }
-      session = refreshed.data.session;
+    let response: Response | null = null;
+    let serverDiagnostic: string | undefined;
+    try {
       response = await requestStudioQuota(session.access_token);
+      if (response.status === 401) {
+        const refreshed = await refreshQuotaSession(userId);
+        if (refreshed?.access_token) {
+          session = refreshed;
+          response = await requestStudioQuota(session.access_token);
+        }
+      }
+      const result = await readResponseJson(response);
+      if (response.ok) {
+        const quota = isRecord(result) && isRecord(result.quota) ? normalizeCreditSnapshot(result.quota) : null;
+        if (quota) return quota;
+        serverDiagnostic = 'invalid_quota_response';
+      } else {
+        serverDiagnostic = readDiagnosticCode(result) ?? `studio_api_http_${response.status}`;
+      }
+    } catch (error) {
+      if (error instanceof StudioServiceError && error.code === 'AUTH_REQUIRED') throw error;
+      if (error instanceof StudioServiceError) serverDiagnostic = error.diagnosticCode ?? 'studio_api_unavailable';
+      else serverDiagnostic = 'studio_api_unavailable';
     }
-    const result = await readResponseJson(response);
-    if (!response.ok) {
-      if (response.status === 401) throw new StudioServiceError('AUTH_REQUIRED');
-      throw new StudioServiceError('QUOTA_UNAVAILABLE', readDiagnosticCode(result));
+
+    try {
+      return await readAuthenticatedQuotaTables(userId);
+    } catch (error) {
+      if (error instanceof StudioServiceError) {
+        throw new StudioServiceError(error.code, error.diagnosticCode ?? serverDiagnostic ?? 'quota_query_failed');
+      }
+      throw new StudioServiceError('QUOTA_UNAVAILABLE', serverDiagnostic ?? 'quota_query_failed');
     }
-    const quota = isRecord(result) && isRecord(result.quota) ? normalizeCreditSnapshot(result.quota) : null;
-    if (!quota) throw new StudioServiceError('QUOTA_UNAVAILABLE', 'invalid_quota_response');
-    return quota;
   } catch (error) {
     if (error instanceof StudioServiceError) throw error;
     throw new StudioServiceError('QUOTA_UNAVAILABLE', 'quota_request_failed');
   }
+}
+
+async function refreshQuotaSession(userId: string) {
+  if (!supabase) return null;
+  try {
+    const refreshed = await supabase.auth.refreshSession();
+    if (!refreshed.error && refreshed.data.session?.user.id === userId && refreshed.data.session.access_token) {
+      return refreshed.data.session;
+    }
+    if (isInvalidRefreshToken(refreshed.error)) {
+      await supabase.auth.signOut({ scope: 'local' });
+      throw new StudioServiceError('AUTH_REQUIRED');
+    }
+    return null;
+  } catch (error) {
+    if (error instanceof StudioServiceError) throw error;
+    if (isInvalidRefreshToken(error)) {
+      await supabase.auth.signOut({ scope: 'local' });
+      throw new StudioServiceError('AUTH_REQUIRED');
+    }
+    return null;
+  }
+}
+
+function isInvalidRefreshToken(error: unknown): boolean {
+  if (!isRecord(error)) return false;
+  const code = typeof error.code === 'string' ? error.code.toLowerCase() : '';
+  const message = typeof error.message === 'string' ? error.message.toLowerCase() : '';
+  return /invalid.*refresh.*token|refresh.*token.*not.*found|refresh_token_not_found|invalid_refresh_token/.test(`${code} ${message}`);
+}
+
+async function readAuthenticatedQuotaTables(userId: string): Promise<StudioQuota> {
+  if (!supabase) throw new StudioServiceError('SERVICE_UNAVAILABLE');
+  const { data: quotaRow, error: quotaError } = await supabase
+    .from('user_studio_quotas')
+    .select('used, max_generations')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (quotaError) throw new StudioServiceError('QUOTA_UNAVAILABLE', getClientQuotaErrorCode(quotaError));
+
+  const { data: rewardRows, error: rewardError } = await supabase
+    .from('studio_credit_rewards')
+    .select('credits_awarded, reward_key, created_at')
+    .eq('user_id', userId);
+  if (rewardError && getClientQuotaErrorCode(rewardError) !== 'quota_table_missing') {
+    throw new StudioServiceError('QUOTA_UNAVAILABLE', getClientQuotaErrorCode(rewardError));
+  }
+
+  const rows = Array.isArray(rewardRows) ? rewardRows.filter(isRecord) : [];
+  const now = Date.now();
+  const bonusCreditsEarned = rows.reduce((total, row) => total + (typeof row.credits_awarded === 'number' ? row.credits_awarded : 0), 0);
+  const monthlyBonusUsed = rows.reduce((total, row) => {
+    const createdAt = typeof row.created_at === 'string' ? Date.parse(row.created_at) : NaN;
+    return typeof row.reward_key === 'string' && row.reward_key.startsWith('engagement:')
+      && Number.isFinite(createdAt) && createdAt >= now - 30 * 86_400_000
+      ? total + (typeof row.credits_awarded === 'number' ? row.credits_awarded : 0)
+      : total;
+  }, 0);
+  const baseLimit = isRecord(quotaRow) && typeof quotaRow.max_generations === 'number' && quotaRow.max_generations > 0
+    ? quotaRow.max_generations
+    : DEFAULT_STUDIO_QUOTA.baseLimit;
+  const used = isRecord(quotaRow) && typeof quotaRow.used === 'number' && quotaRow.used >= 0 ? quotaRow.used : 0;
+  const max = baseLimit + bonusCreditsEarned;
+  return {
+    used,
+    max,
+    remaining: Math.max(max - used, 0),
+    baseLimit,
+    bonusCreditsEarned,
+    monthlyBonusUsed,
+    monthlyBonusCap: DEFAULT_STUDIO_QUOTA.monthlyBonusCap,
+    nextMilestoneHint: 'publish_a_game',
+    newlyAwarded: [],
+  };
+}
+
+function getClientQuotaErrorCode(error: unknown): string {
+  if (!isRecord(error)) return 'quota_query_failed';
+  const code = typeof error.code === 'string' ? error.code.toUpperCase() : '';
+  if (code === 'PGRST205' || code === '42P01') return 'quota_table_missing';
+  if (code === '42703' || code === 'PGRST204') return 'quota_column_mismatch';
+  if (code === '42501' || error.status === 401 || error.status === 403) return 'quota_rls_denied';
+  if (typeof error.status === 'number' && error.status >= 400) return `quota_postgrest_http_${error.status}`;
+  if (typeof error.message === 'string' && /fetch|network|timeout|abort|socket/i.test(error.message)) return 'quota_network_error';
+  return 'quota_query_failed';
 }
 
 async function requestStudioQuota(accessToken: string): Promise<Response> {

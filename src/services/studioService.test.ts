@@ -3,9 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const supabaseMocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   refreshSession: vi.fn(),
+  signOut: vi.fn(),
+  from: vi.fn(),
 }));
 
-vi.mock('./supabaseClient', () => ({ supabase: { auth: { getSession: supabaseMocks.getSession, refreshSession: supabaseMocks.refreshSession } } }));
+vi.mock('./supabaseClient', () => ({ supabase: { auth: {
+  getSession: supabaseMocks.getSession,
+  refreshSession: supabaseMocks.refreshSession,
+  signOut: supabaseMocks.signOut,
+}, from: supabaseMocks.from } }));
 
 import {
   generateGameWithAI,
@@ -18,6 +24,8 @@ describe('studioService', () => {
   beforeEach(() => {
     supabaseMocks.getSession.mockReset().mockResolvedValue({ data: { session: { user: { id: 'user-1' }, access_token: 'fresh-token', expires_at: Math.floor(Date.now() / 1000) + 3600 } }, error: null });
     supabaseMocks.refreshSession.mockReset();
+    supabaseMocks.signOut.mockReset().mockResolvedValue({ error: null });
+    supabaseMocks.from.mockReset();
     vi.stubEnv('VITE_SUPABASE_URL', 'https://project.supabase.co');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'public-anon-key');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ quota: {
@@ -70,6 +78,22 @@ describe('studioService', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/studio-generate', expect.objectContaining({ headers: { Authorization: 'Bearer refreshed-token' } }));
   });
 
+  it('proactively refreshes a session whose expiry is missing before requesting quota', async () => {
+    supabaseMocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' }, access_token: 'missing-expiry-token' } }, error: null });
+    supabaseMocks.refreshSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' }, access_token: 'refreshed-missing-expiry-token', expires_at: Math.floor(Date.now() / 1000) + 3600 } }, error: null });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ quota: {
+      base_limit: 2, used_generations: 0, bonus_credits_earned: 0, remaining_credits: 2,
+      monthly_bonus_used: 0, monthly_bonus_cap: 5,
+    } }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getUserStudioQuota('user-1')).resolves.toMatchObject({ remaining: 2 });
+    expect(supabaseMocks.refreshSession).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith('/api/studio-generate', expect.objectContaining({
+      headers: { Authorization: 'Bearer refreshed-missing-expiry-token' },
+    }));
+  });
+
   it('shows the full base balance for a new signed-in user with zero prior generations', async () => {
     await expect(getUserStudioQuota('user-1')).resolves.toMatchObject({ used: 0, max: 2, remaining: 2 });
   });
@@ -95,8 +119,95 @@ describe('studioService', () => {
   });
 
   it('exposes a safe diagnostic code when the quota endpoint remains unavailable', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_read_failed' }), { status: 503 })));
-    await expect(getUserStudioQuota('user-1')).rejects.toMatchObject({ code: 'QUOTA_UNAVAILABLE', diagnosticCode: 'quota_read_failed' });
+    const failedQuotaQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST205' } }),
+    };
+    failedQuotaQuery.select.mockReturnValue(failedQuotaQuery);
+    failedQuotaQuery.eq.mockReturnValue(failedQuotaQuery);
+    supabaseMocks.from.mockReturnValue(failedQuotaQuery);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_query_failed' }), { status: 503 })));
+    await expect(getUserStudioQuota('user-1')).rejects.toMatchObject({ code: 'QUOTA_UNAVAILABLE', diagnosticCode: 'quota_table_missing' });
+  });
+
+  it('falls back to the signed-in user own quota row when the API auth configuration fails', async () => {
+    const quotaQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { used: 1, max_generations: 2 }, error: null }),
+    };
+    quotaQuery.select.mockReturnValue(quotaQuery);
+    quotaQuery.eq.mockReturnValue(quotaQuery);
+    const rewardQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+        Promise.resolve({ data: [{ credits_awarded: 1, reward_key: 'engagement:my-game:tier1', created_at: new Date().toISOString() }], error: null }).then(resolve, reject),
+    };
+    rewardQuery.select.mockReturnValue(rewardQuery);
+    rewardQuery.eq.mockReturnValue(rewardQuery);
+    supabaseMocks.from.mockImplementation((table: string) => table === 'user_studio_quotas' ? quotaQuery : rewardQuery);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error: 'SERVICE_UNAVAILABLE', errorCode: 'supabase_apikey_invalid',
+    }), { status: 503 })));
+
+    await expect(getUserStudioQuota('user-1')).resolves.toMatchObject({
+      used: 1, max: 3, remaining: 2, bonusCreditsEarned: 1,
+    });
+    expect(supabaseMocks.from).toHaveBeenCalledWith('user_studio_quotas');
+    expect(quotaQuery.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(supabaseMocks.from).toHaveBeenCalledWith('studio_credit_rewards');
+  });
+
+  it('treats a missing quota row as the full two-credit balance after API failure', async () => {
+    const quotaQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    quotaQuery.select.mockReturnValue(quotaQuery);
+    quotaQuery.eq.mockReturnValue(quotaQuery);
+    const rewardQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+        Promise.resolve({ data: [], error: null }).then(resolve, reject),
+    };
+    rewardQuery.select.mockReturnValue(rewardQuery);
+    rewardQuery.eq.mockReturnValue(rewardQuery);
+    supabaseMocks.from.mockImplementation((table: string) => table === 'user_studio_quotas' ? quotaQuery : rewardQuery);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_query_failed',
+    }), { status: 503 })));
+
+    await expect(getUserStudioQuota('user-1')).resolves.toMatchObject({ used: 0, max: 2, remaining: 2 });
+  });
+
+  it('signs out locally when Supabase confirms an invalid refresh token', async () => {
+    supabaseMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1' }, access_token: 'expired-token', expires_at: 1 } }, error: null,
+    });
+    supabaseMocks.refreshSession.mockResolvedValue({
+      data: { session: null }, error: { code: 'refresh_token_not_found', message: 'Invalid Refresh Token' },
+    });
+
+    await expect(getUserStudioQuota('user-1')).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+    expect(supabaseMocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not attempt a direct quota read after an API 401 confirms the refresh token is invalid', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error: 'AUTH_REQUIRED', errorCode: 'auth_token_expired_or_invalid',
+    }), { status: 401 })));
+    supabaseMocks.refreshSession.mockResolvedValue({
+      data: { session: null }, error: { code: 'refresh_token_not_found', message: 'Invalid Refresh Token' },
+    });
+
+    await expect(getUserStudioQuota('user-1')).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+    expect(supabaseMocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(supabaseMocks.from).not.toHaveBeenCalled();
   });
 
   it('posts the authenticated remix request and returns its owned draft metadata', async () => {

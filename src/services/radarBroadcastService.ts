@@ -32,6 +32,8 @@ export interface RadarTranslationAttempt {
   errorCode?: string;
   latencyMs: number;
   model?: string;
+  endpointPath?: string;
+  upstreamMessage?: string;
 }
 
 export interface RadarTranslationTestResult {
@@ -235,6 +237,8 @@ export async function testRadarTranslation(): Promise<RadarTranslationTestResult
       latencyMs: attempt.latencyMs,
       ...(typeof attempt.errorCode === 'string' ? { errorCode: attempt.errorCode } : {}),
       ...(typeof attempt.model === 'string' ? { model: attempt.model } : {}),
+      ...(typeof attempt.endpointPath === 'string' && /^\/[a-zA-Z0-9._:/-]{1,120}$/.test(attempt.endpointPath) ? { endpointPath: attempt.endpointPath } : {}),
+      ...(typeof attempt.upstreamMessage === 'string' ? { upstreamMessage: attempt.upstreamMessage.slice(0, 140) } : {}),
     } satisfies RadarTranslationAttempt];
   }) : [];
   return {

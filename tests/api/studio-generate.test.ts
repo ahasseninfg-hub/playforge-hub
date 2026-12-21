@@ -13,6 +13,7 @@ import handler, {
   buildPolishInstruction,
   buildStudioSystemInstruction,
   getNextPolishPass,
+  getQuotaQueryErrorCode,
   hasRequiredScoreBridge,
   isValidPlayerMode,
   isValidGameHtml,
@@ -37,6 +38,14 @@ function geminiResponse(text: string, status = 200): Response {
   return new Response(JSON.stringify({
     candidates: [{ content: { parts: [{ text }] } }],
   }), { status });
+}
+
+function stubStudioFetch(onGeneration: () => Response = () => geminiResponse(VALID_GAME_HTML)) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/auth/v1/user')
+    ? new Response(JSON.stringify({ id: 'user-1' }), { status: 200 })
+    : onGeneration());
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
 }
 
 describe('/api/studio-generate', () => {
@@ -125,7 +134,7 @@ describe('/api/studio-generate', () => {
       rpc: supabaseMocks.rpc,
       from: supabaseMocks.from,
     });
-    vi.stubGlobal('fetch', vi.fn(async () => geminiResponse(VALID_GAME_HTML)));
+    stubStudioFetch();
   });
 
   it('validates the supported player modes and injects complete local multiplayer controls', () => {
@@ -161,7 +170,8 @@ describe('/api/studio-generate', () => {
       body: { prompt: 'Create a duel', language: 'en', playerMode: 'local_2p', jamTheme: 'Neon Rush Showdown' },
     }, writer.response);
     expect(writer.getStatus()).toBe(200);
-    const requestBody = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string);
+    const generationRequest = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(([url]) => String(url).includes('generativelanguage.googleapis.com'));
+    const requestBody = JSON.parse(generationRequest?.[1].body as string);
     expect(requestBody.systemInstruction.parts[0].text).toContain('Player 1 uses W/A/S/D');
     expect(requestBody.contents[0].parts[0].text).toContain('Neon Rush Showdown');
   });
@@ -194,7 +204,7 @@ describe('/api/studio-generate', () => {
     await handler({ method: 'POST', body: { prompt: 'Build a game', language: 'en' } }, writer.response);
 
     expect(writer.getStatus()).toBe(401);
-    expect(writer.getBody()).toEqual({ error: 'AUTH_REQUIRED' });
+    expect(writer.getBody()).toEqual({ error: 'AUTH_REQUIRED', errorCode: 'auth_header_missing' });
     expect(supabaseMocks.createClient).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -214,8 +224,94 @@ describe('/api/studio-generate', () => {
       next_milestone_hint: 'publish_a_game',
       newly_awarded: [],
     }, used: 0, remaining: 2, dailyLimit: 2, resetAt: null });
-    expect(supabaseMocks.getUser).toHaveBeenCalledWith('valid-access-token');
+    expect(fetch).toHaveBeenCalledWith('https://supabase.example/auth/v1/user', expect.objectContaining({
+      headers: expect.objectContaining({ apikey: 'public-anon-key', Authorization: 'Bearer valid-access-token' }),
+    }));
     expect(supabaseMocks.rpc).toHaveBeenCalledWith('sync_and_get_studio_credits');
+  });
+
+  it('trims server Supabase values and verifies with the service key when the anon key is rejected', async () => {
+    vi.stubEnv('SUPABASE_URL', '  https://supabase.example/  ');
+    vi.stubEnv('SUPABASE_ANON_KEY', '  invalid-anon-key\n');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '  valid-service-key\n');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+    vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', '');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', '');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY', '');
+    const attemptedKeys: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/auth/v1/user')) {
+        const headers = init?.headers as Record<string, string>;
+        attemptedKeys.push(headers.apikey);
+        return headers.apikey === 'invalid-anon-key'
+          ? new Response(JSON.stringify({ message: 'Invalid API key' }), { status: 401 })
+          : new Response(JSON.stringify({ id: 'user-1' }), { status: 200 });
+      }
+      return geminiResponse(VALID_GAME_HTML);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const writer = responseWriter();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-access-token' },
+      body: { prompt: 'Build a game', language: 'en' },
+    }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(attemptedKeys).toEqual(['invalid-anon-key', 'valid-service-key']);
+    expect(supabaseMocks.createClient).toHaveBeenCalledWith('https://supabase.example', 'valid-service-key', expect.any(Object));
+  });
+
+  it('uses the anon key successfully without relying on a misconfigured service key', async () => {
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '  invalid-service-key  ');
+    const attemptedKeys: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/auth/v1/user')) {
+        attemptedKeys.push((init?.headers as Record<string, string>).apikey);
+        return new Response(JSON.stringify({ id: 'user-1' }), { status: 200 });
+      }
+      return geminiResponse(VALID_GAME_HTML);
+    }));
+    const writer = responseWriter();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer valid-access-token' } }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(attemptedKeys).toEqual(['public-anon-key']);
+    expect(supabaseMocks.createClient).toHaveBeenCalledWith('https://supabase.example', 'invalid-service-key', expect.any(Object));
+  });
+
+  it('maps quota table, column, RLS, HTTP, and network errors to non-secret diagnostics', () => {
+    expect(getQuotaQueryErrorCode({ code: 'PGRST205' })).toBe('quota_table_missing');
+    expect(getQuotaQueryErrorCode({ code: '42P01' })).toBe('quota_table_missing');
+    expect(getQuotaQueryErrorCode({ code: '42703' })).toBe('quota_column_mismatch');
+    expect(getQuotaQueryErrorCode({ code: 'PGRST204' })).toBe('quota_column_mismatch');
+    expect(getQuotaQueryErrorCode({ code: '42501' })).toBe('quota_rls_denied');
+    expect(getQuotaQueryErrorCode({ status: 403 })).toBe('quota_rls_denied');
+    expect(getQuotaQueryErrorCode({ status: 502 })).toBe('quota_postgrest_http_502');
+    expect(getQuotaQueryErrorCode({ name: 'FetchError', message: 'network unavailable' })).toBe('quota_network_error');
+  });
+
+  it('returns a distinct diagnostic when no Bearer token is supplied', async () => {
+    const writer = responseWriter();
+    await handler({ method: 'GET' }, writer.response);
+
+    expect(writer.getStatus()).toBe(401);
+    expect(writer.getBody()).toEqual({ error: 'AUTH_REQUIRED', errorCode: 'auth_header_missing' });
+  });
+
+  it('distinguishes an invalid user token from an invalid Supabase API key', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'bad_jwt', message: 'JWT expired' }), { status: 401 })));
+    const invalidTokenWriter = responseWriter();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer expired-token' } }, invalidTokenWriter.response);
+    expect(invalidTokenWriter.getStatus()).toBe(401);
+    expect(invalidTokenWriter.getBody()).toEqual({ error: 'AUTH_REQUIRED', errorCode: 'auth_token_expired_or_invalid' });
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ message: 'Invalid API key' }), { status: 401 })));
+    const invalidKeyWriter = responseWriter();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer valid-access-token' } }, invalidKeyWriter.response);
+    expect(invalidKeyWriter.getStatus()).toBe(503);
+    expect(invalidKeyWriter.getBody()).toEqual({ error: 'SERVICE_UNAVAILABLE', errorCode: 'supabase_apikey_invalid' });
   });
 
   it('reads the quota using the public anon key and user bearer when the service-role key is absent', async () => {
@@ -268,12 +364,12 @@ describe('/api/studio-generate', () => {
   });
 
   it('returns a safe diagnostic when quota auth is missing or invalid', async () => {
-    supabaseMocks.getUser.mockResolvedValue({ data: { user: null }, error: new Error('invalid') });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'bad_jwt', message: 'invalid' }), { status: 401 })));
     const writer = responseWriter();
     await handler({ method: 'GET', headers: { authorization: 'Bearer invalid-token' } }, writer.response);
 
     expect(writer.getStatus()).toBe(401);
-    expect(writer.getBody()).toEqual({ error: 'AUTH_REQUIRED', errorCode: 'invalid_session' });
+    expect(writer.getBody()).toEqual({ error: 'AUTH_REQUIRED', errorCode: 'auth_token_expired_or_invalid' });
   });
 
   it('returns a clean 429 and skips Gemini when the atomic quota is exhausted', async () => {
@@ -292,12 +388,12 @@ describe('/api/studio-generate', () => {
 
     expect(writer.getStatus()).toBe(429);
     expect(writer.getBody()).toEqual({ error: 'QUOTA_EXCEEDED', used: 2, max: 2, remaining: 0, baseLimit: 2, bonusCreditsEarned: 0 });
-    expect(fetch).not.toHaveBeenCalled();
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => String(url).includes('generativelanguage.googleapis.com'))).toBe(false);
     expect(supabaseMocks.from).not.toHaveBeenCalled();
   });
 
   it('generates and returns sanitized-shape HTML after consuming quota and logging completion', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => geminiResponse(`\`\`\`html\n${VALID_GAME_HTML}\n\`\`\``)));
+    stubStudioFetch(() => geminiResponse(`\`\`\`html\n${VALID_GAME_HTML}\n\`\`\``));
     const writer = responseWriter();
     await handler({
       method: 'POST',
@@ -337,7 +433,8 @@ describe('/api/studio-generate', () => {
       source_slug: 'original-game',
       user_id: 'user-1',
     }));
-    const requestBody = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string);
+    const generationRequest = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(([url]) => String(url).includes('generativelanguage.googleapis.com'));
+    const requestBody = JSON.parse(generationRequest?.[1].body as string);
     expect(requestBody.systemInstruction.parts[0].text).toContain('secure HTML5 game remixer');
     expect(requestBody.contents[0].parts[0].text).toContain('Original Game');
   });
@@ -380,13 +477,13 @@ describe('/api/studio-generate', () => {
 
     expect(writer.getStatus()).toBe(409);
     expect(writer.getBody()).toEqual({ error: 'POLISH_LIMIT_REACHED' });
-    expect(fetch).not.toHaveBeenCalled();
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => String(url).includes('generativelanguage.googleapis.com'))).toBe(false);
     expect(polishesQuery.insert).not.toHaveBeenCalled();
     expect(supabaseMocks.rpc).not.toHaveBeenCalled();
   });
 
   it('refunds quota and marks the log failed after Gemini errors without exposing secrets', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('private-gemini-key stack trace', { status: 500 })));
+    stubStudioFetch(() => new Response('private-gemini-key stack trace', { status: 500 }));
     const writer = responseWriter();
     await handler({
       method: 'POST',
@@ -406,7 +503,7 @@ describe('/api/studio-generate', () => {
   });
 
   it('refunds the credit when Gemini returns invalid game HTML', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => geminiResponse('<html><body>not a game</body></html>')));
+    stubStudioFetch(() => geminiResponse('<html><body>not a game</body></html>'));
     const writer = responseWriter();
     await handler({
       method: 'POST',

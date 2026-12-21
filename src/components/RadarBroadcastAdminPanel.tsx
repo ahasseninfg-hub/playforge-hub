@@ -12,6 +12,7 @@ import {
   type RadarTranslationTestResult,
 } from '../services/radarBroadcastService';
 import { logAdminActivity } from '../services/adminAuditService';
+import { getRadarPreviewDirection } from '../utils/radarTranslationPreview';
 
 type Action = 'dry-run' | 'seed' | 'broadcast' | 'test-translation' | 'refresh' | null;
 
@@ -123,7 +124,7 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
       gemini_http_403: ['رفض Gemini المفتاح أو الصلاحية (403)', 'Gemini key or permission denied (403)'],
       gemini_http_404: ['النموذج غير متاح (404)', 'Configured model unavailable (404)'],
       gemini_http_429: ['تجاوز حد Gemini (429)', 'Gemini quota/rate limit reached (429)'],
-      gemini_http_404_fallback_succeeded: ['نجح نموذج Gemini البديل بعد تعذر النموذج المحدد', 'Fallback Gemini model succeeded after configured model was unavailable'],
+      gemini_http_404_fallback_succeeded_gemini: ['نجح نموذج Gemini المكتشف تلقائياً', 'Discovered Gemini model succeeded'],
       skipped_seed_only: ['تُخطى الذكاء الاصطناعي في تهيئة السجل', 'Gemini skipped during baseline seeding'],
       missing_groq_key: ['مفتاح Groq غير مضبوط', 'Groq key is not configured'],
       missing_openrouter_key: ['مفتاح OpenRouter غير مضبوط', 'OpenRouter key is not configured'],
@@ -169,8 +170,14 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
 
       {translationTest && <div className="space-y-3 rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] p-3" role="status" aria-live="polite">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">{txt('نتيجة اختبار الترجمة', 'Translation Test Result')}</h3><span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${translationTest.ok ? 'border-[var(--accent)]/30 text-[var(--accent)]' : 'border-amber-500/30 text-amber-800 dark:text-amber-200'}`}>{translationTest.ok ? `${translationTest.providerUsed} · ${translationTest.modelUsed}` : txt('لم تنجح الترجمة', 'Translation unavailable')}</span></div>
-        <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3"><p className="font-bold">{translationTest.translatedTitle}</p><p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">{translationTest.translatedSummary}</p></div>
-        <ul className="grid gap-2 sm:grid-cols-3">{translationTest.attempts.map((attempt, index) => <li key={`${attempt.provider}-${attempt.model ?? ''}-${index}`} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-xs"><p className="font-semibold">{attempt.provider}{attempt.model ? ` · ${attempt.model}` : ''}</p><p className="mt-1 text-[var(--text-secondary)]">{attempt.status} · {attempt.latencyMs} ms</p>{attempt.errorCode && <p className="mt-1 break-all text-amber-800 dark:text-amber-200">{attempt.errorCode}</p>}</li>)}</ul>
+        <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
+          {[[translationTest.translatedTitle, true], [translationTest.translatedSummary, false]].map(([line, isTitle]) => {
+            const text = String(line);
+            const direction = getRadarPreviewDirection(text);
+            return <p key={String(isTitle)} dir={direction} className={`${isTitle ? 'font-bold' : 'mt-1 text-sm leading-6 text-[var(--text-secondary)]'} ${direction === 'rtl' ? 'text-right' : 'text-left'}`}>{text}</p>;
+          })}
+        </div>
+        <ul className="grid gap-2 sm:grid-cols-3">{translationTest.attempts.map((attempt, index) => <li key={`${attempt.provider}-${attempt.model ?? ''}-${index}`} className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-xs"><p className="font-semibold">{attempt.provider}{attempt.model ? ` · ${attempt.model}` : ''}</p><p className="mt-1 text-[var(--text-secondary)]">{attempt.status} · {attempt.latencyMs} ms</p>{attempt.errorCode && <p className="mt-1 break-all text-amber-800 dark:text-amber-200">{attempt.errorCode}</p>}{attempt.endpointPath && <p dir="ltr" className="mt-1 break-all text-[10px] text-[var(--text-tertiary)]">{attempt.endpointPath}</p>}{attempt.upstreamMessage && <p dir="auto" className="mt-1 break-words text-[var(--text-secondary)]">{attempt.upstreamMessage}</p>}</li>)}</ul>
       </div>}
 
       {result && (

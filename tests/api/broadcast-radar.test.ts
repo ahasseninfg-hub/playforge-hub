@@ -13,7 +13,14 @@ interface MockOptions {
   geminiStatuses?: number[];
   geminiResponse?: unknown | ((requestBody: Record<string, unknown>) => unknown);
   geminiError?: Error;
+  geminiErrorBody?: unknown;
+  geminiModels?: unknown;
+  geminiModelsStatus?: number;
   groqStatus?: number;
+  groqStatuses?: number[];
+  groqErrorBody?: unknown;
+  groqModels?: unknown;
+  groqModelsStatus?: number;
   openRouterStatus?: number;
   groqResponse?: unknown | ((requestBody: Record<string, unknown>) => unknown);
   openRouterResponse?: unknown | ((requestBody: Record<string, unknown>) => unknown);
@@ -64,10 +71,14 @@ function installFetch(options: MockOptions = {}) {
   const aiDeals = options.aiDeals ?? [];
   const existingKeys = options.existingKeys ?? [];
   let geminiCall = 0;
+  let groqCall = 0;
   const requests: Array<{ url: string; init?: RequestInit }> = [];
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     requests.push({ url, init });
+    if (url === 'https://generativelanguage.googleapis.com/v1beta/models') {
+      return new Response(JSON.stringify(options.geminiModels ?? { models: [] }), { status: options.geminiModelsStatus ?? 200 });
+    }
     if (url.includes('generativelanguage.googleapis.com')) {
       if (options.geminiError) throw options.geminiError;
       const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -76,14 +87,19 @@ function installFetch(options: MockOptions = {}) {
         : options.geminiResponse ?? makeTranslationResponse(requestBody);
       const status = options.geminiStatuses?.[geminiCall] ?? options.geminiStatus ?? 200;
       geminiCall++;
-      return new Response(JSON.stringify(payload), { status });
+      return new Response(JSON.stringify(status >= 400 ? options.geminiErrorBody ?? { error: { message: 'Model not found' } } : payload), { status });
+    }
+    if (url === 'https://api.groq.com/openai/v1/models') {
+      return new Response(JSON.stringify(options.groqModels ?? { data: [] }), { status: options.groqModelsStatus ?? 200 });
     }
     if (url.includes('api.groq.com/openai/v1/chat/completions')) {
       const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
       const payload = typeof options.groqResponse === 'function'
         ? options.groqResponse(requestBody)
         : options.groqResponse ?? makeOpenAiTranslationResponse(requestBody);
-      return new Response(JSON.stringify(payload), { status: options.groqStatus ?? 200 });
+      const status = options.groqStatuses?.[groqCall] ?? options.groqStatus ?? 200;
+      groqCall++;
+      return new Response(JSON.stringify(status >= 400 ? options.groqErrorBody ?? { error: { message: 'Model not found' } } : payload), { status });
     }
     if (url.includes('openrouter.ai/api/v1/chat/completions')) {
       const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -424,7 +440,8 @@ describe('Radar broadcast endpoint security and delivery', () => {
     expect(response.statusCode).toBe(200);
     const geminiRequests = requests.filter(({ url }) => url.includes('generativelanguage.googleapis.com'));
     expect(geminiRequests).toHaveLength(1);
-    expect(geminiRequests[0].url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-radar:generateContent?key=gemini-test-key');
+    expect(geminiRequests[0].url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-radar:generateContent');
+    expect(new Headers(geminiRequests[0].init?.headers).get('x-goog-api-key')).toBe('gemini-test-key');
     const geminiBody = JSON.parse(String(geminiRequests[0].init?.body)) as Record<string, unknown>;
     expect(geminiBody.generationConfig).toMatchObject({ responseMimeType: 'application/json' });
     expect(geminiBody.generationConfig).not.toHaveProperty('temperature');
@@ -486,7 +503,7 @@ describe('Radar broadcast endpoint security and delivery', () => {
     const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: { dryRun: true, maxAiItems: 1 } });
 
     expect(response.statusCode).toBe(200);
-    expect(requests.some(({ url }) => url === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-studio-active:generateContent?key=gemini-test-key')).toBe(true);
+    expect(requests.some(({ url }) => url === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-studio-active:generateContent')).toBe(true);
     expect((response.body as { items: Array<{ title: string; summary: string; translated: boolean; translationStatus: string }> }).items).toContainEqual(expect.objectContaining({
       title: 'عنوان عربي 1',
       summary: 'ملخص عربي 1',
@@ -494,6 +511,68 @@ describe('Radar broadcast endpoint security and delivery', () => {
       translationStatus: 'translated_ok',
     }));
     expect(response.body).not.toHaveProperty('translationWarningCode');
+  });
+
+  it('discovers and retries an active Gemini model after a 404, normalizing models/ prefixes and redacting upstream details', async () => {
+    setupEnv();
+    vi.stubEnv('GEMINI_API_KEY', '  "gemini-secret-key"  ');
+    vi.stubEnv('GEMINI_MODEL', '  "models/models/retired-gemini"  ');
+    const { requests } = installFetch({
+      geminiStatuses: [404, 200],
+      geminiErrorBody: { error: { message: 'Model models/retired-gemini not found; key=gemini-secret-key' } },
+      geminiModels: { models: [
+        { name: 'models/gemini-2.0-flash-tts', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/gemini-2.0-flash', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/gemini-embedding-001', supportedGenerationMethods: ['generateContent'] },
+      ] },
+    });
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer valid-user-token' }, body: { action: 'test_translation' } });
+    const result = response.body as { ok: boolean; modelUsed: string; attempts: Array<Record<string, unknown>> };
+    const geminiAttempts = result.attempts.filter((attempt) => attempt.provider === 'gemini');
+    const initialRequest = requests.find(({ url }) => url.includes(':generateContent'));
+
+    expect(response.statusCode).toBe(200);
+    expect(result).toMatchObject({ ok: true, modelUsed: 'gemini-2.0-flash' });
+    expect(requests.some(({ url }) => url === 'https://generativelanguage.googleapis.com/v1beta/models')).toBe(true);
+    expect(initialRequest?.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/retired-gemini:generateContent');
+    expect(new Headers(initialRequest?.init?.headers).get('x-goog-api-key')).toBe('gemini-secret-key');
+    expect(geminiAttempts[0]).toMatchObject({
+      status: 'failed', errorCode: 'gemini_http_404', endpointPath: '/v1beta/models/retired-gemini:generateContent',
+      upstreamMessage: expect.stringContaining('not found'),
+    });
+    expect(String(geminiAttempts[0].upstreamMessage)).not.toContain('gemini-secret-key');
+    expect(geminiAttempts[1]).toMatchObject({ status: 'translated_ok', model: 'gemini-2.0-flash' });
+  });
+
+  it('discovers and retries an active Groq chat model after a 404 at the canonical endpoint', async () => {
+    setupEnv();
+    vi.stubEnv('GROQ_API_KEY', ' "groq-secret-key" ');
+    vi.stubEnv('GROQ_MODEL', ' "retired-groq-model" ');
+    const { requests } = installFetch({
+      groqStatuses: [404, 200],
+      groqErrorBody: { error: { message: 'Unknown model retired-groq-model; Bearer groq-secret-key' } },
+      groqModels: { data: [
+        { id: 'whisper-large-v3' },
+        { id: 'guard-llama-3' },
+        { id: 'llama-active-chat' },
+      ] },
+    });
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer valid-user-token' }, body: { action: 'test_translation' } });
+    const result = response.body as { ok: boolean; providerUsed: string; modelUsed: string; attempts: Array<Record<string, unknown>> };
+    const groqAttempts = result.attempts.filter((attempt) => attempt.provider === 'groq');
+
+    expect(response.statusCode).toBe(200);
+    expect(result).toMatchObject({ ok: true, providerUsed: 'groq', modelUsed: 'llama-active-chat' });
+    expect(requests.some(({ url }) => url === 'https://api.groq.com/openai/v1/models')).toBe(true);
+    expect(requests.filter(({ url }) => url === 'https://api.groq.com/openai/v1/chat/completions')).toHaveLength(2);
+    expect(groqAttempts[0]).toMatchObject({
+      status: 'failed', errorCode: 'groq_http_404', endpointPath: '/openai/v1/chat/completions',
+      upstreamMessage: expect.stringContaining('Unknown model'),
+    });
+    expect(String(groqAttempts[0].upstreamMessage)).not.toContain('groq-secret-key');
+    expect(groqAttempts[1]).toMatchObject({ status: 'translated_ok', model: 'llama-active-chat' });
   });
 
   it('skips translation when AI item text is already predominantly Arabic', async () => {
@@ -566,20 +645,22 @@ describe('Radar broadcast endpoint security and delivery', () => {
     expect(requests.filter(({ url }) => url.includes('generativelanguage.googleapis.com'))).toHaveLength(1);
   });
 
-  it('retries one configured-model 404 with the current fallback model and exposes recovery status', async () => {
+  it('discovers and retries a live Gemini model after a configured-model 404', async () => {
     setupEnv();
     vi.stubEnv('CRON_SECRET', 'scheduler-secret');
     vi.stubEnv('GEMINI_API_KEY', 'gemini-test-key');
     vi.stubEnv('RADAR_GEMINI_MODEL', 'retired-model');
     const { requests } = installFetch({
       geminiStatuses: [404, 200],
+      geminiModels: { models: [{ name: 'models/gemini-2.0-flash', supportedGenerationMethods: ['generateContent'] }] },
       aiFeed: '<rss><channel><item><title>Fresh AI News</title><link>https://openai.com/index/fallback-model/</link><description>Fresh model release.</description></item></channel></rss>',
     });
     const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: { dryRun: true, maxAiItems: 1 } });
     const geminiRequests = requests.filter(({ url }) => url.includes('generativelanguage.googleapis.com'));
     expect(geminiRequests.map(({ url }) => url)).toEqual([
-      'https://generativelanguage.googleapis.com/v1beta/models/retired-model:generateContent?key=gemini-test-key',
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=gemini-test-key',
+      'https://generativelanguage.googleapis.com/v1beta/models/retired-model:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
     ]);
     expect((response.body as { items: Array<{ translationStatus: string; translationErrorCode: string }> }).items[0]).toMatchObject({
       translationStatus: 'translated_ok', translationErrorCode: 'gemini_http_404_fallback_succeeded_gemini',
