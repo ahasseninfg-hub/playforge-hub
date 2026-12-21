@@ -40,6 +40,7 @@ async function generateSitemap() {
     '/web-arcade',
     '/free-games',
     '/weekly-jam',
+    '/daily-guess',
     '/community',
     ...webCatalog.WEB_ARCADE_GAMES.map((game) => `/game/${encodeURIComponent(game.slug)}`),
     ...communityCatalog.SEED_COMMUNITY_GAMES.map((game) => `/play/${encodeURIComponent(game.slug)}`),

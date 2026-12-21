@@ -219,6 +219,7 @@ export const Navbar: React.FC = () => {
     { to: '/', label: t.nav.home, matchPaths: ['/'] },
     { to: '/web-arcade', label: t.nav.explore, matchPaths: ['/web-arcade', '/explore'] },
     { to: '/free-games', label: t.nav.freeGames, matchPaths: ['/free-games'], live: true },
+    { to: '/daily-guess', label: t.nav.dailyGuess, matchPaths: ['/daily-guess'] },
     { to: '/community', label: t.nav.community, matchPaths: ['/community', '/play'] },
     { to: '/create', label: t.nav.create, matchPaths: ['/create', '/studio', '/edit'] },
   ];
