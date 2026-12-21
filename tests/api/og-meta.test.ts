@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import handler, { escapeHtml } from './og-meta';
-import vercelConfig from '../vercel.json';
+import handler, { escapeHtml } from '../../api/og-meta';
+import vercelConfig from '../../vercel.json';
 
 function makeResponse() {
   const result: { statusCode: number; headers: Record<string, string>; body: string } = {

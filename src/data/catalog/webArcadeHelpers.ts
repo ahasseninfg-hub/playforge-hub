@@ -1,5 +1,5 @@
-import type { ControlBinding, DifficultyLevel, ExternalGame } from '../../types';
-import { generateSmartGameCover } from '../../utils/smartGameCoverGenerator';
+import type { ControlBinding, DifficultyLevel, ExternalGame } from '../../types/index.js';
+import { generateSmartGameCover } from '../../utils/smartGameCoverGenerator.js';
 
 export interface CompactWebEntry {
   slug: string;

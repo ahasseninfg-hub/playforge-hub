@@ -1,10 +1,10 @@
-import { WEB_ARCADE_GAMES } from '../src/data/catalog/webGames';
-import { SEED_COMMUNITY_GAMES } from '../src/data/seedCommunityGames';
+import { WEB_ARCADE_GAMES } from '../src/data/catalog/webGames.js';
+import { SEED_COMMUNITY_GAMES } from '../src/data/seedCommunityGames.js';
 import {
   collectSitemapPaths,
   renderSitemapXml,
   type ManagedGameSitemapEntry,
-} from '../src/utils/sitemap';
+} from '../src/utils/sitemap.js';
 
 interface SitemapRequest {
   method?: string;

@@ -1,0 +1,5 @@
+api/*.test.ts
+api/*.spec.ts
+api/**/*.test.ts
+api/**/*.spec.ts
+tests/

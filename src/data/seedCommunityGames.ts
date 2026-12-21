@@ -1,5 +1,5 @@
-import type { CommunityGame, GameComment, Profile } from '../types';
-import { buildProceduralCover } from '../utils/coverPresets';
+import type { CommunityGame, GameComment, Profile } from '../types/index.js';
+import { buildProceduralCover } from '../utils/coverPresets.js';
 
 export const SEED_DEMO_PROFILES: Profile[] = [
   {

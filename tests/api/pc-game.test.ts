@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import handler from './pc-game';
+import handler from '../../api/pc-game';
 
 function responseWriter() {
   const headers: Record<string, string> = {};

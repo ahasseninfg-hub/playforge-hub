@@ -17,7 +17,7 @@ import handler, {
   isValidPlayerMode,
   isValidGameHtml,
   stripMarkdownFences,
-} from './studio-generate.js';
+} from '../../api/studio-generate.js';
 
 const VALID_GAME_HTML = '<!doctype html><html><body><canvas></canvas><script>let score = 0; window.playforgeReportScore?.(score, \'playing\'); window.playforgeReportScore?.(score, \'gameover\');</script></body></html>';
 

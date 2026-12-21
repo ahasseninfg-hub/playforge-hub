@@ -5,7 +5,7 @@ import handler, {
   getPuzzleNumber,
   isFutureDate,
   selectDailyGame,
-} from './daily-guess.js';
+} from '../../api/daily-guess.js';
 
 interface TestResponse {
   statusCode: number;

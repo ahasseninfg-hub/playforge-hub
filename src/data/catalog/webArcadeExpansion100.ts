@@ -1,4 +1,4 @@
-import type { CompactWebEntry } from './webArcadeHelpers';
+import type { CompactWebEntry } from './webArcadeHelpers.js';
 
 export const RAW_WEB_ARCADE_EXPANSION_100: CompactWebEntry[] = [
   // A. Modern 3D, Magic, Elemental, Avatar-Style & Fantasy RPGs (1-25)

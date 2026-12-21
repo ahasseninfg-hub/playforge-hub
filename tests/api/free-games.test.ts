@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import handler from './free-games';
+import handler from '../../api/free-games';
 
 const offer = {
   startDate: '2026-12-20T00:00:00.000Z',

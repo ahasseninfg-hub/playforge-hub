@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import handler, { clearDailyTriviaMemoryCache, CURATED_QUESTIONS, getPuzzleNumber, isFutureDate, selectCuratedQuestions } from './daily-trivia.js';
+import handler, { clearDailyTriviaMemoryCache, CURATED_QUESTIONS, getPuzzleNumber, isFutureDate, selectCuratedQuestions } from '../../api/daily-trivia.js';
 
 interface TestResponse {
   statusCode: number;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import handler, { escapeTelegramHtml, isValidDiscordWebhook } from './broadcast-radar';
+import handler, { escapeTelegramHtml, isValidDiscordWebhook } from '../../api/broadcast-radar';
 
 interface MockOptions {
   giveaways?: Array<Record<string, unknown>>;

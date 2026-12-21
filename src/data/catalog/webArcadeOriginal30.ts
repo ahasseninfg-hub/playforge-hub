@@ -1,5 +1,5 @@
-import type { ExternalGame } from '../../types';
-import { buildProceduralCover } from '../../utils/coverPresets';
+import type { ExternalGame } from '../../types/index.js';
+import { buildProceduralCover } from '../../utils/coverPresets.js';
 
 const RAW_WEB_ARCADE_ORIGINAL_30: ExternalGame[] = [
   {
