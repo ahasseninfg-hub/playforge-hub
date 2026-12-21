@@ -61,7 +61,7 @@ import { AiContentAdminPanel } from '../components/AiContentAdminPanel';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
 import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditService';
-import { getAdminTabLogicalAction, getAdminTabScrollDelta, hasAdminTabDragExceeded, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
+import { beginAdminTabStripDrag, consumeAdminTabClickSuppression, createAdminTabStripDragState, getAdminTabLogicalAction, getAdminTabScrollDelta, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'ai-hub' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
 const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'ai-hub', 'weekly-jam', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
@@ -217,8 +217,8 @@ export const AdminDashboard: React.FC = () => {
   const [performanceWeight, setPerformanceWeight] = useState<'light' | 'medium' | 'heavy' | 'ultra'>('medium');
   const editorRef = useRef<HTMLFormElement>(null);
   const tabStripRef = useRef<HTMLElement>(null);
-  const activeTabDragRef = useRef<{ pointerId: number; startX: number; lastX: number; dragged: boolean } | null>(null);
-  const suppressTabClickRef = useRef(false);
+  const tabStripDragStateRef = useRef(createAdminTabStripDragState());
+  const tabStripDragCleanupRef = useRef<(() => void) | null>(null);
   const [tabStripOverflow, setTabStripOverflow] = useState({ left: false, right: false });
   const [tabStripDragging, setTabStripDragging] = useState(false);
 
@@ -255,6 +255,11 @@ export const AdminDashboard: React.FC = () => {
       window.removeEventListener('resize', updateTabStripOverflow);
     };
   }, [access, authorized, updateTabStripOverflow]);
+
+  useEffect(() => () => {
+    tabStripDragCleanupRef.current?.();
+    tabStripDragCleanupRef.current = null;
+  }, []);
 
   useEffect(() => {
     const activeTab = tabStripRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
@@ -806,33 +811,18 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleTabPointerDown = (event: React.PointerEvent<HTMLElement>) => {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    activeTabDragRef.current = { pointerId: event.pointerId, startX: event.clientX, lastX: event.clientX, dragged: false };
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture is optional. */ }
-  };
-
-  const handleTabPointerMove = (event: React.PointerEvent<HTMLElement>) => {
-    const drag = activeTabDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    if (!drag.dragged && !hasAdminTabDragExceeded(drag.startX, event.clientX)) return;
-    drag.dragged = true;
-    setTabStripDragging(true);
-    event.currentTarget.scrollBy({ left: drag.lastX - event.clientX, behavior: 'auto' });
-    drag.lastX = event.clientX;
-    event.preventDefault();
-    updateTabStripOverflow();
-  };
-
-  const handleTabPointerUp = (event: React.PointerEvent<HTMLElement>) => {
-    const drag = activeTabDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    if (drag.dragged) {
-      suppressTabClickRef.current = true;
-      window.setTimeout(() => { suppressTabClickRef.current = false; }, 100);
-    }
-    activeTabDragRef.current = null;
-    setTabStripDragging(false);
-    try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* Pointer capture may already be released. */ }
+    tabStripDragCleanupRef.current?.();
+    const strip = tabStripRef.current;
+    if (!strip) return;
+    tabStripDragCleanupRef.current = beginAdminTabStripDrag(
+      strip,
+      event.nativeEvent,
+      tabStripDragStateRef.current,
+      window,
+      setTabStripDragging,
+      updateTabStripOverflow,
+      (callback) => { window.requestAnimationFrame(callback); },
+    );
   };
 
   return (
@@ -873,7 +863,7 @@ export const AdminDashboard: React.FC = () => {
       <div className="relative min-w-0">
         {tabStripOverflow.left && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('left')} aria-label={getAdminTabLogicalAction('left', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute left-0 top-0 z-20 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronLeft className="h-4 w-4" /></button></>}
         {tabStripOverflow.right && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('right')} aria-label={getAdminTabLogicalAction('right', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute right-0 top-0 z-20 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronRight className="h-4 w-4" /></button></>}
-      <nav ref={tabStripRef} onPointerDown={handleTabPointerDown} onPointerMove={handleTabPointerMove} onPointerUp={handleTabPointerUp} onPointerCancel={handleTabPointerUp} onWheel={(event) => {
+      <nav ref={tabStripRef} onPointerDown={handleTabPointerDown} onWheel={(event) => {
         const element = tabStripRef.current;
         if (!element || element.scrollWidth <= element.clientWidth) return;
         const delta = event.shiftKey ? (event.deltaY || event.deltaX) : Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
@@ -881,10 +871,9 @@ export const AdminDashboard: React.FC = () => {
         event.preventDefault();
         element.scrollBy({ left: delta, behavior: 'auto' });
       }} onClickCapture={(event) => {
-        if (!suppressTabClickRef.current) return;
+        if (!consumeAdminTabClickSuppression(tabStripDragStateRef.current)) return;
         event.preventDefault();
         event.stopPropagation();
-        suppressTabClickRef.current = false;
       }} className={`scrollbar-none flex snap-x gap-2 overflow-x-auto touch-pan-x border-b border-[var(--border-hairline)] pb-3 ${tabStripOverflow.left || tabStripOverflow.right ? 'px-12' : ''} ${tabStripDragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`} aria-label={pageTitle}>
         {tabs.map((item) => (
           <button
