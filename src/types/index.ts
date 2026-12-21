@@ -112,6 +112,18 @@ export interface AdminPermissions {
 }
 
 export type AdminPermissionKey = keyof AdminPermissions;
+export const ADMIN_SCOPE_KEYS = [
+  'manage_web_games',
+  'manage_pc_games',
+  'manage_mobile_games',
+  'manage_ai_content',
+  'manage_radar_bot',
+  'manage_complaints',
+  'manage_announcements',
+  'manage_settings',
+] as const;
+export type AdminScopeKey = typeof ADMIN_SCOPE_KEYS[number];
+export type AdminScopes = Record<AdminScopeKey, boolean>;
 export type AdminRole = 'owner' | 'moderator';
 
 export interface AdminUser {
@@ -119,6 +131,7 @@ export interface AdminUser {
   created_at: string;
   role: AdminRole;
   permissions: AdminPermissions;
+  scopes: AdminScopes;
 }
 
 export interface AdminAccess {
@@ -129,6 +142,7 @@ export interface AdminAccess {
   isSupportInbox: boolean;
   authorized: boolean;
   permissions: AdminPermissions;
+  scopes: AdminScopes;
 }
 
 export type SupportTicketType = 'complaint' | 'game_issue' | 'maintenance';

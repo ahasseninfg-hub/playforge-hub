@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -172,7 +172,7 @@ export const CreateGamePage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { lang, t } = useLanguage();
-  const { user, openAuthModal } = useAuth();
+  const { user, loading: authLoading, openAuthModal } = useAuth();
   const { showToast } = useToast();
 
   const prefill = (location.state as { prefill?: StudioBridgePrefill } | null)?.prefill;
@@ -394,31 +394,37 @@ export const CreateGamePage: React.FC = () => {
     }
   }, [isEditMode, step, blueprint, rawHtml, title, description, tags, coverImage, hasCustomCover, aiDraftId, polishesRemaining, playerMode, jamOptIn, weeklyJam?.slug]);
 
-  useEffect(() => {
-    let active = true;
+  const refreshStudioQuota = useCallback(async () => {
+    if (authLoading) {
+      setQuotaLoading(true);
+      return;
+    }
     if (!user) {
       setStudioQuota({ ...DEFAULT_STUDIO_QUOTA });
       setQuotaLoading(false);
-      return () => { active = false; };
+      setGenerationError((current) => current === 'QUOTA_UNAVAILABLE' || current === 'AUTH_REQUIRED' ? null : current);
+      return;
     }
 
     setQuotaLoading(true);
-    getUserStudioQuota(user.id)
-      .then((quota) => {
-        if (active) {
-          setStudioQuota(quota);
-          if (quota.newlyAwarded.length > 0) showToast(t.studio.aiGeneration.bonusAwarded, 'success');
-        }
-      })
-      .catch(() => {
-        if (active) setGenerationError('QUOTA_UNAVAILABLE');
-      })
-      .finally(() => {
-        if (active) setQuotaLoading(false);
-      });
+    setGenerationError((current) => current === 'QUOTA_UNAVAILABLE' ? null : current);
+    try {
+      const quota = await getUserStudioQuota(user.id);
+      setStudioQuota(quota);
+      if (quota.newlyAwarded.length > 0) showToast(t.studio.aiGeneration.bonusAwarded, 'success');
+    } catch (error) {
+      if (error instanceof StudioServiceError && error.code === 'AUTH_REQUIRED') {
+        setGenerationError(null);
+        openAuthModal();
+      } else {
+        setGenerationError('QUOTA_UNAVAILABLE');
+      }
+    } finally {
+      setQuotaLoading(false);
+    }
+  }, [authLoading, user?.id, showToast, t.studio.aiGeneration.bonusAwarded, openAuthModal]);
 
-    return () => { active = false; };
-  }, [user?.id, showToast, t.studio.aiGeneration.bonusAwarded]);
+  useEffect(() => { void refreshStudioQuota(); }, [refreshStudioQuota]);
 
   useEffect(() => {
     if (user && !quotaLoading && studioQuota.remaining === 0) setManualModeOpen(true);
@@ -474,11 +480,12 @@ export const CreateGamePage: React.FC = () => {
   };
 
   const handleGenerateGame = async () => {
+    if (authLoading) return;
     if (!user) {
       openAuthModal();
       return;
     }
-    if (generating || quotaLoading || studioQuota.remaining <= 0 || (remixSourceSlug && (!remixSource || remixLoading))) return;
+    if (generating || quotaLoading || generationError === 'QUOTA_UNAVAILABLE' || studioQuota.remaining <= 0 || (remixSourceSlug && (!remixSource || remixLoading))) return;
     const generationPrompt = remixSource ? remixGoal.trim() : masterPrompt;
     if ((remixSource && !generationPrompt) || generationPrompt.length > 6000) {
       setGenerationError('INVALID_PROMPT');
@@ -531,7 +538,7 @@ export const CreateGamePage: React.FC = () => {
         setStudioQuota((current) => ({ ...current, remaining: 0, used: current.max }));
         setManualModeOpen(true);
       } else {
-        getUserStudioQuota(user.id).then(setStudioQuota).catch(() => undefined);
+        void refreshStudioQuota();
       }
     } finally {
       setGenerating(false);
@@ -1032,12 +1039,12 @@ export const CreateGamePage: React.FC = () => {
               {user && (
                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-bold text-violet-800 dark:text-violet-200">
                   <Sparkles className="h-3.5 w-3.5" />
-                  {quotaLoading ? '…' : `${studioQuota.remaining} / ${studioQuota.max} ${t.studio.aiGeneration.remaining}`}
+                {authLoading || quotaLoading ? '…' : `${studioQuota.remaining} / ${studioQuota.max} ${t.studio.aiGeneration.remaining}`}
                 </span>
               )}
-            </div>
+          </div>
 
-            {!user && (
+          {!user && !authLoading && (
               <div className="flex flex-col gap-3 rounded-xl border border-violet-500/25 bg-violet-500/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs font-medium text-violet-800 dark:text-violet-200">
                   {t.studio.aiGeneration.guestNotice}
@@ -1055,7 +1062,7 @@ export const CreateGamePage: React.FC = () => {
             <button
               type="button"
               onClick={handleGenerateGame}
-              disabled={generating || remixLoading || Boolean(remixSourceSlug && !remixSource) || Boolean(remixSource && !remixGoal.trim()) || Boolean(user && (quotaLoading || studioQuota.remaining <= 0))}
+              disabled={authLoading || generating || remixLoading || Boolean(remixSourceSlug && !remixSource) || Boolean(remixSource && !remixGoal.trim()) || Boolean(user && (quotaLoading || generationError === 'QUOTA_UNAVAILABLE' || studioQuota.remaining <= 0))}
               className="btn-tactile inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--on-accent)] shadow-lg shadow-violet-950/10 transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
             >
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -1119,9 +1126,10 @@ export const CreateGamePage: React.FC = () => {
             )}
 
             {generationError && (
-              <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/[0.07] px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300">
-                {getGenerationErrorMessage(generationError)}
-              </p>
+              <div role="alert" className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${generationError === 'QUOTA_UNAVAILABLE' ? 'border-amber-500/25 bg-amber-500/[0.07] text-amber-800 dark:text-amber-300' : 'border-rose-500/25 bg-rose-500/[0.07] text-rose-700 dark:text-rose-300'}`}>
+                <span>{getGenerationErrorMessage(generationError)}</span>
+                {generationError === 'QUOTA_UNAVAILABLE' && <button type="button" onClick={() => void refreshStudioQuota()} disabled={quotaLoading || authLoading} className="min-h-11 rounded-lg border border-current/30 px-3 font-bold disabled:opacity-50">{quotaLoading ? '…' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>}
+              </div>
             )}
           </div>
 

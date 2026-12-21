@@ -9,9 +9,11 @@ import { AdminCoverImageField, type AdminCoverCompression } from './AdminCoverIm
 import { isSafeAdminCoverUrl } from '../utils/adminCoverUpload';
 import { ResponsivePagination } from './ResponsivePagination';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
+import { logAdminActivity } from '../services/adminAuditService';
+import { isMissingGameCover } from '../utils/gameCover';
 
 const PAGE_SIZE = 24;
-type ListingFilter = 'all' | 'store' | 'web' | 'database' | 'hidden' | 'featured';
+type ListingFilter = 'all' | 'store' | 'web' | 'database' | 'hidden' | 'featured' | 'missing-cover';
 type Toast = (message: string, type: 'success' | 'error') => void;
 
 interface MobileAdminEntry {
@@ -112,6 +114,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
     if (filter === 'database' && source !== 'database') return false;
     if (filter === 'hidden' && !game.hidden) return false;
     if (filter === 'featured' && !game.featured) return false;
+    if (filter === 'missing-cover' && !isMissingGameCover(game.coverUrl)) return false;
     return true;
   }), [entries, filter, search]);
   const pageCount = Math.max(1, Math.ceil(visibleEntries.length / PAGE_SIZE));
@@ -134,9 +137,10 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
     setCoverUploading(true);
     setCoverUploadError(null);
     try {
-      const result = await dataProvider.uploadAdminGameAsset(file);
+      const result = await dataProvider.uploadAdminGameAsset(file, 'cover', 'manage_mobile_games');
       setCoverUrl(result.url);
       setCoverCompression(result.compression);
+      void logAdminActivity({ section: 'mobile_games', action: 'update', targetId: editingSlug, targetTitle: title || 'Mobile game cover', details: { cover: true } });
       showToast(text('تم ضغط الغلاف ورفعه.', 'Cover compressed and uploaded.'), 'success');
     } catch (error) {
       const message = error instanceof Error ? error.message : text('تعذر رفع صورة الغلاف.', 'Could not upload the cover image.');
@@ -171,6 +175,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
     setSaving(true); setFormError('');
     try {
       await dataProvider.saveManagedGame(managed, existing ? 'edit' : 'add');
+      void logAdminActivity({ section: 'mobile_games', action: existing ? 'update' : 'create', targetId: existing?.id ?? managed.slug, targetTitle: managed.title_en, details: { cover: Boolean(coverUrl), mode: form.mode, platforms: form.platforms } });
       clearMobileGameCatalogCache();
       await refresh();
       resetForm();
@@ -188,6 +193,8 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
     const record = mobileGameToManagedGame(next, entry.managed ?? undefined);
     try {
       await dataProvider.saveManagedGame(record, entry.managed ? 'edit' : 'add');
+      const action = changes.hidden !== undefined ? (changes.hidden ? 'hide' : 'unhide') : changes.featured ? 'feature' : 'unfeature';
+      void logAdminActivity({ section: 'mobile_games', action, targetId: entry.managed?.id ?? entry.game.slug, targetTitle: entry.game.title, details: changes });
       clearMobileGameCatalogCache(); await refresh();
       showToast(text('تم تحديث اللعبة.', 'Game updated.'), 'success');
     } catch (error) {
@@ -200,13 +207,13 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
 
   const removeEntry = async (entry: MobileAdminEntry) => {
     if (!entry.managed || !window.confirm(text(`إزالة ${entry.game.title} من قاعدة البيانات؟`, `Delete ${entry.game.title} from the database?`))) return;
-    try { await dataProvider.deleteManagedGame(entry.managed); clearMobileGameCatalogCache(); await refresh(); showToast(text('تم حذف اللعبة من قاعدة البيانات.', 'Database game deleted.'), 'success'); }
+    try { await dataProvider.deleteManagedGame(entry.managed); void logAdminActivity({ section: 'mobile_games', action: 'delete', targetId: entry.managed.id, targetTitle: entry.game.title }); clearMobileGameCatalogCache(); await refresh(); showToast(text('تم حذف اللعبة من قاعدة البيانات.', 'Database game deleted.'), 'success'); }
     catch (error) { showToast(error instanceof Error ? error.message : text('تعذر حذف اللعبة.', 'Could not delete game.'), 'error'); }
   };
 
   const filters: Array<[ListingFilter, string, string]> = [
     ['all', 'الكل', 'All'], ['store', 'المتاجر', 'Stores'], ['web', 'متصفح الهاتف', 'Mobile web'],
-    ['database', 'قاعدة البيانات', 'Database'], ['hidden', 'مخفية', 'Hidden'], ['featured', 'مميزة', 'Featured'],
+    ['database', 'قاعدة البيانات', 'Database'], ['hidden', 'مخفية', 'Hidden'], ['featured', 'مميزة', 'Featured'], ['missing-cover', 'بدون غلاف', 'Missing Cover'],
   ];
   const formToggles = [
     { key: 'offlinePlayable' as const, checked: form.offlinePlayable, label: text('بدون إنترنت', 'Offline playable') },

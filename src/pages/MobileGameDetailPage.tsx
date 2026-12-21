@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Copy, ExternalLink, Gamepad2, Share2, Smartphone, Star, Users, WifiOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Copy, ExternalLink, Gamepad2, Pencil, Share2, Smartphone, Star, Users, WifiOff } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
+import { useAuth } from '../contexts/AuthContext';
+import { dataProvider } from '../services/dataProvider';
 import { getMobileGameCatalog, isMobileGameOfficialLink } from '../services/mobileGameService';
 import type { MobileGame } from '../types/mobileGame';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
@@ -28,11 +30,22 @@ export const MobileGameDetailPage: React.FC = () => {
   const { slug = '' } = useParams();
   const { lang } = useLanguage();
   const { showToast } = useToast();
+  const { user } = useAuth();
   const isArabic = lang === 'ar';
   const [games, setGames] = useState<MobileGame[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [canEditMobileGames, setCanEditMobileGames] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) { setCanEditMobileGames(false); return; }
+    void dataProvider.getAdminAccess().then((access) => {
+      if (active) setCanEditMobileGames(access.isOwner || access.scopes.manage_mobile_games);
+    }).catch(() => { if (active) setCanEditMobileGames(false); });
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
     let active = true;
@@ -71,7 +84,7 @@ export const MobileGameDetailPage: React.FC = () => {
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/50 to-transparent p-5 pt-20 text-white"><span className="rounded-full border border-white/20 bg-slate-950/70 px-3 py-1 text-xs font-semibold">{isArabic ? genreName[game.genre].ar : genreName[game.genre].en}</span><h1 className="mt-3 break-words font-display text-3xl font-extrabold"><bdi dir="auto">{game.title}</bdi></h1><p dir="ltr" className="mt-1 break-words text-start text-sm text-slate-200">{game.developer}</p></div>
       </div>
       <div className="space-y-5 rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 sm:p-7">
-        <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-[var(--accent)]"><Smartphone aria-hidden="true" className="h-4 w-4" />{game.mode === 'mobile_web' ? (isArabic ? 'متصفح فوري' : 'Instant mobile web') : (isArabic ? 'متجر رسمي' : 'Official store')}</span>{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-500"><Star aria-hidden="true" className="h-4 w-4 fill-current" />{game.rating.toFixed(1)}</span>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-[var(--accent)]"><Smartphone aria-hidden="true" className="h-4 w-4" />{game.mode === 'mobile_web' ? (isArabic ? 'متصفح فوري' : 'Instant mobile web') : (isArabic ? 'متجر رسمي' : 'Official store')}</span><div className="flex items-center gap-3">{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-500"><Star aria-hidden="true" className="h-4 w-4 fill-current" />{game.rating.toFixed(1)}</span>}{canEditMobileGames && <Link to="/forge-admin?tab=mobile-games" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}</div></div>
         <p className="text-sm leading-7 text-[var(--text-secondary)]">{isArabic ? game.summary_ar : game.summary_en}</p>
         <dl className="grid grid-cols-2 gap-3 text-xs">
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3"><dt className="text-[var(--text-tertiary)]">{isArabic ? 'الاتجاه' : 'Orientation'}</dt><dd className="mt-1 font-semibold">{game.orientation === 'portrait' ? (isArabic ? 'عمودي' : 'Portrait') : game.orientation === 'landscape' ? (isArabic ? 'أفقي' : 'Landscape') : (isArabic ? 'عمودي أو أفقي' : 'Portrait or landscape')}</dd></div>

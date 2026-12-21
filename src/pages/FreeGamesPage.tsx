@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, BadgePercent, CalendarClock, Gamepad2, Gift, Newspaper, RotateCw, Search, Sparkles, Tv } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, BadgePercent, CalendarClock, Gamepad2, Gift, Newspaper, RotateCw, Search, Send, Sparkles, Tv } from 'lucide-react';
 import { PcDealsPanel, SteamUpdatesPanel } from '../components/PcPulsePanels';
 import { useLanguage } from '../contexts/LanguageContext';
 import { dataProvider } from '../services/dataProvider';
@@ -501,7 +501,7 @@ export const FreeGamesPage: React.FC = () => {
 
       <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--border-hairline)] pt-5 text-[11px] leading-5 text-[var(--text-tertiary)] sm:flex-row sm:items-center sm:justify-between">
         <p>{activeHubTab === 'deals' ? copy.dealsAttribution : activeHubTab === 'updates' ? copy.updatesAttribution : copy.attribution}</p>
-        {activeHubTab === 'free' && <p className="shrink-0">{data ? `${data.liveGiveaways.length} ${isArabic ? 'عرض مباشر' : 'live offers'}` : <span aria-hidden="true">&nbsp;</span>}</p>}
+        <div className="flex flex-wrap items-center gap-4"><a href="https://t.me/PlayForgeHub" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--accent)]"><Send className="h-4 w-4" aria-hidden="true" />{isArabic ? 'قناة تيليجرام الرسمية' : 'Official Telegram channel'}</a>{activeHubTab === 'free' && <p className="shrink-0">{data ? `${data.liveGiveaways.length} ${isArabic ? 'عرض مباشر' : 'live offers'}` : <span aria-hidden="true">&nbsp;</span>}</p>}</div>
       </footer>
     </main>
   );

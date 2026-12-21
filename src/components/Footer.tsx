@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, ShieldCheck, X } from 'lucide-react';
+import { Mail, MessageSquare, Send, ShieldCheck, X } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useToast } from '../contexts/ToastContext';
@@ -67,6 +67,9 @@ export const Footer: React.FC = () => {
           <Link to="/free-games" className="transition-colors hover:text-[var(--accent)]">
             {txt('ألعاب مجانية', 'Free Games')}
           </Link>
+          <a href="https://t.me/PlayForgeHub" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 transition-colors hover:text-[var(--accent)]">
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />{txt('قناة تيليجرام الرسمية', 'Official Telegram channel')}
+          </a>
           <Link to="/weekly-jam" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.weeklyJam}
           </Link>
@@ -88,6 +91,15 @@ export const Footer: React.FC = () => {
           </span>
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={() => { setSubmitted(false); setDialog('support'); }}
+        className="fixed end-3 bottom-[calc(5.25rem_+_env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--accent)] bg-[var(--surface-container)] px-4 text-xs font-bold text-[var(--accent)] shadow-xl shadow-violet-950/25 transition hover:bg-[var(--accent-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:bottom-6 md:end-6"
+      >
+        <MessageSquare className="h-4 w-4" aria-hidden="true" />
+        <span>{txt('شكاوى وملاحظات', 'Feedback')}</span>
+      </button>
 
       {dialog && (
         <div
@@ -125,7 +137,7 @@ export const Footer: React.FC = () => {
                 </section>
                 <section>
                   <h3 className="font-semibold text-[var(--text-primary)]">{txt('الألعاب المضمنة', 'Embedded games')}</h3>
-                  <p>{txt('قد تعمل ألعاب HTML5 وWebGL داخل إطار معزول أو على مواقع مطورين خارجيين. قد يجمع مضيف اللعبة بياناته الخاصة أو يضع ملفات تعريف ارتباط؛ راجع سياسة ذلك المضيف عند فتح اللعبة.', 'HTML5 and WebGL games may run in a sandboxed frame or on a developer’s external site. The game host may collect its own data or set cookies; review that host’s policy when opening a game.')}</p>
+                  <p>{txt('تعمل ألعاب Studio والمجتمع في إطار sandbox معزول، بينما تفتح ألعاب المتصفح والكمبيوتر والهاتف الخارجية على مواقعها الرسمية في علامة تبويب جديدة. قد يجمع مضيف اللعبة بياناته الخاصة؛ راجع سياسة ذلك المضيف عند فتح اللعبة.', 'Studio and community games run in an isolated sandbox, while external Web, PC, and mobile games open on their official websites in a new tab. Game hosts may collect their own data; review their policies when opening a game.')}</p>
                 </section>
                 <section>
                   <h3 className="font-semibold text-[var(--text-primary)]">{txt('التحليلات', 'Analytics')}</h3>

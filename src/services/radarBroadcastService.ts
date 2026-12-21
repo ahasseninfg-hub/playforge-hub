@@ -9,6 +9,8 @@ export interface RadarBroadcastLog {
   telegram_sent: boolean;
   discord_sent: boolean;
   sent_at: string;
+  translationStatus?: string;
+  translationErrorCode?: string;
 }
 
 export interface RadarBroadcastItem {
@@ -19,6 +21,8 @@ export interface RadarBroadcastItem {
   summary: string;
   image: string;
   translated?: boolean;
+  translationStatus?: string;
+  translationErrorCode?: string;
 }
 
 export interface RadarBroadcastResult {
@@ -33,8 +37,52 @@ export interface RadarBroadcastResult {
   sourceStatus?: { freeGames: 'fulfilled' | 'rejected'; ai: 'fulfilled' | 'rejected' };
 }
 
+export interface ManualNewsBotSettings {
+  slug: string;
+  preset: string;
+  headerTitle: string;
+  emoji: string;
+  buttonLabel: string;
+  message: string;
+  attachImage: boolean;
+  channels: { telegram: boolean; discord: boolean };
+  confirmResend?: boolean;
+  article?: {
+    id?: string;
+    slug: string;
+    sourceName: string;
+    titleAr: string;
+    titleEn: string;
+    summaryAr: string;
+    officialUrl: string;
+    imageUrl?: string | null;
+  };
+}
+
+export interface ManualNewsBotResult {
+  item_key: string;
+  title: string;
+  telegramConfigured: boolean;
+  discordConfigured: boolean;
+  telegramSent: boolean;
+  discordSent: boolean;
+  photoSent: boolean;
+  logged: boolean;
+  broadcastCount: number;
+  translationStatus: string;
+  warningCode?: string;
+  existing?: { sent_at?: string; telegram_sent?: boolean; discord_sent?: boolean };
+}
+
+export interface ManualNewsBotStatus {
+  item_key: string;
+  sent_at: string;
+  telegram_sent: boolean;
+  discord_sent: boolean;
+}
+
 export class RadarBroadcastRequestError extends Error {
-  constructor(message: string, readonly code?: string) {
+  constructor(message: string, readonly code?: string, readonly details?: Record<string, unknown>) {
     super(message);
     this.name = 'RadarBroadcastRequestError';
   }
@@ -59,6 +107,12 @@ function normalizeLogs(value: unknown): RadarBroadcastLog[] {
       telegram_sent: row.telegram_sent === true,
       discord_sent: row.discord_sent === true,
       sent_at: row.sent_at,
+      ...(isRecord(row.metadata) && typeof row.metadata.translationStatus === 'string'
+        ? { translationStatus: row.metadata.translationStatus }
+        : {}),
+      ...(isRecord(row.metadata) && typeof row.metadata.translationErrorCode === 'string'
+        ? { translationErrorCode: row.metadata.translationErrorCode }
+        : {}),
     }];
   });
 }
@@ -91,7 +145,7 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
     const code = isRecord(payload) && typeof payload.code === 'string' && /^[a-z0-9_]{1,60}$/i.test(payload.code)
       ? payload.code
       : undefined;
-    throw new RadarBroadcastRequestError(error, code);
+    throw new RadarBroadcastRequestError(error, code, isRecord(payload) && isRecord(payload.existing) ? payload.existing : undefined);
   }
   return {
     dryRun: payload.dryRun === true,
@@ -111,6 +165,8 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
       summary: typeof item.summary === 'string' ? item.summary : '',
       image: typeof item.image === 'string' ? item.image : '',
       ...(typeof item.translated === 'boolean' ? { translated: item.translated } : {}),
+      ...(typeof item.translationStatus === 'string' ? { translationStatus: item.translationStatus } : {}),
+      ...(typeof item.translationErrorCode === 'string' ? { translationErrorCode: item.translationErrorCode } : {}),
       ...(typeof item.seeded === 'boolean' ? { seeded: item.seeded } : {}),
       ...(typeof item.telegramSent === 'boolean' ? { telegramSent: item.telegramSent } : {}),
       ...(typeof item.discordSent === 'boolean' ? { discordSent: item.discordSent } : {}),
@@ -123,4 +179,54 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
       },
     } : {}),
   };
+}
+
+async function postManualNewsAction(input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!supabase) throw new Error('RADAR_SERVICE_UNAVAILABLE');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (sessionError || !accessToken) throw new Error('RADAR_AUTH_REQUIRED');
+  const response = await fetch('/api/broadcast-radar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(input),
+  });
+  let payload: unknown;
+  try { payload = await response.json(); } catch { payload = null; }
+  if (!response.ok || !isRecord(payload)) {
+    const message = isRecord(payload) && typeof payload.error === 'string' ? payload.error : 'RADAR_REQUEST_FAILED';
+    const code = isRecord(payload) && typeof payload.code === 'string' && /^[a-z0-9_]{1,60}$/i.test(payload.code) ? payload.code : undefined;
+    throw new RadarBroadcastRequestError(message, code, isRecord(payload) && isRecord(payload.existing) ? payload.existing : undefined);
+  }
+  return payload;
+}
+
+export async function publishManualAiNews(input: ManualNewsBotSettings): Promise<ManualNewsBotResult> {
+  const payload = await postManualNewsAction({ action: 'publish_custom_news', ...input });
+  return {
+    item_key: typeof payload.item_key === 'string' ? payload.item_key : `manual_ai_news:${input.slug}`,
+    title: typeof payload.title === 'string' ? payload.title : '',
+    telegramConfigured: payload.telegramConfigured === true,
+    discordConfigured: payload.discordConfigured === true,
+    telegramSent: payload.telegramSent === true,
+    discordSent: payload.discordSent === true,
+    photoSent: payload.photoSent === true,
+    logged: payload.logged === true,
+    broadcastCount: typeof payload.broadcastCount === 'number' ? payload.broadcastCount : 0,
+    translationStatus: typeof payload.translationStatus === 'string' ? payload.translationStatus : 'manual_arabic',
+    ...(typeof payload.warningCode === 'string' ? { warningCode: payload.warningCode } : {}),
+  };
+}
+
+export async function getManualAiNewsBotStatuses(slugs: string[]): Promise<ManualNewsBotStatus[]> {
+  const payload = await postManualNewsAction({ action: 'check_custom_news', slugs });
+  return Array.isArray(payload.statuses) ? payload.statuses.flatMap((status) => {
+    if (!isRecord(status) || typeof status.item_key !== 'string' || typeof status.sent_at !== 'string') return [];
+    return [{
+      item_key: status.item_key,
+      sent_at: status.sent_at,
+      telegram_sent: status.telegram_sent === true,
+      discord_sent: status.discord_sent === true,
+    }];
+  }) : [];
 }

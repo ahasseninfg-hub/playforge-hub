@@ -11,6 +11,11 @@ export interface AiRadarNewsItem {
   source: string;
   category: AiNewsCategory;
   publishedAt: string | null;
+  title_ar?: string;
+  summary_ar?: string;
+  isPinned?: boolean;
+  isEditorial?: boolean;
+  coverUrl?: string;
 }
 
 export interface AiRadarOffer {
@@ -25,6 +30,10 @@ export interface AiRadarOffer {
   summary_ar: string;
   url: string;
   free_forever: boolean;
+  promo_code?: string | null;
+  expires_at?: string | null;
+  is_featured?: boolean;
+  source?: 'managed';
 }
 
 export interface StudentPackPerk {
@@ -36,6 +45,9 @@ export interface StudentPackPerk {
   summary_en: string;
   summary_ar: string;
   url: string;
+  promo_code?: string | null;
+  expires_at?: string | null;
+  is_featured?: boolean;
 }
 
 export interface StudentPackStep {
@@ -56,6 +68,48 @@ export interface AiRadarData {
     activationGuide: StudentPackStep[];
   };
   sources: Record<string, 'ok' | 'error'>;
+}
+
+export interface ManualAiRadarContent {
+  news: AiRadarNewsItem[];
+  offers: AiRadarOffer[];
+  studentPerks: StudentPackPerk[];
+}
+
+function normalizedNewsUrl(item: AiRadarNewsItem): string {
+  try {
+    const url = new URL(item.url);
+    url.hash = '';
+    for (const key of [...url.searchParams.keys()]) if (/^(utm_|ref$|source$)/i.test(key)) url.searchParams.delete(key);
+    return url.href.replace(/\/$/, '').toLowerCase();
+  } catch {
+    return item.url.trim().replace(/\/$/, '').toLowerCase();
+  }
+}
+
+export function mergeManualAiRadarContent(data: AiRadarData, manual: ManualAiRadarContent): AiRadarData {
+  const candidates = [...manual.news.filter((item) => item.isPinned), ...data.news, ...manual.news.filter((item) => !item.isPinned)]
+    .sort((left, right) => Number(Boolean(right.isPinned)) - Number(Boolean(left.isPinned))
+      || (Date.parse(right.publishedAt ?? '') || 0) - (Date.parse(left.publishedAt ?? '') || 0));
+  const seenUrls = new Set<string>();
+  const seenTitles = new Set<string>();
+  const news = candidates.filter((item) => {
+    const urlKey = normalizedNewsUrl(item);
+    const titleKey = (item.title_ar || item.title).trim().toLocaleLowerCase();
+    if ((urlKey && seenUrls.has(urlKey)) || (titleKey && seenTitles.has(titleKey))) return false;
+    if (urlKey) seenUrls.add(urlKey);
+    if (titleKey) seenTitles.add(titleKey);
+    return true;
+  }).slice(0, 40);
+  return {
+    ...data,
+    news,
+    offers: [...[...manual.offers].sort((a, b) => Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured))), ...data.offers],
+    studentPack: {
+      ...data.studentPack,
+      perks: [...[...manual.studentPerks].sort((a, b) => Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured))), ...data.studentPack.perks],
+    },
+  };
 }
 
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -88,8 +142,12 @@ export async function getAiRadarData(forceRefresh = false): Promise<AiRadarData>
       throw new Error(message);
     }
     const data = parseRadarData(payload);
-    cached = { data, expiresAt: Date.now() + CACHE_TTL_MS };
-    return data;
+    const { fetchPublishedAiContent } = await import('./aiContentService');
+    let manual: Awaited<ReturnType<typeof fetchPublishedAiContent>> = { news: [], offers: [], studentPerks: [], migrationMissing: false };
+    try { manual = await fetchPublishedAiContent(); } catch { /* Public Radar remains useful when the optional database source is unavailable. */ }
+    const withManual = mergeManualAiRadarContent(data, manual);
+    cached = { data: withManual, expiresAt: Date.now() + CACHE_TTL_MS };
+    return withManual;
   })();
 
   try {

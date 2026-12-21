@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ExternalLink, Gamepad2, Star, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Gamepad2, Pencil, Star, X } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { PcSpecChecker } from '../components/PcSpecChecker';
 import { SteamUpdatesWidget } from '../components/PcPulsePanels';
@@ -136,6 +137,7 @@ const RelatedPcCard: React.FC<{ game: PcGameDetail; lang: 'ar' | 'en' }> = ({ ga
 export const PcGameDetailPage: React.FC = () => {
   const { slug = '' } = useParams<{ slug: string }>();
   const { lang } = useLanguage();
+  const { user } = useAuth();
   const isArabic = lang === 'ar';
   const [game, setGame] = useState<PcGameDetail | null>(null);
   const [relatedGames, setRelatedGames] = useState<PcGameDetail[]>([]);
@@ -143,6 +145,16 @@ export const PcGameDetailPage: React.FC = () => {
   const [failed, setFailed] = useState(false);
   const [activeShot, setActiveShot] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [canEditPcGames, setCanEditPcGames] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) { setCanEditPcGames(false); return; }
+    void dataProvider.getAdminAccess().then((access) => {
+      if (active) setCanEditPcGames(access.isOwner || access.scopes.manage_pc_games);
+    }).catch(() => { if (active) setCanEditPcGames(false); });
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
     const metadata = getDefaultSeoMetadata(lang);
@@ -295,6 +307,7 @@ export const PcGameDetailPage: React.FC = () => {
                 {game.releaseDate && <span>· {game.releaseDate}</span>}
               </div>
               <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] md:text-[42px]"><bdi dir="auto">{title}</bdi></h1>
+              {canEditPcGames && <Link to="/forge-admin?tab=pc-games" className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}
               <div className="flex flex-wrap gap-2">
                 {game.tags.map((tag) => <span key={tag} className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">#{tag}</span>)}
               </div>

@@ -9,6 +9,7 @@ import {
   type RadarBroadcastLog,
   type RadarBroadcastResult,
 } from '../services/radarBroadcastService';
+import { logAdminActivity } from '../services/adminAuditService';
 
 type Action = 'dry-run' | 'seed' | 'broadcast' | 'refresh' | null;
 
@@ -51,6 +52,7 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
     try {
       const response = await runRadarBroadcast({ dryRun: mode === 'dry-run', seedOnly: mode === 'seed' });
       setResult(response);
+      void logAdminActivity({ section: 'radar_bot', action: 'broadcast', targetTitle: 'Radar Bot', details: { mode, candidates: response.candidatesFound, broadcasts: response.broadcastCount, seeded: response.items.filter((item) => item.seeded).length } });
       const message = mode === 'dry-run'
         ? txt(`تم العثور على ${response.candidatesFound} عنصر جديد.`, `${response.candidatesFound} new items found.`)
         : mode === 'seed'
@@ -91,6 +93,25 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
         : configured ? txt('مُفعّل', 'Configured') : txt('بانتظار المفاتيح', 'Awaiting setup')}
     </span>
   );
+
+  const translationStatusText = (status?: string) => {
+    const labels: Record<string, [string, string]> = {
+      translated_ok: ['تمت الترجمة للعربية', 'Translated to Arabic'],
+      already_arabic: ['النص عربي بالفعل', 'Already Arabic'],
+      missing_gemini_key: ['مفتاح GEMINI_API_KEY غير مضبوط', 'GEMINI_API_KEY is missing'],
+      gemini_timeout: ['انتهت مهلة ترجمة Gemini', 'Gemini translation timed out'],
+      gemini_parse_error: ['تعذر تحليل استجابة ترجمة Gemini', 'Could not parse Gemini translation'],
+      gemini_empty_output: ['أعاد Gemini ترجمة فارغة', 'Gemini returned empty translation'],
+      gemini_unavailable: ['تعذر الاتصال بخدمة Gemini', 'Gemini service is unavailable'],
+      gemini_http_400: ['رفض Gemini الطلب (400)', 'Gemini rejected request (400)'],
+      gemini_http_403: ['رفض Gemini المفتاح أو الصلاحية (403)', 'Gemini key or permission denied (403)'],
+      gemini_http_404: ['النموذج غير متاح (404)', 'Configured model unavailable (404)'],
+      gemini_http_429: ['تجاوز حد Gemini (429)', 'Gemini quota/rate limit reached (429)'],
+      gemini_http_404_fallback_succeeded: ['نجح نموذج Gemini البديل بعد تعذر النموذج المحدد', 'Fallback Gemini model succeeded after configured model was unavailable'],
+      skipped_seed_only: ['تُخطى الذكاء الاصطناعي في تهيئة السجل', 'Gemini skipped during baseline seeding'],
+    };
+    return status ? labels[status] : undefined;
+  };
 
   return (
     <section className="space-y-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 sm:p-6" dir={isArabic ? 'rtl' : 'ltr'}>
@@ -138,13 +159,16 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
                 <li key={item.item_key} className="rounded-lg border border-[var(--border-hairline)] p-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold text-[var(--text-primary)]">{item.title}</p>
-                    {item.translated !== undefined && (
-                      <span className="shrink-0 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
-                        {item.translated ? txt('تُرجم للعربية', 'Translated to Arabic') : txt('النص الأصلي / دون تغيير', 'Original / unchanged')}
-                      </span>
-                    )}
+                    {item.translationStatus && (() => {
+                      const statusLabel = translationStatusText(item.translationStatus);
+                      const isFailure = item.translationStatus !== 'translated_ok' && item.translationStatus !== 'already_arabic' && item.translationStatus !== 'skipped_seed_only';
+                      return <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${isFailure ? 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200' : 'border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)]'}`}>
+                        {statusLabel ? txt(statusLabel[0], statusLabel[1]) : item.translationStatus}
+                      </span>;
+                    })()}
                   </div>
                   {item.summary && <p className="mt-1 line-clamp-2 leading-5">{item.summary}</p>}
+                  {item.translationErrorCode && <p className="mt-1 break-all text-[10px] text-amber-800 dark:text-amber-200">{txt('رمز التشخيص:', 'Diagnostic code:')} {item.translationErrorCode}</p>}
                 </li>
               ))}
             </ul>
@@ -166,6 +190,10 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
                 <span className="min-w-0 break-words font-medium">{log.title}</span>
                 <span className="break-words text-[var(--text-tertiary)]">{new Date(log.sent_at).toLocaleString(isArabic ? 'ar' : 'en-US')}</span>
                 <span className="text-[var(--text-secondary)]">{log.telegram_sent ? 'TG ✓' : 'TG —'} · {log.discord_sent ? 'DC ✓' : 'DC —'}</span>
+                {log.translationStatus && <span className={`break-all text-[10px] ${log.translationErrorCode ? 'text-amber-800 dark:text-amber-200' : 'text-[var(--text-tertiary)]'}`}>
+                  {txt('الترجمة:', 'Translation:')} {translationStatusText(log.translationStatus)?.[isArabic ? 0 : 1] ?? log.translationStatus}
+                  {log.translationErrorCode ? ` · ${log.translationErrorCode}` : ''}
+                </span>}
               </li>
             ))}
           </ul>

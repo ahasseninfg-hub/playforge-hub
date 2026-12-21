@@ -10,6 +10,7 @@ import {
   Menu,
   Moon,
   Search,
+  Send,
   Sun,
   User,
   X,
@@ -515,6 +516,9 @@ export const Navbar: React.FC = () => {
               })}
 
               {isAdmin && <Link to="/forge-admin" onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)]">{lang === 'ar' ? 'لوحة الإدارة' : 'Admin dashboard'}</Link>}
+              <a href="https://t.me/PlayForgeHub" target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)]">
+                <Send className="h-4 w-4" aria-hidden="true" />{lang === 'ar' ? 'قناة تيليجرام الرسمية' : 'Official Telegram channel'}
+              </a>
 
               <div className="mt-2 border-t border-[var(--border-hairline)] pt-2">
                 {user ? (

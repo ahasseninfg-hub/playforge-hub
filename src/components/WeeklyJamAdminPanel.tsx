@@ -10,6 +10,7 @@ import {
   type WeeklyJamSpotlight,
 } from '../services/weeklyJamService';
 import type { WeeklyJam, WeeklyJamStatus } from '../types';
+import { logAdminActivity } from '../services/adminAuditService';
 
 interface JamEditor {
   id: string;
@@ -97,6 +98,7 @@ export const WeeklyJamAdminPanel: React.FC = () => {
         starts_at: new Date(editor.starts_at).toISOString(),
         ends_at: new Date(editor.ends_at).toISOString(),
       });
+      void logAdminActivity({ section: 'web_games', action: editor.id ? 'update' : 'create', targetId: saved.id, targetTitle: saved.title_en, details: { status: saved.status, starts_at: saved.starts_at, ends_at: saved.ends_at } });
       await refresh();
       setEditor({ ...saved, starts_at: localDateTime(saved.starts_at), ends_at: localDateTime(saved.ends_at) });
       showToast(t.weeklyJam.saved, 'success');
@@ -112,6 +114,7 @@ export const WeeklyJamAdminPanel: React.FC = () => {
     setFinalizing(true);
     try {
       const result = await finalizeWeeklyJam(selectedJam.id);
+      void logAdminActivity({ section: 'web_games', action: 'update', targetId: selectedJam.id, targetTitle: selectedJam.title_en, details: { status: 'completed', awarded_creators: result.awarded_creators, winner_slugs: result.winner_slugs } });
       setEditor((current) => ({ ...current, status: 'completed', finalized_at: new Date().toISOString() }));
       showToast(`${t.weeklyJam.finalized} (${result.awarded_creators})`, 'success');
       await refresh();

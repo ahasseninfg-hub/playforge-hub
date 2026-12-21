@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
 
 export interface StudioQuota {
@@ -114,11 +115,42 @@ function normalizeCreditSnapshot(value: unknown): StudioQuota | null {
 export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
   if (!supabase) throw new StudioServiceError('SERVICE_UNAVAILABLE');
   if (!userId.trim()) throw new StudioServiceError('AUTH_REQUIRED');
-  const { data, error } = await supabase.rpc('sync_and_get_studio_credits');
-  if (error) throw new StudioServiceError('QUOTA_UNAVAILABLE');
-  const quota = normalizeCreditSnapshot(data);
-  if (!quota) throw new StudioServiceError('QUOTA_UNAVAILABLE');
-  return quota;
+  let sessionResult: Awaited<ReturnType<typeof supabase.auth.getSession>>;
+  try {
+    sessionResult = await supabase.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    let session = sessionResult.data.session;
+    if (!session || session.user.id !== userId) throw new StudioServiceError('AUTH_REQUIRED');
+    if (session.expires_at && session.expires_at * 1000 < Date.now() + 60_000) {
+      const refreshed = await supabase.auth.refreshSession();
+      if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== userId) {
+        throw new StudioServiceError('AUTH_REQUIRED');
+      }
+      session = refreshed.data.session;
+    }
+    const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim().replace(/\/+$/, '');
+    const key = (
+      import.meta.env.VITE_SUPABASE_ANON_KEY ||
+      import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY
+    ) as string | undefined;
+    if (!url || !key || !session.access_token) throw new StudioServiceError('SERVICE_UNAVAILABLE');
+    const quotaClient = createClient(url, key.trim(), {
+      global: { headers: { Authorization: `Bearer ${session.access_token}` } },
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+    const { data, error } = await quotaClient.rpc('sync_and_get_studio_credits');
+    if (error) {
+      if (error.code === 'PGRST301' || error.code === '401') throw new StudioServiceError('AUTH_REQUIRED');
+      throw new StudioServiceError('QUOTA_UNAVAILABLE');
+    }
+    const quota = normalizeCreditSnapshot(data);
+    if (!quota) throw new StudioServiceError('QUOTA_UNAVAILABLE');
+    return quota;
+  } catch (error) {
+    if (error instanceof StudioServiceError) throw error;
+    throw new StudioServiceError('QUOTA_UNAVAILABLE');
+  }
 }
 
 function isStudioServiceErrorCode(value: unknown): value is StudioServiceErrorCode {

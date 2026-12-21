@@ -1,4 +1,4 @@
-import type { AdminAccess, AdminPermissionKey, AdminPermissions } from '../types';
+import { ADMIN_SCOPE_KEYS, type AdminAccess, type AdminPermissionKey, type AdminPermissions, type AdminScopeKey, type AdminScopes } from '../types';
 
 const NO_PERMISSIONS: AdminPermissions = {
   can_add_games: false,
@@ -15,6 +15,9 @@ const FULL_PERMISSIONS: AdminPermissions = {
   can_manage_settings: true,
   can_manage_tickets: true,
 };
+
+const EMPTY_SCOPES = Object.fromEntries(ADMIN_SCOPE_KEYS.map((key) => [key, false])) as AdminScopes;
+const FULL_SCOPES = Object.fromEntries(ADMIN_SCOPE_KEYS.map((key) => [key, true])) as AdminScopes;
 
 export const DEFAULT_MODERATOR_PERMISSIONS: AdminPermissions = {
   can_add_games: true,
@@ -38,12 +41,40 @@ export function normalizeAdminPermissions(value: unknown, legacy = false): Admin
   };
 }
 
+export function legacyAdminScopes(permissions: AdminPermissions): AdminScopes {
+  const canManageGames = permissions.can_add_games || permissions.can_edit_games || permissions.can_delete_games;
+  return {
+    manage_web_games: canManageGames,
+    manage_pc_games: canManageGames,
+    manage_mobile_games: canManageGames,
+    manage_ai_content: false,
+    manage_radar_bot: permissions.can_edit_games,
+    manage_complaints: permissions.can_manage_tickets,
+    manage_announcements: permissions.can_manage_settings,
+    manage_settings: permissions.can_manage_settings,
+  };
+}
+
+export function normalizeAdminScopes(value: unknown, legacyPermissions: AdminPermissions): AdminScopes {
+  const candidate = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Partial<AdminScopes>
+    : {};
+  const hasSavedScopes = ADMIN_SCOPE_KEYS.some((key) => typeof candidate[key] === 'boolean');
+  if (!hasSavedScopes) return legacyAdminScopes(legacyPermissions);
+  return Object.fromEntries(ADMIN_SCOPE_KEYS.map((key) => [key, candidate[key] === true])) as AdminScopes;
+}
+
+export function hasAdminScope(scopes: AdminScopes | undefined, scope: AdminScopeKey): boolean {
+  return scopes?.[scope] === true;
+}
+
 export function resolveAdminAccess(input: {
   email: string;
   configuredOwnerEmail?: string | null;
   environmentOwnerEmail?: string | null;
   supportEmail?: string | null;
   adminRow?: { role?: string | null; permissions?: unknown } | null;
+  adminScopes?: unknown;
 }): AdminAccess {
   const email = input.email.trim().toLowerCase();
   const configuredOwner =
@@ -55,6 +86,11 @@ export function resolveAdminAccess(input: {
     : input.adminRow?.role === 'owner';
   const isModerator = Boolean(input.adminRow && !isOwner);
   const isSupportInbox = email !== '' && email === input.supportEmail?.trim().toLowerCase();
+  const permissions = isOwner
+    ? FULL_PERMISSIONS
+    : input.adminRow
+      ? normalizeAdminPermissions(input.adminRow.permissions, input.adminRow.permissions == null)
+      : NO_PERMISSIONS;
   return {
     email,
     ownerEmail: configuredOwner || (isOwner ? email : ''),
@@ -62,10 +98,11 @@ export function resolveAdminAccess(input: {
     isModerator,
     isSupportInbox,
     authorized: isOwner || isModerator || isSupportInbox,
-    permissions: isOwner
-      ? FULL_PERMISSIONS
+    permissions,
+    scopes: isOwner
+      ? FULL_SCOPES
       : input.adminRow
-        ? normalizeAdminPermissions(input.adminRow.permissions, input.adminRow.permissions == null)
-        : NO_PERMISSIONS,
+        ? normalizeAdminScopes(input.adminScopes, permissions)
+        : EMPTY_SCOPES,
   };
 }

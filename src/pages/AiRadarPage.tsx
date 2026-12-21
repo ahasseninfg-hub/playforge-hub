@@ -6,6 +6,7 @@ import {
   Check,
   Cloud,
   Code2,
+  Copy,
   ExternalLink,
   Gift,
   GraduationCap,
@@ -15,6 +16,7 @@ import {
   Search,
   Share2,
   Sparkles,
+  Send,
   Wrench,
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -255,17 +257,22 @@ export const AiRadarPage: React.FC = () => {
               {filteredNews.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {filteredNews.map((item) => {
                   const href = safeExternalUrl(item.url);
-                  return <article key={item.id} className="flex min-h-[220px] flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 transition hover:-translate-y-0.5 hover:border-[var(--accent)]">
+                  const title = isArabic ? item.title_ar || item.title : item.title;
+                  const summary = isArabic ? item.summary_ar || item.summary : item.summary;
+                  return <article key={item.id} className="flex min-h-[220px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:-translate-y-0.5 hover:border-[var(--accent)]">
+                    {item.coverUrl && <img src={item.coverUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="aspect-video w-full object-cover" />}
+                    <div className="flex min-h-0 flex-1 flex-col p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{categoryLabel(item.category)}</span>
+                      <div className="flex flex-wrap items-center gap-1.5"><span className="rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{categoryLabel(item.category)}</span>{item.isEditorial && <span className="rounded-full border border-[var(--border-hairline)] px-2 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">{txt('خبر محرّر', 'Editorial')}{item.isPinned ? ` · ${txt('مثبّت', 'Pinned')}` : ''}</span>}</div>
                       <span className="text-[11px] text-[var(--text-tertiary)]">{relativeTime(item.publishedAt, lang)}</span>
                     </div>
                     <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">{item.source}</p>
-                    <h2 dir="ltr" className="mt-1 text-start font-display text-base font-bold leading-6 text-[var(--text-primary)]">{item.title}</h2>
-                    <p dir="ltr" className="mt-2 line-clamp-3 text-start text-xs leading-5 text-[var(--text-secondary)]">{item.summary || item.title}</p>
+                    <h2 dir={isArabic && !item.isEditorial ? 'ltr' : undefined} className="mt-1 break-words text-start font-display text-base font-bold leading-6 text-[var(--text-primary)]">{title}</h2>
+                    <p dir={isArabic && !item.isEditorial ? 'ltr' : undefined} className="mt-2 line-clamp-3 break-words text-start text-xs leading-5 text-[var(--text-secondary)]">{summary || title}</p>
                     <div className="mt-auto flex items-center justify-between gap-2 pt-5">
                       {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)]">{txt('اقرأ المصدر', 'Read Source')}<ExternalLink className="h-3.5 w-3.5" /></a> : <span />}
                       <button type="button" onClick={() => void shareNews(item)} aria-label={txt('مشاركة الخبر', 'Share news')} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"><Share2 className="h-4 w-4" /></button>
+                    </div>
                     </div>
                   </article>;
                 })}
@@ -296,6 +303,7 @@ export const AiRadarPage: React.FC = () => {
                       <span className="text-[10px] font-semibold text-[var(--text-tertiary)]">{offer.free_forever ? txt('خطة مجانية · قد تُطبق حدود', 'Free tier · limits may apply') : txt('عرض محدود', 'Limited offer')}</span>
                       {href && <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-[var(--accent)]">{txt('الموقع الرسمي', 'Official site')}<ExternalLink className="h-3.5 w-3.5" /></a>}
                     </div>
+                    {(offer.promo_code || offer.expires_at) && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">{offer.promo_code && <button type="button" onClick={() => { void navigator.clipboard.writeText(offer.promo_code ?? '').then(() => showToast(txt('تم نسخ الرمز الترويجي.', 'Promo code copied.'), 'success')).catch(() => showToast(txt('تعذر نسخ الرمز.', 'Could not copy the code.'), 'error')); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--accent-soft)] px-3 text-xs font-bold text-[var(--accent)]"><Copy className="h-3.5 w-3.5" />{txt('نسخ الرمز', 'Copy code')} · {offer.promo_code}</button>}{offer.expires_at && <span className="text-[10px] text-[var(--text-tertiary)]">{txt('ينتهي', 'Expires')} {new Date(offer.expires_at).toLocaleDateString(isArabic ? 'ar' : 'en')}</span>}</div>}
                   </article>;
                 })}
               </div>
@@ -338,6 +346,7 @@ export const AiRadarPage: React.FC = () => {
                     <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">{perk.provider}</p>
                     <h3 className="mt-1 font-display text-base font-bold">{isArabic ? perk.title_ar : perk.title_en}</h3>
                     <p className="mt-2 text-xs leading-5 text-[var(--text-secondary)]">{isArabic ? perk.summary_ar : perk.summary_en}</p>
+                    {(perk.promo_code || perk.expires_at) && <div className="mt-3 flex flex-wrap items-center gap-2">{perk.promo_code && <button type="button" onClick={() => { void navigator.clipboard.writeText(perk.promo_code ?? '').then(() => showToast(txt('تم نسخ الرمز الترويجي.', 'Promo code copied.'), 'success')).catch(() => showToast(txt('تعذر نسخ الرمز.', 'Could not copy the code.'), 'error')); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--accent-soft)] px-3 text-xs font-bold text-[var(--accent)]"><Copy className="h-3.5 w-3.5" />{txt('نسخ الرمز', 'Copy code')} · {perk.promo_code}</button>}{perk.expires_at && <span className="text-[10px] text-[var(--text-tertiary)]">{txt('ينتهي', 'Expires')} {new Date(perk.expires_at).toLocaleDateString(isArabic ? 'ar' : 'en')}</span>}</div>}
                     {href && <a href={href} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-[var(--accent)]">{txt('تفاصيل الشريك', 'Partner details')}<ExternalLink className="h-3.5 w-3.5" /></a>}
                   </article>;
                 })}
@@ -349,7 +358,7 @@ export const AiRadarPage: React.FC = () => {
 
       <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-5 text-xs text-[var(--text-tertiary)]">
         <span>{txt('مصادر الأخبار: OpenAI وHugging Face وGitHub وGoogle AI / DeepMind.', 'News feeds: OpenAI, Hugging Face, GitHub, and Google AI / DeepMind.')}</span>
-        <button type="button" onClick={() => void load(true)} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 py-2 font-semibold transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />{txt('تحديث الرادار', 'Refresh radar')}</button>
+        <div className="flex flex-wrap items-center gap-2"><a href="https://t.me/PlayForgeHub" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 font-semibold text-[var(--accent)]"><Send className="h-4 w-4" />{txt('قناة تيليجرام الرسمية', 'Official Telegram channel')}</a><button type="button" onClick={() => void load(true)} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 font-semibold transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />{txt('تحديث الرادار', 'Refresh radar')}</button></div>
       </footer>
     </main>
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODERATOR_PERMISSIONS, resolveAdminAccess } from './adminAccess';
+import { DEFAULT_MODERATOR_PERMISSIONS, hasAdminScope, normalizeAdminScopes, resolveAdminAccess } from './adminAccess';
+import { isAdminAuditOwner } from '../services/adminAuditService';
 
 const fullPermissions = {
   can_add_games: true,
@@ -75,5 +76,50 @@ describe('resolveAdminAccess', () => {
       adminRow: { role: 'moderator' },
     });
     expect(access.permissions).toEqual(fullPermissions);
+    expect(access.scopes.manage_web_games).toBe(true);
+    expect(access.scopes.manage_pc_games).toBe(true);
+    expect(access.scopes.manage_mobile_games).toBe(true);
+  });
+
+  it('gives the configured owner all section scopes and isolates scoped moderators', () => {
+    const owner = resolveAdminAccess({ email: 'owner@example.com', configuredOwnerEmail: 'owner@example.com' });
+    const pcOnly = resolveAdminAccess({
+      email: 'pc@example.com',
+      adminRow: { role: 'moderator', permissions: { can_add_games: true, can_edit_games: true } },
+      adminScopes: { manage_pc_games: true },
+    });
+    expect(Object.values(owner.scopes).every(Boolean)).toBe(true);
+    expect(hasAdminScope(pcOnly.scopes, 'manage_pc_games')).toBe(true);
+    expect(hasAdminScope(pcOnly.scopes, 'manage_web_games')).toBe(false);
+    expect(hasAdminScope(pcOnly.scopes, 'manage_ai_content')).toBe(false);
+  });
+
+  it('maps legacy broad permissions to compatible section scopes only when granular scopes are absent', () => {
+    const legacy = normalizeAdminScopes({}, { ...fullPermissions, can_manage_tickets: false });
+    expect(legacy.manage_web_games).toBe(true);
+    expect(legacy.manage_pc_games).toBe(true);
+    expect(legacy.manage_mobile_games).toBe(true);
+    expect(legacy.manage_complaints).toBe(false);
+    const explicit = normalizeAdminScopes({ manage_pc_games: true }, fullPermissions);
+    expect(explicit.manage_pc_games).toBe(true);
+    expect(explicit.manage_web_games).toBe(false);
+    expect(explicit.manage_ai_content).toBe(false);
+  });
+
+  it('keeps Audit Log access owner-only regardless of moderator scope flags', () => {
+    const moderator = resolveAdminAccess({
+      email: 'audit@example.com',
+      adminRow: { role: 'moderator', permissions: fullPermissions },
+      adminScopes: { manage_settings: true, manage_ai_content: true },
+    });
+    expect(moderator.isOwner).toBe(false);
+    expect(isAdminAuditOwner(moderator)).toBe(false);
+    expect(moderator.scopes.manage_ai_content).toBe(true);
+    expect(moderator.scopes.manage_settings).toBe(true);
+  });
+
+  it('only treats the primary owner as authorized to read the audit trail', () => {
+    expect(isAdminAuditOwner({ isOwner: true })).toBe(true);
+    expect(isAdminAuditOwner({ isOwner: false })).toBe(false);
   });
 });

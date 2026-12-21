@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
@@ -11,6 +11,9 @@ import {
   Monitor,
   Pencil,
   Radio,
+  Newspaper,
+  BookOpen,
+  ScrollText,
   Save,
   Search,
   Settings,
@@ -32,8 +35,9 @@ import { DEFAULT_MODERATOR_PERMISSIONS } from '../utils/adminAccess';
 import type {
   AdminCatalogGame,
   AdminAccess,
-  AdminPermissionKey,
   AdminPermissions,
+  AdminScopeKey,
+  AdminScopes,
   AdminUser,
   ManagedGame,
   SiteSetting,
@@ -52,8 +56,17 @@ import { MobileGamesAdminPanel } from '../components/MobileGamesAdminPanel';
 import { AdminCoverImageField } from '../components/AdminCoverImageField';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { ResponsivePagination } from '../components/ResponsivePagination';
+import { AiContentAdminPanel } from '../components/AiContentAdminPanel';
+import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
+import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
+import { logAdminActivity } from '../services/adminAuditService';
 
-type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets';
+type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'ai-hub' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
+const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'ai-hub', 'weekly-jam', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
+
+function isAdminTab(value: string | null): value is AdminTab {
+  return value !== null && ADMIN_TAB_IDS.includes(value as AdminTab);
+}
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
 type CoverFilter = 'all' | 'missing';
 type CompressionStats = { originalSize: number; compressedSize: number; savingsPercent: number };
@@ -66,13 +79,57 @@ const EMPTY_PERMISSIONS: AdminPermissions = {
   can_manage_tickets: false,
 };
 
-const PERMISSION_LABELS: Array<[AdminPermissionKey, string, string]> = [
-  ['can_add_games', 'إضافة ألعاب جديدة', 'Add games'],
-  ['can_edit_games', 'تعديل الألعاب والأغلفة', 'Edit games and covers'],
-  ['can_delete_games', 'حذف الألعاب', 'Delete games'],
-  ['can_manage_settings', 'تعديل إعدادات الموقع', 'Manage site settings'],
-  ['can_manage_tickets', 'الاطلاع على الشكاوى والرد عليها', 'Manage complaints'],
+const EMPTY_SCOPES: AdminScopes = {
+  manage_web_games: false,
+  manage_pc_games: false,
+  manage_mobile_games: false,
+  manage_ai_content: false,
+  manage_radar_bot: false,
+  manage_complaints: false,
+  manage_announcements: false,
+  manage_settings: false,
+};
+
+const DEFAULT_MODERATOR_SCOPES: AdminScopes = {
+  ...EMPTY_SCOPES,
+  manage_web_games: true,
+  manage_pc_games: true,
+  manage_mobile_games: true,
+};
+
+const SCOPE_LABELS: Array<[AdminScopeKey, string, string]> = [
+  ['manage_web_games', 'ألعاب المتصفح (Web)', 'Web Arcade'],
+  ['manage_pc_games', 'ألعاب PC الرسمية', 'Official PC Games'],
+  ['manage_mobile_games', 'ألعاب الهاتف (Mobile)', 'Mobile Games'],
+  ['manage_ai_content', 'عروض وأخبار AI', 'AI Offers & News'],
+  ['manage_radar_bot', 'رادار البوت (تيليجرام/ديسكورد)', 'Radar Bot'],
+  ['manage_complaints', 'إدارة الشكاوى', 'Complaints'],
+  ['manage_announcements', 'نشر الإعلانات', 'Announcements'],
+  ['manage_settings', 'إعدادات الموقع', 'Site Settings'],
 ];
+
+type AdminScopePreset = 'web' | 'pc' | 'mobile' | 'ai' | 'complaints' | 'all' | 'custom';
+const ADMIN_SCOPE_PRESETS: Record<Exclude<AdminScopePreset, 'custom'>, AdminScopes> = {
+  web: { ...EMPTY_SCOPES, manage_web_games: true },
+  pc: { ...EMPTY_SCOPES, manage_pc_games: true },
+  mobile: { ...EMPTY_SCOPES, manage_mobile_games: true },
+  ai: { ...EMPTY_SCOPES, manage_ai_content: true },
+  complaints: { ...EMPTY_SCOPES, manage_complaints: true },
+  all: Object.fromEntries(Object.keys(EMPTY_SCOPES).map((key) => [key, true])) as AdminScopes,
+};
+
+function permissionsForScopes(scopes: AdminScopes): AdminPermissions {
+  const canManageGames = scopes.manage_web_games || scopes.manage_pc_games || scopes.manage_mobile_games;
+  const canDeleteGames = scopes.manage_web_games && scopes.manage_pc_games && scopes.manage_mobile_games;
+  return {
+    can_add_games: canManageGames,
+    can_edit_games: canManageGames || scopes.manage_radar_bot,
+    can_delete_games: canDeleteGames,
+    can_manage_settings: scopes.manage_settings || scopes.manage_announcements,
+    can_manage_tickets: scopes.manage_complaints,
+  };
+}
+
 
 const REQUIREMENT_FIELDS: Array<[keyof PcSystemRequirements, string, string]> = [
   ['os', 'نظام التشغيل', 'Operating system'],
@@ -105,6 +162,7 @@ function emptyGame(catalog: ManagedGame['catalog'] = 'web_arcade'): ManagedGame 
 }
 
 export const AdminDashboard: React.FC = () => {
+  const location = useLocation();
   const { user, loading: authLoading } = useAuth();
   const { updateSettings: updateGlobalSettings } = useSiteSettings();
   const { lang } = useLanguage();
@@ -113,7 +171,10 @@ export const AdminDashboard: React.FC = () => {
   const txt = (ar: string, en: string) => (isArabic ? ar : en);
   const [authorized, setAuthorized] = useState(false);
   const [checking, setChecking] = useState(true);
-  const [tab, setTab] = useState<AdminTab>('games');
+  const [tab, setTab] = useState<AdminTab>(() => {
+    const requested = new URLSearchParams(location.search).get('tab');
+    return isAdminTab(requested) ? requested : 'games';
+  });
   const [games, setGames] = useState<AdminCatalogGame[]>([]);
   const [pcGames, setPcGames] = useState<AdminCatalogGame[]>([]);
   const [access, setAccess] = useState<AdminAccess | null>(null);
@@ -125,6 +186,8 @@ export const AdminDashboard: React.FC = () => {
   const [currentEmail, setCurrentEmail] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [moderatorPermissions, setModeratorPermissions] = useState<AdminPermissions>(DEFAULT_MODERATOR_PERMISSIONS);
+  const [moderatorScopes, setModeratorScopes] = useState<AdminScopes>(DEFAULT_MODERATOR_SCOPES);
+  const [scopePreset, setScopePreset] = useState<AdminScopePreset>('custom');
   const [editingAdminEmail, setEditingAdminEmail] = useState<string | null>(null);
   const [buyerEmail, setBuyerEmail] = useState('');
   const [confirmTransfer, setConfirmTransfer] = useState(false);
@@ -171,8 +234,25 @@ export const AdminDashboard: React.FC = () => {
         if (!active) return;
         setAccess(result);
         setAuthorized(result.authorized);
-        if (!result.isOwner && !result.permissions.can_add_games && !result.permissions.can_edit_games && !result.permissions.can_delete_games) {
-          setTab(result.isSupportInbox ? 'tickets' : result.permissions.can_manage_settings ? 'settings' : 'tickets');
+        const requestedTab = new URLSearchParams(location.search).get('tab');
+        const requestedAllowed = result.isOwner || (requestedTab === 'games' && result.scopes.manage_web_games)
+          || (requestedTab === 'pc-games' && result.scopes.manage_pc_games)
+          || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
+          || (requestedTab === 'ai-hub' && (result.scopes.manage_ai_content || result.scopes.manage_radar_bot))
+          || (requestedTab === 'radar' && result.scopes.manage_radar_bot)
+          || (requestedTab === 'weekly-jam' && result.scopes.manage_web_games && result.permissions.can_edit_games)
+          || (requestedTab === 'settings' && (result.scopes.manage_settings || result.scopes.manage_announcements))
+          || (requestedTab === 'tickets' && (result.scopes.manage_complaints || result.isSupportInbox))
+          || requestedTab === 'guide';
+        if (isAdminTab(requestedTab) && requestedAllowed) setTab(requestedTab);
+        else if (!result.isOwner) {
+          const firstTab: AdminTab = result.scopes.manage_web_games ? 'games'
+            : result.scopes.manage_pc_games ? 'pc-games'
+              : result.scopes.manage_mobile_games ? 'mobile-games'
+                : result.scopes.manage_ai_content || result.scopes.manage_radar_bot ? 'ai-hub'
+                  : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
+                    : result.scopes.manage_announcements || result.scopes.manage_settings ? 'settings' : 'guide';
+          setTab(firstTab);
         }
       })
       .catch(() => {
@@ -191,23 +271,21 @@ export const AdminDashboard: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [authLoading, user]);
+  }, [authLoading, user, location.search]);
 
   useEffect(() => {
     if (!authorized || !access) return;
     let active = true;
-    const canViewGames =
-      access.isOwner ||
-      access.permissions.can_add_games ||
-      access.permissions.can_edit_games ||
-      access.permissions.can_delete_games;
-    const canViewTickets = access.isOwner || access.isSupportInbox;
+    const canViewWebGames = access.isOwner || access.scopes.manage_web_games;
+    const canViewPcGames = access.isOwner || access.scopes.manage_pc_games;
+    const canViewSettings = access.isOwner || access.scopes.manage_settings || access.scopes.manage_announcements;
+    const canViewTickets = access.isOwner || access.isSupportInbox || access.scopes.manage_complaints;
     setTicketLoading(canViewTickets);
     Promise.all([
-      canViewGames ? dataProvider.listCatalogGamesForAdmin() : Promise.resolve([]),
-      canViewGames ? dataProvider.listOfficialPcGamesForAdmin() : Promise.resolve([]),
+      canViewWebGames ? dataProvider.listCatalogGamesForAdmin() : Promise.resolve([]),
+      canViewPcGames ? dataProvider.listOfficialPcGamesForAdmin() : Promise.resolve([]),
       access.isOwner ? dataProvider.listAdminUsers() : Promise.resolve([]),
-      dataProvider.listSiteSettings(),
+      canViewSettings ? dataProvider.listSiteSettings() : Promise.resolve([]),
       dataProvider.getCurrentAdminEmail(),
       canViewTickets ? dataProvider.listSupportTickets() : Promise.resolve([]),
     ])
@@ -277,14 +355,19 @@ export const AdminDashboard: React.FC = () => {
   if (!authorized) return <Navigate to="/" replace />;
 
   const isOwner = access?.isOwner ?? false;
-  const canAddGames = isOwner || Boolean(access?.permissions.can_add_games);
-  const canEditGames = isOwner || Boolean(access?.permissions.can_edit_games);
-  const canDeleteGames = isOwner || Boolean(access?.permissions.can_delete_games);
-  const canManageSettings = isOwner || Boolean(access?.permissions.can_manage_settings);
-  const canManageWeeklyJam = isOwner || Boolean(access?.permissions.can_edit_games);
-  const canManageRadar = isOwner || Boolean(access?.permissions.can_edit_games);
-  const canViewTickets = isOwner || Boolean(access?.isSupportInbox);
-  const canViewGames = canAddGames || canEditGames || canDeleteGames;
+  const activeGameScope: AdminScopeKey | null = tab === 'games' ? 'manage_web_games' : tab === 'pc-games' ? 'manage_pc_games' : tab === 'mobile-games' ? 'manage_mobile_games' : null;
+  const hasActiveGameScope = isOwner || Boolean(activeGameScope && access?.scopes[activeGameScope]);
+  const canAddGames = isOwner || Boolean(activeGameScope && access?.scopes[activeGameScope] && access.permissions.can_add_games);
+  const canEditGames = isOwner || Boolean(activeGameScope && access?.scopes[activeGameScope] && access.permissions.can_edit_games);
+  const canDeleteGames = isOwner || Boolean(activeGameScope && access?.scopes[activeGameScope] && access.permissions.can_delete_games);
+  const canManageSettings = isOwner || Boolean(access?.scopes.manage_settings);
+  const canManageAnnouncements = isOwner || Boolean(access?.scopes.manage_announcements);
+  const canManageWeeklyJam = isOwner || Boolean(access?.scopes.manage_web_games && access.permissions.can_edit_games);
+  const canManageRadar = isOwner || Boolean(access?.scopes.manage_radar_bot);
+  const canManageAiContent = isOwner || Boolean(access?.scopes.manage_ai_content);
+  const canAccessAiHub = canManageAiContent || canManageRadar;
+  const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
+  const canViewGames = hasActiveGameScope;
 
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -366,6 +449,8 @@ export const AdminDashboard: React.FC = () => {
         },
         editingEntry ? 'edit' : 'add'
       );
+      const auditSection = form.catalog === 'web_arcade' ? 'web_games' : 'pc_games';
+      void logAdminActivity({ section: auditSection, action: editingEntry ? 'update' : 'create', targetId: editingEntry?.game.id ?? form.slug, targetTitle: form.title_en, details: { catalog: form.catalog, cover: Boolean(form.cover_url), screenshots: form.screenshots?.length ?? 0 } });
       await refreshGames();
       resetForm();
       showToast(txt('تم حفظ اللعبة.', 'Game saved.'), 'success');
@@ -381,9 +466,11 @@ export const AdminDashboard: React.FC = () => {
     setUploading(true);
     setCoverUploadError(null);
     try {
-      const result = await dataProvider.uploadAdminGameAsset(file);
+      const uploadScope = form.catalog === 'web_arcade' ? 'manage_web_games' : 'manage_pc_games';
+      const result = await dataProvider.uploadAdminGameAsset(file, 'cover', uploadScope);
       updateForm('cover_url', result.url);
       setCompression(result.compression);
+      void logAdminActivity({ section: uploadScope === 'manage_web_games' ? 'web_games' : 'pc_games', action: 'update', targetId: editingEntry?.game.id ?? form.slug, targetTitle: form.title_en || 'Game cover', details: { cover: true } });
       showToast(txt('تم ضغط الغلاف ورفعه.', 'Cover compressed and uploaded.'), 'success');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Cover upload failed.';
@@ -400,7 +487,7 @@ export const AdminDashboard: React.FC = () => {
     setUploadingScreenshots(true);
     try {
       const results = await Promise.allSettled(
-        selectedFiles.map((file) => dataProvider.uploadAdminGameAsset(file, 'screenshot'))
+        selectedFiles.map((file) => dataProvider.uploadAdminGameAsset(file, 'screenshot', form.catalog === 'web_arcade' ? 'manage_web_games' : 'manage_pc_games'))
       );
       const uploaded: Array<Awaited<ReturnType<typeof dataProvider.uploadAdminGameAsset>>> = [];
       let firstError: string | null = null;
@@ -419,6 +506,8 @@ export const AdminDashboard: React.FC = () => {
           screenshots: [...(current.screenshots ?? []), ...uploaded.map((result) => result.url)],
         }));
         setCompression(uploaded[0].compression);
+        const scope = form.catalog === 'web_arcade' ? 'manage_web_games' : 'manage_pc_games';
+        void logAdminActivity({ section: scope === 'manage_web_games' ? 'web_games' : 'pc_games', action: 'update', targetId: editingEntry?.game.id ?? form.slug, targetTitle: form.title_en || 'Game screenshots', details: { screenshots: uploaded.length } });
       }
 
       const failedCount = results.length - uploaded.length;
@@ -457,6 +546,7 @@ export const AdminDashboard: React.FC = () => {
     try {
       if (isBuiltin) {
         await dataProvider.saveManagedGame({ ...game, hidden: !game.hidden }, 'edit');
+        void logAdminActivity({ section: game.catalog === 'web_arcade' ? 'web_games' : 'pc_games', action: game.hidden ? 'unhide' : 'hide', targetId: game.id ?? game.slug, targetTitle: game.title_en });
         await refreshGames();
         showToast(
           game.hidden ? txt('تمت استعادة اللعبة.', 'Game restored.') : txt('تم إخفاء اللعبة.', 'Game hidden.'),
@@ -464,6 +554,7 @@ export const AdminDashboard: React.FC = () => {
         );
       } else {
         const result = await dataProvider.deleteManagedGame(game);
+        void logAdminActivity({ section: game.catalog === 'web_arcade' ? 'web_games' : 'pc_games', action: 'delete', targetId: game.id ?? game.slug, targetTitle: game.title_en });
         await refreshGames();
         if (editingEntry?.game.id === game.id) resetForm();
         showToast(
@@ -481,6 +572,7 @@ export const AdminDashboard: React.FC = () => {
   const toggleGameVisibility = async (entry: AdminCatalogGame) => {
     try {
       await dataProvider.saveManagedGame({ ...entry.game, hidden: !entry.game.hidden }, 'edit');
+      void logAdminActivity({ section: entry.game.catalog === 'web_arcade' ? 'web_games' : 'pc_games', action: entry.game.hidden ? 'unhide' : 'hide', targetId: entry.game.id ?? entry.game.slug, targetTitle: entry.game.title_en });
       await refreshGames();
       showToast(
         entry.game.hidden ? txt('تم إظهار اللعبة.', 'Game is visible.') : txt('تم إخفاء اللعبة.', 'Game hidden.'),
@@ -497,6 +589,7 @@ export const AdminDashboard: React.FC = () => {
         ...entry.game,
         featured_hero: !entry.game.featured_hero,
       }, 'edit');
+      void logAdminActivity({ section: entry.game.catalog === 'web_arcade' ? 'web_games' : 'pc_games', action: entry.game.featured_hero ? 'unfeature' : 'feature', targetId: entry.game.id ?? entry.game.slug, targetTitle: entry.game.title_en });
       await refreshGames();
       showToast(
         entry.game.featured_hero
@@ -512,27 +605,27 @@ export const AdminDashboard: React.FC = () => {
   const saveSettings = async (event: React.FormEvent) => {
     event.preventDefault();
     const supportEmail = settings.support_email.trim().toLowerCase();
-    if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
+    if (canManageSettings && supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
       showToast(txt('أدخل بريدًا إلكترونيًا صالحًا للدعم.', 'Enter a valid support email.'), 'error');
       return;
     }
     const interval = Math.min(15000, Math.max(1000, Number(settings.hero_autoplay_ms) || 4000));
-    const rows: SiteSetting[] = Object.entries({
+    const allRows: SiteSetting[] = Object.entries({
       ...settings,
       support_email: supportEmail,
       hero_autoplay_ms: String(interval),
     }).map(([key, value]) => ({ key, value }));
+    const rows = isOwner ? allRows : allRows.filter(({ key }) =>
+      (canManageAnnouncements && ['hero_announcement', 'maintenance_banner'].includes(key))
+      || (canManageSettings && ['hero_autoplay_ms', 'support_email'].includes(key)));
     try {
       await dataProvider.saveSiteSettings(rows);
       updateGlobalSettings(rows);
-      setSettings((current) => ({
-        ...current,
-        support_email: supportEmail,
-        hero_autoplay_ms: String(interval),
-      }));
+      setSettings((current) => ({ ...current, ...Object.fromEntries(rows.map((row) => [row.key, row.value])) }));
+      void logAdminActivity({ section: canManageAnnouncements && !canManageSettings ? 'announcements' : 'settings', action: 'update', targetTitle: 'Site settings', details: { keys: rows.map((row) => row.key) } });
       const currentAccess = await dataProvider.getAdminAccess();
       setAccess(currentAccess);
-      if (!currentAccess.isOwner && !currentAccess.isSupportInbox) setTickets([]);
+      if (!currentAccess.isOwner && !currentAccess.isSupportInbox && !currentAccess.scopes.manage_complaints) setTickets([]);
       showToast(txt('تم حفظ إعدادات الموقع.', 'Site settings saved.'), 'success');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not save site settings.', 'error');
@@ -543,13 +636,17 @@ export const AdminDashboard: React.FC = () => {
     event.preventDefault();
     try {
       if (editingAdminEmail) {
-        await dataProvider.updateAdminPermissions(editingAdminEmail, moderatorPermissions);
+        await dataProvider.updateAdminPermissions(editingAdminEmail, moderatorPermissions, moderatorScopes);
+        void logAdminActivity({ section: 'team', action: 'permissions_update', targetId: editingAdminEmail, targetTitle: editingAdminEmail, details: { scopes: moderatorScopes } });
       } else {
-        await dataProvider.addAdminUser(newAdminEmail, moderatorPermissions);
+        await dataProvider.addAdminUser(newAdminEmail, moderatorPermissions, moderatorScopes);
+        void logAdminActivity({ section: 'team', action: 'create', targetId: newAdminEmail.trim().toLowerCase(), targetTitle: newAdminEmail.trim().toLowerCase(), details: { scopes: moderatorScopes } });
       }
       setAdmins(await dataProvider.listAdminUsers());
       setNewAdminEmail('');
       setModeratorPermissions(DEFAULT_MODERATOR_PERMISSIONS);
+      setModeratorScopes(DEFAULT_MODERATOR_SCOPES);
+      setScopePreset('custom');
       setEditingAdminEmail(null);
       showToast(
         editingAdminEmail
@@ -567,6 +664,7 @@ export const AdminDashboard: React.FC = () => {
     if (!window.confirm(txt(`إزالة صلاحية ${email}؟`, `Remove admin access for ${email}?`))) return;
     try {
       await dataProvider.removeAdminUser(email);
+      void logAdminActivity({ section: 'team', action: 'delete', targetId: email, targetTitle: email });
       setAdmins(await dataProvider.listAdminUsers());
       showToast(txt('تم تحديث قائمة المسؤولين.', 'Administrator list updated.'), 'success');
     } catch (error) {
@@ -578,6 +676,8 @@ export const AdminDashboard: React.FC = () => {
     if (!isOwner || admin.role === 'owner' || admin.email === access?.ownerEmail) return;
     setNewAdminEmail(admin.email);
     setModeratorPermissions({ ...admin.permissions });
+    setModeratorScopes({ ...admin.scopes });
+    setScopePreset('custom');
     setEditingAdminEmail(admin.email);
   };
 
@@ -606,6 +706,7 @@ export const AdminDashboard: React.FC = () => {
     try {
       const status: SupportTicketStatus = ticket.status === 'new' ? 'processed' : 'new';
       await dataProvider.updateSupportTicketStatus(ticket.id, status);
+      void logAdminActivity({ section: 'complaints', action: status === 'processed' ? 'resolve' : 'update', targetId: ticket.id, targetTitle: `${ticket.type} · ${ticket.id}`, details: { status } });
       await refreshTickets();
       showToast(txt('تم تحديث حالة الرسالة.', 'Ticket status updated.'), 'success');
     } catch (error) {
@@ -614,16 +715,17 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
-    ...(canViewGames ? [
-      { id: 'games' as const, label: txt('صالة المتصفح', 'Web Arcade'), icon: <Gamepad2 className="h-4 w-4" /> },
-      { id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> },
-      { id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> },
-    ] : []),
+    ...(isOwner || access?.scopes.manage_web_games ? [{ id: 'games' as const, label: txt('صالة المتصفح', 'Web Arcade'), icon: <Gamepad2 className="h-4 w-4" /> }] : []),
+    ...(isOwner || access?.scopes.manage_pc_games ? [{ id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> }] : []),
+    ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
+    ...(canAccessAiHub ? [{ id: 'ai-hub' as const, label: txt('عروض وأخبار AI', 'AI Hub'), icon: <Newspaper className="h-4 w-4" /> }] : []),
     ...(canManageWeeklyJam ? [{ id: 'weekly-jam' as const, label: txt('تحدي الأسبوع', 'Weekly Jam'), icon: <CalendarClock className="h-4 w-4" /> }] : []),
     ...(canManageRadar ? [{ id: 'radar' as const, label: txt('رادار البوت', 'Radar Bot'), icon: <Radio className="h-4 w-4" /> }] : []),
-    ...(canManageSettings ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
+    ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
     ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" /> }] : []),
+    ...(isOwner ? [{ id: 'audit' as const, label: txt('سجل النشاط', 'Audit Log'), icon: <ScrollText className="h-4 w-4" /> }] : []),
+    { id: 'guide', label: txt('دليل المشرفين', 'Admin Guide'), icon: <BookOpen className="h-4 w-4" /> },
   ];
   const displayedAdmins =
     access?.ownerEmail && !admins.some((admin) => admin.email === access.ownerEmail)
@@ -633,6 +735,7 @@ export const AdminDashboard: React.FC = () => {
             created_at: '',
             role: 'owner' as const,
             permissions: EMPTY_PERMISSIONS,
+            scopes: EMPTY_SCOPES,
           },
           ...admins,
         ]
@@ -655,6 +758,7 @@ export const AdminDashboard: React.FC = () => {
             )}
           </div>
         </div>
+        <button type="button" onClick={() => setTab('guide')} aria-label={txt('دليل المشرفين', 'Open admin guide')} className="ms-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--accent)]"><BookOpen className="h-4 w-4" /><span className="hidden sm:inline">{txt('؟ مساعدة', '? Guide')}</span></button>
       </header>
 
       {transferComplete && (
@@ -1022,21 +1126,30 @@ export const AdminDashboard: React.FC = () => {
 
       {tab === 'radar' && canManageRadar && <RadarBroadcastAdminPanel />}
 
-      {tab === 'settings' && canManageSettings && (
+      {tab === 'ai-hub' && canAccessAiHub && <AiContentAdminPanel isArabic={isArabic} showToast={showToast} canManageContent={canManageAiContent} canManageRadar={canManageRadar} />}
+
+      {tab === 'audit' && isOwner && <AdminActivityLogPanel isArabic={isArabic} />}
+
+      {tab === 'guide' && access && <AdminHelpGuidePanel isArabic={isArabic} isOwner={isOwner} scopes={access.scopes} onNavigate={(target) => {
+        const allowed = tabs.some((item) => item.id === target);
+        if (allowed) setTab(target as AdminTab);
+      }} />}
+
+      {tab === 'settings' && (canManageSettings || canManageAnnouncements) && (
         <form onSubmit={saveSettings} className="max-w-3xl space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5">
-          <h2 className="font-display text-lg font-bold">{txt('إعلانات الموقع وسرعة العرض', 'Announcements and display settings')}</h2>
-          <label className="block text-sm font-semibold">{txt('إعلان Hero', 'Hero announcement')}<textarea rows={2} value={settings.hero_announcement} onChange={(event) => setSettings({ ...settings, hero_announcement: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
-          <label className="block text-sm font-semibold">{txt('شريط الصيانة', 'Maintenance banner')}<textarea rows={2} value={settings.maintenance_banner} onChange={(event) => setSettings({ ...settings, maintenance_banner: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
-          <label className="block max-w-xs text-sm font-semibold">{txt('سرعة تبديل Hero بالمللي ثانية', 'Hero autoplay interval (ms)')}<input type="number" min="1000" max="15000" step="500" value={settings.hero_autoplay_ms} onChange={(event) => setSettings({ ...settings, hero_autoplay_ms: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3" /></label>
-          <label className="block text-sm font-semibold">
+          <h2 className="font-display text-lg font-bold">{canManageAnnouncements && !canManageSettings ? txt('إعلانات الموقع', 'Site announcements') : txt('إعلانات الموقع وسرعة العرض', 'Announcements and display settings')}</h2>
+          {canManageAnnouncements && <label className="block text-sm font-semibold">{txt('إعلان Hero', 'Hero announcement')}<textarea rows={2} value={settings.hero_announcement} onChange={(event) => setSettings({ ...settings, hero_announcement: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" /></label>}
+          {canManageAnnouncements && <label className="block text-sm font-semibold">{txt('شريط الصيانة', 'Maintenance banner')}<textarea rows={2} value={settings.maintenance_banner} onChange={(event) => setSettings({ ...settings, maintenance_banner: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" /></label>}
+          {canManageSettings && <label className="block max-w-xs text-sm font-semibold">{txt('سرعة تبديل Hero بالمللي ثانية', 'Hero autoplay interval (ms)')}<input type="number" min="1000" max="15000" step="500" value={settings.hero_autoplay_ms} onChange={(event) => setSettings({ ...settings, hero_autoplay_ms: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" /></label>}
+          {canManageSettings && <label className="block text-sm font-semibold">
             {txt('البريد الإلكتروني لاستقبال الشكاوى وطلبات الصيانة', 'Email for complaints and maintenance requests')}
             <input
               type="email"
               value={settings.support_email}
               onChange={(event) => setSettings({ ...settings, support_email: event.target.value })}
-              className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3"
+              className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm"
             />
-          </label>
+          </label>}
           <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]"><Save className="h-4 w-4" />{txt('حفظ الإعدادات', 'Save settings')}</button>
         </form>
       )}
@@ -1083,9 +1196,7 @@ export const AdminDashboard: React.FC = () => {
                     )}
                   </div>
                   {!isProtectedOwner && (
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      {PERMISSION_LABELS.filter(([key]) => admin.permissions[key]).map(([, ar, en]) => txt(ar, en)).join(' · ') || txt('بدون صلاحيات', 'No permissions')}
-                    </p>
+                    <div className="flex flex-wrap gap-1.5">{SCOPE_LABELS.filter(([key]) => admin.scopes[key]).map(([key, ar, en]) => <span key={key} className="rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--accent)]">{txt(ar, en)}</span>)}{!SCOPE_LABELS.some(([key]) => admin.scopes[key]) && <span className="text-xs text-[var(--text-secondary)]">{txt('بدون صلاحيات أقسام', 'No section scopes')}</span>}</div>
                   )}
                 </article>
               );
@@ -1101,47 +1212,42 @@ export const AdminDashboard: React.FC = () => {
               value={newAdminEmail}
               onChange={(event) => setNewAdminEmail(event.target.value)}
               placeholder={txt('البريد الإلكتروني للمشرف', 'Moderator email')}
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm disabled:opacity-60"
+              className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-base disabled:opacity-60 sm:text-sm"
             />
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setModeratorPermissions({
-                  can_add_games: true,
-                  can_edit_games: true,
-                  can_delete_games: true,
-                  can_manage_settings: true,
-                  can_manage_tickets: true,
+            <label className="block text-xs font-semibold">{txt('إعداد سريع للصلاحيات', 'Quick role preset')}<select value={scopePreset} onChange={(event) => {
+              const nextPreset = event.target.value as AdminScopePreset;
+              setScopePreset(nextPreset);
+              if (nextPreset !== 'custom') {
+                const nextScopes = ADMIN_SCOPE_PRESETS[nextPreset];
+                setModeratorScopes(nextScopes);
+                setModeratorPermissions(permissionsForScopes(nextScopes));
+              }
+            }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm">
+              <option value="custom">{txt('مشرف مخصص (حسب الصلاحيات)', 'Custom scopes')}</option>
+              <option value="pc">{txt('مشرف ألعاب PC', 'PC Games Moderator')}</option>
+              <option value="mobile">{txt('مشرف ألعاب الهاتف', 'Mobile Games Moderator')}</option>
+              <option value="web">{txt('مشرف ألعاب المتصفح', 'Web Arcade Moderator')}</option>
+              <option value="ai">{txt('مشرف عروض وأخبار AI', 'AI Content Moderator')}</option>
+              <option value="complaints">{txt('مشرف شكاوى', 'Complaints Moderator')}</option>
+              <option value="all">{txt('مشرف شامل', 'Full Moderator')}</option>
+            </select></label>
+            <div className="grid gap-4 md:grid-cols-2">
+              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_ai_content'], ['manage_radar_bot', 'manage_complaints', 'manage_announcements', 'manage_settings']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
+                <legend className="px-2 text-xs font-bold">{groupIndex === 0 ? txt('صلاحيات المحتوى', 'Content scopes') : txt('صلاحيات التشغيل', 'Operations scopes')}</legend>
+                {group.map((scope) => {
+                  const label = SCOPE_LABELS.find(([key]) => key === scope);
+                  if (!label) return null;
+                  return <label key={scope} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-[var(--surface-container-high)]"><input type="checkbox" checked={moderatorScopes[scope]} onChange={(event) => {
+                    setScopePreset('custom');
+                    const nextScopes = { ...moderatorScopes, [scope]: event.target.checked };
+                    setModeratorScopes(nextScopes);
+                    setModeratorPermissions({ ...permissionsForScopes(nextScopes), can_delete_games: moderatorPermissions.can_delete_games && (nextScopes.manage_web_games || nextScopes.manage_pc_games || nextScopes.manage_mobile_games) });
+                  }} className="h-4 w-4 accent-[var(--accent)]" />{txt(label[1], label[2])}</label>;
                 })}
-                className="rounded-full border border-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)]"
-              >
-                {txt('تحكم كامل كمشرف', 'Full Moderator Control')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setModeratorPermissions(EMPTY_PERMISSIONS)}
-                className="rounded-full border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold"
-              >
-                {txt('إلغاء كل الصلاحيات', 'Clear permissions')}
-              </button>
+              </fieldset>)}
             </div>
-            <fieldset className="grid gap-3 sm:grid-cols-2">
-              <legend className="sr-only">{txt('صلاحيات المشرف', 'Moderator permissions')}</legend>
-              {PERMISSION_LABELS.map(([key, ar, en]) => (
-                <label key={key} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={moderatorPermissions[key]}
-                    onChange={(event) => setModeratorPermissions((current) => ({ ...current, [key]: event.target.checked }))}
-                    className="h-4 w-4 accent-[var(--accent)]"
-                  />
-                  {txt(ar, en)}
-                </label>
-              ))}
-            </fieldset>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {txt('الوصول إلى صندوق الشكاوى مقصور دائمًا على المالك وبريد الدعم المحدد، حتى للمشرف ذي التحكم الكامل.', 'The complaints inbox remains restricted to the owner and configured support email, even for full-control moderators.')}
-            </p>
+            <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm"><input type="checkbox" checked={moderatorPermissions.can_delete_games} onChange={(event) => setModeratorPermissions((current) => ({ ...current, can_delete_games: event.target.checked }))} disabled={!moderatorScopes.manage_web_games && !moderatorScopes.manage_pc_games && !moderatorScopes.manage_mobile_games} className="h-4 w-4 accent-[var(--accent)]" />{txt('السماح بحذف سجلات الألعاب ضمن الأقسام المعيّنة', 'Allow deleting game records within assigned catalogs')}</label>
+            <p className="text-xs text-[var(--text-secondary)]">{txt('تُحفظ الصلاحيات حسب القسم وتُفحص في واجهة الإدارة وسياسات قاعدة البيانات. سجل النشاط خاص بالمالك الرئيسي.', 'Section scopes are enforced in the admin UI and database policies. The activity log is primary-owner only.')}</p>
             <div className="flex flex-wrap gap-2">
               <button type="submit" className="rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]">
                 {editingAdminEmail ? txt('حفظ الصلاحيات', 'Save permissions') : txt('إضافة مشرف', 'Add moderator')}
@@ -1153,6 +1259,8 @@ export const AdminDashboard: React.FC = () => {
                     setEditingAdminEmail(null);
                     setNewAdminEmail('');
                     setModeratorPermissions(DEFAULT_MODERATOR_PERMISSIONS);
+                    setModeratorScopes(DEFAULT_MODERATOR_SCOPES);
+                    setScopePreset('custom');
                   }}
                   className="rounded-lg border border-[var(--border-hairline)] px-4 py-2.5 text-sm font-semibold"
                 >
