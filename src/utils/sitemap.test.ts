@@ -18,6 +18,7 @@ describe('dynamic sitemap paths', () => {
 
     expect(paths).toContain('/');
     expect(paths).toContain('/free-games');
+    expect(paths).toContain('/ai-radar');
     expect(paths).toContain('/weekly-jam');
     expect(paths).toContain('/daily-guess');
     expect(paths).toContain('/daily-trivia');

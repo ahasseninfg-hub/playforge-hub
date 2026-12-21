@@ -4,6 +4,7 @@ import handler, { escapeTelegramHtml, isValidDiscordWebhook } from '../../api/br
 interface MockOptions {
   giveaways?: Array<Record<string, unknown>>;
   aiDeals?: Array<Record<string, unknown>>;
+  aiFeed?: string;
   existingKeys?: string[];
   photoStatus?: number;
 }
@@ -50,7 +51,9 @@ function installFetch(options: MockOptions = {}) {
     if (url.includes('/rpc/has_admin_permission')) return new Response('true', { status: 200 });
     if (url.includes('/rest/v1/ai_deals?')) return new Response(JSON.stringify(aiDeals), { status: 200 });
     if (url.includes('/rest/v1/ai_news?')) return new Response('[]', { status: 200 });
-    if (url.includes('blog.research.google') || url.includes('huggingface.co/blog/feed.xml')) return new Response('<rss><channel></channel></rss>', { status: 200 });
+    if (url.includes('openai.com/news/rss.xml') || url.includes('huggingface.co/blog/feed.xml')
+      || url.includes('github.blog/feed') || url.includes('blog.google/technology/ai/rss')
+      || url.includes('deepmind.google/blog/rss.xml')) return new Response(options.aiFeed ?? '<rss><channel></channel></rss>', { status: 200 });
     if (url.includes('/rest/v1/radar_broadcast_log?select=item_key')) return new Response(JSON.stringify(existingKeys.map((item_key) => ({ item_key }))), { status: 200 });
     if (url.includes('/rest/v1/radar_broadcast_log') && init?.method === 'POST') return new Response('', { status: 201 });
     if (url.includes('/sendPhoto')) return new Response(JSON.stringify({ ok: false }), { status: options.photoStatus ?? 400 });
@@ -149,7 +152,7 @@ describe('Radar broadcast endpoint security and delivery', () => {
     expect((response.body as { items: Array<{ title: string }> }).items.map((item) => item.title)).toEqual(['Third Game', 'Epic Giveaway']);
   });
 
-  it('holds AI items until a real frontend route exists and only returns free-game candidates', async () => {
+  it('includes AI deal candidates with the offers tab URL and respects the AI cap', async () => {
     setupEnv();
     vi.stubEnv('CRON_SECRET', 'scheduler-secret');
     installFetch({
@@ -166,15 +169,30 @@ describe('Radar broadcast endpoint security and delivery', () => {
     });
     const items = (response.body as { items: Array<{ category: string; title: string }> }).items;
     expect(response.statusCode).toBe(200);
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(items.filter((item) => item.category === 'free_game')).toHaveLength(2);
-    expect(items.filter((item) => item.category === 'ai_deal')).toHaveLength(0);
-    expect(response.body).toMatchObject({
-      candidatesFound: 2,
-      aiBroadcastSkippedReason: 'missing_frontend_route',
-      aiItemsHeld: 2,
+    const deal = items.find((item) => item.category === 'ai_deal');
+    expect(deal).toMatchObject({ title: 'AI Deal One', target_url: 'https://www.playforgehub.me/ai-radar?tab=offers' });
+    expect(items.some((item) => item.title === 'AI Deal Two')).toBe(false);
+    expect(response.body).not.toHaveProperty('aiBroadcastSkippedReason');
+  });
+
+  it('broadcasts official RSS news to the news tab with a canonical non-404 destination', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'scheduler-secret');
+    const feedXml = '<rss><channel><item><title>Official AI Update</title><link>https://openai.com/index/new-model/</link><description>Release news</description><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>';
+    installFetch({ aiFeed: feedXml });
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: { dryRun: true, maxAiItems: 1 } });
+    const items = (response.body as { items: Array<{ category: string; target_url: string }> }).items;
+    expect(response.statusCode).toBe(200);
+    expect(items).toContainEqual({
+      item_key: expect.stringMatching(/^ai_news:/),
+      category: 'ai_news',
+      title: 'Official AI Update',
+      target_url: 'https://www.playforgehub.me/ai-radar?tab=news',
+      summary: 'Release news',
+      image: '',
     });
-    expect(items.every((item) => item.title !== 'AI Deal One' && item.title !== 'AI Deal Two')).toBe(true);
   });
 
   it('skips missing Telegram and Discord configuration without failing free-game processing', async () => {

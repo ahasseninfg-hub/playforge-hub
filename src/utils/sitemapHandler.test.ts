@@ -57,6 +57,7 @@ describe('sitemap serverless handler', () => {
     expect(response.headers['Content-Type']).toBe('application/xml; charset=utf-8');
     expect(response.body).toContain('https://www.playforgehub.me/game/krunker-io');
     expect(response.body).toContain('https://www.playforgehub.me/daily-trivia');
+    expect(response.body).toContain('https://www.playforgehub.me/ai-radar');
   });
 
   it('merges visible database games and removes hidden static overrides', async () => {

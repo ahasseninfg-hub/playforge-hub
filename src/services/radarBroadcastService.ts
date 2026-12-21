@@ -28,8 +28,6 @@ export interface RadarBroadcastResult {
   candidatesFound: number;
   broadcastCount: number;
   items: Array<RadarBroadcastItem & { seeded?: boolean; telegramSent?: boolean; discordSent?: boolean; logged?: boolean }>;
-  aiBroadcastSkippedReason?: 'missing_frontend_route';
-  aiItemsHeld?: number;
   sourceStatus?: { freeGames: 'fulfilled' | 'rejected'; ai: 'fulfilled' | 'rejected' };
 }
 
@@ -90,10 +88,6 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
     discordConfigured: payload.discordConfigured === true,
     candidatesFound: typeof payload.candidatesFound === 'number' ? payload.candidatesFound : 0,
     broadcastCount: typeof payload.broadcastCount === 'number' ? payload.broadcastCount : 0,
-    ...(payload.aiBroadcastSkippedReason === 'missing_frontend_route'
-      ? { aiBroadcastSkippedReason: 'missing_frontend_route' as const }
-      : {}),
-    ...(typeof payload.aiItemsHeld === 'number' ? { aiItemsHeld: payload.aiItemsHeld } : {}),
     items: Array.isArray(payload.items) ? payload.items.filter(isRecord).map((item) => ({
       item_key: typeof item.item_key === 'string' ? item.item_key : '',
       category: item.category === 'ai_deal' || item.category === 'ai_news' ? item.category : 'free_game',

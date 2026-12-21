@@ -13,7 +13,7 @@ export interface SitemapCatalogSlugs {
   hiddenManagedGames?: readonly ManagedGameSitemapEntry[];
 }
 
-const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/free-games', '/weekly-jam', '/daily-guess', '/daily-trivia', '/community'];
+const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/free-games', '/ai-radar', '/weekly-jam', '/daily-guess', '/daily-trivia', '/community'];
 
 function gamePath(slug: string): string {
   return `/game/${encodeURIComponent(slug)}`;

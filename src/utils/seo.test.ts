@@ -25,4 +25,11 @@ describe('canonical URLs', () => {
     expect(arabic.title).not.toMatch(/خزينة الحاسوب|vault/i);
     expect(arabic.description).not.toMatch(/خزينة الحاسوب|vault/i);
   });
+
+  it('uses the active AI Radar tab and maps legacy aliases to matching metadata', () => {
+    expect(getDefaultSeoMetadata('en', '/ai-radar?tab=offers').title).toContain('Free AI Offers');
+    expect(getDefaultSeoMetadata('ar', '/ai-radar?tab=student-pack').title).toContain('GitHub Student Developer Pack');
+    expect(getDefaultSeoMetadata('en', '/ai-news').title).toContain('Live AI News');
+    expect(getDefaultSeoMetadata('en', '/github-student-developer-pack').title).toContain('GitHub Student Developer Pack');
+  });
 });

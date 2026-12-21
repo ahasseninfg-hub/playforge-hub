@@ -9,7 +9,31 @@ export const DEFAULT_SEO_DESCRIPTION_AR =
   'منصة ألعاب ثنائية اللغة بالعربية (من اليمين إلى اليسار) والإنجليزية (من اليسار إلى اليمين)، تضم ألعاب متصفح فورية، وألعاب PC مجانية رسمية وهدايا، واستوديو ألعاب HTML5 مدعوماً بالذكاء الاصطناعي.';
 export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/logo.png?v=20261210`;
 
-export function getDefaultSeoMetadata(lang: Language): { title: string; description: string } {
+export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: string; description: string } {
+  const [pathname, query = ''] = path.split('?', 2);
+  const params = new URLSearchParams(query);
+  const aliases: Record<string, 'news' | 'offers' | 'student-pack'> = {
+    '/ai-news': 'news',
+    '/ai-offers': 'offers',
+    '/github-student-pack': 'student-pack',
+    '/github-student-developer-pack': 'student-pack',
+  };
+  const requestedTab = params.get('tab');
+  const selectedTab = pathname === '/ai-radar'
+    ? requestedTab === 'offers' || requestedTab === 'student-pack' ? requestedTab : 'news'
+    : aliases[pathname];
+  if (selectedTab === 'news' || selectedTab === 'offers' || selectedTab === 'student-pack') {
+    const metadata = lang === 'ar' ? {
+      news: { title: 'أخبار الذكاء الاصطناعي — رادار AI & Dev | PlayForge Hub', description: 'تابع أخبار الذكاء الاصطناعي الرسمية وأدوات المطورين وصنّاع الألعاب، ثم جرّب بناء لعبتك في استوديو PlayForge.' },
+      offers: { title: 'عروض وأدوات AI المجانية — رادار المطورين | PlayForge Hub', description: 'اكتشف الخطط المجانية وأدوات الذكاء الاصطناعي للمبرمجين وصنّاع الألعاب مع روابط رسمية مباشرة.' },
+      'student-pack': { title: 'باقة GitHub Student Developer Pack — PlayForge Hub', description: 'دليل عربي لمزايا GitHub Student Pack وأدوات البرمجة والسحابة وتطوير الألعاب للطلاب.' },
+    } : {
+      news: { title: 'Live AI News — AI & Dev Radar | PlayForge Hub', description: 'Follow official AI research, developer tools, and game-creator updates, then build your idea in PlayForge Studio.' },
+      offers: { title: 'Free AI Offers & Creator Tools — PlayForge Hub', description: 'Explore free AI plans and creator tools for developers and game makers with direct official links.' },
+      'student-pack': { title: 'GitHub Student Developer Pack — PlayForge Hub', description: 'A practical guide to GitHub Student Pack perks for coding, cloud, game development, and design.' },
+    };
+    return metadata[selectedTab];
+  }
   return lang === 'ar'
     ? { title: DEFAULT_SEO_TITLE_AR, description: DEFAULT_SEO_DESCRIPTION_AR }
     : { title: DEFAULT_SEO_TITLE, description: DEFAULT_SEO_DESCRIPTION };

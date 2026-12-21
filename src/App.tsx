@@ -30,6 +30,9 @@ const ExternalGameDetailPage = lazy(() =>
 const FreeGamesPage = lazy(() =>
   import('./pages/FreeGamesPage').then((m) => ({ default: m.FreeGamesPage }))
 );
+const AiRadarPage = lazy(() =>
+  import('./pages/AiRadarPage').then((m) => ({ default: m.AiRadarPage }))
+);
 const PcGameDetailPage = lazy(() =>
   import('./pages/PcGameDetailPage').then((m) => ({ default: m.PcGameDetailPage }))
 );
@@ -125,13 +128,13 @@ const AppShell: React.FC = () => {
 
   useEffect(() => {
     if (location.pathname.startsWith('/game/')) return;
-    const metadata = getDefaultSeoMetadata(lang);
+    const metadata = getDefaultSeoMetadata(lang, `${location.pathname}${location.search}`);
     updatePageMetadata({
       path: location.pathname,
       lang,
       ...metadata,
     });
-  }, [location.pathname, lang]);
+  }, [location.pathname, location.search, lang]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -154,6 +157,11 @@ const AppShell: React.FC = () => {
               <Route path="/explore" element={<ExplorePage showHero={false} />} />
               <Route path="/web-arcade" element={<ExplorePage showHero={false} />} />
               <Route path="/free-games" element={<FreeGamesPage />} />
+              <Route path="/ai-radar" element={<AiRadarPage />} />
+              <Route path="/ai-news" element={<Navigate to="/ai-radar?tab=news" replace />} />
+              <Route path="/ai-offers" element={<Navigate to="/ai-radar?tab=offers" replace />} />
+              <Route path="/github-student-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
+              <Route path="/github-student-developer-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
               <Route path="/pc-game/:slug" element={<PcGameDetailPage />} />
               <Route path="/pc-vault" element={<Navigate to="/free-games" replace />} />
               <Route path="/pc-vault/*" element={<Navigate to="/free-games" replace />} />

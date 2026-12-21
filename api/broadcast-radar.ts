@@ -32,12 +32,17 @@ interface RuntimeEnvironment {
 
 const ORIGIN = 'https://www.playforgehub.me';
 const FREE_GAMES_URL = `${ORIGIN}/free-games`;
-const AI_BROADCAST_SKIPPED_REASON = 'missing_frontend_route';
+const AI_NEWS_URL = `${ORIGIN}/ai-radar?tab=news`;
+const AI_OFFERS_URL = `${ORIGIN}/ai-radar?tab=offers`;
 const GAMERPOWER_URL = 'https://www.gamerpower.com/api/giveaways?type=game&sort-by=popularity';
 const SOURCE_TIMEOUT_MS = 4000;
+const RSS_TIMEOUT_MS = 3500;
 const RSS_FEEDS = [
-  { url: 'https://blog.research.google/feeds/posts/default?alt=rss', host: 'blog.research.google' },
+  { url: 'https://openai.com/news/rss.xml', host: 'openai.com' },
   { url: 'https://huggingface.co/blog/feed.xml', host: 'huggingface.co' },
+  { url: 'https://github.blog/feed/', host: 'github.blog' },
+  { url: 'https://blog.google/technology/ai/rss/', host: 'blog.google' },
+  { url: 'https://deepmind.google/blog/rss.xml', host: 'deepmind.google' },
 ];
 const PLATFORM_PRIORITY = ['steam', 'epic', 'gog', 'itch.io', 'pc'];
 
@@ -105,9 +110,10 @@ async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
   bodyType: 'json' | 'text' | 'none' = 'none',
+  timeoutMs = SOURCE_TIMEOUT_MS,
 ): Promise<{ response: Response; body: unknown }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, { ...init, signal: controller.signal });
     const body = bodyType === 'json' ? await response.json() : bodyType === 'text' ? await response.text() : null;
@@ -269,7 +275,7 @@ function parseRss(xml: string, source: string): RadarItem[] {
       item_key: `ai_news:${hashKey(link)}`,
       category: 'ai_news',
       title,
-      target_url: '',
+      target_url: AI_NEWS_URL,
       summary: description || 'Latest official AI update',
       image: '',
       metadata: { source, articleUrl: link },
@@ -292,7 +298,7 @@ function parseAiRows(value: unknown, category: 'ai_deal' | 'ai_news'): RadarItem
       item_key: `${category}:${safeId}`,
       category,
       title,
-      target_url: '',
+      target_url: category === 'ai_deal' ? AI_OFFERS_URL : AI_NEWS_URL,
       summary: stringValue(row.summary ?? row.description, 360),
       image: safeHttpsUrl(row.image_url ?? row.image),
       metadata: { source: 'supabase', publishedAt: stringValue(row.published_at ?? row.created_at, 60) || null },
@@ -301,6 +307,7 @@ function parseAiRows(value: unknown, category: 'ai_deal' | 'ai_news'): RadarItem
 }
 
 async function loadAiItems(credentials: ReturnType<typeof supabaseCredentials>): Promise<RadarItem[]> {
+  let tableItems: RadarItem[] = [];
   if (credentials) {
     const tables: Array<{ table: string; category: 'ai_deal' | 'ai_news' }> = [
       { table: 'ai_deals', category: 'ai_deal' },
@@ -326,16 +333,18 @@ async function loadAiItems(credentials: ReturnType<typeof supabaseCredentials>):
       }
       throw new Error('Optional AI table unavailable');
     }));
-    const tableItems = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
-    if (tableItems.length) return tableItems;
+    tableItems = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
   }
 
   const feeds = await Promise.allSettled(RSS_FEEDS.map(async ({ url, host }) => {
-    const { response, body } = await fetchWithTimeout(url, { headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' } }, 'text');
+    const { response, body } = await fetchWithTimeout(url, { headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' } }, 'text', RSS_TIMEOUT_MS);
     if (!response.ok) throw new Error('Official AI feed unavailable');
     return parseRss(String(body), host);
   }));
-  return feeds.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+  const feedItems = feeds.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+  const unique = new Map<string, RadarItem>();
+  for (const item of [...tableItems, ...feedItems]) unique.set(item.item_key, item);
+  return [...unique.values()];
 }
 
 async function fetchJson(url: string): Promise<unknown> {
@@ -472,13 +481,13 @@ export default async function handler(request: BroadcastRequest, response: Broad
   const dryRun = body.dryRun === true;
   const seedOnly = body.seedOnly === true;
   const maxFreeGames = positiveInt(body.maxFreeGames, 3, 5);
+  const maxAiItems = positiveInt(body.maxAiItems, 2, 3);
   const [giveawayResult, aiResult] = await Promise.allSettled([
     fetchJson(GAMERPOWER_URL).then(parseGiveaways),
     loadAiItems(credentials),
   ]);
   const freeItems = giveawayResult.status === 'fulfilled' ? giveawayResult.value : [];
   const aiItems = aiResult.status === 'fulfilled' ? aiResult.value : [];
-  const aiItemsHeld = aiItems.length;
   const orderedFree = freeItems
     .map((item, index) => ({ item, index }))
     .sort((a, b) => {
@@ -488,7 +497,7 @@ export default async function handler(request: BroadcastRequest, response: Broad
     })
     .slice(0, maxFreeGames)
     .map(({ item }) => item);
-  const candidates = orderedFree;
+  const candidates = [...orderedFree, ...aiItems.slice(0, maxAiItems)];
 
   try {
     const existing = await existingItemKeys(credentials, candidates);
@@ -508,8 +517,6 @@ export default async function handler(request: BroadcastRequest, response: Broad
         candidatesFound: unseen.length,
         broadcastCount: 0,
         items: selected,
-        aiBroadcastSkippedReason: AI_BROADCAST_SKIPPED_REASON,
-        aiItemsHeld,
         sourceStatus: { freeGames: giveawayResult.status, ai: aiResult.status },
       });
       return;
@@ -543,8 +550,6 @@ export default async function handler(request: BroadcastRequest, response: Broad
       candidatesFound: unseen.length,
       broadcastCount,
       items: results,
-      aiBroadcastSkippedReason: AI_BROADCAST_SKIPPED_REASON,
-      aiItemsHeld,
       sourceStatus: { freeGames: giveawayResult.status, ai: aiResult.status },
     });
   } catch {

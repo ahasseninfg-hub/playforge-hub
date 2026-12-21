@@ -441,6 +441,19 @@ export const FreeGamesPage: React.FC = () => {
         )}
       </section>
 
+      <section className="mt-8 flex flex-col gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Sparkles className="h-4 w-4" /></span>
+          <div>
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">{isArabic ? 'اكتشف رادار الذكاء الاصطناعي والمطوّرين' : 'Explore the AI & Dev Radar'}</h2>
+            <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{isArabic ? 'أخبار رسمية وأدوات مجانية وباقة GitHub للطلاب في مكان واحد.' : 'Official news, free creator tools, and the GitHub Student Pack in one hub.'}</p>
+          </div>
+        </div>
+        <Link to="/ai-radar" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--accent)] transition hover:border-[var(--accent)]">
+          {isArabic ? 'افتح الرادار' : 'Open Radar'}<ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" />
+        </Link>
+      </section>
+
       <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--border-hairline)] pt-5 text-[11px] leading-5 text-[var(--text-tertiary)] sm:flex-row sm:items-center sm:justify-between">
         <p>{copy.attribution}</p>
         <p className="shrink-0">{data ? `${data.liveGiveaways.length} ${isArabic ? 'عرض مباشر' : 'live offers'}` : <span aria-hidden="true">&nbsp;</span>}</p>

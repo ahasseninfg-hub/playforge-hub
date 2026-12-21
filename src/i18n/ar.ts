@@ -10,6 +10,7 @@ export const ar: TranslationDict = {
     home: 'الرئيسية',
     explore: 'صالة المتصفح',
     freeGames: 'أخبار المجانيات',
+    aiRadar: 'رادار AI',
     weeklyJam: 'تحدي الألعاب الأسبوعي',
     dailyGuess: 'تحدي اليوم',
     dailyChallenges: 'تحديات اليوم',
