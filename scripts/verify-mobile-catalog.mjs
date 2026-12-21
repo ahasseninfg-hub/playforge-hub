@@ -16,7 +16,7 @@ const officialMobileWebHosts = new Set([
   'play2048.co', 'slowroads.io', 'tetr.io', 'jstris.jezevec10.com', 'chess.com', 'sudoku.com',
   'worldle.teuteuf.fr', 'globle-game.com', 'gartic.io', 'drawasaurus.org',
   'adarkroom.doublespeakgames.com', 'orteil.dashnet.org', 'hextris.io', 'territorial.io',
-  '1v1.lol', 'krunker.io', 'diep.io', 'deeeep.io', 'haxball.com',
+  '1v1.lol', 'krunker.io', 'diep.io', 'deeeep.io', 'haxball.com', 'tetris.com', 'puzzmo.com', 'neal.fun',
 ]);
 const gamesAllowedFields = new Set([
   'id', 'slug', 'title', 'developer', 'mode', 'platforms', 'genre', 'orientation', 'pricing',
@@ -108,8 +108,9 @@ function validateCatalog(games) {
   }
   const storeCount = games.filter((game) => game.mode !== 'mobile_web').length;
   const webCount = games.filter((game) => game.mode === 'mobile_web').length;
-  assert.ok(storeCount >= 40, `Need at least 40 official-store games; found ${storeCount}.`);
-  assert.ok(webCount >= 20, `Need at least 20 mobile-browser games; found ${webCount}.`);
+  assert.ok(storeCount >= 70, `Need at least 70 official-store games; found ${storeCount}.`);
+  assert.ok(webCount >= 30, `Need at least 30 mobile-browser games; found ${webCount}.`);
+  assert.ok(games.length >= 100, `Need at least 100 mobile games; found ${games.length}.`);
   return { storeCount, webCount };
 }
 
@@ -274,7 +275,7 @@ async function verifyReachable(url, image = false, linkKey = '', expectedTitle =
     return verifyAppStoreListing(url, expectedTitle);
   }
   const accessLimited = response.status === 403 || response.status === 429;
-  if (!response.ok && !(accessLimited && linkKey === 'webPlay')) { await response.body?.cancel().catch(() => undefined); return false; }
+  if (!response.ok && !(accessLimited && (linkKey === 'webPlay' || linkKey === 'googlePlay'))) { await response.body?.cancel().catch(() => undefined); return false; }
   if (accessLimited) console.warn(`Official URL returned ${response.status} to the verifier; retaining only if its final domain is allowlisted.`);
   if (image && accessLimited) { await response.body?.cancel().catch(() => undefined); return false; }
   if (image && !response.headers.get('content-type')?.toLowerCase().startsWith('image/')) {
@@ -286,6 +287,7 @@ async function verifyReachable(url, image = false, linkKey = '', expectedTitle =
   if (!image && linkKey === 'googlePlay') {
     const packageId = new URL(url).searchParams.get('id');
     const body = await response.text();
+    if (accessLimited) return finalUrl.hostname === 'play.google.com' && Boolean(packageId);
     return finalUrl.hostname === 'play.google.com' && Boolean(packageId) && body.toLowerCase().includes(packageId.toLowerCase());
   }
   await response.body?.cancel().catch(() => undefined);

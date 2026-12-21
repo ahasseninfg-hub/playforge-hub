@@ -27,7 +27,7 @@ const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
 const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
-  '/', '/daily-guess', '/daily-trivia', '/free-games', '/mobile-games', '/weekly-jam', '/ai-radar',
+  '/', '/daily-guess', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/weekly-jam', '/ai-radar',
   '/pc-deals', '/steam-updates',
   '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
 ]);
@@ -198,6 +198,20 @@ async function pcGameMeta(slug: string, lang: 'ar' | 'en'): Promise<PageMeta> {
     // Continue with the public FreeToGame catalog fallback if the managed catalog is unavailable.
   }
 
+  if (image === FALLBACK_IMAGE) {
+    try {
+      const entries = await fetchJson(`${ORIGIN}/data/pc-games.json`);
+      const entry = Array.isArray(entries) ? entries.find((item) => isRecord(item) && item.slug === slug) : null;
+      if (isRecord(entry)) {
+        title = valueFrom(entry, lang === 'ar' ? 'title_ar' : 'title_en', 'title_en', 'title_ar') || title;
+        description = valueFrom(entry, lang === 'ar' ? 'summary_ar' : 'summary_en', 'summary_en', 'summary_ar') || description;
+        image = safeImage(entry.coverUrl);
+      }
+    } catch {
+      // Use branded metadata if the static catalog cannot be reached.
+    }
+  }
+
   const ftgId = /^ftg-(\d{1,10})$/i.exec(slug)?.[1];
   if (ftgId && image === FALLBACK_IMAGE) {
     try {
@@ -225,18 +239,54 @@ async function pcGameMeta(slug: string, lang: 'ar' | 'en'): Promise<PageMeta> {
   };
 }
 
-function mobileGameMeta(slug: string, lang: 'ar' | 'en'): PageMeta {
-  const title = slug.replace(/-/g, ' ');
+async function mobileGameMeta(slug: string, lang: 'ar' | 'en'): Promise<PageMeta> {
+  let title = slug.replace(/-/g, ' ');
+  let description = lang === 'ar'
+    ? 'اكتشف تفاصيل اللعبة وروابطها الرسمية المباشرة على Google Play أو App Store أو موقع اللعب للهاتف.'
+    : 'Explore mobile game details and verified direct links to Google Play, the App Store, or the official mobile-browser game.';
+  let image = FALLBACK_IMAGE;
+  let databaseEntryFound = false;
+  try {
+    const rows = await querySupabase('managed_games', {
+      catalog: 'eq.mobile_official',
+      slug: `eq.${slug}`,
+      hidden: 'eq.false',
+      select: 'title_en,summary_en,summary_ar,cover_url,payload',
+      limit: '1',
+    });
+    const row = rows.find(isRecord);
+    if (row) {
+      databaseEntryFound = true;
+      title = valueFrom(row, 'title_en') || title;
+      description = valueFrom(row, lang === 'ar' ? 'summary_ar' : 'summary_en', 'summary_en', 'summary_ar') || description;
+      image = safeImage(row.cover_url);
+    }
+  } catch {
+    // Continue with the static catalog when Supabase is unavailable.
+  }
+  try {
+    if (!databaseEntryFound) {
+      const entries = await fetchJson(`${ORIGIN}/data/mobile-games.json`);
+      const entry = Array.isArray(entries) ? entries.find((item) => isRecord(item) && item.slug === slug) : null;
+      if (isRecord(entry)) {
+        title = valueFrom(entry, 'title') || title;
+        description = valueFrom(entry, lang === 'ar' ? 'summary_ar' : 'summary_en', 'summary_en', 'summary_ar') || description;
+        image = safeImage(entry.coverUrl);
+      }
+    }
+  } catch {
+    // Keep the bilingual fallback for missing or unavailable entries.
+  }
   return lang === 'ar'
     ? {
       title: title ? `${title} — ألعاب الهاتف | PlayForge Hub` : 'ألعاب الهاتف — PlayForge Hub',
-      description: 'اكتشف تفاصيل اللعبة وروابطها الرسمية المباشرة على Google Play أو App Store أو موقع اللعب للهاتف.',
-      image: FALLBACK_IMAGE,
+      description,
+      image,
     }
     : {
       title: title ? `${title} — Mobile Games | PlayForge Hub` : 'Mobile Games — PlayForge Hub',
-      description: 'Explore mobile game details and verified direct links to Google Play, the App Store, or the official mobile-browser game.',
-      image: FALLBACK_IMAGE,
+      description,
+      image,
     };
 }
 
@@ -279,6 +329,11 @@ function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
     '/daily-trivia': {
       title: arabic ? 'اختبار الألعاب اليومي — PlayForge Hub' : 'Daily Gaming Trivia — PlayForge Hub',
       description: arabic ? 'خمسة أسئلة ألعاب يومية، نتائج فورية، XP، وسلسلة مشتركة مع تحدي خمّن اللعبة.' : 'Five daily gaming questions, instant results, XP, and streaks shared with Guess the Daily Game.',
+      image: FALLBACK_IMAGE,
+    },
+    '/pc-games': {
+      title: arabic ? 'ألعاب PC الرسمية — PlayForge Hub' : 'Official PC Games — PlayForge Hub',
+      description: arabic ? 'تصفح ألعاب الكمبيوتر مع روابط مباشرة وآمنة إلى المتاجر الرسمية.' : 'Browse PC games with direct, safe links to official storefronts.',
       image: FALLBACK_IMAGE,
     },
     '/free-games': {
@@ -409,7 +464,7 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
       meta = lang === 'ar' ? DEFAULT_AR : DEFAULT_EN;
     }
   } else if (mobileGameMatch && safeSlug(mobileGameMatch[1])) {
-    meta = mobileGameMeta(safeSlug(mobileGameMatch[1]), lang);
+    meta = await mobileGameMeta(safeSlug(mobileGameMatch[1]), lang);
   } else if (route === '/weekly-jam') {
     try {
       meta = await weeklyJamMeta(lang);

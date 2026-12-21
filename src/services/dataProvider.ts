@@ -3,7 +3,6 @@ import {
   SEED_COMMUNITY_GAMES,
   SEED_DEMO_PROFILES,
 } from '../data/seedCommunityGames';
-import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
 import type {
   CommunityGame,
   ExternalGame,
@@ -31,6 +30,10 @@ import {
 } from '../utils/adminAccess';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { listSiteSettings } from './siteSettings';
+import { getWebArcadeCatalog } from './catalogService';
+import type { MobileGame } from '../types/mobileGame';
+import { managedMobileGameToMetadata } from '../utils/mobileGameAdmin';
+import { isCatalogEntryVisible } from '../utils/catalogVisibility';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
@@ -102,7 +105,7 @@ function toManagedWebGame(game: ExternalGame): ManagedGame {
     play_url: game.external_url,
     cover_url: game.cover_url,
     featured_hero: Boolean(game.featured),
-    hidden: false,
+    hidden: game.hidden === true,
     allow_iframe: false,
     payload: Object.fromEntries([
       ...Object.entries(game),
@@ -125,13 +128,17 @@ function mergeWebCatalog(
   );
   const baseSlugs = new Set(baseGames.map((game) => game.slug));
   const base = baseGames
-    .filter((game) => !hiddenSlugs.has(game.slug))
+    .filter((game) => {
+      const managed = managedBySlug.get(game.slug);
+      return isCatalogEntryVisible(game.hidden, managed?.hidden, hiddenSlugs.has(game.slug), Boolean(managed));
+    })
     .map((game) => {
       const managed = managedBySlug.get(game.slug);
       if (!managed) return game;
       return {
         ...game,
         ...mergeExternalManagedGame(managed),
+        hidden: managed.hidden,
         id: game.id,
         slug: game.slug,
         created_at: game.created_at,
@@ -202,7 +209,7 @@ function isPaidExternalGame(g: Pick<ExternalGame, 'slug' | 'external_url' | 'pla
 function createInitialDemoStore(): DemoStore {
   return {
     profiles: [...SEED_DEMO_PROFILES],
-    externalGames: [...SEED_EXTERNAL_GAMES],
+    externalGames: [],
     communityGames: [...SEED_COMMUNITY_GAMES],
     likes: [{ user_id: 'demo-user-1', game_id: 'comm-prism-brick-breaker' }],
     bookmarks: [
@@ -241,14 +248,12 @@ function readDemoStore(): DemoStore {
       ...SEED_COMMUNITY_GAMES.filter((s) => !cachedCommIds.has(s.id)),
     ];
 
-    const validBookmarkIds = new Set(SEED_EXTERNAL_GAMES.map((g) => g.id));
-
     return {
       profiles: parsedProfiles.length ? parsedProfiles : [...SEED_DEMO_PROFILES],
-      externalGames: [...SEED_EXTERNAL_GAMES],
+      externalGames: [],
       communityGames: syncedCommunity.length ? syncedCommunity : [...SEED_COMMUNITY_GAMES],
       likes: parsedLikes,
-      bookmarks: parsedBookmarks.filter((b) => validBookmarkIds.has(b.external_game_id)),
+      bookmarks: parsedBookmarks,
       comments: parsedComments,
       follows: parsedFollows,
       reports: parsedReports,
@@ -492,27 +497,34 @@ export const dataProvider = {
   // EXTERNAL GAMES & BOOKMARKS (SIDE 1)
   // --------------------------------------------------------------------------
   async listExternalGames(): Promise<ExternalGame[]> {
-    const [managedRows, hiddenRows] = await Promise.all([
-      loadManagedGames(),
-      this.listHiddenManagedGameSlugs(),
-    ]);
+    const baseGames = await getWebArcadeCatalog();
+    let managedRows: ManagedGameRecord[] = [];
+    let hiddenRows: Array<{ catalog: string; slug: string }> = [];
+    try {
+      [managedRows, hiddenRows] = await Promise.all([
+        loadManagedGames(),
+        this.listHiddenManagedGameSlugs(),
+      ]);
+    } catch {
+      return baseGames;
+    }
     const hiddenSlugs = new Set(
       hiddenRows.filter((row) => row.catalog === 'web_arcade').map((row) => row.slug)
     );
     if (!supabase) {
-      return mergeWebCatalog(readDemoStore().externalGames, managedRows, hiddenSlugs);
+      return mergeWebCatalog(baseGames, managedRows, hiddenSlugs);
     }
     const { data, error } = await supabase
       .from('external_games')
       .select('*')
       .order('created_at', { ascending: false });
     if (error || !data || data.length === 0) {
-      return mergeWebCatalog(SEED_EXTERNAL_GAMES, managedRows, hiddenSlugs);
+      return mergeWebCatalog(baseGames, managedRows, hiddenSlugs);
     }
     const dbGames = (data as ExternalGame[])
       .filter((g) => !isPaidExternalGame(g))
       .map((g) => {
-        const fallback = SEED_EXTERNAL_GAMES.find((s) => s.slug === g.slug);
+        const fallback = baseGames.find((s) => s.slug === g.slug);
         const allowIframe =
           fallback?.allow_iframe ??
           fallback?.embeddable ??
@@ -536,7 +548,7 @@ export const dataProvider = {
         };
       });
     const dbSlugs = new Set(dbGames.map((g) => g.slug));
-    const missingSeeds = SEED_EXTERNAL_GAMES.filter((s) => !dbSlugs.has(s.slug));
+    const missingSeeds = baseGames.filter((s) => !dbSlugs.has(s.slug));
     return mergeWebCatalog([...missingSeeds, ...dbGames], managedRows, hiddenSlugs);
   },
 
@@ -1153,7 +1165,7 @@ export const dataProvider = {
       managedRows.map((game) => [`${game.catalog}:${game.slug}`, game])
     );
     const builtIns = [
-      ...SEED_EXTERNAL_GAMES.map((game) => ({
+      ...(await getWebArcadeCatalog()).map((game) => ({
         catalogGame: toManagedWebGame(game),
         key: `web_arcade:${game.slug}`,
       })),
@@ -1176,6 +1188,30 @@ export const dataProvider = {
 
   async listVisibleOfficialPcGames(): Promise<ManagedGame[]> {
     return (await loadManagedGames()).filter((game) => game.catalog === 'pc_official');
+  },
+
+  async listVisibleMobileGames(): Promise<MobileGame[]> {
+    return (await loadManagedGames())
+      .filter((game) => game.catalog === 'mobile_official' && !game.hidden)
+      .flatMap((game) => {
+        const mobileGame = managedMobileGameToMetadata(game);
+        return mobileGame ? [mobileGame] : [];
+      });
+  },
+
+  async listMobileGamesForAdmin(): Promise<AdminCatalogGame[]> {
+    const access = await this.getAdminAccess();
+    if (
+      !access.isOwner &&
+      !access.permissions.can_add_games &&
+      !access.permissions.can_edit_games &&
+      !access.permissions.can_delete_games
+    ) {
+      throw new Error('Game management permission is required.');
+    }
+    return (await loadManagedGames(true))
+      .filter((game) => game.catalog === 'mobile_official')
+      .map((game) => ({ game, source: 'db' as const, isBuiltin: false }));
   },
 
   async listOfficialPcGamesForAdmin(): Promise<AdminCatalogGame[]> {
@@ -1203,11 +1239,7 @@ export const dataProvider = {
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 80);
-    if (
-      mode === 'add' &&
-      input.catalog === 'web_arcade' &&
-      SEED_EXTERNAL_GAMES.some((game) => game.slug === slug)
-    ) {
+    if (mode === 'add' && input.catalog === 'web_arcade' && (await getWebArcadeCatalog()).some((game) => game.slug === slug)) {
       throw new Error('Built-in games require edit permission.');
     }
     const record = prepareManagedGameSave(input);

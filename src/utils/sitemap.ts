@@ -1,4 +1,4 @@
-export type ManagedGameCatalog = 'web_arcade' | 'pc_official';
+export type ManagedGameCatalog = 'web_arcade' | 'pc_official' | 'mobile_official';
 
 export interface ManagedGameSitemapEntry {
   catalog: ManagedGameCatalog;
@@ -9,26 +9,28 @@ export interface SitemapCatalogSlugs {
   webArcade: readonly string[];
   community: readonly string[];
   pcOfficial?: readonly string[];
+  mobileOfficial?: readonly string[];
   visibleManagedGames?: readonly ManagedGameSitemapEntry[];
   hiddenManagedGames?: readonly ManagedGameSitemapEntry[];
 }
 
-const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/free-games', '/mobile-games', '/ai-radar', '/weekly-jam', '/daily-guess', '/daily-trivia', '/community'];
+const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-games', '/free-games', '/mobile-games', '/ai-radar', '/weekly-jam', '/daily-guess', '/daily-trivia', '/community'];
 
 function gamePath(slug: string): string {
   return `/game/${encodeURIComponent(slug)}`;
 }
 
 function catalogGamePath(catalog: ManagedGameCatalog, slug: string): string {
-  return catalog === 'pc_official'
-    ? `/pc-game/${encodeURIComponent(slug)}`
-    : gamePath(slug);
+  if (catalog === 'pc_official') return `/pc-game/${encodeURIComponent(slug)}`;
+  if (catalog === 'mobile_official') return `/mobile-games/${encodeURIComponent(slug)}`;
+  return gamePath(slug);
 }
 
 export function collectSitemapPaths({
   webArcade,
   community,
   pcOfficial = [],
+  mobileOfficial = [],
   visibleManagedGames = [],
   hiddenManagedGames = [],
 }: SitemapCatalogSlugs): string[] {
@@ -46,6 +48,7 @@ export function collectSitemapPaths({
 
   addStaticCatalogGames(webArcade, 'web_arcade');
   addStaticCatalogGames(pcOfficial, 'pc_official');
+  addStaticCatalogGames(mobileOfficial, 'mobile_official');
   for (const slug of community) paths.add(`/play/${encodeURIComponent(slug)}`);
 
   const hiddenCatalogsBySlug = new Map<string, Set<ManagedGameCatalog>>();

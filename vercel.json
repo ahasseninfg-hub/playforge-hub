@@ -12,6 +12,9 @@
     },
     "api/broadcast-radar.ts": {
       "maxDuration": 60
+    },
+    "api/sitemap.ts": {
+      "maxDuration": 30
     }
   },
   "redirects": [
@@ -52,6 +55,11 @@
       "source": "/pc-game/:slug",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/pc-game/:slug&slug=:slug"
+    },
+    {
+      "source": "/pc-games",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/pc-games"
     },
     {
       "source": "/mobile-games",

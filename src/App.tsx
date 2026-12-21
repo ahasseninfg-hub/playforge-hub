@@ -40,6 +40,9 @@ const PcGameDetailPage = lazy(() =>
 const MobileGamesPage = lazy(() =>
   import('./pages/MobileGamesPage').then((m) => ({ default: m.MobileGamesPage }))
 );
+const PcGamesPage = lazy(() =>
+  import('./pages/PcGamesPage').then((m) => ({ default: m.PcGamesPage }))
+);
 const MobileGameDetailPage = lazy(() =>
   import('./pages/MobileGameDetailPage').then((m) => ({ default: m.MobileGameDetailPage }))
 );
@@ -173,6 +176,7 @@ const AppShell: React.FC = () => {
               <Route path="/github-student-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
               <Route path="/github-student-developer-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
               <Route path="/pc-game/:slug" element={<PcGameDetailPage />} />
+              <Route path="/pc-games" element={<PcGamesPage />} />
               <Route path="/mobile-games" element={<MobileGamesPage />} />
               <Route path="/mobile-games/:slug" element={<MobileGameDetailPage />} />
               <Route path="/pc-vault" element={<Navigate to="/free-games" replace />} />

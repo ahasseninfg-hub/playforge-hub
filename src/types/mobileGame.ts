@@ -37,4 +37,6 @@ export interface MobileGame {
   summary_en: string;
   coverUrl: string;
   officialLinks: MobileGameOfficialLinks;
+  featured?: boolean;
+  hidden?: boolean;
 }

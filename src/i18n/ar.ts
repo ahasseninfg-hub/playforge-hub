@@ -11,6 +11,7 @@ export const ar: TranslationDict = {
     explore: 'صالة المتصفح',
     freeGames: 'أخبار المجانيات',
     mobileGames: 'ألعاب الهاتف',
+    pcGames: 'ألعاب PC الرسمية',
     aiRadar: 'رادار AI',
     weeklyJam: 'تحدي الألعاب الأسبوعي',
     dailyGuess: 'تحدي اليوم',

@@ -2117,5 +2117,390 @@
     "officialLinks": {
       "webPlay": "https://www.haxball.com"
     }
+  },
+  {
+    "id": "m-itunes-6475033368",
+    "slug": "wuthering-waves",
+    "title": "Wuthering Waves",
+    "developer": "HK KURO GAMES LIMITED",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.6,
+    "sizeLabel": "~3198 MB",
+    "summary_en": "Wuthering Waves is a story-rich open-world action RPG with a high degree of freedom.",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير HK KURO GAMES LIMITED، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b8/62/ab/b862abcb-4318-da1a-ba70-e273ebdec210/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/wuthering-waves/id6475033368?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-6443563379",
+    "slug": "monument-valley-3",
+    "title": "Monument Valley 3",
+    "developer": "ustwo Games Ltd",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.8,
+    "sizeLabel": "~555 MB",
+    "summary_en": "– Try Before You Buy!",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير ustwo Games Ltd، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ee/cb/18/eecb1846-3d87-5489-0078-43c13763aa1b/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/monument-valley-3/id6443563379?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-1491530147",
+    "slug": "slay-the-spire",
+    "title": "Slay the Spire",
+    "developer": "Good Games Group, Inc",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "paid",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.3,
+    "sizeLabel": "~890 MB",
+    "summary_en": "We fused card games and roguelikes together to make the best single player deckbuilder we could.",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير Good Games Group, Inc، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/91/0c/92/910c920a-0ab6-1939-e297-083995b640c7/AppIcon-1x_U007emarketing-0-11-0-0-85-220-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/slay-the-spire/id1491530147?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-1006393168",
+    "slug": "the-battle-of-polytopia",
+    "title": "The Battle of Polytopia",
+    "developer": "Midjiwan AB",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.6,
+    "sizeLabel": "~227 MB",
+    "summary_en": "“Pocket Gamer - Mobile game of the year” The Battle of Polytopia is an award winning and unique turn based strategy game about controlling the map, fighting enemy tribes,",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير Midjiwan AB، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/53/6b/43/536b4396-f88d-8918-27cf-93f229929552/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/the-battle-of-polytopia/id1006393168?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-935216956",
+    "slug": "papers-please",
+    "title": "Papers, Please",
+    "developer": "3909 LLC",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "paid",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.7,
+    "sizeLabel": "~62 MB",
+    "summary_en": "A dystopian document thriller.",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير 3909 LLC، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple126/v4/97/3f/c1/973fc1ac-d8d0-028d-055d-db313fe3bd86/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/papers-please/id935216956?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-1439886655",
+    "slug": "cultist-simulator",
+    "title": "Cultist Simulator",
+    "developer": "Playdigious",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "paid",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.8,
+    "sizeLabel": "~331 MB",
+    "summary_en": "SEIZE FORBIDDEN TREASURES.",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير Playdigious، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/3c/54/613c54da-6dd5-d7db-512d-10b9dd56f6da/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/cultist-simulator/id1439886655?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-6446146451",
+    "slug": "puyo-puyo-puzzle-pop",
+    "title": "Puyo Puyo Puzzle Pop",
+    "developer": "Sega America",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.8,
+    "sizeLabel": "~1658 MB",
+    "summary_en": "Immerse yourself in the enchanting world of Puyo Puyo, the classic and widely loved Japanese matching puzzle game, exclusively at Apple Arcade.",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير Sega America، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8a/36/8e/8a368e12-0172-beb3-e8bd-6c96a2f3f4d1/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/puyo-puyo-puzzle-pop/id6446146451?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-1480617557",
+    "slug": "legends-of-runeterra",
+    "title": "Legends of Runeterra",
+    "developer": "Riot Games",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.8,
+    "sizeLabel": "~195 MB",
+    "summary_en": "A LEAGUE OF LEGENDS™ ROGUELITE ADVENTURE Runeterra calls!",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير Riot Games، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/bb/8e/61bb8e06-9daf-421f-8c4a-3ae89e11b0fc/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/legends-of-runeterra/id1480617557?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-1286676015",
+    "slug": "the-room-old-sins",
+    "title": "The Room: Old Sins",
+    "developer": "Fireproof Studios Limited",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "paid",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.9,
+    "sizeLabel": "~1065 MB",
+    "summary_en": "Enter The Room: Old Sins and be transported to a place where tactile exploration meets challenging puzzles and a captivating story.",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير Fireproof Studios Limited، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple118/v4/79/e5/77/79e5775a-8baa-543b-d2d6-9aeea7a223e5/AppIcon-1x_U007emarketing-0-0-GLES2_U002c0-512MB-sRGB-0-0-0-85-220-0-0-0-5.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/the-room-old-sins/id1286676015?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-1616542180",
+    "slug": "into-the-breach",
+    "title": "Into the Breach",
+    "developer": "Netflix, Inc.",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "freemium",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.8,
+    "sizeLabel": "~592 MB",
+    "summary_en": "Available exclusively for Netflix members.",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير Netflix, Inc.، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/9c/8b/da/9c8bda47-ddc0-6e85-0efd-cb754b19ab71/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/into-the-breach/id1616542180?uo=4"
+    }
+  },
+  {
+    "id": "m-itunes-1369179088",
+    "slug": "grimvalor",
+    "title": "Grimvalor",
+    "developer": "Direlight Oy",
+    "mode": "store",
+    "platforms": [
+      "ios"
+    ],
+    "genre": "arcade_io",
+    "orientation": "both",
+    "pricing": "paid",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "rating": 4.9,
+    "sizeLabel": "~739 MB",
+    "summary_en": "Slash your way through the hordes of darkness and defeat King Valor's fearsome guardians in this breathtaking adventure!",
+    "summary_ar": "لعبة هاتف من فئة أركيد من تطوير Direlight Oy، ومتاحة عبر صفحة App Store الرسمية.",
+    "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/51/40/26/514026bd-600a-8677-5a02-9225c944be00/AppIcon-1x_U007emarketing-0-8-0-85-220-0.png/512x512bb.jpg",
+    "officialLinks": {
+      "appStore": "https://apps.apple.com/us/app/grimvalor/id1369179088?uo=4"
+    }
+  },
+  {
+    "id": "web-tetris-official",
+    "slug": "tetris-official-web",
+    "title": "Tetris",
+    "developer": "The Tetris Company",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "النسخة الرسمية من Tetris على الويب؛ رصّ القطع وأكمل الصفوف من متصفح الهاتف.",
+    "summary_en": "Play the official Tetris browser game and clear lines from your mobile browser.",
+    "coverUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fplay.tetris.com%2Fgames&sz=256",
+    "officialLinks": {
+      "webPlay": "https://play.tetris.com/games"
+    }
+  },
+  {
+    "id": "web-puzzmo-daily",
+    "slug": "puzzmo-daily-puzzles",
+    "title": "Puzzmo Daily Puzzles",
+    "developer": "Puzzmo Inc.",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "مجموعة ألغاز يومية رسمية تشمل ألعاب كلمات ومنطق، متاحة مباشرة عبر متصفح الهاتف.",
+    "summary_en": "A first-party collection of daily word and logic puzzles playable in a mobile browser.",
+    "coverUrl": "https://www.puzzmo.com/favicon-16.png",
+    "officialLinks": {
+      "webPlay": "https://www.puzzmo.com"
+    }
+  },
+  {
+    "id": "web-puzzmo-spelltower",
+    "slug": "spelltower-puzzmo",
+    "title": "SpellTower",
+    "developer": "Zach Gage / Puzzmo",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "ابحث عن الكلمات في شبكة أحرف متحركة، مع دعم اللمس عبر منصة Puzzmo الرسمية.",
+    "summary_en": "Find words in a shifting letter grid in the official Puzzmo browser game.",
+    "coverUrl": "https://www.puzzmo.com/favicon-16.png",
+    "officialLinks": {
+      "webPlay": "https://www.puzzmo.com/game/spelltower"
+    }
+  },
+  {
+    "id": "web-puzzmo-really-bad-chess",
+    "slug": "really-bad-chess-puzzmo",
+    "title": "Really Bad Chess",
+    "developer": "Zach Gage / Puzzmo",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "strategy",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "لعبة شطرنج رسمية بقطع عشوائية تغيّر تحدي كل مواجهة، وتعمل من متصفح الهاتف.",
+    "summary_en": "Play a first-party chess variant with unusual randomized starting pieces in your browser.",
+    "coverUrl": "https://www.puzzmo.com/favicon-16.png",
+    "officialLinks": {
+      "webPlay": "https://www.puzzmo.com/game/really-bad-chess"
+    }
+  },
+  {
+    "id": "web-neal-infinite-craft",
+    "slug": "infinite-craft-neal",
+    "title": "Infinite Craft",
+    "developer": "Neal Agarwal",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "اخلط عناصر الطبيعة لصناعة وصفات واكتشافات جديدة في لعبة الألغاز الرسمية من Neal.fun.",
+    "summary_en": "Combine natural elements to discover new recipes in Neal Agarwal’s original browser crafting game.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://neal.fun/infinite-craft/"
+    }
+  },
+  {
+    "id": "web-neal-password-game",
+    "slug": "the-password-game-neal",
+    "title": "The Password Game",
+    "developer": "Neal Agarwal",
+    "mode": "mobile_web",
+    "platforms": [
+      "mobile_web"
+    ],
+    "genre": "puzzle",
+    "orientation": "both",
+    "pricing": "free",
+    "offlinePlayable": false,
+    "multiplayer": false,
+    "sizeLabel": "Instant Web",
+    "summary_ar": "أنشئ كلمة مرور تلبي شروطاً تتغير وتتعارض تدريجياً في تحدي ألغاز تفاعلي من Neal.fun.",
+    "summary_en": "Build a password around increasingly unusual and conflicting rules in this original Neal.fun puzzle.",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "officialLinks": {
+      "webPlay": "https://neal.fun/password-game/"
+    }
   }
 ]

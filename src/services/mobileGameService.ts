@@ -7,6 +7,8 @@ import type {
   MobilePlatform,
   MobilePricing,
 } from '../types/mobileGame';
+import type { ManagedGame } from '../types';
+import { managedMobileGameToMetadata } from '../utils/mobileGameAdmin';
 
 const CATALOG_URL = '/data/mobile-games.json';
 const PLATFORMS = new Set<MobilePlatform>(['android', 'ios', 'mobile_web']);
@@ -15,15 +17,16 @@ const MODES = new Set<MobileGameMode>(['store', 'mobile_web', 'hybrid']);
 const ORIENTATIONS = new Set<MobileOrientation>(['portrait', 'landscape', 'both']);
 const PRICING = new Set<MobilePricing>(['free', 'freemium', 'paid']);
 const MOBILE_WEB_HOSTS = [
-  'lichess.org', 'slither.io', 'agar.io', 'skribbl.io', 'garticphone.com', 'codenames.game',
-  'colonist.io', 'nytimes.com', 'geoguessr.com', 'boardgamearena.com', 'play2048.co', 'slowroads.io',
-  'tetr.io', 'jstris.jezevec10.com', 'chess.com', 'sudoku.com', 'worldle.teuteuf.fr', 'globle-game.com',
-  'gartic.io', 'drawasaurus.org', 'adarkroom.doublespeakgames.com', 'orteil.dashnet.org', 'hextris.io',
-  'territorial.io', '1v1.lol', 'krunker.io', 'diep.io', 'deeeep.io', 'haxball.com',
+  'lichess.org', 'slither.io', 'agar.io', 'skribbl.io', 'garticphone.com', 'codenames.game', 'colonist.io',
+  'nytimes.com', 'geoguessr.com', 'boardgamearena.com', 'play2048.co', 'slowroads.io', 'tetr.io',
+  'jstris.jezevec10.com', 'chess.com', 'sudoku.com', 'worldle.teuteuf.fr', 'globle-game.com', 'gartic.io',
+  'drawasaurus.org', 'adarkroom.doublespeakgames.com', 'orteil.dashnet.org', 'hextris.io', 'territorial.io',
+  '1v1.lol', 'krunker.io', 'diep.io', 'deeeep.io', 'haxball.com', 'tetris.com', 'puzzmo.com', 'neal.fun',
 ];
-
 let cachedGames: MobileGame[] | null = null;
+let cachedBuiltInGames: MobileGame[] | null = null;
 let catalogRequest: Promise<MobileGame[]> | null = null;
+let builtInRequest: Promise<MobileGame[]> | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -98,15 +101,76 @@ export function parseMobileGameCatalog(value: unknown): MobileGame[] {
   return parsed;
 }
 
+export function mergeMobileGameCatalog(
+  builtIns: readonly MobileGame[],
+  managed: readonly MobileGame[],
+  hiddenSlugs: readonly string[] = [],
+): MobileGame[] {
+  const hidden = new Set(hiddenSlugs);
+  const managedBySlug = new Map(managed.map((game) => [game.slug, game]));
+  const builtInSlugs = new Set(builtIns.map((game) => game.slug));
+  const mergedBuiltIns = builtIns.flatMap((game) => {
+    if (hidden.has(game.slug)) return [];
+    const override = managedBySlug.get(game.slug);
+    return [{ ...game, ...(override ?? {}), id: game.id, slug: game.slug, officialLinks: override?.officialLinks ?? game.officialLinks }];
+  });
+  const custom = managed.filter((game) => !builtInSlugs.has(game.slug) && !hidden.has(game.slug));
+  return [...mergedBuiltIns, ...custom];
+}
+
+export async function getBuiltInMobileGameCatalog(forceRefresh = false): Promise<MobileGame[]> {
+  if (!forceRefresh && cachedBuiltInGames) return cachedBuiltInGames;
+  if (!forceRefresh && builtInRequest) return builtInRequest;
+  const request = (async () => {
+    const response = await fetch(CATALOG_URL, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error('Mobile games catalog could not be loaded.');
+    const games = parseMobileGameCatalog(await response.json() as unknown);
+    cachedBuiltInGames = games;
+    return games;
+  })();
+  builtInRequest = request;
+  try { return await request; }
+  finally { if (builtInRequest === request) builtInRequest = null; }
+}
+
 export async function getMobileGameCatalog(forceRefresh = false): Promise<MobileGame[]> {
   if (!forceRefresh && cachedGames) return cachedGames;
   if (!forceRefresh && catalogRequest) return catalogRequest;
   const request = (async () => {
-    const response = await fetch(CATALOG_URL, { headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error('Mobile games catalog could not be loaded.');
-    const games = parseMobileGameCatalog(await response.json() as unknown);
-    cachedGames = games;
-    return games;
+    const builtIns = await getBuiltInMobileGameCatalog(forceRefresh);
+    try {
+      const { supabase } = await import('./supabaseClient');
+      if (!supabase) {
+        cachedGames = builtIns.filter((game) => !game.hidden);
+        return cachedGames;
+      }
+      const [managedResult, hiddenResult] = await Promise.allSettled([
+        supabase.from('managed_games').select('*').eq('catalog', 'mobile_official').eq('hidden', false),
+        supabase.rpc('list_hidden_managed_game_slugs'),
+      ]);
+      const managedRows = managedResult.status === 'fulfilled' && !managedResult.value.error
+        ? (managedResult.value.data ?? []) as ManagedGame[]
+        : [];
+      const managed = managedRows.flatMap((row) => {
+        const game = managedMobileGameToMetadata(row);
+        return game ? [game] : [];
+      });
+      const hiddenRows = hiddenResult.status === 'fulfilled' && !hiddenResult.value.error
+        ? (hiddenResult.value.data ?? []) as Array<{ catalog?: unknown; slug?: unknown }>
+        : [];
+      const hidden = hiddenResult.status === 'fulfilled' && !hiddenResult.value.error
+        ? hiddenRows
+          .filter((row): row is { catalog: string; slug: string } => typeof row.catalog === 'string' && typeof row.slug === 'string')
+          .filter((row) => row.catalog === 'mobile_official')
+          .map((row) => row.slug)
+        : [];
+      const games = mergeMobileGameCatalog(builtIns, managed, hidden);
+      cachedGames = games;
+      return games;
+    } catch {
+      cachedGames = builtIns.filter((game) => !game.hidden);
+      return cachedGames;
+    }
   })();
   catalogRequest = request;
   try {
@@ -118,7 +182,9 @@ export async function getMobileGameCatalog(forceRefresh = false): Promise<Mobile
 
 export function clearMobileGameCatalogCache(): void {
   cachedGames = null;
+  cachedBuiltInGames = null;
   catalogRequest = null;
+  builtInRequest = null;
 }
 
 export function isMobileGameOfficialLink(key: keyof MobileGameOfficialLinks, value: string): boolean {

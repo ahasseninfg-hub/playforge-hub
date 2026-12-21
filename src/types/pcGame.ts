@@ -19,13 +19,14 @@ export interface FreeToGamePcDetails {
 export interface PcGameDetail {
   id: string;
   slug: string;
-  source: 'managed' | 'freetogame';
+  source: 'managed' | 'freetogame' | 'catalog';
   titleEn: string;
   titleAr: string;
   summaryEn: string;
   summaryAr: string;
   genre: string;
   tags: string[];
+  pricing: 'free' | 'paid' | 'freemium';
   rating?: number;
   coverUrl: string;
   screenshots: string[];

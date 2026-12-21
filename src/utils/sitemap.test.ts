@@ -7,9 +7,11 @@ describe('dynamic sitemap paths', () => {
       webArcade: ['visible-web', 'hidden-web'],
       community: ['community-seed'],
       pcOfficial: ['seed-pc-game'],
+      mobileOfficial: ['seed-mobile-game'],
       visibleManagedGames: [
         { catalog: 'web_arcade', slug: 'custom-game' },
         { catalog: 'pc_official', slug: 'managed-pc-game' },
+        { catalog: 'mobile_official', slug: 'managed-mobile-game' },
       ],
       hiddenManagedGames: [
         { catalog: 'web_arcade', slug: 'hidden-web' },
@@ -26,7 +28,10 @@ describe('dynamic sitemap paths', () => {
     expect(paths).toContain('/game/visible-web');
     expect(paths).toContain('/game/custom-game');
     expect(paths).toContain('/pc-game/seed-pc-game');
+    expect(paths).toContain('/pc-games');
+    expect(paths).toContain('/mobile-games/seed-mobile-game');
     expect(paths).toContain('/pc-game/managed-pc-game');
+    expect(paths).toContain('/mobile-games/managed-mobile-game');
     expect(paths).toContain('/play/community-seed');
     expect(paths).not.toContain('/game/hidden-web');
   });

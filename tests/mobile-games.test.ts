@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { MobileGame } from '../src/types/mobileGame';
-import { clearMobileGameCatalogCache, getMobileGameCatalog, parseMobileGameCatalog } from '../src/services/mobileGameService';
+import { clearMobileGameCatalogCache, getMobileGameCatalog, mergeMobileGameCatalog, parseMobileGameCatalog } from '../src/services/mobileGameService';
 import { filterMobileGames, paginateMobileGames } from '../src/utils/mobileGameFilters';
+import { validateMobileGameLinks } from '../src/utils/mobileGameAdmin';
 
 const catalogUrl = new URL('../public/data/mobile-games.json', import.meta.url);
 const rawCatalog: unknown = JSON.parse(readFileSync(catalogUrl, 'utf8'));
@@ -22,9 +23,9 @@ function makeStoreGame(overrides: Partial<MobileGame> = {}): MobileGame {
 
 describe('mobile game catalog validation', () => {
   it('loads the checked catalog with unique IDs, official links, valid categories, and bilingual summaries', () => {
-    expect(catalog.length).toBeGreaterThanOrEqual(60);
-    expect(catalog.filter((game) => game.mode !== 'mobile_web')).toHaveLength(64);
-    expect(catalog.filter((game) => game.mode === 'mobile_web')).toHaveLength(26);
+    expect(catalog.length).toBeGreaterThanOrEqual(100);
+    expect(catalog.filter((game) => game.platforms.some((platform) => platform === 'android' || platform === 'ios')).length).toBeGreaterThanOrEqual(70);
+    expect(catalog.filter((game) => game.mode === 'mobile_web').length).toBeGreaterThanOrEqual(30);
     expect(new Set(catalog.map((game) => game.id)).size).toBe(catalog.length);
     expect(new Set(catalog.map((game) => game.slug)).size).toBe(catalog.length);
     for (const game of catalog) {
@@ -85,6 +86,25 @@ describe('mobile game filters and pagination', () => {
     expect(last.items.length).toBeLessThanOrEqual(24);
     expect(paginateMobileGames([], 3, 24)).toMatchObject({ items: [], page: 1, pageCount: 0, total: 0 });
   });
+
+  it('merges database overrides/additions and excludes hidden mobile slugs only', () => {
+    const builtin = makeStoreGame({ slug: 'built-in', title: 'Built-in' });
+    const hiddenBuiltin = makeStoreGame({ id: 'hidden', slug: 'hidden-built-in', title: 'Hidden' });
+    const override = makeStoreGame({ id: 'db-override', slug: 'built-in', title: 'Updated Built-in', featured: true });
+    const addition = makeStoreGame({ id: 'db-addition', slug: 'db-addition', title: 'Database Addition' });
+    const merged = mergeMobileGameCatalog([builtin, hiddenBuiltin], [override, addition], ['hidden-built-in']);
+    expect(merged.map((game) => game.title)).toEqual(['Updated Built-in', 'Database Addition']);
+    expect(merged[0].id).toBe(builtin.id);
+    expect(merged[0].featured).toBe(true);
+  });
+
+  it('validates platform-specific HTTPS links and rejects embed/portal destinations', () => {
+    expect(validateMobileGameLinks({ googlePlay: 'http://play.google.com/store/apps/details?id=x' }, ['android'], 'store')).toBe('googlePlay:invalid_https');
+    expect(validateMobileGameLinks({ appStore: 'https://apps.apple.com/us/app/example/id123' }, ['ios'], 'store')).toBeNull();
+    expect(validateMobileGameLinks({ webPlay: 'https://poki.com/game/example' }, ['mobile_web'], 'mobile_web')).toBe('webPlay:unverified_domain');
+    expect(validateMobileGameLinks({ webPlay: 'https://example.com/embed/game' }, ['mobile_web'], 'mobile_web')).toBe('webPlay:invalid_https');
+    expect(validateMobileGameLinks({}, ['android'], 'store')).toBe('link:required');
+  });
 });
 
 describe('lazy mobile catalog service', () => {
@@ -97,10 +117,9 @@ describe('lazy mobile catalog service', () => {
     vi.stubGlobal('fetch', fetchMock);
     try {
       const [first, second] = await Promise.all([getMobileGameCatalog(), getMobileGameCatalog()]);
-      expect(first).toHaveLength(90);
+      expect(first).toHaveLength(catalog.length);
       expect(second).toBe(first);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock.mock.calls[0][0]).toBe('/data/mobile-games.json');
+      expect(fetchMock.mock.calls.filter(([url]) => url === '/data/mobile-games.json')).toHaveLength(1);
     } finally {
       clearMobileGameCatalogCache();
       vi.unstubAllGlobals();

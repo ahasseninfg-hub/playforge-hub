@@ -15,13 +15,13 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
-import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
 import { dataProvider } from '../services/dataProvider';
 import { getFreeGamesData, type FreeGamesData } from '../services/freeGamesService';
 import type { CommunityGame, DifficultyLevel, ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { searchAllGames } from '../utils/searchGames';
 import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
+import { filterCatalogItems } from '../utils/catalogFiltering';
 
 interface ExplorePageProps {
   showHero?: boolean;
@@ -64,7 +64,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [externalGames, setExternalGames] = useState<ExternalGame[]>(SEED_EXTERNAL_GAMES);
+  const [externalGames, setExternalGames] = useState<ExternalGame[]>([]);
   const [communityGames, setCommunityGames] = useState<CommunityGame[]>(() =>
     SEED_COMMUNITY_GAMES.map((g) => ({
       ...g,
@@ -72,7 +72,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     }))
   );
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [freeGamesData, setFreeGamesData] = useState<FreeGamesData | null>(null);
   const [freeGamesLoading, setFreeGamesLoading] = useState(true);
 
@@ -86,7 +86,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [localTwoPlayerOnly, setLocalTwoPlayerOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'featured' | 'rating' | 'newest' | 'title' | 'difficulty'>('featured');
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const [gamePage, setGamePage] = useState(1);
   const [homeCategory, setHomeCategory] = useState<HomeCategoryTab>('all');
 
 
@@ -123,9 +123,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     ])
       .then(([extRes, commRes]) => {
         if (!active) return;
-        setExternalGames(
-          extRes.status === 'fulfilled' && extRes.value.length ? extRes.value : SEED_EXTERNAL_GAMES
-        );
+        setExternalGames(extRes.status === 'fulfilled' ? extRes.value : []);
         setCommunityGames(
           commRes.status === 'fulfilled' && commRes.value.length
             ? commRes.value
@@ -166,7 +164,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   }, [user]);
 
   useEffect(() => {
-    setVisibleLimit(PAGE_SIZE);
+    setGamePage(1);
   }, [search, genre, platform, difficulty, favoritesOnly, localTwoPlayerOnly, sortBy]);
 
   const updateUrlFilters = (nextQuery: string, nextGenre: string) => {
@@ -201,7 +199,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     setDifficulty('ALL');
     setFavoritesOnly(false);
     setLocalTwoPlayerOnly(false);
-    setVisibleLimit(PAGE_SIZE);
+    setGamePage(1);
     updateUrlFilters('', 'ALL');
   };
 
@@ -268,41 +266,30 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   }, [externalGames, sortBy, lang]);
 
   const filteredExternal = useMemo(() => {
-    const diffRank: Record<string, number> = { Easy: 1, Medium: 2, Hard: 3 };
     const baseList = search.trim() ? searchMatches.external : externalGames;
-
-    const result = baseList.filter((g) => {
-      if (!gameMatchesGenre(g, genre)) return false;
-      if (platform !== 'ALL' && g.platform !== platform) return false;
-      if (difficulty !== 'ALL' && g.difficulty !== difficulty) return false;
-      if (favoritesOnly && !favoriteIds.includes(g.id)) return false;
-      if (localTwoPlayerOnly && !isLocalTwoPlayerGame(g)) return false;
-      return true;
-    });
-
-    if (search.trim() && (sortBy === 'featured' || sortBy === 'newest')) {
-      return result;
-    }
-
-    return [...result].sort((a, b) => {
-      if (sortBy === 'featured') {
-        const fDiff = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
-        if (fDiff !== 0) return fDiff;
-        return (b.rating ?? 0) - (a.rating ?? 0);
-      }
-      if (sortBy === 'rating') {
-        return (b.rating ?? 0) - (a.rating ?? 0);
-      }
-      if (sortBy === 'title') {
-        const tA = a.title_en;
-        const tB = b.title_en;
-        return tA.localeCompare(tB, lang);
-      }
-      if (sortBy === 'difficulty') {
-        return (diffRank[a.difficulty] ?? 0) - (diffRank[b.difficulty] ?? 0);
-      }
-      return b.created_at.localeCompare(a.created_at);
-    });
+    const result = filterCatalogItems(baseList, {
+      genre,
+      platform,
+      difficulty,
+      sort: search.trim() && (sortBy === 'featured' || sortBy === 'newest') ? 'none' : sortBy,
+      locale: lang,
+    }, (game) => ({
+      title: game.title_en,
+      titleAr: game.title_ar,
+      summary: game.summary_en,
+      summaryAr: game.summary_ar,
+      genre: game.genre,
+      tags: game.genres,
+      platform: game.platform,
+      difficulty: game.difficulty,
+      rating: game.rating,
+      featured: game.featured,
+      createdAt: game.created_at,
+    }));
+    return result.filter((game) =>
+      (!favoritesOnly || favoriteIds.includes(game.id))
+      && (!localTwoPlayerOnly || isLocalTwoPlayerGame(game))
+    );
   }, [
     search,
     searchMatches.external,
@@ -391,6 +378,14 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   );
   const totalFilteredCount = filteredExternal.length + filteredCommunity.length;
   const globalMatchCount = searchMatches.all.length;
+  const catalogList = hasActiveFilter ? filteredExternal : sortedExternalCatalog;
+  const listPageCount = Math.max(1, Math.ceil(catalogList.length / PAGE_SIZE));
+  const currentListPage = Math.min(gamePage, listPageCount);
+  const pagedExternalGames = catalogList.slice((currentListPage - 1) * PAGE_SIZE, currentListPage * PAGE_SIZE);
+
+  useEffect(() => {
+    if (gamePage > 1) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [gamePage]);
 
   // Session-specific ranking keeps admin-featured picks first and varies the remaining pool.
   const homeHeroSlides = useMemo<HeroSlide[]>(() => {
@@ -721,8 +716,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                     '{shown}',
                     String(
                       hasActiveFilter
-                        ? Math.min(visibleLimit, filteredExternal.length) + filteredCommunity.length
-                        : Math.min(visibleLimit, sortedExternalCatalog.length)
+                        ? Math.min(currentListPage * PAGE_SIZE, filteredExternal.length) + filteredCommunity.length
+                        : Math.min(currentListPage * PAGE_SIZE, sortedExternalCatalog.length)
                     )
                   )
                   .replace(
@@ -817,9 +812,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
 
               <section aria-label={t.nav.explore} className="space-y-6">
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                  {(hasActiveFilter ? filteredExternal : sortedExternalCatalog)
-                    .slice(0, visibleLimit)
-                    .map((game, index) => (
+                  {pagedExternalGames.map((game, index) => (
                       <ExternalGameCard
                         key={game.id}
                         game={game}
@@ -827,25 +820,15 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                         onToggleBookmark={handleToggleBookmark}
                         priority={index < 3}
                       />
-                    ))}
+                  ))}
                 </div>
 
-                {visibleLimit <
-                  (hasActiveFilter ? filteredExternal.length : sortedExternalCatalog.length) && (
-                  <div className="flex justify-center pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-container)] px-6 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                    >
-                      <span>{t.explore.loadMore}</span>
-                      <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">
-                        {(hasActiveFilter
-                          ? filteredExternal.length
-                          : sortedExternalCatalog.length) - visibleLimit}
-                      </span>
-                    </button>
-                  </div>
+                {listPageCount > 1 && (
+                  <nav aria-label={lang === 'ar' ? 'صفحات ألعاب المتصفح' : 'Web Arcade pages'} className="flex items-center justify-center gap-3 pt-2">
+                    <button type="button" disabled={currentListPage === 1} onClick={() => setGamePage(currentListPage - 1)} className="rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-40">{lang === 'ar' ? 'السابق' : 'Previous'}</button>
+                    <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">{currentListPage} / {listPageCount}</span>
+                    <button type="button" disabled={currentListPage === listPageCount} onClick={() => setGamePage(currentListPage + 1)} className="rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-40">{lang === 'ar' ? 'التالي' : 'Next'}</button>
+                  </nav>
                 )}
               </section>
             </div>

@@ -233,7 +233,10 @@ export const Navbar: React.FC = () => {
     submenu?: Array<{ to: string; label: string }>;
   }> = [
     { to: '/', label: t.nav.home, matchPaths: ['/'] },
-    { to: '/web-arcade', label: t.nav.explore, matchPaths: ['/web-arcade', '/explore'] },
+    {
+      to: '/web-arcade', label: t.nav.explore, matchPaths: ['/web-arcade', '/explore'],
+      submenu: [{ to: '/pc-games', label: t.nav.pcGames }],
+    },
     { to: '/free-games', label: t.nav.freeGames, matchPaths: ['/free-games'], live: true },
     { to: '/mobile-games', label: t.nav.mobileGames, matchPaths: ['/mobile-games'] },
     { to: '/ai-radar', label: t.nav.aiRadar, matchPaths: ['/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack'] },

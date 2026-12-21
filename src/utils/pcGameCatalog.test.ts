@@ -67,7 +67,7 @@ describe('Official PC game catalog handling', () => {
   });
 
   it('rejects unsupported catalogs and insecure PC asset URLs before save', () => {
-    expect(() => prepareManagedGameSave({ ...managedPcGame, catalog: 'pc_vault' } as unknown as ManagedGame)).toThrow(/Only Web Arcade and Official PC/);
+    expect(() => prepareManagedGameSave({ ...managedPcGame, catalog: 'pc_vault' } as unknown as ManagedGame)).toThrow(/Unsupported managed game catalog/);
     expect(() => prepareManagedGameSave({ ...managedPcGame, cover_url: 'http://cdn.example/cover.png' })).toThrow(/HTTPS/);
     expect(() => prepareManagedGameSave({ ...managedPcGame, screenshots: ['http://cdn.example/shot.png'] })).toThrow(/HTTPS/);
   });

@@ -164,6 +164,7 @@ const RAW_WEB_ARCADE_ORIGINAL_30: ExternalGame[] = [
     cover_url: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2305790/header.jpg',
     screenshots: [],
     tags: ['battle-royale', 'building', '1v1', 'shooter'],
+    hidden: true,
     created_at: '2026-02-17T10:00:00Z',
     playMode: 'external',
     category: 'browser',

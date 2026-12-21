@@ -8,8 +8,9 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { dataProvider } from '../services/dataProvider';
 import { getFreeGamesData, type FreeToPlayPcGame } from '../services/freeGamesService';
 import { getFreeToGamePcDetails } from '../services/pcGameService';
+import { getPcGameCatalog } from '../services/catalogService';
 import type { PcGameDetail } from '../types/pcGame';
-import { mapFreeToGamePcDetails, mapManagedPcGame } from '../utils/pcGameCatalog';
+import { mapFreeToGamePcDetails, mapManagedPcGame, mapStaticPcGame } from '../utils/pcGameCatalog';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
 import {
   createStorefrontLink,
@@ -182,28 +183,36 @@ export const PcGameDetailPage: React.FC = () => {
     };
 
     void (async () => {
-      const [managedResult, detailsResult] = await Promise.allSettled([
+      const [catalogResult, managedResult, detailsResult] = await Promise.allSettled([
+        getPcGameCatalog(),
         dataProvider.listVisibleOfficialPcGames(),
         numericMatch ? getFreeToGamePcDetails(numericMatch[1]) : Promise.resolve(null),
       ]);
       if (!active) return;
+      const catalogGames = catalogResult.status === 'fulfilled' ? catalogResult.value.map(mapStaticPcGame) : [];
       const managedGames = managedResult.status === 'fulfilled'
         ? managedResult.value.map((entry) => mapManagedPcGame(entry))
         : [];
+      const managedBySlug = new Map(managedGames.map((entry) => [entry.slug, entry]));
+      const mergedCatalog = [
+        ...catalogGames.map((entry) => managedBySlug.get(entry.slug) ?? entry),
+        ...managedGames.filter((entry) => !catalogGames.some((catalogGame) => catalogGame.slug === entry.slug)),
+      ];
       const foundManaged = managedGames.find((entry) => entry.slug === slug);
+      const foundStatic = mergedCatalog.find((entry) => entry.slug === slug);
       const foundFreeToGame = detailsResult.status === 'fulfilled' && detailsResult.value
         ? mapFreeToGamePcDetails(detailsResult.value)
         : null;
-      const found = foundManaged ?? foundFreeToGame;
+      const found = foundManaged ?? foundStatic ?? foundFreeToGame;
       setGame(found ?? null);
       setFailed(!found);
       setLoading(false);
 
       if (found) {
-        updateRelated(found, managedGames);
+        updateRelated(found, mergedCatalog);
         void getFreeGamesData().then((library) => {
           if (active) updateRelated(found, [
-            ...managedGames,
+            ...mergedCatalog,
             ...library.freeToPlayPc.map(fromFreeToGameListing),
           ]);
         }).catch(() => undefined);
@@ -244,7 +253,9 @@ export const PcGameDetailPage: React.FC = () => {
 
   const title = isArabic ? game.titleAr : game.titleEn;
   const summary = isArabic ? game.summaryAr : game.summaryEn;
-  const sourceLabel = game.source === 'managed' ? (isArabic ? 'كتالوج PlayForge الرسمي' : 'PlayForge Official Catalog') : 'FreeToGame';
+  const sourceLabel = game.source === 'freetogame'
+    ? 'FreeToGame'
+    : isArabic ? 'كتالوج PlayForge الرسمي' : 'PlayForge Official Catalog';
   const weight = game.performanceWeight ?? 'medium';
   const primaryStore = safeStoreLinks[0];
   const steamAppId = steamAppIdFromLinks(safeStoreLinks);

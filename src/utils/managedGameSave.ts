@@ -1,23 +1,25 @@
 import type { ManagedGame } from '../types';
 import { isSupportedManagedGameCatalog, validateOfficialStoreLinks } from './pcGameCatalog';
 import { normalizeScreenshotUrls } from './screenshotUrls';
+import { validateMobileGameLinks } from './mobileGameAdmin';
+import type { MobileGame } from '../types/mobileGame';
 
-function validateGameUrl(label: string, value: string, catalog: ManagedGame['catalog']): void {
+function validateGameUrl(label: string, value: string): void {
   if (!value.trim()) return;
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new Error(`${label} must be a complete ${catalog === 'pc_official' ? 'HTTPS' : 'HTTPS or HTTP'} URL.`);
+    throw new Error(`${label} must be a complete HTTPS URL.`);
   }
-  if (catalog === 'pc_official' ? url.protocol !== 'https:' : url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new Error(`${label} must use ${catalog === 'pc_official' ? 'HTTPS' : 'HTTPS or HTTP'}.`);
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new Error(`${label} must use a safe HTTPS URL.`);
   }
 }
 
 export function prepareManagedGameSave(input: ManagedGame): ManagedGame {
   if (!isSupportedManagedGameCatalog(input.catalog)) {
-    throw new Error('Only Web Arcade and Official PC games can be saved.');
+    throw new Error('Unsupported managed game catalog.');
   }
   const slug = input.slug
     .trim()
@@ -35,10 +37,21 @@ export function prepareManagedGameSave(input: ManagedGame): ManagedGame {
   const officialStoreLinks = input.catalog === 'pc_official'
     ? validateOfficialStoreLinks(input.payload?.officialStoreLinks)
     : [];
-  validateGameUrl('Play URL', input.play_url, input.catalog);
-  validateGameUrl('Cover URL', input.cover_url, input.catalog);
+  if (input.catalog === 'mobile_official') {
+    const mobileGame = input.payload?.mobileGame as MobileGame | undefined;
+    if (!mobileGame || mobileGame.slug !== input.slug || mobileGame.title.trim() !== input.title_en.trim()) {
+      throw new Error('Mobile game metadata is incomplete or does not match the record.');
+    }
+    const linkError = validateMobileGameLinks(mobileGame.officialLinks, mobileGame.platforms, mobileGame.mode);
+    if (linkError) throw new Error(`Mobile game link validation failed: ${linkError}`);
+    if (mobileGame.coverUrl !== input.cover_url || mobileGame.summary_en !== input.summary_en || mobileGame.summary_ar !== input.summary_ar) {
+      throw new Error('Mobile game metadata must match its cover and bilingual descriptions.');
+    }
+  }
+  validateGameUrl('Play URL', input.play_url);
+  validateGameUrl('Cover URL', input.cover_url);
   const screenshots = normalizeScreenshotUrls(input.screenshots);
-  for (const screenshot of screenshots) validateGameUrl('Screenshot URL', screenshot, input.catalog);
+  for (const screenshot of screenshots) validateGameUrl('Screenshot URL', screenshot);
 
   return {
     ...input,

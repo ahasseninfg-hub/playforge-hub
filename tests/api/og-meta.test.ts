@@ -75,9 +75,9 @@ describe('dynamic social metadata handler', () => {
 
   it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(17);
+    expect(crawlerRules).toHaveLength(18);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
-      '/play/:slug', '/pc-game/:slug', '/mobile-games', '/mobile-games/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam',
+      '/play/:slug', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam',
       '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games',
       '/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
     ]);
@@ -101,6 +101,7 @@ describe('dynamic social metadata handler', () => {
     ['/daily-trivia', 'Daily Gaming Trivia'],
     ['/free-games', 'Free Games'],
     ['/mobile-games', 'Mobile Games'],
+    ['/pc-games', 'Official PC Games'],
   ])('returns branded route metadata for %s', async (route, title) => {
     const response = await invoke({ route, lang: 'en' });
     expect(response.statusCode).toBe(200);
@@ -110,11 +111,38 @@ describe('dynamic social metadata handler', () => {
   });
 
   it('creates safe bilingual-compatible metadata for mobile game detail slugs', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      if (String(input).includes('/rest/v1/managed_games')) return new Response('[]', { status: 200 });
+      return new Response(JSON.stringify([{
+        slug: 'rocket-league-sideswipe',
+        title: 'Rocket League Sideswipe',
+        summary_en: 'Arcade car soccer built for mobile.',
+        coverUrl: 'https://images.example.test/rls.jpg',
+      }]), { status: 200 });
+    }));
     const response = await invoke({ route: '/mobile-games/rocket-league-sideswipe', slug: 'rocket-league-sideswipe', lang: 'en' });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('rocket league sideswipe — Mobile Games');
+    expect(response.body).toContain('Rocket League Sideswipe — Mobile Games');
     expect(response.body).toContain('https://www.playforgehub.me/mobile-games/rocket-league-sideswipe');
-    expect(response.body).toContain('og-playforge.png');
+    expect(response.body).toContain('images.example.test/rls.jpg');
+  });
+
+  it('uses visible admin-managed Mobile metadata before static catalog fallback', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify([{
+      title_en: 'Admin Mobile Game',
+      summary_en: 'An admin-managed title.',
+      summary_ar: 'لعبة أضافها المشرف.',
+      cover_url: 'https://images.example.test/admin-mobile.jpg',
+    }]), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await invoke({ route: '/mobile-games/admin-mobile-game', slug: 'admin-mobile-game', lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('Admin Mobile Game — Mobile Games');
+    expect(response.body).toContain('An admin-managed title.');
+    expect(response.body).toContain('images.example.test/admin-mobile.jpg');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([

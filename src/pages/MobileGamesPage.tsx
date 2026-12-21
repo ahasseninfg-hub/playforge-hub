@@ -39,6 +39,7 @@ function ExternalActions({ game, isArabic }: { game: MobileGame; isArabic: boole
   if (game.officialLinks.googlePlay) links.push({ url: game.officialLinks.googlePlay, label: 'Google Play', icon: <Store aria-hidden="true" className="h-3.5 w-3.5" /> });
   if (game.officialLinks.appStore) links.push({ url: game.officialLinks.appStore, label: 'App Store', icon: <Apple aria-hidden="true" className="h-3.5 w-3.5" /> });
   if (game.officialLinks.webPlay) links.push({ url: game.officialLinks.webPlay, label: isArabic ? 'العب الآن' : 'Play now', icon: <Globe2 aria-hidden="true" className="h-3.5 w-3.5" /> });
+  if (game.officialLinks.officialSite) links.push({ url: game.officialLinks.officialSite, label: isArabic ? 'الموقع الرسمي' : 'Official site', icon: <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /> });
 
   return <div className="flex flex-wrap gap-2">
     {links.map((link) => <a key={link.label} href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-[11px] font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
@@ -113,6 +114,7 @@ export const MobileGamesPage: React.FC = () => {
     }
   }, [requestedMode, setSearchParams]);
   useEffect(() => { setPage(1); }, [mode, query, platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort]);
+  useEffect(() => { if (page > 1) window.scrollTo({ top: 0, behavior: 'smooth' }); }, [page]);
 
   const filteredGames = useMemo(() => filterMobileGames(games, { mode, query, platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort }), [games, mode, query, platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort]);
   const pageData = useMemo(() => paginateMobileGames(filteredGames, page, PAGE_SIZE), [filteredGames, page]);

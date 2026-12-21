@@ -31,7 +31,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
-import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
 import { dataProvider } from '../services/dataProvider';
 import { submitGameScore } from '../services/leaderboardService';
 import type { CommunityGame, GameComment } from '../types';
@@ -100,10 +99,7 @@ export const PlayGamePage: React.FC = () => {
           allCommRes.status === 'fulfilled' && allCommRes.value.length
             ? allCommRes.value
             : hydratedSeedComm;
-        const allExt =
-          allExtRes.status === 'fulfilled' && allExtRes.value.length
-            ? allExtRes.value
-            : SEED_EXTERNAL_GAMES;
+        const allExt = allExtRes.status === 'fulfilled' ? allExtRes.value : [];
         const found =
           (foundRes.status === 'fulfilled' ? foundRes.value : null) ??
           allGames.find((g) => g.slug === slug) ??

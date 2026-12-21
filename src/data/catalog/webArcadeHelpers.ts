@@ -23,6 +23,7 @@ export interface CompactWebEntry {
   rating?: number;
   releaseYear?: string;
   featured?: boolean;
+  hidden?: boolean;
   cover_url?: string;
 }
 
@@ -118,6 +119,7 @@ export function hydrateWebArcadeEntries(
       rating: g.rating ?? 4.7,
       releaseYear: g.releaseYear ?? '2025',
       featured: Boolean(g.featured),
+      hidden: g.hidden === true,
     };
   });
 }

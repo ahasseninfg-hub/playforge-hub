@@ -39,9 +39,10 @@ export interface ExternalGame {
   rating?: number;
   releaseYear?: string;
   featured?: boolean;
+  hidden?: boolean;
 }
 
-export type ManagedGameCatalog = 'web_arcade' | 'pc_official';
+export type ManagedGameCatalog = 'web_arcade' | 'pc_official' | 'mobile_official';
 
 export interface PcSystemRequirements {
   os?: string;

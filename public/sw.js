@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'playforge-static-v1';
-const RUNTIME_CACHE = 'playforge-runtime-v1';
+const STATIC_CACHE = 'playforge-static-v2';
+const RUNTIME_CACHE = 'playforge-runtime-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -10,7 +10,7 @@ const PRECACHE_URLS = [
   '/og-playforge.png',
 ];
 const READ_ONLY_FEEDS = new Set(['/api/free-games', '/api/pc-pulse', '/api/ai-radar']);
-const CATALOG_FILES = new Set(['/data/mobile-games.json']);
+const CATALOG_FILES = new Set(['/data/pc-games.json', '/data/web-games.json', '/data/mobile-games.json']);
 const NEVER_CACHE_API = new Set(['/api/broadcast-radar', '/api/studio-generate', '/api/daily-guess', '/api/daily-trivia']);
 const CACHE_PREFIX = 'playforge-';
 

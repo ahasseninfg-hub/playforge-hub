@@ -16,7 +16,6 @@ import { getPlatformLabel } from '../config/platforms';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
-import { SEED_EXTERNAL_GAMES } from '../data/seedExternalGames';
 import { dataProvider } from '../services/dataProvider';
 import type { ExternalGame, StudioBridgePrefill } from '../types';
 import { useFavorites } from '../utils/favorites';
@@ -33,19 +32,12 @@ export const ExternalGameDetailPage: React.FC = () => {
   const { isFavorite, toggleFavorite } = useFavorites();
   const navigate = useNavigate();
 
-  const initialExternal = SEED_EXTERNAL_GAMES.find((e) => e.slug === slug) ?? null;
-
-  const [externalGame, setExternalGame] = useState<ExternalGame | null>(initialExternal);
-  const [similarGames, setSimilarGames] = useState<ExternalGame[]>(() =>
-    initialExternal
-      ? getSimilarGamesForExternal(initialExternal, SEED_EXTERNAL_GAMES, [], 6)
-          .flatMap((item) => item.kind === 'external' ? [item.game] : [])
-      : []
-  );
+  const [externalGame, setExternalGame] = useState<ExternalGame | null>(null);
+  const [similarGames, setSimilarGames] = useState<ExternalGame[]>([]);
   const [bookmarked, setBookmarked] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [activeShot, setActiveShot] = useState(0);
-  const [loading, setLoading] = useState(!initialExternal);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const path = `/game/${encodeURIComponent(slug ?? '')}`;
@@ -75,21 +67,19 @@ export const ExternalGameDetailPage: React.FC = () => {
   useEffect(() => {
     if (!slug) return;
     let active = true;
-    const preExt = SEED_EXTERNAL_GAMES.find((e) => e.slug === slug) ?? null;
-    if (!preExt) setLoading(true);
+    setLoading(true);
 
     dataProvider.listExternalGames()
-      .catch(() => SEED_EXTERNAL_GAMES)
+      .catch(() => [])
       .then((games) => {
         if (!active) return;
-        const allExternal = games.length ? games : SEED_EXTERNAL_GAMES;
-        const foundExt = allExternal.find((game) => game.slug === slug) ?? null;
+        const foundExt = games.find((game) => game.slug === slug) ?? null;
         setExternalGame(foundExt);
         setActiveShot(0);
 
         if (foundExt) {
           setSimilarGames(
-            getSimilarGamesForExternal(foundExt, allExternal, [], 6)
+            getSimilarGamesForExternal(foundExt, games, [], 6)
               .flatMap((item) => item.kind === 'external' ? [item.game] : [])
           );
         } else {

@@ -11,6 +11,11 @@
     "test": "vitest run",
     "test:catalog": "node ./scripts/verify-catalog.mjs",
     "verify:mobile-catalog": "node ./scripts/verify-mobile-catalog.mjs",
+    "sync:pc-catalog": "node ./scripts/sync-pc-catalog.mjs",
+    "sync:web-catalog": "node ./scripts/sync-web-catalog.mjs",
+    "sync:mobile-catalog": "node ./scripts/sync-mobile-catalog.mjs",
+    "verify:catalogs": "node ./scripts/verify-all-catalogs.mjs",
+    "repair:catalog-artwork": "node ./scripts/verify-all-catalogs.mjs --check-links --repair-artwork",
     "generate:sitemap": "node ./scripts/generate-sitemap.mjs",
     "verify": "npm run typecheck && npm run test:catalog && npm run test && npm run build"
   },

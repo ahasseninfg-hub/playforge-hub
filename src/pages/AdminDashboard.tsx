@@ -17,6 +17,7 @@ import {
   Shield,
   ShieldCheck,
   Star,
+  Smartphone,
   Trash2,
   Upload,
   Users,
@@ -47,8 +48,9 @@ import { normalizeOfficialStoreLinks, OFFICIAL_STORE_PLATFORMS } from '../utils/
 import { detectAdminStorePlatform, sortAdminStoreLinks } from '../utils/pcStorefronts';
 import { WeeklyJamAdminPanel } from '../components/WeeklyJamAdminPanel';
 import { RadarBroadcastAdminPanel } from '../components/RadarBroadcastAdminPanel';
+import { MobileGamesAdminPanel } from '../components/MobileGamesAdminPanel';
 
-type AdminTab = 'games' | 'pc-games' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets';
+type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets';
 type GameStatusFilter = 'all' | 'featured' | 'hidden' | 'custom-db';
 type CoverFilter = 'all' | 'missing';
 type CompressionStats = { originalSize: number; compressedSize: number; savingsPercent: number };
@@ -609,6 +611,7 @@ export const AdminDashboard: React.FC = () => {
     ...(canViewGames ? [
       { id: 'games' as const, label: txt('صالة المتصفح', 'Web Arcade'), icon: <Gamepad2 className="h-4 w-4" /> },
       { id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> },
+      { id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> },
     ] : []),
     ...(canManageWeeklyJam ? [{ id: 'weekly-jam' as const, label: txt('تحدي الأسبوع', 'Weekly Jam'), icon: <CalendarClock className="h-4 w-4" /> }] : []),
     ...(canManageRadar ? [{ id: 'radar' as const, label: txt('رادار البوت', 'Radar Bot'), icon: <Radio className="h-4 w-4" /> }] : []),
@@ -1023,6 +1026,16 @@ export const AdminDashboard: React.FC = () => {
           </form>
           )}
         </div>
+      )}
+
+      {tab === 'mobile-games' && canViewGames && (
+        <MobileGamesAdminPanel
+          isArabic={isArabic}
+          canAdd={canAddGames}
+          canEdit={canEditGames}
+          canDelete={canDeleteGames}
+          showToast={showToast}
+        />
       )}
 
       {tab === 'weekly-jam' && canManageWeeklyJam && <WeeklyJamAdminPanel />}

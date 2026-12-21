@@ -9,6 +9,7 @@ export const en = {
     explore: 'Web Arcade',
     freeGames: 'Free Games',
     mobileGames: 'Mobile Games',
+    pcGames: 'Official PC Games',
     aiRadar: 'AI Radar',
     weeklyJam: 'Weekly Jam',
     dailyGuess: 'Daily Game',

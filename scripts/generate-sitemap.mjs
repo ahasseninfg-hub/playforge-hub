@@ -30,14 +30,17 @@ function escapeXml(value) {
 }
 
 async function generateSitemap() {
-  const [webCatalog, communityCatalog] = await Promise.all([
-    loadTsModule('src/data/catalog/webGames.ts'),
+  const [webCatalog, pcCatalog, mobileCatalog, communityCatalog] = await Promise.all([
+    fs.promises.readFile(path.join(rootDir, 'public', 'data', 'web-games.json'), 'utf8').then(JSON.parse),
+    fs.promises.readFile(path.join(rootDir, 'public', 'data', 'pc-games.json'), 'utf8').then(JSON.parse),
+    fs.promises.readFile(path.join(rootDir, 'public', 'data', 'mobile-games.json'), 'utf8').then(JSON.parse),
     loadTsModule('src/data/seedCommunityGames.ts'),
   ]);
   const paths = new Set([
     '/',
     '/explore',
     '/web-arcade',
+    '/pc-games',
     '/free-games',
     '/mobile-games',
     '/ai-radar',
@@ -45,15 +48,15 @@ async function generateSitemap() {
     '/daily-guess',
     '/daily-trivia',
     '/community',
-    ...webCatalog.WEB_ARCADE_GAMES.map((game) => `/game/${encodeURIComponent(game.slug)}`),
+    ...webCatalog.filter((game) => !game.hidden).map((game) => `/game/${encodeURIComponent(game.slug)}`),
+    ...pcCatalog.map((game) => `/pc-game/${encodeURIComponent(game.slug)}`),
+    ...mobileCatalog.map((game) => `/mobile-games/${encodeURIComponent(game.slug)}`),
     ...communityCatalog.SEED_COMMUNITY_GAMES.map((game) => `/play/${encodeURIComponent(game.slug)}`),
   ]);
 
-  const gamePageCount =
-    webCatalog.WEB_ARCADE_GAMES.length +
-    communityCatalog.SEED_COMMUNITY_GAMES.length;
-  if (gamePageCount < 130) {
-    throw new Error(`Expected at least 130 catalog game pages, found ${gamePageCount}.`);
+  const gamePageCount = webCatalog.filter((game) => !game.hidden).length + pcCatalog.length + mobileCatalog.length + communityCatalog.SEED_COMMUNITY_GAMES.length;
+  if (pcCatalog.length < 500 || webCatalog.length < 100 || mobileCatalog.length < 100) {
+    throw new Error(`Catalogs must contain at least PC 500, Web 100, and Mobile 100 entries; got ${pcCatalog.length}, ${webCatalog.length}, ${mobileCatalog.length}.`);
   }
 
   const urls = [...paths]

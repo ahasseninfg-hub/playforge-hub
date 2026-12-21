@@ -1,5 +1,6 @@
 import type { ManagedGame, OfficialStoreLink, OfficialStorePlatform, PcSystemRequirements } from '../types';
 import type { FreeToGamePcDetails, PcGameDetail } from '../types/pcGame';
+import type { PcCatalogEntry } from '../types/catalogs';
 import { createStorefrontLink, getStorePlatformId, normalizeStorefrontLinks, sanitizeStoreUrl, sortAdminStoreLinks } from './pcStorefronts';
 
 export const OFFICIAL_STORE_PLATFORMS: OfficialStorePlatform[] = [
@@ -16,7 +17,7 @@ export const OFFICIAL_STORE_PLATFORMS: OfficialStorePlatform[] = [
 ];
 
 export function isSupportedManagedGameCatalog(value: unknown): value is ManagedGame['catalog'] {
-  return value === 'web_arcade' || value === 'pc_official';
+  return value === 'web_arcade' || value === 'pc_official' || value === 'mobile_official';
 }
 
 export function validateOfficialStoreLinks(value: unknown): OfficialStoreLink[] {
@@ -78,6 +79,7 @@ export function mapManagedPcGame(game: ManagedGame): PcGameDetail {
     summaryAr: game.summary_ar,
     genre: game.genre,
     tags: game.tags ?? [],
+    pricing: game.payload?.pricing === 'free' || game.payload?.pricing === 'freemium' ? game.payload.pricing : 'paid',
     rating: game.rating,
     coverUrl: game.cover_url,
     screenshots: game.screenshots ?? [],
@@ -94,6 +96,32 @@ export function mapManagedPcGame(game: ManagedGame): PcGameDetail {
   };
 }
 
+export function mapStaticPcGame(game: PcCatalogEntry): PcGameDetail {
+  const steamLink = createStorefrontLink('steam', game.officialUrl);
+  return {
+    id: game.id,
+    slug: game.slug,
+    source: 'catalog',
+    titleEn: game.title_en,
+    titleAr: game.title_ar,
+    summaryEn: game.summary_en,
+    summaryAr: game.summary_ar,
+    genre: game.genre,
+    tags: game.tags,
+    pricing: game.pricing,
+    rating: game.rating,
+    coverUrl: game.coverUrl,
+    screenshots: [],
+    publisher: game.publisher,
+    developer: game.developer,
+    releaseDate: game.releaseYear,
+    storeLinks: steamLink ? [steamLink] : [],
+    minimumRequirements: {},
+    recommendedRequirements: {},
+    performanceWeight: 'medium',
+  };
+}
+
 export function mapFreeToGamePcDetails(game: FreeToGamePcDetails): PcGameDetail {
   return {
     id: game.id,
@@ -105,6 +133,7 @@ export function mapFreeToGamePcDetails(game: FreeToGamePcDetails): PcGameDetail 
     summaryAr: game.description,
     genre: game.genre,
     tags: game.genre ? [game.genre] : [],
+    pricing: 'free',
     coverUrl: game.image,
     screenshots: game.screenshots,
     publisher: game.publisher,

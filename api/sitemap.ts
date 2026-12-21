@@ -1,11 +1,3 @@
-import { WEB_ARCADE_GAMES } from '../src/data/catalog/webGames.js';
-import { SEED_COMMUNITY_GAMES } from '../src/data/seedCommunityGames.js';
-import {
-  collectSitemapPaths,
-  renderSitemapXml,
-  type ManagedGameSitemapEntry,
-} from '../src/utils/sitemap.js';
-
 interface SitemapRequest {
   method?: string;
 }
@@ -24,6 +16,12 @@ interface RuntimeEnvironment {
 
 const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
 const SITEMAP_CACHE_CONTROL = 'no-store, max-age=0';
+const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-games', '/free-games', '/mobile-games', '/ai-radar', '/weekly-jam', '/daily-guess', '/daily-trivia', '/community'];
+
+interface ManagedGameSitemapEntry {
+  catalog: 'web_arcade' | 'pc_official' | 'mobile_official';
+  slug: string;
+}
 
 function getRuntimeEnvironment(): Record<string, string | undefined> {
   return (globalThis as typeof globalThis & RuntimeEnvironment).process?.env ?? {};
@@ -43,17 +41,63 @@ function parseManagedGameRows(value: unknown, label: string): ManagedGameSitemap
     ) {
       throw new Error(`Supabase returned an invalid game in ${label}.`);
     }
-    if (row.catalog !== 'web_arcade' && row.catalog !== 'pc_official') return [];
+    if (row.catalog !== 'web_arcade' && row.catalog !== 'pc_official' && row.catalog !== 'mobile_official') return [];
     return [{ catalog: row.catalog, slug: row.slug }];
   });
 }
 
-function getStaticSitemapXml(): string {
-  const paths = collectSitemapPaths({
-    webArcade: WEB_ARCADE_GAMES.map((game) => game.slug),
-    community: SEED_COMMUNITY_GAMES.map((game) => game.slug),
+function renderSitemapXml(paths: readonly string[]): string {
+  const urls = paths.map((pathname) => `  <url><loc>${escapeXml(new URL(pathname, `${CANONICAL_ORIGIN}/`).href)}</loc></url>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
+function catalogSlugs(value: unknown): string[] {
+  if (!Array.isArray(value)) throw new Error('Public catalog file has an invalid format.');
+  return value.flatMap((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null || !('slug' in entry) || typeof entry.slug !== 'string' || !entry.slug.trim()) return [];
+    return 'hidden' in entry && entry.hidden === true ? [] : [entry.slug];
   });
-  return renderSitemapXml(paths, CANONICAL_ORIGIN);
+}
+
+async function fetchStaticCatalogPaths(): Promise<{ web: string[]; pc: string[]; mobile: string[] }> {
+  const [webResponse, pcResponse, mobileResponse] = await Promise.all([
+    fetch(`${CANONICAL_ORIGIN}/data/web-games.json`, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } }),
+    fetch(`${CANONICAL_ORIGIN}/data/pc-games.json`, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } }),
+    fetch(`${CANONICAL_ORIGIN}/data/mobile-games.json`, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } }),
+  ]);
+  if (!webResponse.ok || !pcResponse.ok || !mobileResponse.ok) throw new Error('A public catalog could not be loaded for the sitemap.');
+  const [web, pc, mobile] = await Promise.all([webResponse.json(), pcResponse.json(), mobileResponse.json()]);
+  return { web: catalogSlugs(web), pc: catalogSlugs(pc), mobile: catalogSlugs(mobile) };
+}
+
+function buildSitemapPaths(
+  catalogs: { web: string[]; pc: string[]; mobile: string[] },
+  visible: ManagedGameSitemapEntry[],
+  hidden: ManagedGameSitemapEntry[],
+): string[] {
+  const result = new Set(STATIC_PATHS);
+  const routeFor = (catalog: ManagedGameSitemapEntry['catalog'], slug: string) => {
+    if (catalog === 'pc_official') return `/pc-game/${encodeURIComponent(slug)}`;
+    if (catalog === 'mobile_official') return `/mobile-games/${encodeURIComponent(slug)}`;
+    return `/game/${encodeURIComponent(slug)}`;
+  };
+  const catalogEntries: ManagedGameSitemapEntry[] = [
+    ...catalogs.web.map((slug) => ({ catalog: 'web_arcade' as const, slug })),
+    ...catalogs.pc.map((slug) => ({ catalog: 'pc_official' as const, slug })),
+    ...catalogs.mobile.map((slug) => ({ catalog: 'mobile_official' as const, slug })),
+  ];
+  const hiddenKeys = new Set(hidden.map((game) => `${game.catalog}:${game.slug}`));
+  for (const game of catalogEntries) if (!hiddenKeys.has(`${game.catalog}:${game.slug}`)) result.add(routeFor(game.catalog, game.slug));
+  for (const game of visible) result.add(routeFor(game.catalog, game.slug));
+  return [...result].sort();
+}
+
+function getStaticSitemapXml(): string {
+  return renderSitemapXml(STATIC_PATHS);
 }
 
 function respondWithXml(response: SitemapResponse, xml: string, source: string): void {
@@ -74,7 +118,7 @@ async function fetchManagedGames(
   };
   const baseUrl = supabaseUrl.replace(/\/+$/, '');
   const [visibleResponse, hiddenResponse] = await Promise.all([
-    fetch(`${baseUrl}/rest/v1/managed_games?select=catalog,slug&catalog=in.(web_arcade,pc_official)&hidden=eq.false`, {
+    fetch(`${baseUrl}/rest/v1/managed_games?select=catalog,slug&catalog=in.(web_arcade,pc_official,mobile_official)&hidden=eq.false`, {
       headers,
       signal: AbortSignal.timeout(8000),
     }),
@@ -123,19 +167,20 @@ export default async function handler(
     environment.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY;
 
   if (!supabaseUrl || !anonKey) {
-    respondWithXml(response, getStaticSitemapXml(), 'static-fallback');
+    try {
+      const catalogs = await fetchStaticCatalogPaths();
+      respondWithXml(response, renderSitemapXml(buildSitemapPaths(catalogs, [], [])), 'static-catalog');
+    } catch {
+      respondWithXml(response, getStaticSitemapXml(), 'static-fallback');
+    }
     return;
   }
 
   try {
+    const catalogs = await fetchStaticCatalogPaths();
     const { visible, hidden } = await fetchManagedGames(supabaseUrl, anonKey);
-    const paths = collectSitemapPaths({
-      webArcade: WEB_ARCADE_GAMES.map((game) => game.slug),
-      community: SEED_COMMUNITY_GAMES.map((game) => game.slug),
-      visibleManagedGames: visible,
-      hiddenManagedGames: hidden,
-    });
-    respondWithXml(response, renderSitemapXml(paths, CANONICAL_ORIGIN), 'supabase');
+    const paths = buildSitemapPaths(catalogs, visible, hidden);
+    respondWithXml(response, renderSitemapXml(paths), 'supabase');
   } catch (error) {
     console.error('Dynamic sitemap query failed; serving the static catalog fallback.', error);
     respondWithXml(response, getStaticSitemapXml(), 'static-fallback');

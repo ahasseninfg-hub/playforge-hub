@@ -18,7 +18,8 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
 4. Run [`supabase/migrations/20261220_studio_generation_quota.sql`](./supabase/migrations/20261220_studio_generation_quota.sql) to install the Studio quota and generation-log tables/RPCs.
 5. To enable the daily challenges, run [`supabase/migrations/add_daily_challenges_xp_streaks.sql`](./supabase/migrations/add_daily_challenges_xp_streaks.sql) first, followed by [`supabase/migrations/add_daily_trivia_xp.sql`](./supabase/migrations/add_daily_trivia_xp.sql). These migrations install the server-only daily quiz cache and authenticated profile reads; daily challenge results are recorded by Vercel server functions.
 6. To enable the social broadcast radar, run [`supabase/migrations/add_radar_broadcast_log.sql`](./supabase/migrations/add_radar_broadcast_log.sql). The broadcast log is service-role-only; authorized admins read it through a guarded RPC.
-7. Verify in **Table Editor** that the following tables exist and `external_games` contains 6 pre-seeded games:
+7. After running `supabase/admin_setup.sql` (see Admin Dashboard Setup below), run [`supabase/migrations/add_mobile_games_admin_support.sql`](./supabase/migrations/add_mobile_games_admin_support.sql) to extend the existing `managed_games` catalog constraint and guarded save RPC for `mobile_official` records. If you rerun `admin_setup.sql` later, reapply this migration afterward; it does not change admin RLS or permission policies.
+8. Verify in **Table Editor** that the following tables exist and `external_games` contains 6 pre-seeded games:
    - `profiles`
    - `external_games`
    - `community_games`
@@ -69,8 +70,7 @@ PlayForge Hub works out-of-the-box in **Local Demo Mode** (`localStorage`) when 
 6. In Supabase **Authentication → URL Configuration**, set the production site URL and add `https://<your-domain>/auth/callback` to **Redirect URLs**. If Google sign-in is enabled, keep Supabase's own callback URL (`https://<your-project-ref>.supabase.co/auth/v1/callback`) in Google's **Authorized Redirect URIs**.
 
 ## 6. Admin Dashboard Setup
-1. Run [`supabase/admin_setup.sql`](./supabase/admin_setup.sql) in the Supabase SQL Editor.
-   Re-run this idempotent setup after pulling updates that change admin catalog behavior.
+1. Run [`supabase/admin_setup.sql`](./supabase/admin_setup.sql) in the Supabase SQL Editor. Reapply `supabase/migrations/add_mobile_games_admin_support.sql` afterward to enable the Official Mobile Games catalog. If `admin_setup.sql` is rerun, apply the Mobile migration again after it so the mobile catalog discriminator remains enabled.
 2. After creating and confirming your admin account, add the first admin row using the commented bootstrap SQL at the end of that migration, replacing `owner@example.com` with the account email. The database row is mandatory; `VITE_ADMIN_EMAIL` is an additional owner configuration, not a substitute for RLS.
 3. Sign in with that account and open `/forge-admin` directly. No public navigation link is provided.
 4. The Radar Bot tab is restricted to owners and admins with `can_edit_games`; its read RPC and broadcast endpoint apply the same permission gate.
