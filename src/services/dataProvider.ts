@@ -1479,7 +1479,7 @@ export const dataProvider = {
   async uploadAdminGameAsset(
     file: File,
     kind: 'cover' | 'screenshot' = 'cover',
-    scope: 'manage_web_games' | 'manage_pc_games' | 'manage_mobile_games' | 'manage_ai_content' = 'manage_web_games'
+    scope: 'manage_web_games' | 'manage_pc_games' | 'manage_mobile_games' | 'manage_ai_content' | 'manage_radar_bot' = 'manage_web_games'
   ): Promise<{ url: string; compression: Omit<Awaited<ReturnType<typeof compressImageToWebP>>, 'file'> }> {
     const access = await this.getAdminAccess();
     const canUpload = access.isOwner || access.scopes[scope];

@@ -304,7 +304,7 @@ create policy "Admins can upload game assets"
       or (name like 'web_arcade/%' and public.has_admin_scope('manage_web_games'))
       or (name like 'pc_official/%' and public.has_admin_scope('manage_pc_games'))
       or (name like 'mobile_official/%' and public.has_admin_scope('manage_mobile_games'))
-      or (name like 'ai_content/%' and public.has_admin_scope('manage_ai_content')))
+      or (name like 'ai_content/%' and (public.has_admin_scope('manage_ai_content') or public.has_admin_scope('manage_radar_bot'))))
   );
 drop policy if exists "Admins can update game assets" on storage.objects;
 create policy "Admins can update game assets"
@@ -315,7 +315,7 @@ create policy "Admins can update game assets"
       or (name like 'web_arcade/%' and public.has_admin_scope('manage_web_games'))
       or (name like 'pc_official/%' and public.has_admin_scope('manage_pc_games'))
       or (name like 'mobile_official/%' and public.has_admin_scope('manage_mobile_games'))
-      or (name like 'ai_content/%' and public.has_admin_scope('manage_ai_content')))
+      or (name like 'ai_content/%' and (public.has_admin_scope('manage_ai_content') or public.has_admin_scope('manage_radar_bot'))))
   )
   with check (
     bucket_id = 'game-assets'
@@ -323,7 +323,7 @@ create policy "Admins can update game assets"
       or (name like 'web_arcade/%' and public.has_admin_scope('manage_web_games'))
       or (name like 'pc_official/%' and public.has_admin_scope('manage_pc_games'))
       or (name like 'mobile_official/%' and public.has_admin_scope('manage_mobile_games'))
-      or (name like 'ai_content/%' and public.has_admin_scope('manage_ai_content')))
+      or (name like 'ai_content/%' and (public.has_admin_scope('manage_ai_content') or public.has_admin_scope('manage_radar_bot'))))
   );
 
 drop policy if exists "Admins can delete game assets" on storage.objects;

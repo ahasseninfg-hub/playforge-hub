@@ -293,7 +293,8 @@ export const AiContentAdminPanel: React.FC<{ isArabic: boolean; showToast: Toast
   const uploadCover = async (file: File) => {
     setCoverUploading(true); setCoverError(null);
     try {
-      const result = await dataProvider.uploadAdminGameAsset(file, 'cover', 'manage_ai_content');
+      const uploadScope = canManageContent ? 'manage_ai_content' : 'manage_radar_bot';
+      const result = await dataProvider.uploadAdminGameAsset(file, 'cover', uploadScope);
       setNewsDraft((current) => ({ ...current, cover_url: result.url })); setAttachPostImage(true); setCoverCompression(result.compression);
       void logAdminActivity({ section: 'ai_news', action: 'update', targetId: editingNewsId, targetTitle: newsDraft.title_en || 'AI news cover', details: { cover: true } });
     } catch (error) { setCoverError(error instanceof Error ? error.message : text('تعذر رفع الصورة.', 'Could not upload image.')); }
@@ -412,7 +413,7 @@ export const AiContentAdminPanel: React.FC<{ isArabic: boolean; showToast: Toast
         <label className="text-xs font-semibold">{text('الملخص بالإنجليزية', 'English summary')}<textarea required rows={3} value={newsDraft.summary_en} onChange={(event) => setNewsDraft((d) => ({ ...d, summary_en: event.target.value }))} className={inputClass} /></label>
         <label className="text-xs font-semibold">{text('تفاصيل عربية إضافية', 'Extended Arabic note')}<textarea rows={3} value={newsDraft.body_ar ?? ''} onChange={(event) => setNewsDraft((d) => ({ ...d, body_ar: event.target.value }))} className={inputClass} /></label>
         <label className="text-xs font-semibold">{text('تفاصيل إنجليزية إضافية', 'Extended English note')}<textarea rows={3} value={newsDraft.body_en ?? ''} onChange={(event) => setNewsDraft((d) => ({ ...d, body_en: event.target.value }))} className={inputClass} /></label>
-        <div className="sm:col-span-2">{canManageContent
+        <div className="sm:col-span-2">{canManageContent || canManageRadar
           ? <AdminCoverImageField value={newsDraft.cover_url ?? ''} onChange={(value) => { setNewsDraft((d) => ({ ...d, cover_url: value || null })); setAttachPostImage(Boolean(value)); setCoverCompression(null); }} onUpload={uploadCover} isArabic={isArabic} uploading={coverUploading} error={coverError} compression={coverCompression} />
           : <>{formField(text('رابط صورة المنشور (HTTPS)', 'Bot image URL (HTTPS)'), newsDraft.cover_url ?? '', (value) => { setNewsDraft((d) => ({ ...d, cover_url: value || null })); setAttachPostImage(Boolean(value)); }, false, 'url')}{newsDraft.cover_url && <button type="button" onClick={() => { setNewsDraft((d) => ({ ...d, cover_url: null })); setAttachPostImage(false); }} className="mt-2 min-h-11 rounded-lg border border-[var(--border-hairline)] px-3 text-xs">{text('إزالة الصورة', 'Remove image')}</button>}</>}
         </div>
