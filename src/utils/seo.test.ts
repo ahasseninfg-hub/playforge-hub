@@ -32,4 +32,11 @@ describe('canonical URLs', () => {
     expect(getDefaultSeoMetadata('en', '/ai-news').title).toContain('Live AI News');
     expect(getDefaultSeoMetadata('en', '/github-student-developer-pack').title).toContain('GitHub Student Developer Pack');
   });
+
+  it('uses deal and Steam update titles for the URL-synced Free Games tabs and aliases', () => {
+    expect(getDefaultSeoMetadata('en', '/free-games?tab=deals').title).toContain('PC Game Deals');
+    expect(getDefaultSeoMetadata('ar', '/free-games?tab=updates').title).toContain('تحديثات Steam الرسمية');
+    expect(getDefaultSeoMetadata('en', '/pc-deals').title).toContain('PC Game Deals');
+    expect(getDefaultSeoMetadata('en', '/steam-updates').title).toContain('Official Steam Updates');
+  });
 });

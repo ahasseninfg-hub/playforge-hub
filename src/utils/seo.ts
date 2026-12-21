@@ -18,6 +18,21 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
     '/github-student-pack': 'student-pack',
     '/github-student-developer-pack': 'student-pack',
   };
+  const freeHubTab: 'deals' | 'updates' | null = pathname === '/pc-deals' ? 'deals'
+    : pathname === '/steam-updates' ? 'updates'
+      : pathname === '/free-games' && params.get('tab') === 'deals' ? 'deals'
+        : pathname === '/free-games' && params.get('tab') === 'updates' ? 'updates'
+          : null;
+  if (freeHubTab) {
+    const metadata = lang === 'ar' ? {
+      deals: { title: 'أقوى تخفيضات PC — PlayForge Hub', description: 'تصفح صفقات ألعاب الكمبيوتر من متاجر الألعاب وتحقق من السعر الرسمي قبل الشراء.' },
+      updates: { title: 'تحديثات Steam الرسمية — PlayForge Hub', description: 'تابع آخر إعلانات وتحديثات ألعاب الكمبيوتر من صفحات Steam الرسمية.' },
+    } : {
+      deals: { title: 'PC Game Deals — PlayForge Hub', description: 'Browse PC game offers from major stores and verify the current price before checkout.' },
+      updates: { title: 'Official Steam Updates — PlayForge Hub', description: 'Follow recent announcements and updates from official Steam game feeds.' },
+    };
+    return metadata[freeHubTab];
+  }
   const requestedTab = params.get('tab');
   const selectedTab = pathname === '/ai-radar'
     ? requestedTab === 'offers' || requestedTab === 'student-pack' ? requestedTab : 'news'

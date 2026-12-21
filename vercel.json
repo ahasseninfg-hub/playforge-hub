@@ -28,6 +28,18 @@
   ],
   "rewrites": [
     {
+      "source": "/icons/icon-192.png",
+      "destination": "/icon-192.png"
+    },
+    {
+      "source": "/icons/icon-512.png",
+      "destination": "/icon-512.png"
+    },
+    {
+      "source": "/icons/icon-maskable-512.png",
+      "destination": "/icon-512.png"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     },
@@ -55,6 +67,32 @@
       "source": "/weekly-jam",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/weekly-jam"
+    },
+    {
+      "source": "/free-games",
+      "has": [
+        { "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" },
+        { "type": "query", "key": "tab", "value": "deals" }
+      ],
+      "destination": "/api/og-meta?route=/free-games&tab=deals"
+    },
+    {
+      "source": "/free-games",
+      "has": [
+        { "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" },
+        { "type": "query", "key": "tab", "value": "updates" }
+      ],
+      "destination": "/api/og-meta?route=/free-games&tab=updates"
+    },
+    {
+      "source": "/pc-deals",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/pc-deals"
+    },
+    {
+      "source": "/steam-updates",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/steam-updates"
     },
     {
       "source": "/free-games",

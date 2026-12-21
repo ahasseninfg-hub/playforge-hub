@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ExternalLink, Gamepad2, Star, X } from 'lucide-react';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { PcSpecChecker } from '../components/PcSpecChecker';
+import { SteamUpdatesWidget } from '../components/PcPulsePanels';
 import { useLanguage } from '../contexts/LanguageContext';
 import { dataProvider } from '../services/dataProvider';
 import { getFreeGamesData, type FreeToPlayPcGame } from '../services/freeGamesService';
@@ -25,6 +26,16 @@ function safeHttpsUrl(value: string): string | null {
       : null;
   } catch {
     return null;
+  }
+}
+
+function steamAppIdFromLinks(links: readonly ResolvedStorefrontLink[]): string {
+  const steamLink = links.find((link) => link.platform === 'steam');
+  if (!steamLink) return '';
+  try {
+    return /^\/app\/(\d{1,12})(?:\/|$)/.exec(new URL(steamLink.url).pathname)?.[1] ?? '';
+  } catch {
+    return '';
   }
 }
 
@@ -236,6 +247,7 @@ export const PcGameDetailPage: React.FC = () => {
   const sourceLabel = game.source === 'managed' ? (isArabic ? 'كتالوج PlayForge الرسمي' : 'PlayForge Official Catalog') : 'FreeToGame';
   const weight = game.performanceWeight ?? 'medium';
   const primaryStore = safeStoreLinks[0];
+  const steamAppId = steamAppIdFromLinks(safeStoreLinks);
   const primaryStoreLabel = primaryStore
     ? (isArabic
       ? STOREFRONT_DEFINITIONS.find(({ id }) => id === primaryStore.platform)?.labelAr
@@ -358,6 +370,7 @@ export const PcGameDetailPage: React.FC = () => {
                 <div><dt className="text-xs text-[var(--text-tertiary)]">{isArabic ? 'المصدر' : 'Source'}</dt><dd className="mt-1 font-semibold">{sourceLabel}</dd></div>
               </dl>
             </section>
+            {steamAppId && <SteamUpdatesWidget appId={steamAppId} gameTitle={game.titleEn} />}
           </aside>
         </div>
 

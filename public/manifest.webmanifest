@@ -1,0 +1,23 @@
+{
+  "name": "PlayForge Hub",
+  "short_name": "PlayForge",
+  "description": "Bilingual gaming hub for free games, PC deals, official Steam updates, daily challenges, and AI game creation.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0816",
+  "theme_color": "#7c3aed",
+  "lang": "ar",
+  "dir": "auto",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "PC Deals", "short_name": "Deals", "url": "/free-games?tab=deals", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Daily Guess", "short_name": "Guess", "url": "/daily-guess", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "AI Radar", "short_name": "AI Radar", "url": "/ai-radar", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Game Studio", "short_name": "Studio", "url": "/studio", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

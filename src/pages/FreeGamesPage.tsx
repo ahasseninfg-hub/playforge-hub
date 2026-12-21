@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, CalendarClock, Gamepad2, Gift, RotateCw, Search, Sparkles, Tv } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ArrowUpRight, BadgePercent, CalendarClock, Gamepad2, Gift, Newspaper, RotateCw, Search, Sparkles, Tv } from 'lucide-react';
+import { PcDealsPanel, SteamUpdatesPanel } from '../components/PcPulsePanels';
 import { useLanguage } from '../contexts/LanguageContext';
 import { dataProvider } from '../services/dataProvider';
 import {
@@ -13,6 +14,7 @@ import type { ManagedGame } from '../types';
 import { getFreeToGameSlug } from '../utils/pcGameCatalog';
 
 type FreeGamesTab = 'live' | 'upcoming' | 'library';
+type FreeGamesHubTab = 'free' | 'deals' | 'updates';
 const INITIAL_VISIBLE_GAMES = 12;
 const LOAD_MORE_COUNT = 12;
 const EAGER_IMAGE_COUNT = 6;
@@ -195,17 +197,20 @@ const FreeGamesSkeleton: React.FC = () => (
 
 export const FreeGamesPage: React.FC = () => {
   const { lang } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isArabic = lang === 'ar';
   const [data, setData] = useState<FreeGamesData | null>(null);
   const [officialPcGames, setOfficialPcGames] = useState<ManagedGame[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [activeTab, setActiveTab] = useState<FreeGamesTab>('live');
+  const [activeFreeTab, setActiveFreeTab] = useState<FreeGamesTab>('live');
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState('');
   const [lowEndOnly, setLowEndOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_GAMES);
   const [now, setNow] = useState(Date.now());
+  const requestedHubTab = searchParams.get('tab');
+  const activeHubTab: FreeGamesHubTab = requestedHubTab === 'deals' || requestedHubTab === 'updates' ? requestedHubTab : 'free';
 
   const copy = isArabic
     ? {
@@ -214,6 +219,7 @@ export const FreeGamesPage: React.FC = () => {
         subtitle: 'تابع العروض المحدودة، اكتشف الألعاب المجانية القادمة، وابنِ مكتبتك من ألعاب الحاسوب المجانية.',
         updated: 'آخر تحديث',
         tabs: { live: 'مجانية الآن', upcoming: 'قادمة قريباً', library: 'مكتبة PC المجانية' },
+        hubTabs: { free: 'ألعاب مجانية', deals: 'تخفيضات PC', updates: 'تحديثات Steam' },
         limited: 'عروض محدودة الوقت',
         upcomingInfo: 'مواعيد الألعاب المجانية القادمة من Epic Games Store.',
         libraryInfo: 'ألعاب مجانية دائمة للكمبيوتر الشخصي.',
@@ -225,6 +231,8 @@ export const FreeGamesPage: React.FC = () => {
         retry: 'إعادة المحاولة',
         empty: 'لا توجد نتائج تطابق هذه الفلاتر.',
         attribution: 'بيانات العروض من GamerPower وEpic Games Store، وألعاب اللعب المجاني من FreeToGame.',
+        dealsAttribution: 'بيانات تخفيضات PC مقدمة من CheapShark. تحقق من شروط العرض والسعر في المتجر قبل الشراء.',
+        updatesAttribution: 'التحديثات والإعلانات من واجهة Steam Web API الرسمية.',
         noLive: 'لا توجد هدايا مباشرة حالياً. تحقق مرة أخرى قريباً.',
         noUpcoming: 'لا توجد عروض قادمة معلنة حالياً.',
       }
@@ -234,6 +242,7 @@ export const FreeGamesPage: React.FC = () => {
         subtitle: 'Track limited-time offers, discover upcoming free games, and build your library of permanent free-to-play PC games.',
         updated: 'Updated',
         tabs: { live: 'Free Now', upcoming: 'Upcoming Drops', library: 'Free-to-Play PC' },
+        hubTabs: { free: 'Free Giveaways', deals: 'PC Deals', updates: 'Steam Updates' },
         limited: 'Limited-time offers',
         upcomingInfo: 'Scheduled free game drops from the Epic Games Store.',
         libraryInfo: 'Permanent, legal free-to-play PC games.',
@@ -245,6 +254,8 @@ export const FreeGamesPage: React.FC = () => {
         retry: 'Retry',
         empty: 'No games match these filters.',
         attribution: 'Offer data from GamerPower and the Epic Games Store; free-to-play games from FreeToGame.',
+        dealsAttribution: 'PC deal data provided by CheapShark. Confirm the price and offer terms at the store before purchase.',
+        updatesAttribution: 'Announcements and updates are provided by the official Steam Web API.',
         noLive: 'No live giveaways right now. Check back soon.',
         noUpcoming: 'No upcoming free drops have been announced yet.',
       };
@@ -263,6 +274,15 @@ export const FreeGamesPage: React.FC = () => {
 
   useEffect(() => { void loadData(); }, [loadData]);
   useEffect(() => {
+    if (requestedHubTab && !['free', 'deals', 'updates'].includes(requestedHubTab)) {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete('tab');
+        return next;
+      }, { replace: true });
+    }
+  }, [requestedHubTab, setSearchParams]);
+  useEffect(() => {
     let active = true;
     dataProvider.listVisibleOfficialPcGames()
       .then((games) => { if (active) setOfficialPcGames(games); })
@@ -271,7 +291,7 @@ export const FreeGamesPage: React.FC = () => {
   }, []);
   useEffect(() => {
     setVisibleCount(INITIAL_VISIBLE_GAMES);
-  }, [activeTab, search, genre, lowEndOnly]);
+  }, [activeFreeTab, search, genre, lowEndOnly]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
     return () => window.clearInterval(timer);
@@ -322,8 +342,22 @@ export const FreeGamesPage: React.FC = () => {
     { id: 'library', label: copy.tabs.library, count: (data?.freeToPlayPc.length ?? 0) + officialPcGames.length, icon: <Tv className="h-4 w-4" /> },
   ];
 
-  const giveaways = activeTab === 'upcoming' ? data?.upcomingFreebies ?? [] : data?.liveGiveaways ?? [];
-  const activeGameCount = activeTab === 'library' ? filteredGames.length : giveaways.length;
+  const giveaways = activeFreeTab === 'upcoming' ? data?.upcomingFreebies ?? [] : data?.liveGiveaways ?? [];
+  const activeGameCount = activeFreeTab === 'library' ? filteredGames.length : giveaways.length;
+
+  const hubTabs: Array<{ id: FreeGamesHubTab; label: string; icon: React.ReactNode }> = [
+    { id: 'free', label: copy.hubTabs.free, icon: <Gift className="h-4 w-4" /> },
+    { id: 'deals', label: copy.hubTabs.deals, icon: <BadgePercent className="h-4 w-4" /> },
+    { id: 'updates', label: copy.hubTabs.updates, icon: <Newspaper className="h-4 w-4" /> },
+  ];
+
+  const selectHubTab = (tab: FreeGamesHubTab) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('tab', tab);
+      return next;
+    });
+  };
 
   return (
     <main dir={isArabic ? 'rtl' : 'ltr'} className="relative isolate mx-auto min-h-[70vh] w-full max-w-7xl overflow-hidden px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -357,28 +391,40 @@ export const FreeGamesPage: React.FC = () => {
         </div>
       </header>
 
+      <div role="tablist" aria-label={isArabic ? 'أقسام PlayForge للألعاب' : 'PlayForge game sections'} className="mb-7 grid grid-cols-1 gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 sm:grid-cols-3">
+        {hubTabs.map((tab) => (
+          <button key={tab.id} type="button" role="tab" id={`games-hub-tab-${tab.id}`} aria-selected={activeHubTab === tab.id} aria-controls="games-hub-panel" onClick={() => selectHubTab(tab.id)}
+            className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition ${activeHubTab === tab.id ? 'border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm shadow-violet-500/5' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}>
+            {tab.icon}<span>{tab.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {activeHubTab === 'deals' && <section id="games-hub-panel" role="tabpanel" aria-labelledby="games-hub-tab-deals"><PcDealsPanel /></section>}
+      {activeHubTab === 'updates' && <section id="games-hub-panel" role="tabpanel" aria-labelledby="games-hub-tab-updates"><SteamUpdatesPanel /></section>}
+      {activeHubTab === 'free' && <section id="games-hub-panel" role="tabpanel" aria-labelledby="games-hub-tab-free">
       <div role="tablist" aria-label={isArabic ? 'أقسام الألعاب المجانية' : 'Free games sections'} className="mb-7 grid grid-cols-1 gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 sm:grid-cols-3">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
-            id={`free-games-tab-${tab.id}`}
-            aria-selected={activeTab === tab.id}
+            id={`free-games-subtab-${tab.id}`}
+            aria-selected={activeFreeTab === tab.id}
             aria-controls="free-games-panel"
-            onClick={() => setActiveTab(tab.id)}
-            className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition sm:px-4 ${activeTab === tab.id ? 'border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm shadow-violet-500/5' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
+            onClick={() => setActiveFreeTab(tab.id)}
+            className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition sm:px-4 ${activeFreeTab === tab.id ? 'border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm shadow-violet-500/5' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
           >
             <span className="inline-flex min-w-0 items-center gap-2">{tab.icon}<span className="truncate">{tab.label}</span></span>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${activeTab === tab.id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}>{tab.count}</span>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${activeFreeTab === tab.id ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)]'}`}>{tab.count}</span>
           </button>
         ))}
       </div>
 
-      <section id="free-games-panel" role="tabpanel" aria-labelledby={`free-games-tab-${activeTab}`}>
-        {activeTab === 'live' && <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-tertiary)]">{copy.limited}</p>}
-        {activeTab === 'upcoming' && <p className="mb-4 text-sm text-[var(--text-secondary)]">{copy.upcomingInfo}</p>}
-        {activeTab === 'library' && (
+      <section id="free-games-panel" role="tabpanel" aria-labelledby={`free-games-subtab-${activeFreeTab}`}>
+        {activeFreeTab === 'live' && <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-tertiary)]">{copy.limited}</p>}
+        {activeFreeTab === 'upcoming' && <p className="mb-4 text-sm text-[var(--text-secondary)]">{copy.upcomingInfo}</p>}
+        {activeFreeTab === 'library' && (
           <>
             <p className="mb-4 text-sm text-[var(--text-secondary)]">{copy.libraryInfo}</p>
             <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]">
@@ -415,7 +461,7 @@ export const FreeGamesPage: React.FC = () => {
               <RotateCw className="h-4 w-4" aria-hidden="true" />{copy.retry}
             </button>
           </div>
-        ) : activeTab === 'library' ? (
+        ) : activeFreeTab === 'library' ? (
           filteredGames.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {filteredGames.slice(0, visibleCount).map((game, index) => <PcLibraryCard key={`${game.official ? 'managed' : 'ftg'}-${game.id}`} game={game} lang={lang} eager={index < EAGER_IMAGE_COUNT} />)}
@@ -423,10 +469,10 @@ export const FreeGamesPage: React.FC = () => {
           ) : <p className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-5 py-12 text-center text-sm text-[var(--text-secondary)]">{copy.empty}</p>
         ) : giveaways.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {giveaways.slice(0, visibleCount).map((game, index) => <GiveawayCard key={game.id} game={game} lang={lang} now={now} upcoming={activeTab === 'upcoming'} eager={index < EAGER_IMAGE_COUNT} />)}
+            {giveaways.slice(0, visibleCount).map((game, index) => <GiveawayCard key={game.id} game={game} lang={lang} now={now} upcoming={activeFreeTab === 'upcoming'} eager={index < EAGER_IMAGE_COUNT} />)}
           </div>
         ) : (
-          <p className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-5 py-12 text-center text-sm text-[var(--text-secondary)]">{activeTab === 'upcoming' ? copy.noUpcoming : copy.noLive}</p>
+          <p className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-5 py-12 text-center text-sm text-[var(--text-secondary)]">{activeFreeTab === 'upcoming' ? copy.noUpcoming : copy.noLive}</p>
         )}
         {!loading && !hasError && activeGameCount > visibleCount && (
           <div className="mt-7 flex justify-center">
@@ -440,6 +486,7 @@ export const FreeGamesPage: React.FC = () => {
           </div>
         )}
       </section>
+      </section>}
 
       <section className="mt-8 flex flex-col gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="flex items-start gap-3">
@@ -455,8 +502,8 @@ export const FreeGamesPage: React.FC = () => {
       </section>
 
       <footer className="mt-10 flex flex-col gap-3 border-t border-[var(--border-hairline)] pt-5 text-[11px] leading-5 text-[var(--text-tertiary)] sm:flex-row sm:items-center sm:justify-between">
-        <p>{copy.attribution}</p>
-        <p className="shrink-0">{data ? `${data.liveGiveaways.length} ${isArabic ? 'عرض مباشر' : 'live offers'}` : <span aria-hidden="true">&nbsp;</span>}</p>
+        <p>{activeHubTab === 'deals' ? copy.dealsAttribution : activeHubTab === 'updates' ? copy.updatesAttribution : copy.attribution}</p>
+        {activeHubTab === 'free' && <p className="shrink-0">{data ? `${data.liveGiveaways.length} ${isArabic ? 'عرض مباشر' : 'live offers'}` : <span aria-hidden="true">&nbsp;</span>}</p>}
       </footer>
     </main>
   );

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { DemoBanner } from './components/DemoBanner';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
+import { PwaStatusBar } from './components/PwaStatusBar';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
@@ -150,6 +151,7 @@ const AppShell: React.FC = () => {
       <div className="relative z-10 flex min-h-screen flex-col">
         <DemoBanner />
         <Navbar />
+        <PwaStatusBar />
         <main className="flex-1">
           <Suspense fallback={<RouteFallback />}>
             <Routes>
@@ -157,6 +159,8 @@ const AppShell: React.FC = () => {
               <Route path="/explore" element={<ExplorePage showHero={false} />} />
               <Route path="/web-arcade" element={<ExplorePage showHero={false} />} />
               <Route path="/free-games" element={<FreeGamesPage />} />
+              <Route path="/pc-deals" element={<Navigate to="/free-games?tab=deals" replace />} />
+              <Route path="/steam-updates" element={<Navigate to="/free-games?tab=updates" replace />} />
               <Route path="/ai-radar" element={<AiRadarPage />} />
               <Route path="/ai-news" element={<Navigate to="/ai-radar?tab=news" replace />} />
               <Route path="/ai-offers" element={<Navigate to="/ai-radar?tab=offers" replace />} />

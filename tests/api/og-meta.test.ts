@@ -75,9 +75,10 @@ describe('dynamic social metadata handler', () => {
 
   it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(11);
+    expect(crawlerRules).toHaveLength(15);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
-      '/play/:slug', '/pc-game/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam', '/free-games',
+      '/play/:slug', '/pc-game/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam',
+      '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games',
       '/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
     ]);
     for (const rule of crawlerRules) {
@@ -101,6 +102,19 @@ describe('dynamic social metadata handler', () => {
     expect(response.headers.vary).toBe('User-Agent');
     expect(response.body).toContain(title);
     expect(response.body).toContain('property="og:image:width" content="1200"');
+  });
+
+  it.each([
+    ['/free-games', 'deals', 'PC Game Deals', 'https://www.playforgehub.me/free-games?tab=deals'],
+    ['/free-games', 'updates', 'Official Steam Updates', 'https://www.playforgehub.me/free-games?tab=updates'],
+    ['/pc-deals', undefined, 'PC Game Deals', 'https://www.playforgehub.me/free-games?tab=deals'],
+    ['/steam-updates', undefined, 'Official Steam Updates', 'https://www.playforgehub.me/free-games?tab=updates'],
+  ])('returns tab-specific canonical metadata for %s (%s)', async (route, tab, title, canonical) => {
+    const response = await invoke({ route, ...(tab ? { tab } : {}), lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers.vary).toBe('User-Agent');
+    expect(response.body).toContain(title);
+    expect(response.body).toContain(`<link rel="canonical" href="${canonical}">`);
   });
 
   it.each([

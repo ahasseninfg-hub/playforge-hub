@@ -28,6 +28,7 @@ const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
   '/', '/daily-guess', '/daily-trivia', '/free-games', '/weekly-jam', '/ai-radar',
+  '/pc-deals', '/steam-updates',
   '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
 ]);
 const DEFAULT_EN: PageMeta = {
@@ -274,6 +275,28 @@ function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
   return pages[route] ?? (arabic ? DEFAULT_AR : DEFAULT_EN);
 }
 
+type FreeGamesView = 'free' | 'deals' | 'updates';
+
+function freeGamesView(route: string, requestedTab: string): FreeGamesView | null {
+  if (route === '/pc-deals') return 'deals';
+  if (route === '/steam-updates') return 'updates';
+  if (route !== '/free-games') return null;
+  return requestedTab === 'deals' || requestedTab === 'updates' ? requestedTab : 'free';
+}
+
+function freeGamesMeta(view: FreeGamesView, lang: 'ar' | 'en'): PageMeta {
+  const pages: Record<FreeGamesView, PageMeta> = lang === 'ar' ? {
+    free: { title: 'ألعاب مجانية وعروض رسمية — PlayForge Hub', description: 'تابع الألعاب المجانية لفترة محدودة والعروض القادمة ومكتبة ألعاب PC المجانية القانونية.', image: FALLBACK_IMAGE },
+    deals: { title: 'أقوى تخفيضات PC — PlayForge Hub', description: 'تصفح صفقات ألعاب الكمبيوتر من متاجر الألعاب وتحقق من السعر الرسمي قبل الشراء.', image: FALLBACK_IMAGE },
+    updates: { title: 'تحديثات Steam الرسمية — PlayForge Hub', description: 'تابع آخر إعلانات وتحديثات ألعاب الكمبيوتر من صفحات Steam الرسمية.', image: FALLBACK_IMAGE },
+  } : {
+    free: { title: 'Free Games & Official Giveaways — PlayForge Hub', description: 'Track limited-time giveaways, upcoming drops, and a library of legal free-to-play PC games.', image: FALLBACK_IMAGE },
+    deals: { title: 'PC Game Deals — PlayForge Hub', description: 'Browse PC game offers from major stores and verify the current price before checkout.', image: FALLBACK_IMAGE },
+    updates: { title: 'Official Steam Updates — PlayForge Hub', description: 'Follow recent announcements and updates from official Steam game feeds.', image: FALLBACK_IMAGE },
+  };
+  return pages[view];
+}
+
 type AiRadarTab = 'news' | 'offers' | 'student-pack';
 
 function aiRadarTab(route: string, requestedTab: string): AiRadarTab | null {
@@ -338,6 +361,7 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
   const validBeat = beat !== null && Number.isSafeInteger(beat) && beat > 0 && beat <= 1_000_000_000 ? beat : null;
   const from = cleanText(first(query.from).replace(/[<>]/g, ''), 24).replace(/[^\p{L}\p{N}\s._-]/gu, '').trim();
   const radarTab = aiRadarTab(route, first(query.tab));
+  const freeView = freeGamesView(route, first(query.tab));
   let meta: PageMeta;
 
   const playMatch = /^\/play\/([^/]+)$/.exec(route);
@@ -370,13 +394,16 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
     }
   } else if (radarTab) {
     meta = aiRadarMeta(radarTab, lang);
+  } else if (freeView) {
+    meta = freeGamesMeta(freeView, lang);
   } else {
     meta = staticMeta(route, lang);
   }
 
-  const canonicalRoute = radarTab ? '/ai-radar' : route;
+  const canonicalRoute = radarTab ? '/ai-radar' : freeView ? '/free-games' : route;
   const url = new URL(canonicalRoute, ORIGIN);
   if (radarTab) url.searchParams.set('tab', radarTab);
+  if (freeView === 'deals' || freeView === 'updates') url.searchParams.set('tab', freeView);
   if (validBeat !== null && playMatch) url.searchParams.set('beat', String(validBeat));
   if (from && validBeat !== null && playMatch) url.searchParams.set('from', from);
   response.setHeader('Cache-Control', validBeat !== null ? CHALLENGE_CACHE : CRAWLER_CACHE);
