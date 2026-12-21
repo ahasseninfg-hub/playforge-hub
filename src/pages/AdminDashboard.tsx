@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   Gamepad2,
   Loader2,
   Mail,
@@ -13,7 +15,6 @@ import {
   Radio,
   Newspaper,
   BookOpen,
-  ScrollText,
   Save,
   Search,
   Settings,
@@ -59,7 +60,8 @@ import { ResponsivePagination } from '../components/ResponsivePagination';
 import { AiContentAdminPanel } from '../components/AiContentAdminPanel';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
-import { logAdminActivity } from '../services/adminAuditService';
+import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditService';
+import { getAdminTabLogicalAction, getAdminTabScrollDelta, hasAdminTabDragExceeded, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'ai-hub' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
 const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'ai-hub', 'weekly-jam', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
@@ -163,6 +165,7 @@ function emptyGame(catalog: ManagedGame['catalog'] = 'web_arcade'): ManagedGame 
 
 export const AdminDashboard: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { updateSettings: updateGlobalSettings } = useSiteSettings();
   const { lang } = useLanguage();
@@ -213,6 +216,55 @@ export const AdminDashboard: React.FC = () => {
   const [recommendedRequirements, setRecommendedRequirements] = useState<PcSystemRequirements>({});
   const [performanceWeight, setPerformanceWeight] = useState<'light' | 'medium' | 'heavy' | 'ultra'>('medium');
   const editorRef = useRef<HTMLFormElement>(null);
+  const tabStripRef = useRef<HTMLElement>(null);
+  const activeTabDragRef = useRef<{ pointerId: number; startX: number; lastX: number; dragged: boolean } | null>(null);
+  const suppressTabClickRef = useRef(false);
+  const [tabStripOverflow, setTabStripOverflow] = useState({ left: false, right: false });
+  const [tabStripDragging, setTabStripDragging] = useState(false);
+
+  const updateTabStripOverflow = useCallback(() => {
+    const element = tabStripRef.current;
+    if (!element) {
+      setTabStripOverflow({ left: false, right: false });
+      return;
+    }
+    const container = element.getBoundingClientRect();
+    const childRects = Array.from(element.children).map((child) => child.getBoundingClientRect());
+    if (childRects.length === 0) {
+      setTabStripOverflow({ left: false, right: false });
+      return;
+    }
+    setTabStripOverflow({
+      left: Math.min(...childRects.map((rect) => rect.left)) < container.left - 1,
+      right: Math.max(...childRects.map((rect) => rect.right)) > container.right + 1,
+    });
+  }, []);
+
+  useEffect(() => {
+    const element = tabStripRef.current;
+    if (!element) return;
+    updateTabStripOverflow();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateTabStripOverflow);
+    observer?.observe(element);
+    Array.from(element.children).forEach((child) => observer?.observe(child));
+    element.addEventListener('scroll', updateTabStripOverflow, { passive: true });
+    window.addEventListener('resize', updateTabStripOverflow, { passive: true });
+    return () => {
+      observer?.disconnect();
+      element.removeEventListener('scroll', updateTabStripOverflow);
+      window.removeEventListener('resize', updateTabStripOverflow);
+    };
+  }, [access, authorized, updateTabStripOverflow]);
+
+  useEffect(() => {
+    const activeTab = tabStripRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    activeTab?.scrollIntoView?.({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      inline: 'nearest',
+      block: 'nearest',
+    });
+    updateTabStripOverflow();
+  }, [tab, access, updateTabStripOverflow]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -235,6 +287,8 @@ export const AdminDashboard: React.FC = () => {
         setAccess(result);
         setAuthorized(result.authorized);
         const requestedTab = new URLSearchParams(location.search).get('tab');
+        const safeSearch = stripUnauthorizedAuditTab(location.search, result.isOwner);
+        if (safeSearch !== location.search) navigate({ pathname: location.pathname, search: safeSearch }, { replace: true });
         const requestedAllowed = result.isOwner || (requestedTab === 'games' && result.scopes.manage_web_games)
           || (requestedTab === 'pc-games' && result.scopes.manage_pc_games)
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
@@ -271,7 +325,7 @@ export const AdminDashboard: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [authLoading, user, location.search]);
+  }, [authLoading, user, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     if (!authorized || !access) return;
@@ -366,6 +420,7 @@ export const AdminDashboard: React.FC = () => {
   const canManageRadar = isOwner || Boolean(access?.scopes.manage_radar_bot);
   const canManageAiContent = isOwner || Boolean(access?.scopes.manage_ai_content);
   const canAccessAiHub = canManageAiContent || canManageRadar;
+  const canViewAuditLog = isAdminAuditOwner({ isOwner });
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
   const canViewGames = hasActiveGameScope;
 
@@ -724,7 +779,7 @@ export const AdminDashboard: React.FC = () => {
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
     ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" /> }] : []),
-    ...(isOwner ? [{ id: 'audit' as const, label: txt('سجل النشاط', 'Audit Log'), icon: <ScrollText className="h-4 w-4" /> }] : []),
+    ...(canViewAuditLog ? [{ id: 'audit' as const, label: txt('سجل نشاط المشرفين', 'Moderator Activity Log'), icon: <span className="text-amber-500"><ShieldCheck className="h-4 w-4" /></span> }] : []),
     { id: 'guide', label: txt('دليل المشرفين', 'Admin Guide'), icon: <BookOpen className="h-4 w-4" /> },
   ];
   const displayedAdmins =
@@ -740,6 +795,45 @@ export const AdminDashboard: React.FC = () => {
           ...admins,
         ]
       : admins;
+
+  const scrollTabStrip = (side: AdminTabStripSide) => {
+    const element = tabStripRef.current;
+    if (!element) return;
+    element.scrollBy({
+      left: getAdminTabScrollDelta(side),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+  };
+
+  const handleTabPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    activeTabDragRef.current = { pointerId: event.pointerId, startX: event.clientX, lastX: event.clientX, dragged: false };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture is optional. */ }
+  };
+
+  const handleTabPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = activeTabDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.dragged && !hasAdminTabDragExceeded(drag.startX, event.clientX)) return;
+    drag.dragged = true;
+    setTabStripDragging(true);
+    event.currentTarget.scrollBy({ left: drag.lastX - event.clientX, behavior: 'auto' });
+    drag.lastX = event.clientX;
+    event.preventDefault();
+    updateTabStripOverflow();
+  };
+
+  const handleTabPointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = activeTabDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.dragged) {
+      suppressTabClickRef.current = true;
+      window.setTimeout(() => { suppressTabClickRef.current = false; }, 100);
+    }
+    activeTabDragRef.current = null;
+    setTabStripDragging(false);
+    try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* Pointer capture may already be released. */ }
+  };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6" dir={isArabic ? 'rtl' : 'ltr'}>
@@ -776,7 +870,22 @@ export const AdminDashboard: React.FC = () => {
         </p>
       )}
 
-      <nav className="scrollbar-none flex snap-x gap-2 overflow-x-auto border-b border-[var(--border-hairline)] pb-3" aria-label={pageTitle}>
+      <div className="relative min-w-0">
+        {tabStripOverflow.left && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('left')} aria-label={getAdminTabLogicalAction('left', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute left-0 top-0 z-20 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronLeft className="h-4 w-4" /></button></>}
+        {tabStripOverflow.right && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('right')} aria-label={getAdminTabLogicalAction('right', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute right-0 top-0 z-20 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronRight className="h-4 w-4" /></button></>}
+      <nav ref={tabStripRef} onPointerDown={handleTabPointerDown} onPointerMove={handleTabPointerMove} onPointerUp={handleTabPointerUp} onPointerCancel={handleTabPointerUp} onWheel={(event) => {
+        const element = tabStripRef.current;
+        if (!element || element.scrollWidth <= element.clientWidth) return;
+        const delta = event.shiftKey ? (event.deltaY || event.deltaX) : Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+        if (!delta) return;
+        event.preventDefault();
+        element.scrollBy({ left: delta, behavior: 'auto' });
+      }} onClickCapture={(event) => {
+        if (!suppressTabClickRef.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        suppressTabClickRef.current = false;
+      }} className={`scrollbar-none flex snap-x gap-2 overflow-x-auto touch-pan-x border-b border-[var(--border-hairline)] pb-3 ${tabStripOverflow.left || tabStripOverflow.right ? 'px-12' : ''} ${tabStripDragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`} aria-label={pageTitle}>
         {tabs.map((item) => (
           <button
             key={item.id}
@@ -798,6 +907,7 @@ export const AdminDashboard: React.FC = () => {
           </button>
         ))}
       </nav>
+      </div>
 
       {(tab === 'games' || tab === 'pc-games') && canViewGames && (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
@@ -1128,7 +1238,7 @@ export const AdminDashboard: React.FC = () => {
 
       {tab === 'ai-hub' && canAccessAiHub && <AiContentAdminPanel isArabic={isArabic} showToast={showToast} canManageContent={canManageAiContent} canManageRadar={canManageRadar} />}
 
-      {tab === 'audit' && isOwner && <AdminActivityLogPanel isArabic={isArabic} />}
+      {tab === 'audit' && canViewAuditLog && <AdminActivityLogPanel isArabic={isArabic} />}
 
       {tab === 'guide' && access && <AdminHelpGuidePanel isArabic={isArabic} isOwner={isOwner} scopes={access.scopes} onNavigate={(target) => {
         const allowed = tabs.some((item) => item.id === target);

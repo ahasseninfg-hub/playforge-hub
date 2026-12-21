@@ -39,8 +39,10 @@ const SOURCE_TIMEOUT_MS = 4000;
 const AUTH_TIMEOUT_MS = 5500;
 const RSS_TIMEOUT_MS = 3500;
 const GEMINI_TIMEOUT_MS = 8000;
-const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const FALLBACK_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+const DEFAULT_OPENROUTER_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
 const RTL_MARK = '\u200F';
 const LTR_MARK = '\u200E';
 const RTL_ISOLATE_START = '\u2067';
@@ -126,10 +128,20 @@ interface TranslationResult {
   items: RadarItem[];
   translatedKeys: Set<string>;
   diagnostics: Map<string, TranslationDiagnostic>;
+  attempts: TranslationAttempt[];
+  providerUsed?: 'gemini' | 'groq' | 'openrouter';
+  modelUsed?: string;
   warningCode?: string;
 }
 
 interface TranslationDiagnostic { translationStatus: string; translationErrorCode?: string }
+interface TranslationAttempt {
+  provider: 'gemini' | 'groq' | 'openrouter';
+  status: 'translated_ok' | 'failed' | 'skipped';
+  errorCode?: string;
+  latencyMs: number;
+  model?: string;
+}
 
 function geminiResponseText(payload: unknown): string {
   if (!isRecord(payload) || !Array.isArray(payload.candidates)) return '';
@@ -191,8 +203,8 @@ function parseTranslations(text: string, tasks: Array<{ item: RadarItem; fields:
   return byKey;
 }
 
-function failureTranslation(items: RadarItem[], tasks: Array<{ item: RadarItem }>, code: string): TranslationResult {
-  logTranslationFailure(code, /^gemini_http_(\d{3})$/.test(code) ? Number(code.slice(-3)) : undefined);
+function failureTranslation(items: RadarItem[], tasks: Array<{ item: RadarItem }>, code: string, attempts: TranslationAttempt[] = []): TranslationResult {
+  logTranslationFailure(code, /^\w+_http_(\d{3})$/.test(code) ? Number(code.slice(-3)) : undefined);
   const taskKeys = new Set(tasks.map(({ item }) => item.item_key));
   const diagnostics = new Map<string, TranslationDiagnostic>(items.map((item) => [item.item_key, taskKeys.has(item.item_key)
     ? { translationStatus: code, translationErrorCode: code }
@@ -200,7 +212,7 @@ function failureTranslation(items: RadarItem[], tasks: Array<{ item: RadarItem }
   return { items: items.map((item) => ({
     ...item,
     metadata: { ...item.metadata, ...diagnostics.get(item.item_key) },
-  })), translatedKeys: new Set(), diagnostics, warningCode: code };
+  })), translatedKeys: new Set(), diagnostics, attempts, warningCode: code };
 }
 
 async function requestGeminiTranslation(model: string, apiKey: string, systemInstruction: string, userContent: string, deadline: number): Promise<{ text?: string; errorCode?: string }> {
@@ -234,6 +246,71 @@ async function requestGeminiTranslation(model: string, apiKey: string, systemIns
   }
 }
 
+function openAiResponseText(payload: unknown): string {
+  if (!isRecord(payload) || !Array.isArray(payload.choices)) return '';
+  const choice = payload.choices[0];
+  if (!isRecord(choice) || !isRecord(choice.message)) return '';
+  const content = choice.message.content;
+  if (typeof content === 'string') return content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  if (Array.isArray(content)) return content.map((part) => isRecord(part) && typeof part.text === 'string' ? part.text : '').join('').trim();
+  return '';
+}
+
+async function requestOpenAiCompatibleTranslation(
+  provider: 'groq' | 'openrouter',
+  apiKey: string,
+  model: string,
+  systemInstruction: string,
+  userContent: string,
+): Promise<{ text?: string; errorCode?: string; latencyMs: number }> {
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+  const url = provider === 'groq'
+    ? 'https://api.groq.com/openai/v1/chat/completions'
+    : 'https://openrouter.ai/api/v1/chat/completions';
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        ...(provider === 'openrouter' ? { 'HTTP-Referer': ORIGIN, 'X-Title': 'PlayForge Hub Radar' } : {}),
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: systemInstruction }, { role: 'user', content: userContent }],
+      }),
+    });
+    if (!response.ok) return { errorCode: `${provider}_http_${response.status}`, latencyMs: Date.now() - startedAt };
+    let payload: unknown;
+    try { payload = await response.json(); } catch { return { errorCode: `${provider}_parse_error`, latencyMs: Date.now() - startedAt }; }
+    const text = openAiResponseText(payload);
+    return text ? { text, latencyMs: Date.now() - startedAt } : { errorCode: `${provider}_empty_output`, latencyMs: Date.now() - startedAt };
+  } catch (error) {
+    return {
+      errorCode: isRecord(error) && error.name === 'AbortError' ? `${provider}_timeout` : `${provider}_unavailable`,
+      latencyMs: Date.now() - startedAt,
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function translationsAreArabic(
+  translations: Map<string, { title: string; summary: string }>,
+  tasks: Array<{ item: RadarItem; fields: NonNullable<ReturnType<typeof translationFields>> }>,
+): boolean {
+  return tasks.every(({ item, fields }) => {
+    const translation = translations.get(item.item_key);
+    return Boolean(translation && /[\u0600-\u06FF]/.test(translation.summary)
+      && (!fields.translateTitle || /[\u0600-\u06FF]/.test(translation.title)));
+  });
+}
+
 async function translateRadarItems(items: RadarItem[]): Promise<TranslationResult> {
   const tasks = items.flatMap((item) => {
     const fields = translationFields(item);
@@ -241,11 +318,8 @@ async function translateRadarItems(items: RadarItem[]): Promise<TranslationResul
   });
   if (!tasks.length) {
     const diagnostics = new Map<string, TranslationDiagnostic>(items.map((item) => [item.item_key, { translationStatus: 'already_arabic' }]));
-    return { items: items.map((item) => ({ ...item, metadata: { ...item.metadata, ...diagnostics.get(item.item_key) } })), translatedKeys: new Set(), diagnostics };
+    return { items: items.map((item) => ({ ...item, metadata: { ...item.metadata, ...diagnostics.get(item.item_key) } })), translatedKeys: new Set(), diagnostics, attempts: [] };
   }
-
-  const apiKey = cleanGeminiApiKey(env().GEMINI_API_KEY);
-  if (!apiKey) return failureTranslation(items, tasks, 'missing_gemini_key');
 
   const systemInstruction = [
     'Translate the supplied broadcast item titles and summaries into concise, natural Modern Standard Arabic (العربية الفصحى السلسة).',
@@ -262,43 +336,121 @@ async function translateRadarItems(items: RadarItem[]): Promise<TranslationResul
     summary: fields.summary,
     translate_title: fields.translateTitle,
   })) });
-  const deadline = Date.now() + GEMINI_TIMEOUT_MS;
-  const configuredModel = configuredGeminiModel();
-  let response = await requestGeminiTranslation(configuredModel, apiKey, systemInstruction, userContent, deadline);
+
+  const attempts: TranslationAttempt[] = [];
+  let successfulTranslations: Map<string, { title: string; summary: string }> | null = null;
+  let providerUsed: TranslationResult['providerUsed'];
+  let modelUsed: string | undefined;
   let fallbackErrorCode: string | undefined;
-  if (response.errorCode === 'gemini_http_404' && configuredModel !== FALLBACK_GEMINI_MODEL) {
-    fallbackErrorCode = response.errorCode;
-    response = await requestGeminiTranslation(FALLBACK_GEMINI_MODEL, apiKey, systemInstruction, userContent, deadline);
+
+  const acceptProviderResult = (provider: NonNullable<TranslationResult['providerUsed']>, model: string, text: string | undefined, errorCode: string | undefined, latencyMs: number) => {
+    if (errorCode) {
+      attempts.push({ provider, status: 'failed', errorCode, latencyMs, model });
+      return;
+    }
+    const translations = parseTranslations(text ?? '', tasks);
+    if (!translations) {
+      const code = `${provider}_parse_error`;
+      attempts.push({ provider, status: 'failed', errorCode: code, latencyMs, model });
+      return;
+    }
+    if (!translationsAreArabic(translations, tasks)) {
+      const code = `${provider}_non_arabic_output`;
+      attempts.push({ provider, status: 'failed', errorCode: code, latencyMs, model });
+      return;
+    }
+    attempts.push({ provider, status: 'translated_ok', latencyMs, model });
+    successfulTranslations = translations;
+    providerUsed = provider;
+    modelUsed = model;
+  };
+
+  const geminiKey = cleanGeminiApiKey(env().GEMINI_API_KEY);
+  if (!geminiKey) {
+    attempts.push({ provider: 'gemini', status: 'skipped', errorCode: 'missing_gemini_key', latencyMs: 0 });
+  } else {
+    const configuredModel = configuredGeminiModel();
+    const firstStartedAt = Date.now();
+    let gemini = await requestGeminiTranslation(configuredModel, geminiKey, systemInstruction, userContent, Date.now() + GEMINI_TIMEOUT_MS);
+    let geminiModelUsed = configuredModel;
+    if (gemini.errorCode === 'gemini_http_404' && configuredModel !== FALLBACK_GEMINI_MODEL) {
+      attempts.push({ provider: 'gemini', status: 'failed', errorCode: gemini.errorCode, latencyMs: Date.now() - firstStartedAt, model: configuredModel });
+      fallbackErrorCode = gemini.errorCode;
+      const fallbackStartedAt = Date.now();
+      gemini = await requestGeminiTranslation(FALLBACK_GEMINI_MODEL, geminiKey, systemInstruction, userContent, Date.now() + GEMINI_TIMEOUT_MS);
+      geminiModelUsed = FALLBACK_GEMINI_MODEL;
+      acceptProviderResult('gemini', geminiModelUsed, gemini.text, gemini.errorCode, Date.now() - fallbackStartedAt);
+    } else {
+      acceptProviderResult('gemini', geminiModelUsed, gemini.text, gemini.errorCode, Date.now() - firstStartedAt);
+    }
+    if (!successfulTranslations && attempts.length && attempts[attempts.length - 1].errorCode) fallbackErrorCode ??= attempts[attempts.length - 1].errorCode;
   }
-  if (response.errorCode) return failureTranslation(items, tasks, response.errorCode);
-  const byKey = parseTranslations(response.text ?? '', tasks);
-  if (!byKey) return failureTranslation(items, tasks, 'gemini_parse_error');
+
+  if (!successfulTranslations) {
+    const groqKey = cleanGeminiApiKey(env().GROQ_API_KEY);
+    if (!groqKey) attempts.push({ provider: 'groq', status: 'skipped', errorCode: 'missing_groq_key', latencyMs: 0 });
+    else {
+      const model = cleanConfiguredModel(env().GROQ_MODEL, DEFAULT_GROQ_MODEL);
+      const result = await requestOpenAiCompatibleTranslation('groq', groqKey, model, systemInstruction, userContent);
+      acceptProviderResult('groq', model, result.text, result.errorCode, result.latencyMs);
+      if (!successfulTranslations) fallbackErrorCode ??= result.errorCode ?? attempts[attempts.length - 1]?.errorCode;
+    }
+  }
+
+  if (!successfulTranslations) {
+    const openRouterKey = cleanGeminiApiKey(env().OPENROUTER_API_KEY);
+    if (!openRouterKey) attempts.push({ provider: 'openrouter', status: 'skipped', errorCode: 'missing_openrouter_key', latencyMs: 0 });
+    else {
+      const model = cleanConfiguredModel(env().OPENROUTER_MODEL, DEFAULT_OPENROUTER_MODEL);
+      const result = await requestOpenAiCompatibleTranslation('openrouter', openRouterKey, model, systemInstruction, userContent);
+      acceptProviderResult('openrouter', model, result.text, result.errorCode, result.latencyMs);
+      if (!successfulTranslations) fallbackErrorCode ??= result.errorCode ?? attempts[attempts.length - 1]?.errorCode;
+    }
+  }
+
+  if (!successfulTranslations) {
+    let failureCode = 'translation_providers_unconfigured';
+    for (let index = attempts.length - 1; index >= 0; index--) {
+      if (attempts[index].status === 'failed' && attempts[index].errorCode) {
+        failureCode = attempts[index].errorCode!;
+        break;
+      }
+    }
+    return failureTranslation(items, tasks, failureCode, attempts);
+  }
 
   const taskByKey = new Map(tasks.map(({ item, fields }) => [item.item_key, fields]));
   const translatedKeys = new Set(tasks.map(({ item }) => item.item_key));
   const diagnostics = new Map<string, TranslationDiagnostic>(items.map((item) => [item.item_key, taskByKey.has(item.item_key)
     ? {
         translationStatus: 'translated_ok',
-        ...(fallbackErrorCode ? { translationErrorCode: 'gemini_http_404_fallback_succeeded' } : {}),
+        ...(fallbackErrorCode ? { translationErrorCode: `${fallbackErrorCode}_fallback_succeeded_${providerUsed}` } : {}),
       }
     : { translationStatus: 'already_arabic' }]));
   const translatedItems = items.map((item) => {
-    const translation = byKey.get(item.item_key);
+    const translation = successfulTranslations?.get(item.item_key);
     const fields = taskByKey.get(item.item_key);
     if (!translation || !fields) return { ...item, metadata: { ...item.metadata, ...diagnostics.get(item.item_key) } };
     return {
       ...item,
       title: fields.translateTitle ? translation.title : item.title,
       summary: translation.summary,
-      metadata: { ...item.metadata, ...diagnostics.get(item.item_key) },
+      metadata: { ...item.metadata, ...diagnostics.get(item.item_key), providerUsed, modelUsed },
     };
   });
   return {
     items: translatedItems,
     translatedKeys,
     diagnostics,
-    ...(fallbackErrorCode ? { warningCode: 'gemini_http_404_fallback_succeeded' } : {}),
+    attempts,
+    providerUsed,
+    modelUsed,
   };
+}
+
+function cleanConfiguredModel(value: string | undefined, fallback: string): string {
+  const candidate = value?.trim() ?? '';
+  return candidate && /^[a-zA-Z0-9._:/-]+$/.test(candidate) ? candidate : fallback;
 }
 
 export function formatTelegramBidiText(value: string): string {
@@ -1058,13 +1210,42 @@ export default async function handler(request: BroadcastRequest, response: Broad
   const body = parseBody(request.body);
   const action = stringValue(body.action, 40);
   const customAction = action === 'publish_custom_news' || action === 'check_custom_news';
+  const testTranslationAction = action === 'test_translation';
   const auth = await authorize(
     request,
-    customAction ? ['manage_ai_content', 'manage_radar_bot'] : ['manage_radar_bot'],
-    !customAction,
+    customAction || testTranslationAction ? ['manage_ai_content', 'manage_radar_bot'] : ['manage_radar_bot'],
+    !customAction && !testTranslationAction,
   );
   if (auth.ok === false) {
     response.status(auth.status).json({ error: auth.error, ...(auth.code ? { code: auth.code } : {}) });
+    return;
+  }
+  if (testTranslationAction) {
+    if (auth.mode !== 'admin') {
+      response.status(401).json({ error: 'A signed-in admin session is required.', code: 'authentication_required' });
+      return;
+    }
+    const sample: RadarItem = {
+      item_key: 'translation_test:playforge-sample',
+      category: 'ai_news',
+      title: 'OpenAI Voyager brings a new real-time game-building workflow',
+      target_url: `${ORIGIN}/ai-radar?tab=news`,
+      summary: 'The new tool helps game creators test mechanics faster and build more natural player experiences.',
+      image: '',
+      metadata: { source: 'translation_test' },
+    };
+    const translated = await translateRadarItems([sample]);
+    const translatedItem = translated.items[0];
+    response.status(200).json({
+      ok: translated.translatedKeys.has(sample.item_key),
+      providerUsed: translated.providerUsed ?? null,
+      modelUsed: translated.modelUsed ?? null,
+      translatedTitle: translatedItem?.title ?? sample.title,
+      translatedSummary: translatedItem?.summary ?? sample.summary,
+      attempts: translated.attempts.map(({ provider, status, errorCode, latencyMs, model }) => ({
+        provider, status, ...(errorCode ? { errorCode } : {}), latencyMs, ...(model ? { model } : {}),
+      })),
+    });
     return;
   }
   const credentials = supabaseCredentials();
@@ -1223,6 +1404,7 @@ export default async function handler(request: BroadcastRequest, response: Broad
             items: unseen.map((item) => ({ ...item, metadata: { ...item.metadata, ...diagnostics.get(item.item_key) } })),
             translatedKeys: new Set<string>(),
             diagnostics,
+            attempts: [],
           };
         })()
       : await translateRadarItems(unseen);
@@ -1241,6 +1423,9 @@ export default async function handler(request: BroadcastRequest, response: Broad
       image,
       translated: translation.translatedKeys.has(item_key),
       translationStatus: translation.diagnostics.get(item_key)?.translationStatus ?? 'not_needed',
+      ...(typeof deliveryItems.find((item) => item.item_key === item_key)?.metadata.providerUsed === 'string'
+        ? { providerUsed: deliveryItems.find((item) => item.item_key === item_key)?.metadata.providerUsed }
+        : {}),
       ...(translation.diagnostics.get(item_key)?.translationErrorCode
         ? { translationErrorCode: translation.diagnostics.get(item_key)?.translationErrorCode }
         : {}),
@@ -1294,6 +1479,7 @@ export default async function handler(request: BroadcastRequest, response: Broad
         logged,
         translated: translation.translatedKeys.has(item.item_key),
         translationStatus: translation.diagnostics.get(item.item_key)?.translationStatus ?? 'not_needed',
+        ...(typeof item.metadata.providerUsed === 'string' ? { providerUsed: item.metadata.providerUsed } : {}),
         ...(translation.diagnostics.get(item.item_key)?.translationErrorCode
           ? { translationErrorCode: translation.diagnostics.get(item.item_key)?.translationErrorCode }
           : {}),

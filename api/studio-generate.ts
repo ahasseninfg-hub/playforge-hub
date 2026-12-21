@@ -162,6 +162,159 @@ function normalizeCreditSnapshot(value: unknown): StudioCreditSnapshot | null {
   };
 }
 
+function serializeCreditSnapshot(snapshot: StudioCreditSnapshot): UnknownRecord {
+  return {
+    base_limit: snapshot.baseLimit,
+    used_generations: snapshot.used,
+    bonus_credits_earned: snapshot.bonusCreditsEarned,
+    remaining_credits: snapshot.remaining,
+    monthly_bonus_used: snapshot.monthlyBonusUsed,
+    monthly_bonus_cap: snapshot.monthlyBonusCap,
+    next_milestone_hint: snapshot.nextMilestoneHint,
+    newly_awarded: snapshot.newlyAwarded,
+  };
+}
+
+function quotaResponse(snapshot: StudioCreditSnapshot, fallback = false): UnknownRecord {
+  return {
+    quota: serializeCreditSnapshot(snapshot),
+    used: snapshot.used,
+    remaining: snapshot.remaining,
+    dailyLimit: snapshot.baseLimit,
+    resetAt: null,
+    ...(fallback ? { fallback: true } : {}),
+  };
+}
+
+async function readQuotaTables(client: SupabaseClient, userId: string): Promise<StudioCreditSnapshot | null> {
+  try {
+    const { data: quotaRow, error: quotaError } = await client
+      .from('user_studio_quotas')
+      .select('used, max_generations')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (quotaError) return null;
+
+    const { data: rewards, error: rewardsError } = await client
+      .from('studio_credit_rewards')
+      .select('credits_awarded, reward_key, created_at')
+      .eq('user_id', userId);
+    if (rewardsError) return null;
+    const rows = Array.isArray(rewards) ? rewards.filter(isRecord) : [];
+    const now = Date.now();
+    const bonusCreditsEarned = rows.reduce((total, row) => total + (typeof row.credits_awarded === 'number' ? row.credits_awarded : 0), 0);
+    const monthlyBonusUsed = rows.reduce((total, row) => {
+      const createdAt = typeof row.created_at === 'string' ? Date.parse(row.created_at) : NaN;
+      return typeof row.reward_key === 'string' && row.reward_key.startsWith('engagement:')
+        && Number.isFinite(createdAt) && createdAt >= now - 30 * 86400000
+        ? total + (typeof row.credits_awarded === 'number' ? row.credits_awarded : 0)
+        : total;
+    }, 0);
+    const used = isRecord(quotaRow) && typeof quotaRow.used === 'number' ? quotaRow.used : 0;
+    const max = 2 + bonusCreditsEarned;
+    return {
+      baseLimit: 2,
+      used,
+      bonusCreditsEarned,
+      remaining: Math.max(max - used, 0),
+      monthlyBonusUsed,
+      monthlyBonusCap: 5,
+      nextMilestoneHint: 'publish_a_game',
+      newlyAwarded: [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function handleQuotaGet(request: StudioGenerateRequest, response: StudioGenerateResponse): Promise<void> {
+  const accessToken = getBearerToken(request);
+  if (!accessToken) {
+    sendJson(response, 401, { error: 'AUTH_REQUIRED', errorCode: 'auth_required' });
+    return;
+  }
+
+  const supabaseUrl = (readServerEnv('SUPABASE_URL') || readServerEnv('VITE_SUPABASE_URL') || '').trim().replace(/\/+$/, '');
+  const publicSupabaseKey = (
+    readServerEnv('SUPABASE_ANON_KEY') ||
+    readServerEnv('VITE_SUPABASE_ANON_KEY') ||
+    readServerEnv('SUPABASE_PUBLISHABLE_KEY') ||
+    readServerEnv('VITE_SUPABASE_PUBLISHABLE_KEY') ||
+    readServerEnv('VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY') || ''
+  ).trim();
+  const serviceRoleKey = (readServerEnv('SUPABASE_SERVICE_ROLE_KEY') || '').trim();
+  if (!supabaseUrl || !publicSupabaseKey) {
+    sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode: 'supabase_public_config_missing' });
+    return;
+  }
+
+  let userClient: SupabaseClient;
+  let adminClient: SupabaseClient | null = null;
+  try {
+    userClient = createClient(supabaseUrl, publicSupabaseKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+    if (serviceRoleKey) {
+      adminClient = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+      });
+    }
+  } catch {
+    sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode: 'supabase_client_init_failed' });
+    return;
+  }
+
+  let userId: string | null = null;
+  if (adminClient) {
+    try {
+      const { data, error } = await adminClient.auth.getUser(accessToken);
+      if (!error && isRecord(data.user) && typeof data.user.id === 'string') userId = data.user.id;
+    } catch {
+      // Fall through to user-scoped token verification if the service credential is unavailable.
+    }
+  }
+  if (!userId) {
+    try {
+      const { data, error } = await userClient.auth.getUser(accessToken);
+      if (!error && isRecord(data.user) && typeof data.user.id === 'string') userId = data.user.id;
+    } catch {
+      // The response below intentionally does not expose upstream auth details.
+    }
+  }
+  if (!userId) {
+    sendJson(response, 401, { error: 'AUTH_REQUIRED', errorCode: 'invalid_session' });
+    return;
+  }
+
+  try {
+    const { data, error } = await userClient.rpc('sync_and_get_studio_credits');
+    const snapshot = error ? null : normalizeCreditSnapshot(data);
+    if (snapshot) {
+      sendJson(response, 200, quotaResponse(snapshot));
+      return;
+    }
+
+    const fallback = adminClient
+      ? await readQuotaTables(adminClient, userId)
+      : await readQuotaTables(userClient, userId);
+    if (fallback) {
+      sendJson(response, 200, quotaResponse(fallback, true));
+      return;
+    }
+    sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_read_failed' });
+  } catch {
+    const fallback = adminClient
+      ? await readQuotaTables(adminClient, userId)
+      : await readQuotaTables(userClient, userId);
+    if (fallback) {
+      sendJson(response, 200, quotaResponse(fallback, true));
+      return;
+    }
+    sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_read_failed' });
+  }
+}
+
 export function getNextPolishPass(usedPasses: readonly number[]): 1 | 2 | null {
   if (!usedPasses.includes(1)) return 1;
   if (!usedPasses.includes(2)) return 2;
@@ -270,8 +423,12 @@ export default async function handler(
   response: StudioGenerateResponse
 ): Promise<void> {
   response.setHeader('Cache-Control', 'no-store');
+  if (request.method === 'GET') {
+    await handleQuotaGet(request, response);
+    return;
+  }
   if (request.method !== 'POST') {
-    response.setHeader('Allow', 'POST');
+    response.setHeader('Allow', 'GET, POST');
     sendJson(response, 405, { error: 'METHOD_NOT_ALLOWED' });
     return;
   }

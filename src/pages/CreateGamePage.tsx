@@ -204,6 +204,7 @@ export const CreateGamePage: React.FC = () => {
   const [loadingEdit, setLoadingEdit] = useState(isEditMode);
   const [studioQuota, setStudioQuota] = useState<StudioQuota>({ ...DEFAULT_STUDIO_QUOTA });
   const [quotaLoading, setQuotaLoading] = useState(false);
+  const [quotaDiagnosticCode, setQuotaDiagnosticCode] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [generationError, setGenerationError] = useState<StudioServiceErrorCode | null>(null);
@@ -401,22 +402,26 @@ export const CreateGamePage: React.FC = () => {
     }
     if (!user) {
       setStudioQuota({ ...DEFAULT_STUDIO_QUOTA });
+      setQuotaDiagnosticCode(null);
       setQuotaLoading(false);
       setGenerationError((current) => current === 'QUOTA_UNAVAILABLE' || current === 'AUTH_REQUIRED' ? null : current);
       return;
     }
 
     setQuotaLoading(true);
+    setQuotaDiagnosticCode(null);
     setGenerationError((current) => current === 'QUOTA_UNAVAILABLE' ? null : current);
     try {
       const quota = await getUserStudioQuota(user.id);
       setStudioQuota(quota);
+      setQuotaDiagnosticCode(null);
       if (quota.newlyAwarded.length > 0) showToast(t.studio.aiGeneration.bonusAwarded, 'success');
     } catch (error) {
       if (error instanceof StudioServiceError && error.code === 'AUTH_REQUIRED') {
         setGenerationError(null);
         openAuthModal();
       } else {
+        setQuotaDiagnosticCode(error instanceof StudioServiceError ? error.diagnosticCode ?? error.code.toLowerCase() : 'quota_request_failed');
         setGenerationError('QUOTA_UNAVAILABLE');
       }
     } finally {
@@ -1046,9 +1051,10 @@ export const CreateGamePage: React.FC = () => {
 
           {!user && !authLoading && (
               <div className="flex flex-col gap-3 rounded-xl border border-violet-500/25 bg-violet-500/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs font-medium text-violet-800 dark:text-violet-200">
-                  {t.studio.aiGeneration.guestNotice}
-                </p>
+                <div className="text-xs font-medium text-violet-800 dark:text-violet-200">
+                  <p>{t.studio.aiGeneration.guestNotice}</p>
+                  <p className="mt-1 opacity-80">{t.studio.aiGeneration.quotaSignIn}</p>
+                </div>
                 <button
                   type="button"
                   onClick={() => openAuthModal()}
@@ -1127,7 +1133,7 @@ export const CreateGamePage: React.FC = () => {
 
             {generationError && (
               <div role="alert" className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${generationError === 'QUOTA_UNAVAILABLE' ? 'border-amber-500/25 bg-amber-500/[0.07] text-amber-800 dark:text-amber-300' : 'border-rose-500/25 bg-rose-500/[0.07] text-rose-700 dark:text-rose-300'}`}>
-                <span>{getGenerationErrorMessage(generationError)}</span>
+                <span className="min-w-0">{getGenerationErrorMessage(generationError)}{generationError === 'QUOTA_UNAVAILABLE' && quotaDiagnosticCode && <span className="ms-2 inline-flex rounded-full border border-current/20 px-2 py-0.5 font-mono text-[10px]">{quotaDiagnosticCode}</span>}</span>
                 {generationError === 'QUOTA_UNAVAILABLE' && <button type="button" onClick={() => void refreshStudioQuota()} disabled={quotaLoading || authLoading} className="min-h-11 rounded-lg border border-current/30 px-3 font-bold disabled:opacity-50">{quotaLoading ? '…' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>}
               </div>
             )}

@@ -13,6 +13,10 @@ interface MockOptions {
   geminiStatuses?: number[];
   geminiResponse?: unknown | ((requestBody: Record<string, unknown>) => unknown);
   geminiError?: Error;
+  groqStatus?: number;
+  openRouterStatus?: number;
+  groqResponse?: unknown | ((requestBody: Record<string, unknown>) => unknown);
+  openRouterResponse?: unknown | ((requestBody: Record<string, unknown>) => unknown);
   rpcScopes?: Record<string, boolean>;
   customArticle?: Record<string, unknown>;
   existingLogs?: Array<Record<string, unknown>>;
@@ -49,6 +53,10 @@ function setupEnv() {
   vi.stubEnv('GEMINI_API_KEY', '');
   vi.stubEnv('GEMINI_MODEL', '');
   vi.stubEnv('RADAR_GEMINI_MODEL', '');
+  vi.stubEnv('GROQ_API_KEY', '');
+  vi.stubEnv('GROQ_MODEL', '');
+  vi.stubEnv('OPENROUTER_API_KEY', '');
+  vi.stubEnv('OPENROUTER_MODEL', '');
 }
 
 function installFetch(options: MockOptions = {}) {
@@ -69,6 +77,20 @@ function installFetch(options: MockOptions = {}) {
       const status = options.geminiStatuses?.[geminiCall] ?? options.geminiStatus ?? 200;
       geminiCall++;
       return new Response(JSON.stringify(payload), { status });
+    }
+    if (url.includes('api.groq.com/openai/v1/chat/completions')) {
+      const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      const payload = typeof options.groqResponse === 'function'
+        ? options.groqResponse(requestBody)
+        : options.groqResponse ?? makeOpenAiTranslationResponse(requestBody);
+      return new Response(JSON.stringify(payload), { status: options.groqStatus ?? 200 });
+    }
+    if (url.includes('openrouter.ai/api/v1/chat/completions')) {
+      const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      const payload = typeof options.openRouterResponse === 'function'
+        ? options.openRouterResponse(requestBody)
+        : options.openRouterResponse ?? makeOpenAiTranslationResponse(requestBody);
+      return new Response(JSON.stringify(payload), { status: options.openRouterStatus ?? 200 });
     }
     if (url.includes('gamerpower.com')) return new Response(JSON.stringify(giveaways), { status: 200 });
     if (url.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'verified-user' }), { status: options.authStatus ?? 200 });
@@ -111,6 +133,20 @@ function makeTranslationResponse(requestBody: Record<string, unknown>, translate
     }),
   }));
   return { candidates: [{ content: { parts: [{ text: JSON.stringify({ translations }) }] } }] };
+}
+
+function makeOpenAiTranslationResponse(requestBody: Record<string, unknown>, translate?: (item: Record<string, unknown>, index: number) => { title_ar: string; summary_ar: string }) {
+  const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [];
+  const userMessage = messages[1] as { content?: string } | undefined;
+  const source = JSON.parse(userMessage?.content ?? '{"items":[]}') as { items?: Array<Record<string, unknown>> };
+  const translations = (source.items ?? []).map((item, index) => ({
+    item_key: item.item_key,
+    ...(translate?.(item, index) ?? {
+      title_ar: item.translate_title === true ? `عنوان عربي ${index + 1}` : '',
+      summary_ar: `ملخص عربي ${index + 1}`,
+    }),
+  }));
+  return { choices: [{ message: { content: JSON.stringify({ translations }) } }] };
 }
 
 function giveaway(id: number, title: string, platforms = 'PC (Steam)', image = 'https://cdn.example.test/game.jpg') {
@@ -359,8 +395,8 @@ describe('Radar broadcast endpoint security and delivery', () => {
       summary: 'Release news',
       image: '',
       translated: false,
-      translationStatus: 'missing_gemini_key',
-      translationErrorCode: 'missing_gemini_key',
+      translationStatus: 'translation_providers_unconfigured',
+      translationErrorCode: 'translation_providers_unconfigured',
     });
   });
 
@@ -477,7 +513,7 @@ describe('Radar broadcast endpoint security and delivery', () => {
   });
 
   it.each([
-    { name: 'missing API key', key: '', options: {}, warning: 'missing_gemini_key' },
+    { name: 'missing translation provider keys', key: '', options: {}, warning: 'translation_providers_unconfigured' },
     { name: 'timeout', key: 'gemini-test-key', options: { geminiError: Object.assign(new Error('timeout'), { name: 'AbortError' }) }, warning: 'gemini_timeout' },
     { name: 'HTTP 429', key: 'gemini-test-key', options: { geminiStatus: 429 }, warning: 'gemini_http_429' },
     { name: 'HTTP 500', key: 'gemini-test-key', options: { geminiStatus: 500 }, warning: 'gemini_http_500' },
@@ -543,11 +579,84 @@ describe('Radar broadcast endpoint security and delivery', () => {
     const geminiRequests = requests.filter(({ url }) => url.includes('generativelanguage.googleapis.com'));
     expect(geminiRequests.map(({ url }) => url)).toEqual([
       'https://generativelanguage.googleapis.com/v1beta/models/retired-model:generateContent?key=gemini-test-key',
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=gemini-test-key',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=gemini-test-key',
     ]);
     expect((response.body as { items: Array<{ translationStatus: string; translationErrorCode: string }> }).items[0]).toMatchObject({
-      translationStatus: 'translated_ok', translationErrorCode: 'gemini_http_404_fallback_succeeded',
+      translationStatus: 'translated_ok', translationErrorCode: 'gemini_http_404_fallback_succeeded_gemini',
     });
+  });
+
+  it('runs a guarded translation test for an AI-content moderator without posting or logging', async () => {
+    setupEnv();
+    vi.stubEnv('GEMINI_API_KEY', 'never-return-this-gemini-secret');
+    vi.stubEnv('GROQ_API_KEY', 'never-return-this-groq-secret');
+    const { requests } = installFetch({
+      rpcScopes: { manage_ai_content: true, manage_radar_bot: false },
+      geminiStatus: 429,
+      aiFeed: '<rss><channel></channel></rss>',
+    });
+    const response = await invoke({
+      method: 'POST',
+      headers: { authorization: 'Bearer eyJhbGciOi.test.signature' },
+      body: { action: 'test_translation' },
+    });
+    const body = response.body as { ok: boolean; providerUsed: string; modelUsed: string; translatedTitle: string; attempts: Array<{ provider: string; status: string }> };
+    expect(response.statusCode).toBe(200);
+    expect(body).toMatchObject({ ok: true, providerUsed: 'groq', modelUsed: 'llama-3.3-70b-versatile' });
+    expect(body.translatedTitle).toContain('عنوان عربي');
+    expect(body.attempts.map(({ provider, status }) => [provider, status])).toEqual([['gemini', 'failed'], ['groq', 'translated_ok']]);
+    expect(JSON.stringify(body)).not.toContain('never-return-this');
+    expect(requests.some(({ url }) => url.includes('/sendMessage') || url.includes('/sendPhoto') || (url.includes('/radar_broadcast_log') && !url.includes('select=item_key')))).toBe(false);
+    expect(requests.some(({ url }) => url.includes('/rpc/has_admin_scope'))).toBe(true);
+  });
+
+  it('falls through Gemini and Groq failures to OpenRouter and verifies Arabic before accepting output', async () => {
+    setupEnv();
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-secret');
+    vi.stubEnv('GROQ_API_KEY', 'groq-secret');
+    vi.stubEnv('OPENROUTER_API_KEY', 'openrouter-secret');
+    const { requests } = installFetch({
+      geminiStatus: 500,
+      groqStatus: 429,
+      rpcScopes: { manage_ai_content: true, manage_radar_bot: false },
+    });
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer eyJhbGciOi.test.signature' }, body: { action: 'test_translation' } });
+    const body = response.body as { ok: boolean; providerUsed: string; attempts: Array<{ provider: string; status: string; errorCode?: string }> };
+    expect(response.statusCode).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(body.providerUsed).toBe('openrouter');
+    expect(body.attempts.map(({ provider }) => provider)).toEqual(['gemini', 'groq', 'openrouter']);
+    expect(body.attempts.slice(0, 2).map(({ status }) => status)).toEqual(['failed', 'failed']);
+    expect(requests.some(({ url, init }) => url.includes('openrouter.ai/api/v1/chat/completions')
+      && new Headers(init?.headers).get('HTTP-Referer') === 'https://www.playforgehub.me')).toBe(true);
+  });
+
+  it('rejects unchanged English output and reports all optional providers as skipped when keys are absent', async () => {
+    setupEnv();
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-secret');
+    const { requests } = installFetch({
+      rpcScopes: { manage_ai_content: true, manage_radar_bot: false },
+      geminiResponse: (requestBody: Record<string, unknown>) => makeTranslationResponse(requestBody, () => ({
+        title_ar: 'OpenAI Voyager real-time update', summary_ar: 'Standard Model in real time.',
+      })),
+    });
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer eyJhbGciOi.test.signature' }, body: { action: 'test_translation' } });
+    const body = response.body as { ok: boolean; attempts: Array<{ provider: string; status: string; errorCode?: string }> };
+    expect(body.ok).toBe(false);
+    expect(body.attempts).toMatchObject([
+      { provider: 'gemini', status: 'failed', errorCode: 'gemini_non_arabic_output' },
+      { provider: 'groq', status: 'skipped', errorCode: 'missing_groq_key' },
+      { provider: 'openrouter', status: 'skipped', errorCode: 'missing_openrouter_key' },
+    ]);
+    expect(requests.some(({ url }) => url.includes('api.groq.com') || url.includes('openrouter.ai/api/v1/chat/completions'))).toBe(false);
+  });
+
+  it('rejects unauthenticated translation test requests', async () => {
+    setupEnv();
+    const { requests } = installFetch();
+    const response = await invoke({ method: 'POST', body: { action: 'test_translation' } });
+    expect(response.statusCode).toBe(401);
+    expect(requests.some(({ url }) => url.includes('generativelanguage.googleapis.com') || url.includes('api.groq.com'))).toBe(false);
   });
 
   it('publishes a custom article for AI-content-only moderators, escapes text, attaches an image with fallback, and audits it', async () => {

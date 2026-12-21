@@ -23,6 +23,24 @@ export interface RadarBroadcastItem {
   translated?: boolean;
   translationStatus?: string;
   translationErrorCode?: string;
+  providerUsed?: string;
+}
+
+export interface RadarTranslationAttempt {
+  provider: 'gemini' | 'groq' | 'openrouter';
+  status: 'translated_ok' | 'failed' | 'skipped';
+  errorCode?: string;
+  latencyMs: number;
+  model?: string;
+}
+
+export interface RadarTranslationTestResult {
+  ok: boolean;
+  providerUsed: string | null;
+  modelUsed: string | null;
+  translatedTitle: string;
+  translatedSummary: string;
+  attempts: RadarTranslationAttempt[];
 }
 
 export interface RadarBroadcastResult {
@@ -113,6 +131,9 @@ function normalizeLogs(value: unknown): RadarBroadcastLog[] {
       ...(isRecord(row.metadata) && typeof row.metadata.translationErrorCode === 'string'
         ? { translationErrorCode: row.metadata.translationErrorCode }
         : {}),
+      ...(isRecord(row.metadata) && typeof row.metadata.providerUsed === 'string'
+        ? { providerUsed: row.metadata.providerUsed }
+        : {}),
     }];
   });
 }
@@ -167,6 +188,7 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
       ...(typeof item.translated === 'boolean' ? { translated: item.translated } : {}),
       ...(typeof item.translationStatus === 'string' ? { translationStatus: item.translationStatus } : {}),
       ...(typeof item.translationErrorCode === 'string' ? { translationErrorCode: item.translationErrorCode } : {}),
+      ...(typeof item.providerUsed === 'string' ? { providerUsed: item.providerUsed } : {}),
       ...(typeof item.seeded === 'boolean' ? { seeded: item.seeded } : {}),
       ...(typeof item.telegramSent === 'boolean' ? { telegramSent: item.telegramSent } : {}),
       ...(typeof item.discordSent === 'boolean' ? { discordSent: item.discordSent } : {}),
@@ -178,6 +200,50 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
         ai: payload.sourceStatus.ai === 'fulfilled' ? 'fulfilled' as const : 'rejected' as const,
       },
     } : {}),
+  };
+}
+
+export async function testRadarTranslation(): Promise<RadarTranslationTestResult> {
+  if (!supabase) throw new Error('RADAR_SERVICE_UNAVAILABLE');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (sessionError || !accessToken) throw new Error('RADAR_AUTH_REQUIRED');
+  let response: Response;
+  try {
+    response = await fetch('/api/broadcast-radar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ action: 'test_translation' }),
+    });
+  } catch {
+    throw new Error('RADAR_REQUEST_FAILED');
+  }
+  let payload: unknown;
+  try { payload = await response.json(); } catch { payload = null; }
+  if (!response.ok || !isRecord(payload)) {
+    const message = isRecord(payload) && typeof payload.error === 'string' ? payload.error : 'RADAR_REQUEST_FAILED';
+    const code = isRecord(payload) && typeof payload.code === 'string' && /^[a-z0-9_]{1,60}$/i.test(payload.code) ? payload.code : undefined;
+    throw new RadarBroadcastRequestError(message, code);
+  }
+  const attempts = Array.isArray(payload.attempts) ? payload.attempts.flatMap((attempt) => {
+    if (!isRecord(attempt) || (attempt.provider !== 'gemini' && attempt.provider !== 'groq' && attempt.provider !== 'openrouter')
+      || (attempt.status !== 'translated_ok' && attempt.status !== 'failed' && attempt.status !== 'skipped')
+      || typeof attempt.latencyMs !== 'number') return [];
+    return [{
+      provider: attempt.provider,
+      status: attempt.status,
+      latencyMs: attempt.latencyMs,
+      ...(typeof attempt.errorCode === 'string' ? { errorCode: attempt.errorCode } : {}),
+      ...(typeof attempt.model === 'string' ? { model: attempt.model } : {}),
+    } satisfies RadarTranslationAttempt];
+  }) : [];
+  return {
+    ok: payload.ok === true,
+    providerUsed: typeof payload.providerUsed === 'string' ? payload.providerUsed : null,
+    modelUsed: typeof payload.modelUsed === 'string' ? payload.modelUsed : null,
+    translatedTitle: typeof payload.translatedTitle === 'string' ? payload.translatedTitle : '',
+    translatedSummary: typeof payload.translatedSummary === 'string' ? payload.translatedSummary : '',
+    attempts,
   };
 }
 

@@ -277,6 +277,7 @@ export const en = {
       generate: 'Generate Game Now with AI',
       generating: 'Generating your game…',
       guestNotice: 'Sign in to unlock 2 free in-browser AI generations.',
+      quotaSignIn: 'Sign in to view your generation balance.',
       signIn: 'Sign in to generate',
       remaining: 'remaining',
       quotaUsed: 'Your free generations are used. You can still build with Manual Mode.',

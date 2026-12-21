@@ -5,13 +5,15 @@ import { useToast } from '../contexts/ToastContext';
 import {
   getRecentRadarBroadcasts,
   runRadarBroadcast,
+  testRadarTranslation,
   RadarBroadcastRequestError,
   type RadarBroadcastLog,
   type RadarBroadcastResult,
+  type RadarTranslationTestResult,
 } from '../services/radarBroadcastService';
 import { logAdminActivity } from '../services/adminAuditService';
 
-type Action = 'dry-run' | 'seed' | 'broadcast' | 'refresh' | null;
+type Action = 'dry-run' | 'seed' | 'broadcast' | 'test-translation' | 'refresh' | null;
 
 export const RadarBroadcastAdminPanel: React.FC = () => {
   const { lang } = useLanguage();
@@ -20,6 +22,7 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
   const txt = (ar: string, en: string) => isArabic ? ar : en;
   const [logs, setLogs] = useState<RadarBroadcastLog[]>([]);
   const [result, setResult] = useState<RadarBroadcastResult | null>(null);
+  const [translationTest, setTranslationTest] = useState<RadarTranslationTestResult | null>(null);
   const [action, setAction] = useState<Action>(null);
   const [logsError, setLogsError] = useState(false);
   const [logsLoading, setLogsLoading] = useState(false);
@@ -39,6 +42,19 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
   useEffect(() => { void refreshLogs(); }, [refreshLogs]);
 
   const run = async (mode: Exclude<Action, 'refresh' | null>) => {
+    if (mode === 'test-translation') {
+      setAction(mode);
+      setTranslationTest(null);
+      try {
+        setTranslationTest(await testRadarTranslation());
+      } catch (error) {
+        const code = error instanceof RadarBroadcastRequestError ? error.code : undefined;
+        showToast(`${txt('تعذر اختبار الترجمة.', 'Translation test failed.')}${code ? ` (${code})` : ''}`, 'error');
+      } finally {
+        setAction(null);
+      }
+      return;
+    }
     if (mode === 'seed' && !window.confirm(txt(
       'سيتم اعتبار العروض الحالية معروفة دون نشرها. هل تريد المتابعة؟',
       'Existing items will be marked as seen without posting. Continue?'
@@ -109,6 +125,9 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
       gemini_http_429: ['تجاوز حد Gemini (429)', 'Gemini quota/rate limit reached (429)'],
       gemini_http_404_fallback_succeeded: ['نجح نموذج Gemini البديل بعد تعذر النموذج المحدد', 'Fallback Gemini model succeeded after configured model was unavailable'],
       skipped_seed_only: ['تُخطى الذكاء الاصطناعي في تهيئة السجل', 'Gemini skipped during baseline seeding'],
+      missing_groq_key: ['مفتاح Groq غير مضبوط', 'Groq key is not configured'],
+      missing_openrouter_key: ['مفتاح OpenRouter غير مضبوط', 'OpenRouter key is not configured'],
+      translation_providers_unconfigured: ['لم تُضبط مفاتيح مزودي الترجمة', 'No translation provider keys are configured'],
     };
     return status ? labels[status] : undefined;
   };
@@ -143,7 +162,16 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
         <button type="button" disabled={action !== null} onClick={() => void run('broadcast')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50">
           {action === 'broadcast' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{txt('نشر الجديد الآن', 'Broadcast Now')}
         </button>
+        <button type="button" disabled={action !== null} onClick={() => void run('test-translation')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+          {action === 'test-translation' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{txt('اختبار الترجمة الآن', 'Test Translation Now')}
+        </button>
       </div>
+
+      {translationTest && <div className="space-y-3 rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] p-3" role="status" aria-live="polite">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">{txt('نتيجة اختبار الترجمة', 'Translation Test Result')}</h3><span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${translationTest.ok ? 'border-[var(--accent)]/30 text-[var(--accent)]' : 'border-amber-500/30 text-amber-800 dark:text-amber-200'}`}>{translationTest.ok ? `${translationTest.providerUsed} · ${translationTest.modelUsed}` : txt('لم تنجح الترجمة', 'Translation unavailable')}</span></div>
+        <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3"><p className="font-bold">{translationTest.translatedTitle}</p><p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">{translationTest.translatedSummary}</p></div>
+        <ul className="grid gap-2 sm:grid-cols-3">{translationTest.attempts.map((attempt, index) => <li key={`${attempt.provider}-${attempt.model ?? ''}-${index}`} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-xs"><p className="font-semibold">{attempt.provider}{attempt.model ? ` · ${attempt.model}` : ''}</p><p className="mt-1 text-[var(--text-secondary)]">{attempt.status} · {attempt.latencyMs} ms</p>{attempt.errorCode && <p className="mt-1 break-all text-amber-800 dark:text-amber-200">{attempt.errorCode}</p>}</li>)}</ul>
+      </div>}
 
       {result && (
         <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)] p-3" role="status" aria-live="polite">
@@ -174,6 +202,7 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
             </ul>
           )}
           {result.items.length === 0 && <p className="text-xs text-[var(--text-secondary)]">{txt('لا توجد عناصر جديدة حالياً.', 'No new items right now.')}</p>}
+          {result.dryRun && result.candidatesFound === 0 && <p className="rounded-lg border border-[var(--border-hairline)] p-3 text-xs text-[var(--text-secondary)]">{txt('لم توجد عناصر غير منشورة؛ لذلك لم تُستدعَ خدمة الترجمة. استخدم «اختبار الترجمة الآن» للتحقق من المزودين.', 'There were no unsent items, so translation was skipped. Use “Test Translation Now” to check the providers.')}</p>}
         </div>
       )}
 
