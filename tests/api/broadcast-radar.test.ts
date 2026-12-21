@@ -9,6 +9,9 @@ interface MockOptions {
   photoStatus?: number;
   authStatus?: number;
   rpcStatus?: number;
+  geminiStatus?: number;
+  geminiResponse?: unknown | ((requestBody: Record<string, unknown>) => unknown);
+  geminiError?: Error;
 }
 
 function makeResponse() {
@@ -38,6 +41,9 @@ function setupEnv() {
   vi.stubEnv('TELEGRAM_BOT_TOKEN', '');
   vi.stubEnv('TELEGRAM_CHANNEL_ID', '');
   vi.stubEnv('DISCORD_WEBHOOK_URL', '');
+  vi.stubEnv('GEMINI_API_KEY', '');
+  vi.stubEnv('GEMINI_MODEL', '');
+  vi.stubEnv('RADAR_GEMINI_MODEL', '');
 }
 
 function installFetch(options: MockOptions = {}) {
@@ -48,6 +54,14 @@ function installFetch(options: MockOptions = {}) {
   const mock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     requests.push({ url, init });
+    if (url.includes('generativelanguage.googleapis.com')) {
+      if (options.geminiError) throw options.geminiError;
+      const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      const payload = typeof options.geminiResponse === 'function'
+        ? options.geminiResponse(requestBody)
+        : options.geminiResponse ?? makeTranslationResponse(requestBody);
+      return new Response(JSON.stringify(payload), { status: options.geminiStatus ?? 200 });
+    }
     if (url.includes('gamerpower.com')) return new Response(JSON.stringify(giveaways), { status: 200 });
     if (url.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'verified-user' }), { status: options.authStatus ?? 200 });
     if (url.includes('/rpc/has_admin_permission')) return new Response(options.rpcStatus && options.rpcStatus >= 400 ? JSON.stringify({ code: 'PGRST202' }) : 'true', { status: options.rpcStatus ?? 200 });
@@ -65,6 +79,20 @@ function installFetch(options: MockOptions = {}) {
   });
   vi.stubGlobal('fetch', mock);
   return { mock, requests };
+}
+
+function makeTranslationResponse(requestBody: Record<string, unknown>, translate?: (item: Record<string, unknown>, index: number) => { title_ar: string; summary_ar: string }) {
+  const contents = Array.isArray(requestBody.contents) ? requestBody.contents : [];
+  const firstContent = contents[0] as { parts?: Array<{ text?: string }> } | undefined;
+  const source = JSON.parse(firstContent?.parts?.[0]?.text ?? '{"items":[]}') as { items?: Array<Record<string, unknown>> };
+  const translations = (source.items ?? []).map((item, index) => ({
+    item_key: item.item_key,
+    ...(translate?.(item, index) ?? {
+      title_ar: item.translate_title === true ? `عنوان عربي ${index + 1}` : '',
+      summary_ar: `ملخص عربي ${index + 1}`,
+    }),
+  }));
+  return { candidates: [{ content: { parts: [{ text: JSON.stringify({ translations }) }] } }] };
 }
 
 function giveaway(id: number, title: string, platforms = 'PC (Steam)', image = 'https://cdn.example.test/game.jpg') {
@@ -274,7 +302,147 @@ describe('Radar broadcast endpoint security and delivery', () => {
       target_url: 'https://www.playforgehub.me/ai-radar?tab=news',
       summary: 'Release news',
       image: '',
+      translated: false,
     });
+  });
+
+  it('translates a single batch and uses Arabic text in Telegram and Discord with RTL isolation', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'scheduler-secret');
+    vi.stubEnv('GEMINI_API_KEY', '"gemini-test-key"\n');
+    vi.stubEnv('RADAR_GEMINI_MODEL', 'gemini-2.0-flash-radar');
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'telegram-test-token');
+    vi.stubEnv('TELEGRAM_CHANNEL_ID', '@playforge-test');
+    vi.stubEnv('DISCORD_WEBHOOK_URL', 'https://discord.com/api/webhooks/123456789012345678/Abcdefghijklmnopqrstuvwxyz_123');
+    const aiFeed = '<rss><channel><item><title>OpenAI Update</title><link>https://openai.com/index/new-model/</link><description>Fresh model release</description></item></channel></rss>';
+    const { requests } = installFetch({
+      giveaways: [giveaway(41, 'Official Game Title')],
+      aiDeals: [{ id: 'deal-translate', title: 'AI Offer', summary: 'A new creator offer', status: 'published' }],
+      aiFeed,
+      geminiResponse: (requestBody: Record<string, unknown>) => makeTranslationResponse(requestBody, (item) => ({
+        title_ar: item.translate_title === true ? 'عنوان <مترجم> & OpenAI' : '',
+        summary_ar: item.category === 'free_game' ? 'وصف عربي & واضح' : '<script>ملخص عربي & آمن</script>',
+      })),
+    });
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: { maxFreeGames: 1, maxAiItems: 2 } });
+
+    expect(response.statusCode).toBe(200);
+    const geminiRequests = requests.filter(({ url }) => url.includes('generativelanguage.googleapis.com'));
+    expect(geminiRequests).toHaveLength(1);
+    expect(geminiRequests[0].url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-radar:generateContent?key=gemini-test-key');
+    const geminiBody = JSON.parse(String(geminiRequests[0].init?.body)) as Record<string, unknown>;
+    expect(geminiBody.generationConfig).toMatchObject({ responseMimeType: 'application/json' });
+    expect(geminiRequests[0].init?.signal).toBeInstanceOf(AbortSignal);
+
+    const results = (response.body as { items: Array<{ title: string; translated: boolean }> }).items;
+    expect(results).toHaveLength(3);
+    expect(results.every((item) => item.translated)).toBe(true);
+    const telegramMessages = requests.filter(({ url }) => url.includes('/sendMessage')).map(({ init }) => JSON.parse(String(init?.body)) as Record<string, unknown>);
+    const gameMessage = telegramMessages.find((message) => String(message.text).includes('Official Game Title'));
+    expect(gameMessage?.text).toContain('وصف عربي &amp; واضح');
+    expect(gameMessage?.text).toContain('\u200F🎁');
+    expect(gameMessage?.text).toContain('\u200F🎮');
+    const gameButton = (gameMessage?.reply_markup as { inline_keyboard: Array<Array<{ text: string }>> }).inline_keyboard[0][0].text;
+    expect(gameButton).toContain('\u200F');
+    expect(gameButton).toContain('\u2066PlayForge Hub\u2069');
+
+    const aiMessage = telegramMessages.find((message) => String(message.text).includes('عنوان'));
+    expect(aiMessage?.text).toContain('عنوان &lt;مترجم&gt; &amp; OpenAI');
+    expect(aiMessage?.text).toContain('&lt;script&gt;ملخص عربي &amp; آمن&lt;/script&gt;');
+    expect(aiMessage?.text).not.toContain('<script>');
+    expect(aiMessage?.text).toContain('\u200F🤖');
+    expect(aiMessage?.text).toContain('\u200F✨');
+    const aiButton = (aiMessage?.reply_markup as { inline_keyboard: Array<Array<{ text: string }>> }).inline_keyboard[0][0].text;
+    expect(aiButton).toContain('\u200F');
+    expect(aiButton).toContain('اقرأ التفاصيل كاملة');
+
+    const embeds = requests.filter(({ url }) => url.includes('discord.com/api/webhooks')).map(({ init }) => JSON.parse(String(init?.body)).embeds[0] as Record<string, unknown>);
+    expect(embeds.some((embed) => embed.title === 'عنوان <مترجم> & OpenAI' && embed.description === '<script>ملخص عربي & آمن</script>')).toBe(true);
+    expect(embeds.some((embed) => embed.title === 'Official Game Title' && embed.description === 'وصف عربي & واضح')).toBe(true);
+  });
+
+  it('never calls Gemini while seeding the baseline', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'scheduler-secret');
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-test-key');
+    const { requests } = installFetch({
+      aiFeed: '<rss><channel><item><title>English Feed Item</title><link>https://openai.com/index/seeded/</link><description>English summary</description></item></channel></rss>',
+    });
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: { seedOnly: true } });
+
+    expect(response.statusCode).toBe(200);
+    expect(requests.some(({ url }) => url.includes('generativelanguage.googleapis.com'))).toBe(false);
+  });
+
+  it('returns translated Arabic text and per-item status in dry-run previews using the Studio model', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'scheduler-secret');
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-test-key');
+    vi.stubEnv('GEMINI_MODEL', 'gemini-studio-active');
+    const { requests } = installFetch({
+      aiFeed: '<rss><channel><item><title>English Preview Title</title><link>https://openai.com/index/preview/</link><description>English preview summary</description></item></channel></rss>',
+    });
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: { dryRun: true, maxAiItems: 1 } });
+
+    expect(response.statusCode).toBe(200);
+    expect(requests.some(({ url }) => url === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-studio-active:generateContent?key=gemini-test-key')).toBe(true);
+    expect((response.body as { items: Array<{ title: string; summary: string; translated: boolean }> }).items).toContainEqual(expect.objectContaining({
+      title: 'عنوان عربي 1',
+      summary: 'ملخص عربي 1',
+      translated: true,
+    }));
+    expect(response.body).not.toHaveProperty('translationWarningCode');
+  });
+
+  it('skips translation when AI item text is already predominantly Arabic', async () => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'scheduler-secret');
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-test-key');
+    const { requests } = installFetch({ aiDeals: [{
+      id: 'arabic-deal', title: 'عرض عربي من OpenAI', summary: 'ملخص عربي واضح ومختصر', status: 'published',
+    }] });
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: { dryRun: true } });
+
+    expect(response.statusCode).toBe(200);
+    expect(requests.some(({ url }) => url.includes('generativelanguage.googleapis.com'))).toBe(false);
+    expect((response.body as { items: Array<{ translated: boolean }> }).items[0].translated).toBe(false);
+    expect(response.body).not.toHaveProperty('translationWarningCode');
+  });
+
+  it.each([
+    { name: 'missing API key', key: '', options: {}, warning: 'gemini_api_key_missing' },
+    { name: 'timeout', key: 'gemini-test-key', options: { geminiError: Object.assign(new Error('timeout'), { name: 'AbortError' }) }, warning: 'gemini_timeout' },
+    { name: 'HTTP 429', key: 'gemini-test-key', options: { geminiStatus: 429 }, warning: 'gemini_rate_limited' },
+    { name: 'HTTP 500', key: 'gemini-test-key', options: { geminiStatus: 500 }, warning: 'gemini_upstream_error' },
+    { name: 'malformed model JSON', key: 'gemini-test-key', options: { geminiResponse: { candidates: [{ content: { parts: [{ text: '{not-json' }] } }] } }, warning: 'gemini_invalid_response' },
+  ])('falls back to original English for $name', async ({ key, options, warning }) => {
+    setupEnv();
+    vi.stubEnv('CRON_SECRET', 'scheduler-secret');
+    vi.stubEnv('GEMINI_API_KEY', key);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { requests } = installFetch({
+      aiFeed: '<rss><channel><item><title>English AI Update</title><link>https://openai.com/index/fallback/</link><description>English description</description></item></channel></rss>',
+      ...options,
+    });
+
+    const response = await invoke({ method: 'POST', headers: { authorization: 'Bearer scheduler-secret' }, body: { dryRun: true, maxAiItems: 1 } });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({ translationWarningCode: warning });
+    expect((response.body as { items: Array<{ title: string; summary: string; translated: boolean }> }).items).toContainEqual({
+      item_key: expect.stringMatching(/^ai_news:/),
+      category: 'ai_news',
+      title: 'English AI Update',
+      target_url: 'https://www.playforgehub.me/ai-radar?tab=news',
+      summary: 'English description',
+      image: '',
+      translated: false,
+    });
+    expect(requests.some(({ url }) => url.includes('generativelanguage.googleapis.com'))).toBe(key !== '');
   });
 
   it('skips missing Telegram and Discord configuration without failing free-game processing', async () => {

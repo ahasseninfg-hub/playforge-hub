@@ -127,7 +127,28 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
       {result && (
         <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container-high)] p-3" role="status" aria-live="polite">
           <p className="text-xs font-semibold">{txt(`العناصر الجديدة: ${result.candidatesFound} · المنشورة: ${result.broadcastCount}`, `New items: ${result.candidatesFound} · Broadcast: ${result.broadcastCount}`)}</p>
-          {result.items.length > 0 && <ul className="space-y-1 text-xs text-[var(--text-secondary)]">{result.items.slice(0, 5).map((item) => <li key={item.item_key} className="truncate">• {item.title}</li>)}</ul>}
+          {result.translationWarningCode && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              {txt('تعذرت الترجمة العربية لبعض العناصر؛ عُرض النص الأصلي.', 'Arabic translation was unavailable for some items; original text is shown.')} ({result.translationWarningCode})
+            </p>
+          )}
+          {result.items.length > 0 && (
+            <ul className="space-y-2 text-xs text-[var(--text-secondary)]">
+              {result.items.slice(0, 5).map((item) => (
+                <li key={item.item_key} className="rounded-lg border border-[var(--border-hairline)] p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-[var(--text-primary)]">{item.title}</p>
+                    {item.translated !== undefined && (
+                      <span className="shrink-0 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                        {item.translated ? txt('تُرجم للعربية', 'Translated to Arabic') : txt('النص الأصلي / دون تغيير', 'Original / unchanged')}
+                      </span>
+                    )}
+                  </div>
+                  {item.summary && <p className="mt-1 line-clamp-2 leading-5">{item.summary}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
           {result.items.length === 0 && <p className="text-xs text-[var(--text-secondary)]">{txt('لا توجد عناصر جديدة حالياً.', 'No new items right now.')}</p>}
         </div>
       )}

@@ -18,6 +18,7 @@ export interface RadarBroadcastItem {
   target_url: string;
   summary: string;
   image: string;
+  translated?: boolean;
 }
 
 export interface RadarBroadcastResult {
@@ -27,6 +28,7 @@ export interface RadarBroadcastResult {
   discordConfigured: boolean;
   candidatesFound: number;
   broadcastCount: number;
+  translationWarningCode?: string;
   items: Array<RadarBroadcastItem & { seeded?: boolean; telegramSent?: boolean; discordSent?: boolean; logged?: boolean }>;
   sourceStatus?: { freeGames: 'fulfilled' | 'rejected'; ai: 'fulfilled' | 'rejected' };
 }
@@ -98,6 +100,9 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
     discordConfigured: payload.discordConfigured === true,
     candidatesFound: typeof payload.candidatesFound === 'number' ? payload.candidatesFound : 0,
     broadcastCount: typeof payload.broadcastCount === 'number' ? payload.broadcastCount : 0,
+    ...(typeof payload.translationWarningCode === 'string' && /^[a-z0-9_]{1,60}$/i.test(payload.translationWarningCode)
+      ? { translationWarningCode: payload.translationWarningCode }
+      : {}),
     items: Array.isArray(payload.items) ? payload.items.filter(isRecord).map((item) => ({
       item_key: typeof item.item_key === 'string' ? item.item_key : '',
       category: item.category === 'ai_deal' || item.category === 'ai_news' ? item.category : 'free_game',
@@ -105,6 +110,7 @@ export async function runRadarBroadcast(input: { dryRun?: boolean; seedOnly?: bo
       target_url: typeof item.target_url === 'string' ? item.target_url : '',
       summary: typeof item.summary === 'string' ? item.summary : '',
       image: typeof item.image === 'string' ? item.image : '',
+      ...(typeof item.translated === 'boolean' ? { translated: item.translated } : {}),
       ...(typeof item.seeded === 'boolean' ? { seeded: item.seeded } : {}),
       ...(typeof item.telegramSent === 'boolean' ? { telegramSent: item.telegramSent } : {}),
       ...(typeof item.discordSent === 'boolean' ? { discordSent: item.discordSent } : {}),
