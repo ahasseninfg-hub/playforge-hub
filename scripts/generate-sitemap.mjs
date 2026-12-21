@@ -44,6 +44,7 @@ async function generateSitemap() {
     '/free-games',
     '/mobile-games',
     '/ai-radar',
+    '/studio',
     '/weekly-jam',
     '/daily-guess',
     '/daily-trivia',

@@ -81,7 +81,7 @@ function parseGame(value: unknown): MobileGame | null {
     || typeof value.sizeLabel !== 'string' || !value.sizeLabel.trim()
     || typeof value.summary_ar !== 'string' || !value.summary_ar.trim()
     || typeof value.summary_en !== 'string' || !value.summary_en.trim()
-    || !safeHttpsUrl(value.coverUrl)) return null;
+    || (value.coverUrl !== '' && !safeHttpsUrl(value.coverUrl))) return null;
   if (links.googlePlay && !value.platforms.includes('android')) return null;
   if (links.appStore && !value.platforms.includes('ios')) return null;
   if (value.mode === 'mobile_web' && (!value.platforms.includes('mobile_web') || !links.webPlay)) return null;

@@ -125,7 +125,7 @@ export const PcDealsPanel: React.FC = () => {
                 <strong className="text-base font-extrabold text-[var(--accent)]">{price(deal.salePrice) ?? '—'}</strong>
               </>}
             </div>
-            <a href={deal.dealUrl} target="_blank" rel="noopener noreferrer" className="btn-tactile mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
+            <a href={deal.dealUrl} target="_blank" rel="noopener noreferrer" className="btn-tactile mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
               {deal.isFallback ? text.openStore : text.getDeal}<ArrowUpRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
             </a>
           </div>
@@ -142,7 +142,7 @@ const SteamUpdateCard: React.FC<{ update: SteamUpdate; lang: 'ar' | 'en'; eager?
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-tertiary)]"><bdi dir="ltr" className="font-semibold text-[var(--accent)]">{update.gameTitle}</bdi><time dateTime={update.publishedAt ?? undefined}>{pulseDate(update.publishedAt, lang)}</time></div>
       <h3 className="line-clamp-2 min-h-12 text-sm font-bold leading-6 text-[var(--text-primary)]"><bdi dir="ltr">{update.title}</bdi></h3>
       {update.excerpt && <p className="mt-2 line-clamp-3 min-h-[60px] text-xs leading-5 text-[var(--text-secondary)]"><bdi dir="ltr">{update.excerpt}</bdi></p>}
-      <a href={update.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)]">
+      <a href={update.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)]">
         {lang === 'ar' ? 'اقرأ التحديث على Steam' : 'Read update on Steam'}<ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" />
       </a>
     </div>
@@ -236,7 +236,7 @@ export const SteamUpdatesWidget: React.FC<{ appId: string; gameTitle: string }> 
     {!visible || !loaded ? <div className="pf-skeleton h-24 rounded-xl" aria-hidden="true" /> : <div className="space-y-3">{updates.slice(0, 3).map((update) => <div key={update.id} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
       <h3 className="line-clamp-2 text-sm font-semibold"><bdi dir="ltr">{update.title}</bdi></h3>
       <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">{pulseDate(update.publishedAt, lang)}</p>
-      <a href={update.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)]">{isArabic ? 'اقرأ على Steam' : 'Read on Steam'}<ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" /></a>
+      <a href={update.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-bold text-[var(--accent)]">{isArabic ? 'اقرأ على Steam' : 'Read on Steam'}<ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 rtl:-scale-x-100" /></a>
     </div>)}</div>}
   </section>;
 };

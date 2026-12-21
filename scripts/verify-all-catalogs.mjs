@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const checkLinks = process.argv.includes('--check-links');
@@ -23,12 +24,27 @@ const mobileWebHosts = [
 
 function httpsUrl(value, label) {
   assert.equal(typeof value, 'string', `${label}: URL must be a string.`);
-  assert.ok(value.length <= 2048 && !/javascript:|data:|<\/?iframe|iframe|\/embed(?:\/|$)/i.test(value), `${label}: unsafe or embedded URL.`);
+  assert.ok(value.length <= 2048 && !/javascript:|data:|<\/?iframe/i.test(value), `${label}: unsafe URL.`);
   const url = new URL(value);
   assert.equal(url.protocol, 'https:', `${label}: HTTPS is required.`);
   assert.ok(!url.username && !url.password, `${label}: credentials in URLs are forbidden.`);
+  assert.ok(!/(?:^|\/)(?:iframe|embed)(?:\/|$)/i.test(url.pathname), `${label}: embedded game URLs are forbidden.`);
   assert.ok(!disallowedHosts.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`)), `${label}: mirror/deal host is not an official destination.`);
   return url;
+}
+
+function validateArtwork(value, label) {
+  const generatedSvgPrefix = 'data:image/svg+xml;utf8,';
+  if (typeof value === 'string' && value.startsWith(generatedSvgPrefix)) {
+    let svg;
+    try { svg = decodeURIComponent(value.slice(generatedSvgPrefix.length)); }
+    catch { assert.fail(`${label}: malformed generated SVG artwork.`); }
+    assert.match(svg, /^<svg\b/i, `${label}: generated artwork must be an SVG image.`);
+    assert.doesNotMatch(svg, /<script\b|<foreignObject\b|javascript:|<iframe\b|\bon\w+\s*=/i, `${label}: unsafe generated SVG artwork.`);
+    return false;
+  }
+  httpsUrl(value, label);
+  return true;
 }
 
 function assertUnique(items, label) {
@@ -36,6 +52,18 @@ function assertUnique(items, label) {
   const slugs = items.map((item) => item.slug);
   assert.equal(new Set(ids).size, items.length, `${label}: duplicate IDs.`);
   assert.equal(new Set(slugs).size, items.length, `${label}: duplicate slugs.`);
+}
+
+async function loadTsModule(relativePath) {
+  const result = await build({
+    entryPoints: [path.join(root, relativePath)],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+  });
+  const code = result.outputFiles[0].text;
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 
 function validatePc(games) {
@@ -84,12 +112,29 @@ function validateMobile(games) {
   }
 }
 
+function validateStaticWeb(games) {
+  assertUnique(games, 'Built-in Web Arcade');
+  let generatedCovers = 0;
+  for (const game of games) {
+    for (const key of ['title_en', 'title_ar', 'summary_en', 'summary_ar', 'genre']) {
+      assert.ok(typeof game[key] === 'string' && game[key].trim(), `Built-in Web ${game.slug}: missing ${key}.`);
+    }
+    httpsUrl(game.external_url, `Built-in Web ${game.slug} play URL`);
+    if (!validateArtwork(game.cover_url, `Built-in Web ${game.slug} cover`)) generatedCovers += 1;
+    for (const screenshot of game.screenshots ?? []) {
+      if (!validateArtwork(screenshot, `Built-in Web ${game.slug} screenshot`)) generatedCovers += 1;
+    }
+  }
+  return generatedCovers;
+}
+
 async function checkReachability(urls) {
   let cursor = 0;
   let passed = 0;
   let warned = 0;
   const warningSamples = [];
   const results = new Map();
+  const statusCounts = { reachable: 0, forbidden: 0, unreachable: 0, unverified: 0 };
   const queue = [...new Set(urls)];
   await Promise.all(Array.from({ length: Math.min(10, queue.length) }, async () => {
     while (cursor < queue.length) {
@@ -98,37 +143,47 @@ async function checkReachability(urls) {
         let response = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(7000), headers: { 'User-Agent': 'PlayForgeHub-CatalogVerifier/1.0' } });
         if (response.status === 405) response = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(7000), headers: { Range: 'bytes=0-0', 'User-Agent': 'PlayForgeHub-CatalogVerifier/1.0' } });
         const reachable = response.ok || response.status === 206;
-        const restricted = [403, 429, 521].includes(response.status) || response.status >= 500;
-        results.set(url, reachable ? true : restricted ? null : false);
+        const confirmedMissing = response.status === 404 || response.status === 410;
+        const forbidden = response.status === 403;
+        const classification = reachable ? 'reachable' : forbidden ? 'forbidden' : confirmedMissing ? 'unreachable' : 'unverified';
+        results.set(url, reachable ? true : confirmedMissing ? false : null);
+        statusCounts[classification] += 1;
         if (reachable) passed += 1;
-        else { warned += 1; if (warningSamples.length < 20) warningSamples.push(`${response.status}${restricted ? ' (restricted/unverified)' : ''}: ${url}`); }
+        else { warned += 1; if (warningSamples.length < 30) warningSamples.push(`${response.status}${forbidden ? ' (forbidden; availability unverified)' : confirmedMissing ? ' (confirmed missing)' : ' (unverified)'}: ${url}`); }
       } catch (error) {
         warned += 1;
         results.set(url, null);
-        if (warningSamples.length < 20) warningSamples.push(`${error instanceof Error ? error.message : 'network error'} (unverified): ${url}`);
+        statusCounts.unverified += 1;
+        if (warningSamples.length < 30) warningSamples.push(`${error instanceof Error ? error.message : 'network error'} (unverified): ${url}`);
       }
     }
   }));
-  return { checked: queue.length, passed, warned, warningSamples, results };
+  return { checked: queue.length, passed, warned, warningSamples, results, statusCounts };
 }
 
 async function main() {
   const [pc, web, mobile] = await Promise.all(Object.entries(paths).map(async ([name, file]) => [name, JSON.parse(await fs.readFile(file, 'utf8'))]));
+  const { WEB_ARCADE_GAMES: staticWeb } = await loadTsModule('src/data/catalog/webGames.ts');
   const catalogs = Object.fromEntries([pc, web, mobile]);
   validatePc(catalogs.pc);
   validateWeb(catalogs.web);
   validateMobile(catalogs.mobile);
-  console.log(`Catalog schemas pass: PC ${catalogs.pc.length}, Web ${catalogs.web.length}, Mobile ${catalogs.mobile.length}.`);
+  const generatedStaticCovers = validateStaticWeb(staticWeb);
+  const publicWebSlugs = new Set(catalogs.web.map((game) => game.slug));
+  const builtInWebOverlap = staticWeb.filter((game) => publicWebSlugs.has(game.slug)).length;
+  console.log(`Catalog schemas pass: PC ${catalogs.pc.length}, Web JSON ${catalogs.web.length}, Web built-in source ${staticWeb.length} (${builtInWebOverlap} overlap; ${generatedStaticCovers} safe generated SVG artworks), Mobile ${catalogs.mobile.length}.`);
   if (checkLinks) {
     const artworkUrls = [
       ...catalogs.pc.map((game) => game.coverUrl),
       ...catalogs.web.filter((game) => !game.hidden).flatMap((game) => [game.cover_url, ...(Array.isArray(game.screenshots) ? game.screenshots : [])]),
       ...catalogs.mobile.map((game) => game.coverUrl),
+      ...staticWeb.flatMap((game) => [game.cover_url, ...(Array.isArray(game.screenshots) ? game.screenshots : [])]).filter((url) => !url.startsWith('data:')),
     ];
     const officialUrls = [
       ...catalogs.pc.map((game) => game.officialUrl),
       ...catalogs.web.filter((game) => !game.hidden).map((game) => game.external_url),
       ...catalogs.mobile.filter((game) => !game.hidden).flatMap((game) => Object.values(game.officialLinks).filter(Boolean)),
+      ...staticWeb.map((game) => game.external_url),
     ];
     const live = await checkReachability([...artworkUrls, ...officialUrls]);
     const brokenArtwork = [...new Set(artworkUrls)].filter((url) => live.results.get(url) === false);
@@ -154,6 +209,7 @@ async function main() {
       checked: live.checked,
       passed: live.passed,
       warned: live.warned,
+      statusCounts: live.statusCounts,
       brokenArtwork: brokenArtwork.length,
       brokenOfficialLinks: brokenOfficial.length,
       unverifiedOfficialLinks: unverifiedOfficial.length,

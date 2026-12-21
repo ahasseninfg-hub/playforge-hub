@@ -244,7 +244,7 @@ export const UserProfilePage: React.FC = () => {
       <div className="glass-surface relative overflow-hidden rounded-3xl border border-slate-200/90 p-6 dark:border-white/10 sm:p-8">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-r from-violet-600/15 via-cyan-500/10 to-fuchsia-500/15 blur-2xl dark:from-violet-600/25 dark:via-cyan-500/15 dark:to-fuchsia-500/20"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-r from-violet-600/15 via-indigo-500/10 to-fuchsia-500/15 blur-2xl dark:from-violet-600/25 dark:via-indigo-500/15 dark:to-fuchsia-500/20"
         />
 
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
@@ -329,7 +329,7 @@ export const UserProfilePage: React.FC = () => {
           </div>
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-              <Play className="h-3.5 w-3.5 text-cyan-500" />
+              <Play className="h-3.5 w-3.5 text-[var(--accent)]" />
               {t.profile.stats.totalPlays}
             </p>
             <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
@@ -376,7 +376,7 @@ export const UserProfilePage: React.FC = () => {
           onClick={() => setActiveTab('bookmarks')}
           className={`inline-flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-bold transition ${
             activeTab === 'bookmarks'
-              ? 'border-cyan-500 text-cyan-600 dark:text-cyan-300'
+              ? 'border-[var(--accent)] text-[var(--accent)]'
               : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
           }`}
         >
@@ -514,7 +514,7 @@ export const UserProfilePage: React.FC = () => {
                   />
                 </div>
                 {avatarCompression && (
-                  <p className="mt-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
+                  <p className="mt-1 text-[10px] font-semibold text-[var(--accent)]">
                     Compressed: {(avatarCompression.originalSize / 1024 / 1024).toFixed(2)} MB →{' '}
                     {(avatarCompression.compressedSize / 1024).toFixed(0)} KB (-{avatarCompression.savingsPercent.toFixed(0)}%)
                   </p>

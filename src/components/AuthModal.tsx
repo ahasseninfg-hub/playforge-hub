@@ -232,7 +232,7 @@ export const AuthModal: React.FC = () => {
             </p>
           )}
           {success && (
-            <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            <p role="status" className="rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-medium text-[var(--accent)]">
               {success}
             </p>
           )}

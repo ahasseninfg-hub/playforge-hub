@@ -1784,7 +1784,7 @@ export const CreateGamePage: React.FC = () => {
                           : 'border-transparent opacity-75 hover:opacity-100'
                       }`}
                     >
-                      <img src={preset.dataUri} alt={preset.labelEn} className="aspect-video w-full object-cover" />
+                      <img src={preset.dataUri} alt={preset.labelEn} loading="lazy" decoding="async" className="aspect-video w-full object-cover" />
                     </button>
                   ))}
                 </div>
@@ -1959,7 +1959,7 @@ export const CreateGamePage: React.FC = () => {
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 shadow-lg dark:border-white/10">
-              <img src={effectiveCover} alt="Cover" className="aspect-video w-full object-cover" />
+              <img src={effectiveCover} alt="Cover" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="aspect-video w-full object-cover" />
             </div>
 
             {/* Drag-and-Drop / Click Custom Cover Uploader */}

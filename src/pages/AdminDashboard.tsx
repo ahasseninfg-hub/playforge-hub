@@ -19,7 +19,6 @@ import {
   Star,
   Smartphone,
   Trash2,
-  Upload,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -28,6 +27,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { dataProvider } from '../services/dataProvider';
 import { isMissingGameCover } from '../utils/gameCover';
+import { isSafeAdminCoverUrl } from '../utils/adminCoverUpload';
 import { DEFAULT_MODERATOR_PERMISSIONS } from '../utils/adminAccess';
 import type {
   AdminCatalogGame,
@@ -49,6 +49,8 @@ import { detectAdminStorePlatform, sortAdminStoreLinks } from '../utils/pcStoref
 import { WeeklyJamAdminPanel } from '../components/WeeklyJamAdminPanel';
 import { RadarBroadcastAdminPanel } from '../components/RadarBroadcastAdminPanel';
 import { MobileGamesAdminPanel } from '../components/MobileGamesAdminPanel';
+import { AdminCoverImageField } from '../components/AdminCoverImageField';
+import { GameCoverImage } from '../components/GameCoverImage';
 import { ResponsivePagination } from '../components/ResponsivePagination';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets';
@@ -100,12 +102,6 @@ function emptyGame(catalog: ManagedGame['catalog'] = 'web_arcade'): ManagedGame 
     allow_iframe: false,
     payload: {},
   };
-}
-
-function readableSize(bytes: number): string {
-  return bytes >= 1024 * 1024
-    ? `${(bytes / 1024 / 1024).toFixed(2)} MB`
-    : `${Math.round(bytes / 1024)} KB`;
 }
 
 export const AdminDashboard: React.FC = () => {
@@ -351,6 +347,10 @@ export const AdminDashboard: React.FC = () => {
   const saveGame = async (event: React.FormEvent) => {
     event.preventDefault();
     if (uploading || uploadingScreenshots) return;
+    if (!isSafeAdminCoverUrl(form.cover_url)) {
+      setCoverUploadError(txt('يجب أن يكون رابط الغلاف HTTPS آمناً.', 'Cover image URLs must use safe HTTPS.'));
+      return;
+    }
     setSaving(true);
     try {
       await dataProvider.saveManagedGame(
@@ -658,7 +658,7 @@ export const AdminDashboard: React.FC = () => {
       </header>
 
       {transferComplete && (
-        <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+        <p role="status" className="rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] p-4 text-sm text-[var(--accent)]">
           {txt(
             'اكتمل نقل الملكية. حدّث قيمة VITE_ADMIN_EMAIL في إعدادات Vercel إلى بريد المالك الجديد ثم أعد النشر.',
             'Ownership transfer is complete. Update VITE_ADMIN_EMAIL in Vercel to the new owner’s email and redeploy.'
@@ -762,8 +762,8 @@ export const AdminDashboard: React.FC = () => {
               return (
                 <article key={`${game.catalog}:${game.slug}`} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    {game.cover_url ? (
-                      <img src={game.cover_url} alt="" className="h-14 w-20 shrink-0 rounded-md bg-[var(--surface-container-high)] object-cover" loading="lazy" referrerPolicy="no-referrer" />
+                    {game.cover_url && isSafeAdminCoverUrl(game.cover_url) ? (
+                      <GameCoverImage src={game.cover_url} alt={game.title_en} title={game.title_en} loading="lazy" imageWidth={160} className="h-14 w-20 shrink-0 rounded-md bg-[var(--surface-container-high)] object-cover" />
                     ) : (
                       <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-md bg-[var(--surface-container-high)] text-[var(--text-secondary)]"><Gamepad2 className="h-5 w-5" /></div>
                     )}
@@ -939,47 +939,18 @@ export const AdminDashboard: React.FC = () => {
               </section>
             )}
             <label className="block text-xs font-semibold">{txt('الوسوم مفصولة بفواصل', 'Tags, separated by commas')}<input value={form.tags.join(', ')} onChange={(event) => updateForm('tags', event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold">{txt('التقييم من 5', 'Rating out of 5')}<input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(event) => updateForm('rating', Number(event.target.value))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-              <label className="block text-xs font-semibold">
-                {txt('رابط صورة الغلاف', 'Cover image URL')}
-                <input
-                  type="url"
-                  value={form.cover_url}
-                  onChange={(event) => {
-                    updateForm('cover_url', event.target.value);
-                    setCoverUploadError(null);
-                  }}
-                  className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm"
-                />
-              </label>
-            </div>
-            <label
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                void uploadCover(event.dataTransfer.files?.[0]);
-              }}
-              className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[var(--border-strong)] p-3 text-xs font-semibold"
-            >
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {txt('ارفع أو اسحب غلافاً (WebP تلقائي)', 'Upload or drop a cover (auto WebP)')}
-              <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => void uploadCover(event.target.files?.[0])} className="sr-only" />
-            </label>
-            {coverUploadError && (
-              <p role="alert" className="text-sm font-medium text-red-500">
-                {coverUploadError}
-              </p>
-            )}
-            {form.cover_url && (
-              <img
-                src={form.cover_url}
-                alt={txt('معاينة غلاف اللعبة', 'Game cover preview')}
-                className="max-h-48 w-full rounded-lg bg-[var(--surface-container-high)] object-contain"
-                referrerPolicy="no-referrer"
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold">{txt('التقييم من 5', 'Rating out of 5')}<input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(event) => updateForm('rating', Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>
+              <AdminCoverImageField
+                value={form.cover_url}
+                onChange={(value) => { updateForm('cover_url', value); setCoverUploadError(null); setCompression(null); }}
+                onUpload={uploadCover}
+                isArabic={isArabic}
+                uploading={uploading}
+                error={coverUploadError}
+                compression={compression}
               />
-            )}
-            {compression && <p className="text-xs font-semibold text-emerald-500">Compressed: {readableSize(compression.originalSize)} → {readableSize(compression.compressedSize)} (-{compression.savingsPercent.toFixed(0)}%)</p>}
+            </div>
             <label className="block text-xs font-semibold">
               {txt('صور لقطات الشاشة (اختياري)', 'Screenshots (optional)')}
               <input
@@ -1004,7 +975,9 @@ export const AdminDashboard: React.FC = () => {
               <div className="flex gap-2 overflow-x-auto">
                 {(form.screenshots ?? []).map((url, index) => (
                   <div key={`${url}-${index}`} className="group relative h-14 w-20 shrink-0">
-                    <img src={url} alt="" className="h-full w-full rounded-md object-cover" loading="lazy" />
+                    {isSafeAdminCoverUrl(url)
+                      ? <GameCoverImage src={url} alt={txt('لقطة شاشة', 'Screenshot')} loading="lazy" imageWidth={160} className="h-full w-full rounded-md object-cover" />
+                      : <div className="flex h-full w-full items-center justify-center rounded-md bg-[var(--surface-container-high)]"><Gamepad2 aria-hidden="true" className="h-5 w-5 text-[var(--text-secondary)]" /></div>}
                     <button
                       type="button"
                       aria-label={txt('إزالة لقطة الشاشة', 'Remove screenshot')}
@@ -1242,7 +1215,7 @@ export const AdminDashboard: React.FC = () => {
                         {ticket.name || txt('بدون اسم', 'No name')} · {ticket.email} · {new Date(ticket.created_at).toLocaleString(isArabic ? 'ar' : 'en')}
                       </p>
                     </div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ticket.status === 'new' ? 'bg-amber-500/15 text-amber-500' : 'bg-emerald-500/15 text-emerald-500'}`}>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ticket.status === 'new' ? 'bg-amber-500/15 text-amber-500' : 'bg-[var(--accent-soft)] text-[var(--accent)]'}`}>
                       {ticket.status === 'new' ? txt('جديد', 'New') : txt('تمت المعالجة', 'Processed')}
                     </span>
                   </div>

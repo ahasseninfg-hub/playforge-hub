@@ -717,7 +717,7 @@ export default async function handler(request: BroadcastRequest, response: Broad
   }
 
   const auth = await authorize(request);
-  if (!auth.ok) {
+  if (auth.ok === false) {
     response.status(auth.status).json({ error: auth.error, ...(auth.code ? { code: auth.code } : {}) });
     return;
   }

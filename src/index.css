@@ -32,8 +32,8 @@
   --on-accent: #FFFFFF;
   --accent-soft: rgba(124, 58, 237, 0.12);
 
-  /* Semantic Verification Token */
-  --verified: #059669;
+  /* Brand-aligned Verification Token */
+  --verified: #7C3AED;
 
   /* Typography Families */
   --font-display: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
@@ -75,8 +75,8 @@
   --on-accent: #FFFFFF;
   --accent-soft: rgba(139, 92, 246, 0.14);
 
-  /* Semantic Verification Token */
-  --verified: #10B981;
+  /* Brand-aligned Verification Token */
+  --verified: #8B5CF6;
 }
 
 
@@ -135,6 +135,14 @@ button,
 @media (max-width: 639px) {
   :where(input, select, textarea) {
     font-size: 16px !important;
+  }
+
+  :where(button, [role="button"]) {
+    min-height: 44px;
+  }
+
+  :where(button[aria-label]) {
+    min-width: 44px;
   }
 }
 

@@ -27,7 +27,7 @@ const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
 const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
-  '/', '/daily-guess', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/weekly-jam', '/ai-radar',
+  '/', '/daily-guess', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/weekly-jam', '/ai-radar', '/studio',
   '/pc-deals', '/steam-updates',
   '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
 ]);
@@ -344,6 +344,11 @@ function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
     '/mobile-games': {
       title: arabic ? 'ألعاب الهاتف — PlayForge Hub' : 'Mobile Games — PlayForge Hub',
       description: arabic ? 'اكتشف ألعاب الهاتف بروابط مباشرة من Google Play وApp Store وألعاب لمس تعمل في متصفح الهاتف.' : 'Discover mobile games with direct Google Play and App Store links, plus touch games that run in your browser.',
+      image: FALLBACK_IMAGE,
+    },
+    '/studio': {
+      title: arabic ? 'استوديو ألعاب الذكاء الاصطناعي — PlayForge Hub' : 'AI Game Studio — PlayForge Hub',
+      description: arabic ? 'صمّم لعبة HTML5 قابلة للعب في المتصفح، ثم حسّنها وشاركها مع مجتمع PlayForge.' : 'Create a playable HTML5 game in your browser, polish it, and share it with the PlayForge community.',
       image: FALLBACK_IMAGE,
     },
   };

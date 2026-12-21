@@ -138,7 +138,7 @@ export const Footer: React.FC = () => {
               </div>
             ) : submitted ? (
               <div className="space-y-4">
-                <p role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-500">
+                <p role="status" className="rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] p-4 text-sm text-[var(--accent)]">
                   {txt('تم حفظ رسالتك بنجاح. شكرًا لتواصلك معنا.', 'Your message was saved successfully. Thank you for contacting us.')}
                 </p>
                 {supportEmail ? (

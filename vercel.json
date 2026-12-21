@@ -19,6 +19,11 @@
   },
   "redirects": [
     {
+      "source": "/web-games",
+      "destination": "/web-arcade",
+      "statusCode": 301
+    },
+    {
       "source": "/pc-vault",
       "destination": "/free-games",
       "statusCode": 301
@@ -141,6 +146,11 @@
       "source": "/github-student-developer-pack",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/github-student-developer-pack"
+    },
+    {
+      "source": "/studio",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/studio"
     },
     {
       "source": "/:path((?!api/|robots\\.txt$|sitemap\\.xml$).*)",

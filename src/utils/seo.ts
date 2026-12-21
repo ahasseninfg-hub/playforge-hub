@@ -41,6 +41,11 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
       ? { title: game ? `${game} — ألعاب الهاتف | PlayForge Hub` : 'ألعاب الهاتف — PlayForge Hub', description: 'اكتشف ألعاب الهاتف بروابط مباشرة من Google Play وApp Store وألعاب لمس تعمل في متصفح الهاتف.' }
       : { title: game ? `${game} — Mobile Games | PlayForge Hub` : 'Mobile Games — PlayForge Hub', description: 'Discover mobile games with direct Google Play and App Store links, plus touch games that run in your browser.' };
   }
+  if (pathname === '/studio' || pathname === '/create') {
+    return lang === 'ar'
+      ? { title: 'استوديو ألعاب الذكاء الاصطناعي — PlayForge Hub', description: 'صمّم لعبة HTML5 قابلة للعب في المتصفح، ثم حسّنها وشاركها مع مجتمع PlayForge.' }
+      : { title: 'AI Game Studio — PlayForge Hub', description: 'Create a playable HTML5 game in your browser, polish it, and share it with the PlayForge community.' };
+  }
   const requestedTab = params.get('tab');
   const selectedTab = pathname === '/ai-radar'
     ? requestedTab === 'offers' || requestedTab === 'student-pack' ? requestedTab : 'news'

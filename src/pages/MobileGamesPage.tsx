@@ -54,9 +54,10 @@ function MobileGameCard({ game, isArabic }: { game: MobileGame; isArabic: boolea
   const title = game.title;
   const summary = isArabic ? game.summary_ar : game.summary_en;
   const isWeb = game.mode === 'mobile_web';
+  useEffect(() => { setImageFailed(false); }, [game.coverUrl]);
   return <article className="group overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--accent-soft)] hover:shadow-xl">
     <Link to={`/mobile-games/${game.slug}`} aria-label={`${isArabic ? 'تفاصيل' : 'Details'}: ${title}`} className="relative block aspect-[16/10] overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">
-      {!imageFailed ? <img src={game.coverUrl} alt={title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950 p-4 text-center text-violet-200"><Gamepad2 aria-hidden="true" className="h-9 w-9 opacity-80" /><span className="line-clamp-2 text-sm font-bold">{title}</span></div>}
+      {game.coverUrl && !imageFailed ? <img src={game.coverUrl} alt={title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950 p-4 text-center text-violet-200"><Gamepad2 aria-hidden="true" className="h-9 w-9 opacity-80" /><span className="line-clamp-2 text-sm font-bold">{title}</span></div>}
       <span className="absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">
         {isWeb ? <Globe2 aria-hidden="true" className="h-3 w-3" /> : <Store aria-hidden="true" className="h-3 w-3" />}
         {isArabic ? (isWeb ? 'متصفح فوري' : 'متجر رسمي') : (isWeb ? 'Instant browser' : 'Official store')}

@@ -338,7 +338,7 @@ export const AiRadarPage: React.FC = () => {
                     <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">{perk.provider}</p>
                     <h3 className="mt-1 font-display text-base font-bold">{isArabic ? perk.title_ar : perk.title_en}</h3>
                     <p className="mt-2 text-xs leading-5 text-[var(--text-secondary)]">{isArabic ? perk.summary_ar : perk.summary_en}</p>
-                    {href && <a href={href} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent)]">{txt('تفاصيل الشريك', 'Partner details')}<ExternalLink className="h-3.5 w-3.5" /></a>}
+                    {href && <a href={href} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-[var(--accent)]">{txt('تفاصيل الشريك', 'Partner details')}<ExternalLink className="h-3.5 w-3.5" /></a>}
                   </article>;
                 })}
               </div>

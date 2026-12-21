@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MobileGame } from '../src/types/mobileGame';
 import { clearMobileGameCatalogCache, getMobileGameCatalog, mergeMobileGameCatalog, parseMobileGameCatalog } from '../src/services/mobileGameService';
 import { filterMobileGames, paginateMobileGames } from '../src/utils/mobileGameFilters';
-import { validateMobileGameLinks } from '../src/utils/mobileGameAdmin';
+import { managedMobileGameToMetadata, mobileFormToMetadata, mobileGameToManagedGame, validateMobileGameLinks } from '../src/utils/mobileGameAdmin';
 
 const catalogUrl = new URL('../public/data/mobile-games.json', import.meta.url);
 const rawCatalog: unknown = JSON.parse(readFileSync(catalogUrl, 'utf8'));
@@ -104,6 +104,34 @@ describe('mobile game filters and pagination', () => {
     expect(validateMobileGameLinks({ webPlay: 'https://poki.com/game/example' }, ['mobile_web'], 'mobile_web')).toBe('webPlay:unverified_domain');
     expect(validateMobileGameLinks({ webPlay: 'https://example.com/embed/game' }, ['mobile_web'], 'mobile_web')).toBe('webPlay:invalid_https');
     expect(validateMobileGameLinks({}, ['android'], 'store')).toBe('link:required');
+  });
+
+  it('persists uploaded or URL-based cover values in the managed mobile payload and supports the branded no-cover fallback', () => {
+    const form = {
+      developer: 'Test Studio', mode: 'store' as const, platforms: ['android'] as const,
+      genre: 'puzzle' as const, orientation: 'portrait' as const, pricing: 'free' as const,
+      offlinePlayable: false, multiplayer: false, sizeLabel: '100 MB',
+      googlePlay: 'https://play.google.com/store/apps/details?id=com.example.test',
+      appStore: '', webPlay: '', officialSite: '',
+    };
+    const coverUrl = 'https://project.supabase.co/storage/v1/object/public/game-assets/mobile.webp';
+    const metadata = mobileFormToMetadata(form, {
+      id: 'mobile-admin-test-game', slug: 'test-game', title: 'Test Game', rating: 4.5,
+      summary_ar: 'لعبة اختبار', summary_en: 'A test game', coverUrl,
+    });
+    expect(metadata?.coverUrl).toBe(coverUrl);
+    const managed = mobileGameToManagedGame(metadata!);
+    expect(managed.cover_url).toBe(coverUrl);
+    expect(managedMobileGameToMetadata(managed)?.coverUrl).toBe(coverUrl);
+
+    const withoutCover = mobileGameToManagedGame({ ...metadata!, coverUrl: '' });
+    expect(withoutCover.cover_url).toBe('');
+    expect(managedMobileGameToMetadata(withoutCover)?.coverUrl).toBe('');
+  });
+
+  it('accepts a managed mobile coverless record so the UI can render its branded fallback', () => {
+    const game = makeStoreGame({ coverUrl: '' });
+    expect(parseMobileGameCatalog([game])).toHaveLength(1);
   });
 });
 

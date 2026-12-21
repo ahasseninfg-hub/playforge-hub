@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Edit3, Eye, EyeOff, Gamepad2, Plus, Search, Star, Trash2, X } from 'lucide-react';
+import { Check, Edit3, Eye, EyeOff, Plus, Search, Star, Trash2, X } from 'lucide-react';
 import { dataProvider } from '../services/dataProvider';
 import { clearMobileGameCatalogCache, getBuiltInMobileGameCatalog } from '../services/mobileGameService';
 import type { ManagedGame } from '../types';
 import type { MobileGame, MobileGameGenre, MobileGameMode, MobileOrientation, MobilePlatform, MobilePricing } from '../types/mobileGame';
 import { managedMobileGameToMetadata, mobileGameToManagedGame, mobileFormToMetadata, validateMobileGameLinks, type MobileAdminForm } from '../utils/mobileGameAdmin';
+import { AdminCoverImageField, type AdminCoverCompression } from './AdminCoverImageField';
+import { isSafeAdminCoverUrl } from '../utils/adminCoverUpload';
 import { ResponsivePagination } from './ResponsivePagination';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
 
@@ -34,11 +36,6 @@ const GENRE_LABELS: Record<MobileGameGenre, [string, string]> = {
   puzzle: ['ألغاز', 'Puzzle'], sports: ['رياضة', 'Sports'], strategy: ['استراتيجية', 'Strategy'],
   rpg: ['أدوار', 'RPG'], arcade_io: ['أركيد و.io', 'Arcade / .io'],
 };
-
-function safeCoverUrl(value: string): boolean {
-  try { const url = new URL(value.trim()); return url.protocol === 'https:' && !url.username && !url.password && !/iframe|embed/i.test(`${url.hostname}${url.pathname}`); }
-  catch { return false; }
-}
 
 function slugify(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
@@ -72,7 +69,9 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
   const [form, setForm] = useState<MobileAdminForm>(EMPTY_FORM);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [imageFailed, setImageFailed] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [coverCompression, setCoverCompression] = useState<AdminCoverCompression | null>(null);
+  const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
 
   const text = (ar: string, en: string) => isArabic ? ar : en;
   const refresh = async () => {
@@ -122,13 +121,30 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
 
   const resetForm = () => {
     setEditingSlug(null); setTitle(''); setSlug(''); setSlugTouched(false); setSummaryAr(''); setSummaryEn(''); setCoverUrl('');
-    setRating(4.5); setFeatured(false); setHidden(false); setForm(EMPTY_FORM); setFormError(''); setImageFailed(false);
+    setRating(4.5); setFeatured(false); setHidden(false); setForm(EMPTY_FORM); setFormError(''); setCoverCompression(null); setCoverUploadError(null);
   };
   const editEntry = ({ game }: MobileAdminEntry) => {
     setEditingSlug(game.slug); setTitle(game.title); setSlug(game.slug); setSlugTouched(true); setSummaryAr(game.summary_ar); setSummaryEn(game.summary_en);
     setCoverUrl(game.coverUrl); setRating(game.rating ?? 4.5); setFeatured(game.featured === true); setHidden(game.hidden === true);
     setForm({ ...EMPTY_FORM, developer: game.developer, mode: game.mode, platforms: [...game.platforms], genre: game.genre, orientation: game.orientation, pricing: game.pricing, offlinePlayable: game.offlinePlayable, multiplayer: game.multiplayer, sizeLabel: game.sizeLabel, googlePlay: game.officialLinks.googlePlay ?? '', appStore: game.officialLinks.appStore ?? '', webPlay: game.officialLinks.webPlay ?? '', officialSite: game.officialLinks.officialSite ?? '' });
-    setFormError(''); setImageFailed(false); window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) });
+    setFormError(''); setCoverCompression(null); setCoverUploadError(null); window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) });
+  };
+
+  const uploadCover = async (file: File) => {
+    setCoverUploading(true);
+    setCoverUploadError(null);
+    try {
+      const result = await dataProvider.uploadAdminGameAsset(file);
+      setCoverUrl(result.url);
+      setCoverCompression(result.compression);
+      showToast(text('تم ضغط الغلاف ورفعه.', 'Cover compressed and uploaded.'), 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : text('تعذر رفع صورة الغلاف.', 'Could not upload the cover image.');
+      setCoverUploadError(message);
+      showToast(message, 'error');
+    } finally {
+      setCoverUploading(false);
+    }
   };
 
   const save = async (event: React.FormEvent) => {
@@ -138,7 +154,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
       setFormError(text('أكمل الاسم والمطور والروابط والوصفين والحجم.', 'Complete title, developer, links, both summaries, and size.'));
       return;
     }
-    if (!safeCoverUrl(coverUrl)) { setFormError(text('رابط الغلاف يجب أن يكون HTTPS آمناً.', 'Cover artwork must be a safe HTTPS URL.')); return; }
+    if (!isSafeAdminCoverUrl(coverUrl)) { setFormError(text('رابط الغلاف يجب أن يكون HTTPS آمناً.', 'Cover artwork must be a safe HTTPS URL.')); return; }
     if (entries.some((entry) => entry.game.slug === cleanSlug && entry.game.slug !== editingSlug)) {
       setFormError(text('هذا الرابط المختصر مستخدم بالفعل.', 'That slug is already in use.'));
       return;
@@ -210,11 +226,10 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold">Google Play URL<input value={form.googlePlay} onChange={(event) => setForm((value) => ({ ...value, googlePlay: event.target.value }))} placeholder="https://play.google.com/store/apps/details?id=..." className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs" /></label><label className="text-xs font-semibold">App Store URL<input value={form.appStore} onChange={(event) => setForm((value) => ({ ...value, appStore: event.target.value }))} placeholder="https://apps.apple.com/.../id..." className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs" /></label><label className="text-xs font-semibold">{text('رابط اللعب المباشر من الهاتف', 'Mobile web play URL')}<input value={form.webPlay} onChange={(event) => setForm((value) => ({ ...value, webPlay: event.target.value }))} placeholder="https://official-game-domain.example" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs" /></label><label className="text-xs font-semibold">{text('الموقع الرسمي (اختياري)', 'Official website (optional)')}<input value={form.officialSite} onChange={(event) => setForm((value) => ({ ...value, officialSite: event.target.value }))} placeholder="https://official-publisher.example" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs" /></label></div>
       <div className="grid gap-3 sm:grid-cols-4"><label className="text-xs font-semibold">{text('النوع', 'Genre')}<select value={form.genre} onChange={(event) => setForm((value) => ({ ...value, genre: event.target.value as MobileGameGenre }))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-xs">{GENRES.map((value) => <option key={value} value={value}>{text(...GENRE_LABELS[value])}</option>)}</select></label><label className="text-xs font-semibold">{text('الاتجاه', 'Orientation')}<select value={form.orientation} onChange={(event) => setForm((value) => ({ ...value, orientation: event.target.value as MobileOrientation }))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-xs">{ORIENTATIONS.map((value) => <option key={value} value={value}>{value === 'portrait' ? text('عمودي', 'Portrait') : value === 'landscape' ? text('أفقي', 'Landscape') : text('كلاهما', 'Both')}</option>)}</select></label><label className="text-xs font-semibold">{text('السعر', 'Pricing')}<select value={form.pricing} onChange={(event) => setForm((value) => ({ ...value, pricing: event.target.value as MobilePricing }))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-xs">{PRICING.map((value) => <option key={value} value={value}>{value === 'free' ? text('مجانية', 'Free') : value === 'freemium' ? text('مجانية مع مشتريات', 'Freemium') : text('مدفوعة', 'Paid')}</option>)}</select></label><label className="text-xs font-semibold">{text('الحجم', 'Size label')}<input value={form.sizeLabel} onChange={(event) => setForm((value) => ({ ...value, sizeLabel: event.target.value }))} placeholder="~1.8 GB / Instant Web" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-xs" required /></label></div>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold">{text('الوصف بالعربية', 'Arabic summary')}<textarea value={summaryAr} onChange={(event) => setSummaryAr(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" required /></label><label className="text-xs font-semibold">{text('الوصف بالإنجليزية', 'English summary')}<textarea value={summaryEn} onChange={(event) => setSummaryEn(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" required /></label></div>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_150px]"><label className="text-xs font-semibold">{text('رابط صورة الغلاف (HTTPS)', 'Cover image URL (HTTPS)')}<input value={coverUrl} onChange={(event) => { setCoverUrl(event.target.value); setImageFailed(false); }} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" required /></label><label className="text-xs font-semibold">{text('التقييم من 5', 'Rating / 5')}<input type="number" min="1" max="5" step="0.1" value={rating} onChange={(event) => setRating(Number(event.target.value))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label></div>
-      {coverUrl && <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">{!imageFailed && safeCoverUrl(coverUrl) ? <img src={coverUrl} alt={text('معاينة غلاف اللعبة', 'Game cover preview')} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-contain" /> : <Gamepad2 aria-hidden="true" className="h-10 w-10 text-violet-300" />}</div>}
+      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_150px]"><AdminCoverImageField value={coverUrl} onChange={(value) => { setCoverUrl(value); setCoverCompression(null); setCoverUploadError(null); }} onUpload={uploadCover} isArabic={isArabic} uploading={coverUploading} error={coverUploadError} compression={coverCompression} /><label className="text-xs font-semibold">{text('التقييم من 5', 'Rating / 5')}<input type="number" min="1" max="5" step="0.1" value={rating} onChange={(event) => setRating(Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label></div>
       <div className="grid gap-2 sm:grid-cols-2">{formToggles.map(({ key, checked, label }) => <label key={key} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs"><input type="checkbox" checked={checked} onChange={(event) => { const value = event.target.checked; if (key === 'featured') setFeatured(value); else if (key === 'hidden') setHidden(value); else setForm((current) => ({ ...current, [key]: value })); }} />{label}</label>)}</div>
       {formError && <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-xs text-rose-500">{formError}</p>}
-      <div className="grid gap-2 sm:flex sm:flex-wrap"><button type="submit" disabled={saving || (editingSlug ? !canModifyEntry(entries.find((entry) => entry.game.slug === editingSlug) ?? { game: {} as MobileGame, managed: null, source: 'builtin' }) : !canAdd)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50"><Check className="h-4 w-4" />{saving ? text('جارٍ الحفظ...', 'Saving...') : text('حفظ', 'Save')}</button>{editingSlug && <button type="button" onClick={resetForm} className="min-h-11 rounded-lg border border-[var(--border-hairline)] px-4 py-2.5 text-xs font-semibold">{text('إلغاء التعديل', 'Cancel edit')}</button>}</div>
+      <div className="grid gap-2 sm:flex sm:flex-wrap"><button type="submit" disabled={saving || coverUploading || (editingSlug ? !canModifyEntry(entries.find((entry) => entry.game.slug === editingSlug) ?? { game: {} as MobileGame, managed: null, source: 'builtin' }) : !canAdd)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50"><Check className="h-4 w-4" />{saving ? text('جارٍ الحفظ...', 'Saving...') : text('حفظ', 'Save')}</button>{editingSlug && <button type="button" onClick={resetForm} className="min-h-11 rounded-lg border border-[var(--border-hairline)] px-4 py-2.5 text-xs font-semibold">{text('إلغاء التعديل', 'Cancel edit')}</button>}</div>
     </form>
     <section className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4"><label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3"><Search className="h-4 w-4 text-[var(--text-secondary)]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text('ابحث بالاسم أو الرابط أو المطور...', 'Search title, slug, or developer...')} className="min-w-0 w-full bg-transparent text-base outline-none sm:text-sm" /></label><div className="scrollbar-none flex snap-x gap-2 overflow-x-auto">{filters.map(([id, ar, en]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`min-h-11 min-w-max shrink-0 snap-start rounded-full border px-3 py-1.5 text-xs font-semibold ${filter === id ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{text(ar, en)}</button>)}</div><p className="text-xs text-[var(--text-secondary)]">{text(`${visibleEntries.length.toLocaleString('ar')} لعبة · صفحة ${currentPage} من ${pageCount}`, `${visibleEntries.length.toLocaleString()} games · page ${currentPage} of ${pageCount}`)}</p></section>
     {loading ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="pf-skeleton h-32 rounded-xl" />)}</div> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{currentEntries.map((entry) => <article key={entry.game.slug} className="flex gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3"><img src={entry.game.coverUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-20 w-28 rounded-lg bg-[var(--surface-container-high)] object-cover" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1"><span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent)]">{entry.source === 'database' ? text('قاعدة البيانات', 'DB') : text('مدمجة', 'Built-in')}</span><span className="rounded-full border border-[var(--border-hairline)] px-2 py-0.5 text-[9px]">{entry.game.platforms.map((platform) => platform === 'mobile_web' ? 'Web' : platform).join(' · ')}</span></div><h3 className="mt-1 truncate text-sm font-bold">{entry.game.title}</h3><p className="truncate text-[10px] text-[var(--text-secondary)]">{entry.game.developer} · /{entry.game.slug}</p><div className="mt-2 flex flex-wrap gap-1">{canModifyEntry(entry) && <><button type="button" onClick={() => editEntry(entry)} title={text('تعديل', 'Edit')} className="rounded-md border border-[var(--border-hairline)] p-1.5 text-[var(--accent)]"><Edit3 className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void persistFlags(entry, { hidden: !entry.game.hidden })} title={entry.game.hidden ? text('إظهار', 'Unhide') : text('إخفاء', 'Hide')} className="rounded-md border border-[var(--border-hairline)] p-1.5">{entry.game.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}</button><button type="button" onClick={() => void persistFlags(entry, { featured: !entry.game.featured })} title={entry.game.featured ? text('إزالة التمييز', 'Unfeature') : text('تمييز', 'Feature')} className={`rounded-md border border-[var(--border-hairline)] p-1.5 ${entry.game.featured ? 'text-amber-500' : ''}`}><Star className="h-3.5 w-3.5" /></button></>}{canDelete && entry.managed && <button type="button" onClick={() => void removeEntry(entry)} title={text('حذف من قاعدة البيانات', 'Delete DB record')} className="rounded-md border border-[var(--border-hairline)] p-1.5 text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>}</div></div></article>)}</div>}

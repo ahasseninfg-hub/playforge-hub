@@ -44,11 +44,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         {toasts.map((toast) => {
           const icon =
             toast.type === 'success' ? (
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--accent)]" />
             ) : toast.type === 'error' ? (
               <AlertCircle className="h-5 w-5 shrink-0 text-rose-400" />
             ) : (
-              <Info className="h-5 w-5 shrink-0 text-cyan-400" />
+              <Info className="h-5 w-5 shrink-0 text-[var(--text-secondary)]" />
             );
 
           return (

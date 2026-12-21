@@ -41,6 +41,7 @@ export const MobileGameDetailPage: React.FC = () => {
   }, []);
 
   const game = games.find((item) => item.slug === slug);
+  useEffect(() => { setImageFailed(false); }, [game?.coverUrl]);
   const related = useMemo(() => game ? games.filter((item) => item.slug !== game.slug && item.genre === game.genre).slice(0, 4) : [], [games, game]);
   useEffect(() => {
     if (!game) return;
@@ -66,7 +67,7 @@ export const MobileGameDetailPage: React.FC = () => {
     <Link to="/mobile-games" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] transition hover:text-[var(--accent)]"><ArrowLeft aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />{isArabic ? 'كل ألعاب الهاتف' : 'All Mobile Games'}</Link>
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
       <div className="relative min-h-64 overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950 sm:min-h-[420px]">
-        {!imageFailed ? <img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover" /> : <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-6 text-center text-violet-200 sm:min-h-[420px]"><Gamepad2 aria-hidden="true" className="h-14 w-14" /><span className="font-display text-2xl font-extrabold">{game.title}</span></div>}
+        {game.coverUrl && !imageFailed ? <img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover" /> : <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-6 text-center text-violet-200 sm:min-h-[420px]"><Gamepad2 aria-hidden="true" className="h-14 w-14" /><span className="font-display text-2xl font-extrabold">{game.title}</span></div>}
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/50 to-transparent p-5 pt-20 text-white"><span className="rounded-full border border-white/20 bg-slate-950/70 px-3 py-1 text-xs font-semibold">{isArabic ? genreName[game.genre].ar : genreName[game.genre].en}</span><h1 className="mt-3 break-words font-display text-3xl font-extrabold"><bdi dir="auto">{game.title}</bdi></h1><p dir="ltr" className="mt-1 break-words text-start text-sm text-slate-200">{game.developer}</p></div>
       </div>
       <div className="space-y-5 rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 sm:p-7">

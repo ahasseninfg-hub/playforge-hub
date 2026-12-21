@@ -74,12 +74,13 @@ describe('dynamic social metadata handler', () => {
   });
 
   it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {
+    expect(vercelConfig.redirects).toContainEqual({ source: '/web-games', destination: '/web-arcade', statusCode: 301 });
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(18);
+    expect(crawlerRules).toHaveLength(19);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
       '/play/:slug', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam',
       '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games',
-      '/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
+      '/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack', '/studio',
     ]);
     for (const rule of crawlerRules) {
       const userAgent = rule.has?.find((condition) => condition.type === 'header' && condition.key === 'user-agent')?.value;
@@ -97,11 +98,13 @@ describe('dynamic social metadata handler', () => {
   });
 
   it.each([
+    ['/', 'PlayForge Hub'],
     ['/daily-guess', 'Guess the Daily Game'],
     ['/daily-trivia', 'Daily Gaming Trivia'],
     ['/free-games', 'Free Games'],
     ['/mobile-games', 'Mobile Games'],
     ['/pc-games', 'Official PC Games'],
+    ['/studio', 'AI Game Studio'],
   ])('returns branded route metadata for %s', async (route, title) => {
     const response = await invoke({ route, lang: 'en' });
     expect(response.statusCode).toBe(200);
