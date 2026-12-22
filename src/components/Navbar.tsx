@@ -267,16 +267,16 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Zone 2: Clean Single-Line Typography Navigation */}
-          <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:gap-2 xl:gap-3 2xl:gap-4 xl:flex">
+          <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:gap-1.5 2xl:gap-3 xl:flex">
             {navItems.map((item) => {
               const isActive = isNavItemActive(item.matchPaths);
               if (item.submenu) {
                 return (
-                  <div key={item.to} className="group relative">
+                  <div key={item.to} className="group relative shrink-0">
                     <NavLink
                       to={item.to}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors duration-150 hover:bg-white/5 xl:px-3 xl:text-sm ${isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                      className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 py-2 text-[13px] font-medium transition-colors duration-150 hover:bg-white/5 2xl:px-2.5 2xl:text-sm ${isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
                     >
                       {item.label}<ChevronDown className="h-3 w-3" aria-hidden="true" />
                       <span aria-hidden="true" className={`absolute inset-x-2 -bottom-[15px] h-[2px] transition-all duration-300 ${isActive ? 'bg-[var(--accent)] opacity-100' : 'bg-transparent opacity-0'}`} />
@@ -300,7 +300,7 @@ export const Navbar: React.FC = () => {
                   key={item.to}
                   to={item.to}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors duration-150 hover:bg-white/5 xl:px-3 xl:text-sm ${
+                  className={`relative shrink-0 whitespace-nowrap rounded-lg px-1.5 py-2 text-[13px] font-medium transition-colors duration-150 hover:bg-white/5 2xl:px-2.5 2xl:text-sm ${
                     isActive
                       ? 'text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
