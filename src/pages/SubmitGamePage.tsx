@@ -8,6 +8,7 @@ import { useToast } from '../contexts/ToastContext';
 import type { GameSubmission, GameSubmissionPlatform } from '../types';
 import { isSafeAdminCoverUrl } from '../utils/adminCoverUpload';
 import { parseSafeSubmissionUrl, submissionPlatformFromQuery, validateGameSubmission } from '../utils/gameSubmission';
+import { formatGameSubmissionError } from '../utils/gameSubmissionErrors';
 import { getSubmissionContactEmail, listMyGameSubmissions, submitGameSubmission, uploadGameSubmissionCover } from '../services/gameSubmissionService';
 
 const PLATFORM_GENRES = ['Action', 'Adventure', 'Arcade', 'Battle Royale', 'Casual', 'Puzzle', 'Racing', 'RPG', 'Sports', 'Strategy'];
@@ -52,14 +53,13 @@ export const SubmitGamePage: React.FC = () => {
     setDeveloperName((current) => current || user.display_name);
     let active = true;
     setLoading(true);
-    Promise.all([getSubmissionContactEmail().catch(() => ''), listMyGameSubmissions(user.id)])
-      .then(([email, rows]) => {
+    Promise.allSettled([getSubmissionContactEmail(), listMyGameSubmissions(user.id)])
+      .then(([emailResult, submissionsResult]) => {
         if (!active) return;
-        setContactEmail((current) => current || email);
-        setSubmissions(rows);
-      })
-      .catch(() => {
-        if (active) setError(text('تعذر تحميل طلباتك. تأكد من تسجيل الدخول وتشغيل ترحيل Supabase.', 'Could not load your submissions. Confirm you are signed in and the Supabase migration has been applied.'));
+        if (emailResult.status === 'fulfilled') setContactEmail((current) => current || emailResult.value);
+        else setError(`${text('تعذر تحميل بريد الحساب. يمكنك إدخال بريد صالح يدوياً.', 'Could not load the account email. You can enter a valid email manually.')} (${formatGameSubmissionError(emailResult.reason)})`);
+        if (submissionsResult.status === 'fulfilled') setSubmissions(submissionsResult.value);
+        else setError(`${text('تعذر تحميل طلباتك. تحقق من صلاحيات قاعدة البيانات وحاول مجدداً.', 'Could not load your submissions. Check database access and retry.')} (${formatGameSubmissionError(submissionsResult.reason)})`);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -155,7 +155,7 @@ export const SubmitGamePage: React.FC = () => {
       const message = submitError instanceof Error ? submitError.message : '';
       setError(/five pending/i.test(message)
         ? text('لديك بالفعل خمسة طلبات قيد المراجعة. انتظر تحديث حالتها قبل الإرسال.', 'You already have five pending submissions. Wait for a status update before submitting again.')
-        : message || text('تعذر إرسال الطلب. تحقق من ترحيل قاعدة البيانات وحاول مجدداً.', 'Could not submit the game. Check the database migration and retry.'));
+        : `${text('تعذر حفظ الطلب في Supabase. تحقق من تسجيل الدخول والسياسات ثم أعد المحاولة.', 'Supabase did not persist the submission. Check sign-in and database policies, then retry.')} (${formatGameSubmissionError(submitError)})`);
     } finally { setSubmitting(false); }
   };
 
@@ -167,7 +167,7 @@ export const SubmitGamePage: React.FC = () => {
       setCoverUrl(result.url);
       setCompression(result.compression);
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : text('تعذر رفع الصورة.', 'The image could not be uploaded.'));
+      setError(`${text('تعذر رفع الصورة إلى التخزين.', 'Could not upload the image to storage.')} (${formatGameSubmissionError(uploadError)})`);
     } finally { setUploading(false); }
   };
 

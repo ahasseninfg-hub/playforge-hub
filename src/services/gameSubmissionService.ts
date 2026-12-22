@@ -1,6 +1,8 @@
 import type { DeveloperPublishedGame, GameSubmission, GameSubmissionPlatform } from '../types';
 import { compressImageToWebP } from '../utils/imageCompressor';
+import { formatGameSubmissionError } from '../utils/gameSubmissionErrors';
 import { supabase } from './supabaseClient';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type NewGameSubmission = Omit<GameSubmission,
   'id' | 'status' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'published_game_id'
@@ -41,9 +43,56 @@ export async function uploadGameSubmissionCover(file: File, userId: string): Pro
 }
 
 export async function submitGameSubmission(input: NewGameSubmission): Promise<GameSubmission> {
-  const client = requireSupabase();
-  const { data, error } = await client.from('game_submissions').insert({ ...input, status: 'pending' }).select('*').single();
-  if (error) throw error;
+  return submitGameSubmissionWithClient(requireSupabase(), input);
+}
+
+export async function submitGameSubmissionWithClient(
+  client: SupabaseClient,
+  input: NewGameSubmission,
+): Promise<GameSubmission> {
+  let { data: sessionData, error: sessionError } = await client.auth.getSession();
+  if (sessionError) throw new Error(`auth_session_error: ${formatGameSubmissionError(sessionError)}`);
+  let session = sessionData.session;
+  if (!session?.access_token || !session.user?.id) {
+    throw new Error('auth_session_missing: Sign in again before submitting your game.');
+  }
+  if (session.user.id !== input.user_id) {
+    throw new Error('auth_user_mismatch: The active account changed. Refresh the page and try again.');
+  }
+  if (session.expires_at && session.expires_at <= Math.floor(Date.now() / 1000) + 15) {
+    const refreshed = await client.auth.refreshSession();
+    if (refreshed.error || !refreshed.data.session?.access_token) {
+      throw new Error(`auth_session_expired: ${formatGameSubmissionError(refreshed.error ?? 'Refresh the page and sign in again.')}`);
+    }
+    session = refreshed.data.session;
+    if (session.user.id !== input.user_id) {
+      throw new Error('auth_user_mismatch: The active account changed. Refresh the page and try again.');
+    }
+  }
+
+  const payload = {
+    user_id: session.user.id,
+    developer_name: input.developer_name,
+    contact_email: input.contact_email,
+    platform: input.platform,
+    title: input.title,
+    description: input.description,
+    genre: input.genre,
+    tags: input.tags,
+    game_url: input.game_url,
+    cover_image_url: input.cover_image_url,
+    platform_meta: input.platform_meta,
+    status: 'pending' as const,
+  };
+  const { data, error } = await client
+    .from('game_submissions')
+    .insert(payload)
+    .select('*')
+    .single();
+  if (error) throw new Error(formatGameSubmissionError(error));
+  if (!data?.id || data.status !== 'pending' || !data.created_at) {
+    throw new Error('submission_not_confirmed: Supabase did not return a persisted pending submission.');
+  }
   return data as GameSubmission;
 }
 
@@ -68,6 +117,17 @@ export async function listGameSubmissionsForReview(): Promise<GameSubmission[]> 
   const { data, error } = await client.from('game_submissions').select('*').order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as GameSubmission[];
+}
+
+export async function countPendingGameSubmissions(): Promise<number> {
+  const client = requireSupabase();
+  const { count, error } = await client
+    .from('game_submissions')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  if (error) throw error;
+  if (count === null) throw new Error('submission_count_unavailable: Supabase did not return a count.');
+  return count;
 }
 
 export async function updateGameSubmission(

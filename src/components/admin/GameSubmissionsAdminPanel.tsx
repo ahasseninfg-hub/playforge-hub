@@ -12,6 +12,8 @@ import { isSafeAdminCoverUrl } from '../../utils/adminCoverUpload';
 import { mobileGameToManagedGame } from '../../utils/mobileGameAdmin';
 import { parseSafeSubmissionUrl, validateGameSubmission } from '../../utils/gameSubmission';
 import { getSubmissionRoute, listGameSubmissionsForReview, updateGameSubmission } from '../../services/gameSubmissionService';
+import { formatGameSubmissionError, getPendingCountAfterReview } from '../../utils/gameSubmissionErrors';
+import { SubmissionLoadErrorBanner } from './GameSubmissionStatus';
 
 type StatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
 type PlatformFilter = 'all' | GameSubmissionPlatform;
@@ -85,14 +87,14 @@ export const GameSubmissionsAdminPanel: React.FC<{
   isArabic: boolean;
   isOwner: boolean;
   scopes: AdminScopes;
-  onPendingCountChange: (count: number) => void;
+  onPendingCountChange: (count: number | null) => void;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }> = ({ isArabic, isOwner, scopes, onPendingCountChange, showToast }) => {
   const text = (ar: string, en: string) => isArabic ? ar : en;
   const { user } = useAuth();
   const [rows, setRows] = useState<GameSubmission[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [platform, setPlatform] = useState<PlatformFilter>('all');
   const [status, setStatus] = useState<StatusFilter>('pending');
   const [search, setSearch] = useState('');
@@ -104,14 +106,14 @@ export const GameSubmissionsAdminPanel: React.FC<{
 
   const refresh = async () => {
     setLoading(true);
-    setLoadError(false);
+    setLoadError(null);
     try {
       const all = await listGameSubmissionsForReview();
       setRows(all);
       onPendingCountChange(all.filter((item) => item.status === 'pending').length);
     } catch (error) {
-      setLoadError(true);
-      if (error instanceof Error && !/game_submissions|PGRST205|42P01/i.test(error.message)) showToast(error.message, 'error');
+      setLoadError(formatGameSubmissionError(error));
+      onPendingCountChange(null);
     } finally { setLoading(false); }
   };
 
@@ -209,7 +211,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
         published_route: publishedRoute,
       });
       setRows((current) => current.map((row) => row.id === updated.id ? updated : row));
-      onPendingCountChange(Math.max(0, rows.filter((row) => row.status === 'pending').length - 1));
+      onPendingCountChange(getPendingCountAfterReview(rows, updated.id, decision));
       setEditing(null);
       const emailStatus = await sendNotification(item.id).catch(() => 'failed');
       const section = item.platform === 'pc' ? 'pc_games' : item.platform === 'mobile' ? 'mobile_games' : 'web_games';
@@ -227,20 +229,18 @@ export const GameSubmissionsAdminPanel: React.FC<{
       const scope = PLATFORM_SCOPE[editing.platform];
       const uploaded = await dataProvider.uploadAdminGameAsset(file, 'cover', scope);
       setEditing({ ...editing, cover_image_url: uploaded.url });
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Cover upload failed.', 'error'); }
+    } catch (error) { showToast(formatGameSubmissionError(error), 'error'); }
     finally { setUploading(false); }
   };
 
   const platformLabels: Record<GameSubmissionPlatform, [string, string]> = { pc: ['ألعاب PC', 'PC Games'], mobile: ['ألعاب الهاتف', 'Mobile Games'], web: ['ألعاب الويب', 'Web Games'] };
   const statusLabels: Record<StatusFilter, [string, string]> = { pending: ['قيد المراجعة', 'Pending'], approved: ['مقبولة', 'Approved'], rejected: ['مرفوضة', 'Rejected'], all: ['الكل', 'All'] };
-  const migrationMissing = loadError;
-
   return <section className="space-y-4">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-xl font-bold">{text('طلبات إضافة الألعاب', 'Game Submission Review')}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{text('راجع الطلب وعدّل البيانات قبل نشرها في كتالوج المنصة المناسبة.', 'Review and edit submissions before publishing them into the matching platform catalog.')}</p></div><button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />{text('تحديث', 'Refresh')}</button></header>
     <div className="flex gap-2 overflow-x-auto pb-1">{(['all', 'pc', 'mobile', 'web'] as const).map((value) => { const label: [string, string] = value === 'all' ? ['الكل', 'All'] : platformLabels[value]; return <button key={value} type="button" onClick={() => setPlatform(value)} className={`min-h-11 shrink-0 rounded-lg border px-3 text-xs font-bold ${platform === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)]'}`}>{text(...label)}<span className="ms-1 font-mono">{value === 'all' ? rows.length : rows.filter((item) => item.platform === value).length}</span></button>; })}</div>
     <div className="flex flex-wrap gap-2">{(['pending', 'approved', 'rejected', 'all'] as const).map((value) => <button key={value} type="button" onClick={() => setStatus(value)} className={`min-h-10 rounded-full border px-3 text-xs font-semibold ${status === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{text(...statusLabels[value])}{value === 'pending' ? ` (${rows.filter((row) => row.status === 'pending').length})` : ''}</button>)}</div>
     <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text('بحث بالاسم أو المطور أو البريد أو المعرّف', 'Search title, developer, email, or ID')} className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-base sm:text-sm" />
-    {migrationMissing ? <aside role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">{text('تعذر تحميل قائمة الطلبات. شغّل supabase/migrations/add_developer_game_submissions.sql في Supabase.', 'Could not load submissions. Run supabase/migrations/add_developer_game_submissions.sql in Supabase.')}</aside>
+    {loadError ? <SubmissionLoadErrorBanner error={loadError} isArabic={isArabic} onRetry={() => void refresh()} />
       : loading ? <p className="py-8 text-center text-sm text-[var(--text-secondary)]">{text('جارٍ تحميل الطلبات…', 'Loading submissions…')}</p>
         : filtered.length === 0 ? <p className="rounded-xl border border-[var(--border-hairline)] p-6 text-center text-sm text-[var(--text-secondary)]">{text('لا توجد طلبات مطابقة لهذا المرشح.', 'No submissions match these filters.')}</p>
           : <div className="space-y-4">{visibleRows.map((item) => <article key={item.id} className="min-w-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
@@ -258,6 +258,6 @@ export const GameSubmissionsAdminPanel: React.FC<{
               <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void saveEdits()} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold"><Save className="h-4 w-4" />{text('حفظ التعديلات', 'Save edits')}</button>{item.status === 'pending' && <><button type="button" disabled={saving} onClick={() => void review(editing, 'approved')} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]"><Check className="h-4 w-4" />{text('اعتماد ونشر', 'Approve & publish')}</button><button type="button" disabled={saving} onClick={() => void review(editing, 'rejected')} className="inline-flex min-h-11 items-center rounded-lg border border-rose-500/30 px-3 text-sm font-semibold text-rose-600 dark:text-rose-300">{text('رفض', 'Reject')}</button></>}<button type="button" onClick={() => setEditing(null)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm"><X className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>
             </div> : <div className="mt-4 flex flex-wrap gap-2">{item.status === 'pending' && <><button type="button" onClick={() => { setEditing(item); setReviewNote(item.review_note ?? ''); }} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold">{text('تعديل قبل النشر', 'Edit before publishing')}</button><button type="button" disabled={saving} onClick={() => void review(item, 'approved')} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]"><Check className="h-4 w-4" />{text('اعتماد ونشر', 'Approve & publish')}</button><button type="button" disabled={saving} onClick={() => { setEditing(item); setReviewNote(''); }} className="inline-flex min-h-11 items-center rounded-lg border border-rose-500/30 px-3 text-sm font-semibold text-rose-600 dark:text-rose-300">{text('رفض', 'Reject')}</button></>}{item.published_route && <Link to={item.published_route} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold">{text('فتح المنشور', 'Open published game')}</Link>}</div>}
           </article>)}</div>}
-    {!migrationMissing && !loading && filtered.length > 24 && <ResponsivePagination page={page} pageCount={pageCount} isArabic={isArabic} label={text('صفحات طلبات الألعاب', 'Game submission pages')} onPageChange={setPage} />}
+    {!loadError && !loading && filtered.length > 24 && <ResponsivePagination page={page} pageCount={pageCount} isArabic={isArabic} label={text('صفحات طلبات الألعاب', 'Game submission pages')} onPageChange={setPage} />}
   </section>;
 };

@@ -60,7 +60,9 @@ import { AiContentAdminPanel } from '../components/AiContentAdminPanel';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
 import { GameSubmissionsAdminPanel } from '../components/admin/GameSubmissionsAdminPanel';
-import { listGameSubmissionsForReview } from '../services/gameSubmissionService';
+import { PendingSubmissionsBadge } from '../components/admin/GameSubmissionStatus';
+import { countPendingGameSubmissions } from '../services/gameSubmissionService';
+import { supabase } from '../services/supabaseClient';
 import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditService';
 import { beginAdminTabStripDrag, consumeAdminTabClickSuppression, createAdminTabStripDragState, getAdminTabLogicalAction, getAdminTabScrollDelta, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
 
@@ -181,7 +183,8 @@ export const AdminDashboard: React.FC = () => {
   });
   const [games, setGames] = useState<AdminCatalogGame[]>([]);
   const [pcGames, setPcGames] = useState<AdminCatalogGame[]>([]);
-  const [submissionPendingCount, setSubmissionPendingCount] = useState(0);
+  const [submissionPendingCount, setSubmissionPendingCount] = useState<number | null>(null);
+  const [submissionPendingCountError, setSubmissionPendingCountError] = useState(false);
   const [access, setAccess] = useState<AdminAccess | null>(null);
   const [gameSearch, setGameSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
@@ -411,14 +414,32 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     let active = true;
     if (!canLoadSubmissions) {
-      setSubmissionPendingCount(0);
+      setSubmissionPendingCount(null);
+      setSubmissionPendingCountError(false);
       return () => { active = false; };
     }
-    listGameSubmissionsForReview()
-      .then((rows) => { if (active) setSubmissionPendingCount(rows.filter((item) => item.status === 'pending').length); })
-      .catch(() => { if (active) setSubmissionPendingCount(0); });
-    return () => { active = false; };
-  }, [canLoadSubmissions]);
+    const refresh = async () => {
+      try {
+        const count = await countPendingGameSubmissions();
+        if (active) {
+          setSubmissionPendingCount(count);
+          setSubmissionPendingCountError(false);
+        }
+      } catch {
+        if (active) setSubmissionPendingCountError(true);
+      }
+    };
+    void refresh();
+    window.addEventListener('focus', refresh);
+    const channel = supabase?.channel(`admin-game-submissions-${user?.id ?? 'session'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'game_submissions' }, () => { void refresh(); })
+      .subscribe();
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      if (channel) void supabase?.removeChannel(channel);
+    };
+  }, [canLoadSubmissions, user?.id]);
 
   if (authLoading || checking) {
     return (
@@ -790,11 +811,11 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode; count?: number }> = [
+  const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode; count?: number | null; countError?: boolean }> = [
     ...(isOwner || access?.scopes.manage_web_games ? [{ id: 'games' as const, label: txt('صالة المتصفح', 'Web Arcade'), icon: <Gamepad2 className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_pc_games ? [{ id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
-    ...(canReviewSubmissions ? [{ id: 'submissions' as const, label: txt('طلبات إضافة الألعاب', 'Game Submissions'), icon: <Inbox className="h-4 w-4" />, count: submissionPendingCount }] : []),
+    ...(canReviewSubmissions ? [{ id: 'submissions' as const, label: txt('طلبات إضافة الألعاب', 'Game Submissions'), icon: <Inbox className="h-4 w-4" />, count: submissionPendingCount, countError: submissionPendingCountError }] : []),
     ...(canAccessAiHub ? [{ id: 'ai-hub' as const, label: txt('عروض وأخبار AI', 'AI Hub'), icon: <Newspaper className="h-4 w-4" /> }] : []),
     ...(canManageRadar ? [{ id: 'radar' as const, label: txt('رادار البوت', 'Radar Bot'), icon: <Radio className="h-4 w-4" /> }] : []),
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
@@ -908,7 +929,7 @@ export const AdminDashboard: React.FC = () => {
                 : 'bg-[var(--surface-container)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {item.icon}{item.label}{typeof item.count === 'number' && item.count > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">{item.count}</span>}
+            {item.icon}{item.label}{item.id === 'submissions' && <PendingSubmissionsBadge count={item.count ?? null} countError={Boolean(item.countError)} isArabic={isArabic} />}
           </button>
         ))}
       </nav>
