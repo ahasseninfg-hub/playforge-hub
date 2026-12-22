@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { shouldRetryHeadWithGet } from './reachability.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const checkLinks = process.argv.includes('--check-links');
@@ -141,7 +142,7 @@ async function checkReachability(urls) {
       const url = queue[cursor++];
       try {
         let response = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(7000), headers: { 'User-Agent': 'PlayForgeHub-CatalogVerifier/1.0' } });
-        if (response.status === 405) response = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(7000), headers: { Range: 'bytes=0-0', 'User-Agent': 'PlayForgeHub-CatalogVerifier/1.0' } });
+        if (shouldRetryHeadWithGet(response.status)) response = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(7000), headers: { Range: 'bytes=0-0', 'User-Agent': 'PlayForgeHub-CatalogVerifier/1.0' } });
         const reachable = response.ok || response.status === 206;
         const confirmedMissing = response.status === 404 || response.status === 410;
         const forbidden = response.status === 403;

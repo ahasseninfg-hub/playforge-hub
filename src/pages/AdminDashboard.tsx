@@ -32,6 +32,7 @@ import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { dataProvider } from '../services/dataProvider';
 import { isMissingGameCover } from '../utils/gameCover';
 import { isSafeAdminCoverUrl } from '../utils/adminCoverUpload';
+import { getAdminCatalogCardDetails } from '../utils/adminCatalogDisplay';
 import { DEFAULT_MODERATOR_PERMISSIONS } from '../utils/adminAccess';
 import type {
   AdminCatalogGame,
@@ -183,6 +184,7 @@ export const AdminDashboard: React.FC = () => {
   });
   const [games, setGames] = useState<AdminCatalogGame[]>([]);
   const [pcGames, setPcGames] = useState<AdminCatalogGame[]>([]);
+  const [publicWebGameCount, setPublicWebGameCount] = useState<number | null>(null);
   const [submissionPendingCount, setSubmissionPendingCount] = useState<number | null>(null);
   const [submissionPendingCountError, setSubmissionPendingCountError] = useState(false);
   const [access, setAccess] = useState<AdminAccess | null>(null);
@@ -353,11 +355,13 @@ export const AdminDashboard: React.FC = () => {
       canViewSettings ? dataProvider.listSiteSettings() : Promise.resolve([]),
       dataProvider.getCurrentAdminEmail(),
       canViewTickets ? dataProvider.listSupportTickets() : Promise.resolve([]),
+      canViewWebGames ? dataProvider.listExternalGames().catch(() => null) : Promise.resolve(null),
     ])
-      .then(([managed, pcManaged, adminUsers, rows, email, supportTickets]) => {
+      .then(([managed, pcManaged, adminUsers, rows, email, supportTickets, publicWebGames]) => {
         if (!active) return;
         setGames(managed);
         setPcGames(pcManaged);
+        setPublicWebGameCount(publicWebGames?.length ?? null);
         setAdmins(adminUsers);
         setCurrentEmail(email ?? '');
         setTickets(supportTickets);
@@ -408,6 +412,10 @@ export const AdminDashboard: React.FC = () => {
         ({ game }) => isMissingGameCover(game.cover_url)
       ).length,
     [gamesForTab]
+  );
+  const hiddenGameCount = useMemo(
+    () => gamesForTab.filter(({ game }) => game.hidden).length,
+    [gamesForTab],
   );
 
   const canLoadSubmissions = Boolean(access?.isOwner || access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
@@ -475,12 +483,14 @@ export const AdminDashboard: React.FC = () => {
     }));
 
   const refreshGames = async () => {
-    const [webGames, officialPcGames] = await Promise.all([
+    const [webGames, officialPcGames, publicWebGames] = await Promise.all([
       dataProvider.listCatalogGamesForAdmin(),
       dataProvider.listOfficialPcGamesForAdmin(),
+      tab === 'games' ? dataProvider.listExternalGames().catch(() => null) : Promise.resolve(null),
     ]);
     setGames(webGames);
     setPcGames(officialPcGames);
+    setPublicWebGameCount(publicWebGames?.length ?? null);
   };
   const refreshTickets = async () => {
     setTickets(await dataProvider.listSupportTickets());
@@ -944,6 +954,14 @@ export const AdminDashboard: React.FC = () => {
               </h2>
               <span className="text-xs text-[var(--text-secondary)]">{filteredGames.length} / {gamesForTab.length}</span>
             </div>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {tab === 'games'
+                ? txt(
+                  `الكتالوج العام: ${publicWebGameCount ?? '—'} ظاهرة · ${hiddenGameCount} مخفية · إجمالي الإدارة: ${gamesForTab.length}.`,
+                  `Public catalog: ${publicWebGameCount ?? '—'} visible · ${hiddenGameCount} hidden · admin total: ${gamesForTab.length}.`,
+                )
+                : txt(`${hiddenGameCount} لعبة مخفية ضمن الإجمالي الإداري ولا تظهر للعامة.`, `${hiddenGameCount} hidden games are included in the admin total and excluded from public pages.`)}
+            </p>
             <label className="relative block">
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
               <input
@@ -999,6 +1017,7 @@ export const AdminDashboard: React.FC = () => {
             )}
             {visibleManagedGames.map((entry) => {
               const { game } = entry;
+              const cardDetails = getAdminCatalogCardDetails(game);
               return (
                 <article key={`${game.catalog}:${game.slug}`} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -1008,8 +1027,13 @@ export const AdminDashboard: React.FC = () => {
                       <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-md bg-[var(--surface-container-high)] text-[var(--text-secondary)]"><Gamepad2 className="h-5 w-5" /></div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold" dir="ltr">{game.title_en}</p>
-                      <p className="truncate text-xs text-[var(--text-secondary)]">{game.title_ar} · {game.slug}</p>
+                      <p className="truncate text-left font-semibold text-[var(--text-primary)]" dir="ltr">{cardDetails.title}</p>
+                      <p className="flex min-w-0 flex-wrap gap-x-1 text-xs text-[var(--text-secondary)]">
+                        {cardDetails.secondaryTitle && <span className="truncate">{cardDetails.secondaryTitle}</span>}
+                        <bdi className="truncate" dir="ltr">{cardDetails.slug}</bdi>
+                        <span className="truncate">· {cardDetails.genre}</span>
+                        {cardDetails.domain && <bdi className="truncate" dir="ltr">· {cardDetails.domain}</bdi>}
+                      </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
@@ -1066,17 +1090,17 @@ export const AdminDashboard: React.FC = () => {
               </p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold">Title (English)<input required value={form.title_en} onChange={(event) => updateForm('title_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+              <label className="block text-xs font-semibold">Title (English)<input dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required value={form.title_en} onChange={(event) => updateForm('title_en', event.target.value)} /></label>
               <label className="block text-xs font-semibold">العنوان بالعربية<input required value={form.title_ar} onChange={(event) => updateForm('title_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-              <label className="block text-xs font-semibold">Slug<input required value={form.slug} onChange={(event) => updateForm('slug', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-              <label className="block text-xs font-semibold">{txt('التصنيف', 'Genre')}<input value={form.genre} onChange={(event) => updateForm('genre', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+              <label className="block text-xs font-semibold">Slug<input dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required value={form.slug} onChange={(event) => updateForm('slug', event.target.value)} /></label>
+              <label className="block text-xs font-semibold">{txt('التصنيف', 'Genre')}<input dir="ltr" value={form.genre} onChange={(event) => updateForm('genre', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label>
             </div>
-            <label className="block text-xs font-semibold">Description (English)<textarea rows={2} value={form.summary_en} onChange={(event) => updateForm('summary_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
-            <label className="block text-xs font-semibold">الوصف بالعربية<textarea rows={2} value={form.summary_ar} onChange={(event) => updateForm('summary_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+            <label className="block text-xs font-semibold">Description (English)<textarea dir="ltr" rows={2} value={form.summary_en} onChange={(event) => updateForm('summary_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label>
+            <label className="block text-xs font-semibold">الوصف بالعربية<textarea dir="rtl" rows={2} value={form.summary_ar} onChange={(event) => updateForm('summary_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-base sm:text-sm" /></label>
             {form.catalog === 'web_arcade' ? (
               <label className="block text-xs font-semibold">
                 {txt('رابط اللعب', 'Play URL')}
-                <input type="url" value={form.play_url} onChange={(event) => updateForm('play_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" />
+                <input dir="ltr" type="url" value={form.play_url} onChange={(event) => updateForm('play_url', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" />
               </label>
             ) : (
               <section className="space-y-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
@@ -1097,6 +1121,7 @@ export const AdminDashboard: React.FC = () => {
                       {OFFICIAL_STORE_PLATFORMS.map((platform) => <option key={platform} value={platform}>{platform}</option>)}
                     </select>
                     <input
+                      dir="ltr"
                       type="url"
                       required
                       value={link.url}
@@ -1111,7 +1136,7 @@ export const AdminDashboard: React.FC = () => {
                             : item
                         )));
                       }}
-                      className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
+                      className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-left text-base sm:text-sm"
                     />
                     <button
                       type="button"
@@ -1146,9 +1171,10 @@ export const AdminDashboard: React.FC = () => {
                     <label key={`min-${key}`} className="block text-xs font-semibold">
                       {txt(`الحد الأدنى — ${arLabel}`, `Minimum — ${enLabel}`)}
                       <input
+                        dir="ltr"
                         value={form.minimum_requirements?.[key] ?? ''}
                         onChange={(event) => updateMinimumRequirement(key, event.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
+                        className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-left text-base sm:text-sm"
                       />
                     </label>
                   ))}
@@ -1156,9 +1182,10 @@ export const AdminDashboard: React.FC = () => {
                     <label key={`recommended-${key}`} className="block text-xs font-semibold">
                       {txt(`الموصى به — ${arLabel}`, `Recommended — ${enLabel}`)}
                       <input
+                        dir="ltr"
                         value={recommendedRequirements[key] ?? ''}
                         onChange={(event) => setRecommendedRequirements((current) => ({ ...current, [key]: event.target.value }))}
-                        className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-sm"
+                        className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] p-2 text-left text-base sm:text-sm"
                       />
                     </label>
                   ))}
@@ -1178,7 +1205,7 @@ export const AdminDashboard: React.FC = () => {
                 </label>
               </section>
             )}
-            <label className="block text-xs font-semibold">{txt('الوسوم مفصولة بفواصل', 'Tags, separated by commas')}<input value={form.tags.join(', ')} onChange={(event) => updateForm('tags', event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
+            <label className="block text-xs font-semibold">{txt('الوسوم مفصولة بفواصل', 'Tags, separated by commas')}<input dir="ltr" value={form.tags.join(', ')} onChange={(event) => updateForm('tags', event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <label className="block text-xs font-semibold">{txt('التقييم من 5', 'Rating out of 5')}<input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(event) => updateForm('rating', Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>
               <AdminCoverImageField
@@ -1287,10 +1314,11 @@ export const AdminDashboard: React.FC = () => {
           {canManageSettings && <label className="block text-sm font-semibold">
             {txt('البريد الإلكتروني لاستقبال الشكاوى وطلبات الصيانة', 'Email for complaints and maintenance requests')}
             <input
+              dir="ltr"
               type="email"
               value={settings.support_email}
               onChange={(event) => setSettings({ ...settings, support_email: event.target.value })}
-              className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm"
+              className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-left text-base sm:text-sm"
             />
           </label>}
           <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]"><Save className="h-4 w-4" />{txt('حفظ الإعدادات', 'Save settings')}</button>
@@ -1349,13 +1377,14 @@ export const AdminDashboard: React.FC = () => {
           <form onSubmit={addAdmin} className="space-y-4 rounded-xl border border-[var(--border-hairline)] p-4">
             <h3 className="font-semibold">{editingAdminEmail ? txt('تعديل صلاحيات المشرف', 'Edit moderator permissions') : txt('إضافة مشرف', 'Add moderator')}</h3>
             <input
+              dir="ltr"
               type="email"
               required
               disabled={Boolean(editingAdminEmail)}
               value={newAdminEmail}
               onChange={(event) => setNewAdminEmail(event.target.value)}
               placeholder={txt('البريد الإلكتروني للمشرف', 'Moderator email')}
-              className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-base disabled:opacity-60 sm:text-sm"
+              className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-left text-base disabled:opacity-60 sm:text-sm"
             />
             <label className="block text-xs font-semibold">{txt('إعداد سريع للصلاحيات', 'Quick role preset')}<select value={scopePreset} onChange={(event) => {
               const nextPreset = event.target.value as AdminScopePreset;
@@ -1417,12 +1446,13 @@ export const AdminDashboard: React.FC = () => {
             <h3 className="font-semibold text-rose-500">{txt('نقل ملكية الموقع بالكامل', 'Transfer Full Site Ownership')}</h3>
             <p className="text-sm text-[var(--text-secondary)]">{txt('سيصبح البريد الجديد المالك الوحيد، وستُزال صلاحيات حسابك الحالي.', 'The new email becomes the owner; your current account will lose owner permissions.')}</p>
             <input
+              dir="ltr"
               type="email"
               required
               value={buyerEmail}
               onChange={(event) => setBuyerEmail(event.target.value)}
               placeholder={txt('البريد الإلكتروني للمشتري', 'Buyer email')}
-              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm"
+              className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-left text-base sm:text-sm"
             />
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={confirmTransfer} onChange={(event) => setConfirmTransfer(event.target.checked)} className="mt-0.5 h-4 w-4 accent-rose-500" />

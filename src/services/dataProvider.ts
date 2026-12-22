@@ -32,6 +32,7 @@ import { getWebArcadeCatalog } from './catalogService';
 import type { MobileGame } from '../types/mobileGame';
 import { managedMobileGameToMetadata } from '../utils/mobileGameAdmin';
 import { isCatalogEntryVisible } from '../utils/catalogVisibility';
+import { filterVisibleBaseWebGames } from '../utils/webCatalogVisibility';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
@@ -462,7 +463,7 @@ export const dataProvider = {
         this.listHiddenManagedGameSlugs(),
       ]);
     } catch {
-      return baseGames;
+      return filterVisibleBaseWebGames(baseGames);
     }
     const hiddenSlugs = new Set(
       hiddenRows.filter((row) => row.catalog === 'web_arcade').map((row) => row.slug)

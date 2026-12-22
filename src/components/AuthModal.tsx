@@ -179,10 +179,11 @@ export const AuthModal: React.FC = () => {
                   {t.auth.displayName}
                 </label>
                 <input
+                  dir="auto"
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[#090D16] dark:text-white"
+                  className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[#090D16] dark:text-white sm:text-sm"
                 />
               </div>
               <div>
@@ -190,10 +191,11 @@ export const AuthModal: React.FC = () => {
                   {t.auth.username}
                 </label>
                 <input
+                  dir="auto"
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[#090D16] dark:text-white"
+                  className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[#090D16] dark:text-white sm:text-sm"
                 />
               </div>
             </div>
@@ -204,11 +206,12 @@ export const AuthModal: React.FC = () => {
               {t.auth.email}
             </label>
             <input
+              dir="ltr"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[#090D16] dark:text-white"
+              className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-base text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[#090D16] dark:text-white sm:text-sm"
             />
           </div>
 
@@ -217,12 +220,13 @@ export const AuthModal: React.FC = () => {
               {t.auth.password}
             </label>
             <input
+              dir="ltr"
               type="password"
               required
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[#090D16] dark:text-white"
+              className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-base text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[#090D16] dark:text-white sm:text-sm"
             />
           </div>
 

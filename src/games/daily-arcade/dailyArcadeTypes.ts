@@ -10,6 +10,7 @@ export interface DailyArcadeGameProps {
   paused: boolean;
   onScore: (score: number) => void;
   onComplete: (score: number, won: boolean) => void;
+  onSharePattern?: (pattern: string) => void;
 }
 
 export interface DailyArcadeDefinition {

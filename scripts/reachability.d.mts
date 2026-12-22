@@ -1,0 +1,1 @@
+export function shouldRetryHeadWithGet(status: number): boolean;

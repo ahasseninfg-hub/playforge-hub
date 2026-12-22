@@ -167,7 +167,7 @@ export const Footer: React.FC = () => {
                 </label>
                 <label className="block text-sm font-medium">
                   {txt('البريد الإلكتروني', 'Email')}
-                  <input type="email" required value={ticket.email} onChange={(event) => setTicket({ ...ticket, email: event.target.value })} maxLength={320} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" />
+                  <input dir="ltr" type="email" required value={ticket.email} onChange={(event) => setTicket({ ...ticket, email: event.target.value })} maxLength={320} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-left text-base sm:text-sm" />
                 </label>
                 <label className="block text-sm font-medium">
                   {txt('نوع الرسالة', 'Message type')}

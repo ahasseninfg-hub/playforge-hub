@@ -15,6 +15,15 @@ export interface DailyArcadeStats {
 const STORAGE_KEY = 'playforge_daily_arcade_v1';
 const EMPTY_STATS: DailyArcadeStats = { bestScore: 0, currentStreak: 0, lastDate: null, dailyResults: {} };
 
+export function getActiveDailyArcadeStreak(streak: number, lastDate: string | null, today: string): number {
+  if (!lastDate || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return 0;
+  const yesterday = new Date(`${today}T00:00:00.000Z`);
+  if (!Number.isFinite(yesterday.getTime()) || yesterday.toISOString().slice(0, 10) !== today || !Number.isFinite(streak)) return 0;
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const yesterdayLabel = yesterday.toISOString().slice(0, 10);
+  return lastDate === today || lastDate === yesterdayLabel ? Math.max(0, Math.floor(streak)) : 0;
+}
+
 export function loadDailyArcadeStats(slug: string): DailyArcadeStats {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(`${STORAGE_KEY}:${slug}`) ?? 'null');
@@ -23,10 +32,11 @@ export function loadDailyArcadeStats(slug: string): DailyArcadeStats {
     const dailyResults = record.dailyResults && typeof record.dailyResults === 'object'
       ? record.dailyResults as Record<string, DailyArcadeProgress>
       : {};
+    const lastDate = typeof record.lastDate === 'string' ? record.lastDate : null;
     return {
       bestScore: typeof record.bestScore === 'number' && Number.isFinite(record.bestScore) ? Math.max(0, Math.floor(record.bestScore)) : 0,
-      currentStreak: typeof record.currentStreak === 'number' && Number.isFinite(record.currentStreak) ? Math.max(0, Math.floor(record.currentStreak)) : 0,
-      lastDate: typeof record.lastDate === 'string' ? record.lastDate : null,
+      currentStreak: getActiveDailyArcadeStreak(typeof record.currentStreak === 'number' && Number.isFinite(record.currentStreak) ? record.currentStreak : 0, lastDate, new Date().toISOString().slice(0, 10)),
+      lastDate,
       dailyResults,
     };
   } catch {
@@ -71,9 +81,9 @@ export function recordEndlessArcadeScore(slug: string, score: number): DailyArca
   return next;
 }
 
-export function getDailyArcadeShareText(slug: string, score: number, won: boolean, lang: 'ar' | 'en', date: string, mode: 'daily' | 'endless' = 'daily'): string {
+export function getDailyArcadeShareText(slug: string, score: number, won: boolean, lang: 'ar' | 'en', date: string, mode: 'daily' | 'endless' = 'daily', sharePattern = ''): string {
   const scoreLabel = new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en-US').format(score);
-  const marks = won ? '🟪🟪🟪' : '🟪⬛⬛';
+  const marks = sharePattern.trim() || (won ? '🟪🟪🟪' : '🟪⬛⬛');
   const gameUrl = `https://www.playforgehub.me/play/${encodeURIComponent(slug)}`;
   if (mode === 'endless') {
     return lang === 'ar'

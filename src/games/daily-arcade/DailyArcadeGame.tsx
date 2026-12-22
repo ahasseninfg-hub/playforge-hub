@@ -1,9 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, Check, Copy, Flame, Gamepad2, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useToast } from '../../contexts/ToastContext';
 import { getUtcDaySeed } from './arcadeSeed';
 import { getDailyArcadeShareText, hasCompletedDailyArcade, loadDailyArcadeStats, recordDailyArcadeResult, recordEndlessArcadeScore } from './dailyArcadeStorage';
+import { loadArcadeMutedPreference, saveArcadeMutedPreference, unlockArcadeAudio } from './arcadeSound';
 import { DAILY_ARCADE_GAMES } from './registry';
 import type { DailyArcadeDefinition, DailyArcadeMode } from './dailyArcadeTypes';
 
@@ -20,15 +21,31 @@ export const DailyArcadeGame: React.FC<Props> = ({ slug, onScoreUpdate }) => {
   const { lang } = useLanguage();
   const { showToast } = useToast();
   const definition = useMemo(() => getDailyArcadeDefinition(slug), [slug]);
-  const date = getUtcDaySeed();
+  const [date, setDate] = useState(getUtcDaySeed());
   const [mode, setMode] = useState<DailyArcadeMode>('daily');
   const [restartToken, setRestartToken] = useState(0);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(loadArcadeMutedPreference);
   const [paused, setPaused] = useState(false);
   const [score, setScore] = useState(0);
+  const [sharePattern, setSharePattern] = useState('');
   const [stats, setStats] = useState(() => loadDailyArcadeStats(slug));
   const [dailyCompleted, setDailyCompleted] = useState(() => hasCompletedDailyArcade(slug, date));
   const title = definition ? (lang === 'ar' ? definition.titleAr : definition.titleEn) : slug;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const currentDate = getUtcDaySeed();
+      if (currentDate !== date) setDate(currentDate);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [date]);
+
+  useEffect(() => {
+    setStats(loadDailyArcadeStats(slug));
+    setDailyCompleted(hasCompletedDailyArcade(slug, date));
+    setScore(0);
+    setSharePattern('');
+  }, [date, slug]);
 
   const handleScore = useCallback((nextScore: number) => {
     const safeScore = Math.max(0, Math.floor(nextScore));
@@ -50,12 +67,20 @@ export const DailyArcadeGame: React.FC<Props> = ({ slug, onScoreUpdate }) => {
 
   const restart = () => {
     setScore(0);
+    setSharePattern('');
     setPaused(false);
     setRestartToken((value) => value + 1);
   };
 
+  const toggleMuted = () => {
+    const next = !muted;
+    setMuted(next);
+    saveArcadeMutedPreference(next);
+    if (!next) unlockArcadeAudio();
+  };
+
   const share = async () => {
-    const text = getDailyArcadeShareText(slug, score, stats.dailyResults[date]?.won ?? false, lang, date, mode);
+    const text = getDailyArcadeShareText(slug, score, stats.dailyResults[date]?.won ?? false, lang, date, mode, sharePattern);
     try {
       await navigator.clipboard.writeText(text);
       showToast(lang === 'ar' ? 'تم نسخ نتيجة اللعبة!' : 'Game result copied!', 'success');
@@ -89,13 +114,13 @@ export const DailyArcadeGame: React.FC<Props> = ({ slug, onScoreUpdate }) => {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-violet-500/20 bg-slate-950/95">
-        <GameComponent key={`${slug}:${mode}:${restartToken}`} mode={mode} seed={mode === 'daily' ? `${slug}:${date}` : `${slug}:endless:${restartToken}`} lang={lang} muted={muted} paused={paused} onScore={handleScore} onComplete={handleComplete} />
+        <GameComponent key={`${slug}:${mode}:${date}:${restartToken}`} mode={mode} seed={mode === 'daily' ? `${slug}:${date}` : `${slug}:endless:${restartToken}`} lang={lang} muted={muted} paused={paused} onScore={handleScore} onComplete={handleComplete} onSharePattern={setSharePattern} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setPaused((value) => !value)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] px-3 text-xs font-bold"><span className="sr-only">{paused ? (lang === 'ar' ? 'استئناف' : 'Resume') : (lang === 'ar' ? 'إيقاف مؤقت' : 'Pause')}</span>{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}{paused ? (lang === 'ar' ? 'استئناف' : 'Resume') : (lang === 'ar' ? 'إيقاف' : 'Pause')}</button>
         <button type="button" onClick={restart} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] px-3 text-xs font-bold"><RotateCcw className="h-4 w-4" />{lang === 'ar' ? 'إعادة' : 'Restart'}</button>
-        <button type="button" onClick={() => setMuted((value) => !value)} aria-pressed={muted} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] px-3 text-xs font-bold">{muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}{muted ? (lang === 'ar' ? 'تشغيل الصوت' : 'Unmute') : (lang === 'ar' ? 'كتم الصوت' : 'Mute')}</button>
+        <button type="button" onClick={toggleMuted} aria-pressed={muted} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] px-3 text-xs font-bold">{muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}{muted ? (lang === 'ar' ? 'تشغيل الصوت' : 'Unmute') : (lang === 'ar' ? 'كتم الصوت' : 'Mute')}</button>
         <button type="button" onClick={() => void share()} className="ms-auto inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-xs font-extrabold text-[var(--on-accent)]"><Copy className="h-4 w-4" />{lang === 'ar' ? 'مشاركة النتيجة' : 'Share Score'}</button>
       </div>
     </section>

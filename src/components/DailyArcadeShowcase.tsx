@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getUtcDaySeed } from '../games/daily-arcade/arcadeSeed';
 import { DAILY_ARCADE_GAMES } from '../games/daily-arcade/registry';
-import { hasWonDailyArcade } from '../games/daily-arcade/dailyArcadeStorage';
+import { hasWonDailyArcade, loadDailyArcadeStats } from '../games/daily-arcade/dailyArcadeStorage';
 
 export const DailyArcadeShowcase: React.FC = () => {
   const { lang } = useLanguage();
@@ -37,9 +37,10 @@ export const DailyArcadeShowcase: React.FC = () => {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {DAILY_ARCADE_GAMES.map((game) => {
           const completed = hasWonDailyArcade(game.slug, date);
+          const stats = loadDailyArcadeStats(game.slug);
           return <Link key={game.slug} to={`/play/${game.slug}`} className="group min-w-0 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:-translate-y-1 hover:border-violet-500/45 hover:shadow-xl">
             <div className="relative aspect-[16/9] overflow-hidden bg-slate-950"><img src={game.cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />{completed && <span className="absolute end-2 top-2 inline-flex items-center gap-1 rounded-full border border-violet-300/30 bg-slate-950/85 px-2 py-1 text-[10px] font-bold text-violet-100"><Check className="h-3 w-3" />{lang === 'ar' ? 'مكتمل اليوم' : 'Today complete'}</span>}</div>
-            <div className="p-3"><h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">{lang === 'ar' ? game.titleAr : game.titleEn}</h3><p className="mt-1 line-clamp-2 min-h-8 text-[11px] leading-4 text-[var(--text-secondary)]">{lang === 'ar' ? game.summaryAr : game.summaryEn}</p><p className="mt-2 text-[10px] font-bold text-[var(--accent)]">{lang === 'ar' ? game.genreAr : game.genreEn}</p></div>
+            <div className="p-3"><h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">{lang === 'ar' ? game.titleAr : game.titleEn}</h3><p className="mt-1 line-clamp-2 min-h-8 text-[11px] leading-4 text-[var(--text-secondary)]">{lang === 'ar' ? game.summaryAr : game.summaryEn}</p><div className="mt-2 flex min-h-5 flex-wrap items-center gap-1.5"><span className="text-[10px] font-bold text-[var(--accent)]">{lang === 'ar' ? game.genreAr : game.genreEn}</span>{stats.bestScore > 0 && <span className="rounded-full border border-[var(--border-hairline)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--text-secondary)]">PB {stats.bestScore.toLocaleString(lang === 'ar' ? 'ar' : 'en-US')}</span>}{stats.currentStreak > 0 && <span className="rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-300">🔥 {stats.currentStreak}</span>}</div></div>
           </Link>;
         })}
       </div>

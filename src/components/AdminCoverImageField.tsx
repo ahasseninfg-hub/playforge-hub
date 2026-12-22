@@ -65,12 +65,13 @@ export const AdminCoverImageField: React.FC<AdminCoverImageFieldProps> = ({
     <label className="block text-xs font-semibold">
       {text('رابط صورة الغلاف (HTTPS)', 'Cover image URL (HTTPS)')}
       <input
+        dir="ltr"
         type="url"
         value={value}
         onChange={(event) => { onChange(event.target.value); setImageFailed(false); setFileError(null); }}
         placeholder="https://…"
         inputMode="url"
-        className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base text-[var(--text-primary)] sm:text-sm"
+        className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base text-[var(--text-primary)] sm:text-sm"
       />
     </label>
 
