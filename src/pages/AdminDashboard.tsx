@@ -3,7 +3,6 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
-  CalendarClock,
   ChevronLeft,
   ChevronRight,
   Gamepad2,
@@ -51,7 +50,6 @@ import type {
 } from '../types';
 import { normalizeOfficialStoreLinks, OFFICIAL_STORE_PLATFORMS } from '../utils/pcGameCatalog';
 import { detectAdminStorePlatform, sortAdminStoreLinks } from '../utils/pcStorefronts';
-import { WeeklyJamAdminPanel } from '../components/WeeklyJamAdminPanel';
 import { RadarBroadcastAdminPanel } from '../components/RadarBroadcastAdminPanel';
 import { MobileGamesAdminPanel } from '../components/MobileGamesAdminPanel';
 import { AdminCoverImageField } from '../components/AdminCoverImageField';
@@ -63,8 +61,8 @@ import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
 import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditService';
 import { beginAdminTabStripDrag, consumeAdminTabClickSuppression, createAdminTabStripDragState, getAdminTabLogicalAction, getAdminTabScrollDelta, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
 
-type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'ai-hub' | 'weekly-jam' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
-const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'ai-hub', 'weekly-jam', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
+type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'ai-hub' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
+const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'ai-hub', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
 
 function isAdminTab(value: string | null): value is AdminTab {
   return value !== null && ADMIN_TAB_IDS.includes(value as AdminTab);
@@ -299,7 +297,6 @@ export const AdminDashboard: React.FC = () => {
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
           || (requestedTab === 'ai-hub' && (result.scopes.manage_ai_content || result.scopes.manage_radar_bot))
           || (requestedTab === 'radar' && result.scopes.manage_radar_bot)
-          || (requestedTab === 'weekly-jam' && result.scopes.manage_web_games && result.permissions.can_edit_games)
           || (requestedTab === 'settings' && (result.scopes.manage_settings || result.scopes.manage_announcements))
           || (requestedTab === 'tickets' && (result.scopes.manage_complaints || result.isSupportInbox))
           || requestedTab === 'guide';
@@ -421,7 +418,6 @@ export const AdminDashboard: React.FC = () => {
   const canDeleteGames = isOwner || Boolean(activeGameScope && access?.scopes[activeGameScope] && access.permissions.can_delete_games);
   const canManageSettings = isOwner || Boolean(access?.scopes.manage_settings);
   const canManageAnnouncements = isOwner || Boolean(access?.scopes.manage_announcements);
-  const canManageWeeklyJam = isOwner || Boolean(access?.scopes.manage_web_games && access.permissions.can_edit_games);
   const canManageRadar = isOwner || Boolean(access?.scopes.manage_radar_bot);
   const canManageAiContent = isOwner || Boolean(access?.scopes.manage_ai_content);
   const canAccessAiHub = canManageAiContent || canManageRadar;
@@ -779,7 +775,6 @@ export const AdminDashboard: React.FC = () => {
     ...(isOwner || access?.scopes.manage_pc_games ? [{ id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
     ...(canAccessAiHub ? [{ id: 'ai-hub' as const, label: txt('عروض وأخبار AI', 'AI Hub'), icon: <Newspaper className="h-4 w-4" /> }] : []),
-    ...(canManageWeeklyJam ? [{ id: 'weekly-jam' as const, label: txt('تحدي الأسبوع', 'Weekly Jam'), icon: <CalendarClock className="h-4 w-4" /> }] : []),
     ...(canManageRadar ? [{ id: 'radar' as const, label: txt('رادار البوت', 'Radar Bot'), icon: <Radio className="h-4 w-4" /> }] : []),
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
@@ -1221,7 +1216,6 @@ export const AdminDashboard: React.FC = () => {
         />
       )}
 
-      {tab === 'weekly-jam' && canManageWeeklyJam && <WeeklyJamAdminPanel />}
 
       {tab === 'radar' && canManageRadar && <RadarBroadcastAdminPanel />}
 

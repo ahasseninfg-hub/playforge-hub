@@ -5,8 +5,8 @@ import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
 import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
 import { HeroShowcase, type HeroSlide } from '../components/HeroShowcase';
-import { WeeklyJamSpotlight } from '../components/WeeklyJamSpotlight';
 import { DailyChallengesHomeCard } from '../components/DailyChallengesHomeCard';
+import { DailyArcadeShowcase } from '../components/DailyArcadeShowcase';
 import { SkeletonCard } from '../components/SkeletonCard';
 import { WebArcadeHeader } from '../components/WebArcadeHeader';
 import { GAME_PLATFORMS, getPlatformLabel } from '../config/platforms';
@@ -493,7 +493,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           )}
 
           <DailyChallengesHomeCard />
-          <WeeklyJamSpotlight />
+          <DailyArcadeShowcase />
 
           {/* Interactive Home Category / Recommendation Filter Strip */}
           <nav
@@ -634,6 +634,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           )}
 
           <div className="space-y-4">
+            <DailyArcadeShowcase />
             <WebArcadeHeader
               totalGames={externalGames.length}
               genres={GENRES}

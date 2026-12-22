@@ -14,7 +14,8 @@ export interface SitemapCatalogSlugs {
   hiddenManagedGames?: readonly ManagedGameSitemapEntry[];
 }
 
-const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-games', '/free-games', '/mobile-games', '/ai-radar', '/studio', '/weekly-jam', '/daily-guess', '/daily-trivia', '/community'];
+const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-games', '/free-games', '/mobile-games', '/ai-radar', '/studio', '/daily-trivia', '/community'];
+const DAILY_ARCADE_SLUGS = ['forge-prism', 'hexa-forge', 'neon-cipher', 'orbit-stack', 'circuit-pulse'];
 
 function gamePath(slug: string): string {
   return `/game/${encodeURIComponent(slug)}`;
@@ -34,7 +35,7 @@ export function collectSitemapPaths({
   visibleManagedGames = [],
   hiddenManagedGames = [],
 }: SitemapCatalogSlugs): string[] {
-  const paths = new Set(STATIC_PATHS);
+  const paths = new Set([...STATIC_PATHS, ...DAILY_ARCADE_SLUGS.map((slug) => `/play/${slug}`)]);
   const staticCatalogsBySlug = new Map<string, Set<ManagedGameCatalog>>();
 
   const addStaticCatalogGames = (slugs: readonly string[], catalog: ManagedGameCatalog) => {
@@ -49,7 +50,7 @@ export function collectSitemapPaths({
   addStaticCatalogGames(webArcade, 'web_arcade');
   addStaticCatalogGames(pcOfficial, 'pc_official');
   addStaticCatalogGames(mobileOfficial, 'mobile_official');
-  for (const slug of community) paths.add(`/play/${encodeURIComponent(slug)}`);
+  for (const slug of [...community, ...DAILY_ARCADE_SLUGS]) paths.add(`/play/${encodeURIComponent(slug)}`);
 
   const hiddenCatalogsBySlug = new Map<string, Set<ManagedGameCatalog>>();
   for (const game of hiddenManagedGames) {

@@ -37,6 +37,7 @@ import type { CommunityGame, GameComment } from '../types';
 import { getSimilarGamesForCommunity, type RecommendedGameItem } from '../utils/recommendations';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { buildChallengeUrl, parseChallengeParams } from '../utils/challengeLinks';
+import { DailyArcadeGame, getDailyArcadeDefinition } from '../games/daily-arcade/DailyArcadeGame';
 
 export const PlayGamePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -46,6 +47,8 @@ export const PlayGamePage: React.FC = () => {
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const challenge = useMemo(() => parseChallengeParams(searchParams.toString()), [searchParams]);
+  const dailyArcadeDefinition = useMemo(() => getDailyArcadeDefinition(slug ?? ''), [slug]);
+  const isDailyArcade = Boolean(dailyArcadeDefinition);
 
   const [game, setGame] = useState<CommunityGame | null>(null);
   const [similarGames, setSimilarGames] = useState<CommunityGame[]>([]);
@@ -79,6 +82,7 @@ export const PlayGamePage: React.FC = () => {
     setLoading(true);
     setScoreUpdate({ score: 0, state: 'playing', received: false });
     setBestSessionScore(0);
+    setComments([]);
     lastSubmittedScoreRef.current = -1;
     lastSubmittedGameOverRef.current = null;
     if (scoreSaveTimerRef.current !== null) window.clearTimeout(scoreSaveTimerRef.current);
@@ -87,6 +91,33 @@ export const PlayGamePage: React.FC = () => {
       ...g,
       creator: g.creator ?? SEED_DEMO_PROFILES.find((p) => p.id === g.creator_id),
     }));
+
+    if (dailyArcadeDefinition) {
+      const now = new Date().toISOString();
+      setGame({
+        id: `daily-arcade-${dailyArcadeDefinition.slug}`,
+        slug: dailyArcadeDefinition.slug,
+        creator_id: 'playforge-daily-arcade',
+        title: lang === 'ar' ? dailyArcadeDefinition.titleAr : dailyArcadeDefinition.titleEn,
+        description: lang === 'ar' ? dailyArcadeDefinition.summaryAr : dailyArcadeDefinition.summaryEn,
+        genre: lang === 'ar' ? dailyArcadeDefinition.genreAr : dailyArcadeDefinition.genreEn,
+        art_style: 'Neon Arcade',
+        game_language: lang,
+        html_code: '',
+        cover_image: dailyArcadeDefinition.cover,
+        tags: [dailyArcadeDefinition.genreEn, 'daily-arcade'],
+        plays_count: 0,
+        likes_count: 0,
+        status: 'published',
+        player_mode: 'single',
+        created_at: now,
+        updated_at: now,
+      });
+      setSimilarGames([]);
+      setMoreToPlay([]);
+      setLoading(false);
+      return () => { active = false; };
+    }
 
     Promise.allSettled([
       dataProvider.getCommunityGameBySlug(slug),
@@ -158,7 +189,7 @@ export const PlayGamePage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, dailyArcadeDefinition, lang]);
 
   const handleGameScoreUpdate = useCallback((update: PlayForgeScoreUpdate) => {
     setScoreUpdate({ ...update, received: true });
@@ -196,7 +227,7 @@ export const PlayGamePage: React.FC = () => {
     } else {
       dataProvider.getBookmarkedExternalIds(user.id).then(setBookmarkedIds).catch(() => setBookmarkedIds([]));
     }
-    if (!user || !game) {
+    if (!user || !game || isDailyArcade) {
       setLiked(false);
       setFollowing(false);
       return;
@@ -205,7 +236,7 @@ export const PlayGamePage: React.FC = () => {
     if (game.creator_id !== user.id) {
       dataProvider.isFollowingCreator(user.id, game.creator_id).then(setFollowing).catch(() => setFollowing(false));
     }
-  }, [user, game]);
+  }, [user, game, isDailyArcade]);
 
   const handleToggleRecommendedBookmark = async (e: React.MouseEvent, externalGameId: string) => {
     e.preventDefault();
@@ -222,7 +253,7 @@ export const PlayGamePage: React.FC = () => {
   };
 
   const handleToggleLike = async () => {
-    if (!game) return;
+    if (!game || isDailyArcade) return;
     if (!user) {
       openAuthModal('like');
       return;
@@ -233,7 +264,7 @@ export const PlayGamePage: React.FC = () => {
   };
 
   const handleToggleFollow = async () => {
-    if (!game) return;
+    if (!game || isDailyArcade) return;
     if (!user) {
       openAuthModal('follow');
       return;
@@ -254,7 +285,7 @@ export const PlayGamePage: React.FC = () => {
   };
 
   const handleRemixGame = () => {
-    if (!game || game.status !== 'published') return;
+    if (!game || game.status !== 'published' || isDailyArcade) return;
     navigate(`/studio?remix=${encodeURIComponent(game.slug)}`);
   };
 
@@ -285,7 +316,7 @@ export const PlayGamePage: React.FC = () => {
   };
 
   const handleDelete = async () => {
-    if (!game || !user || user.id !== game.creator_id) return;
+    if (!game || isDailyArcade || !user || user.id !== game.creator_id) return;
     if (!window.confirm(t.playPage.confirmDelete)) return;
     await dataProvider.deleteCommunityGame(game.id, user.id);
     showToast(t.playPage.deletedToast, 'info');
@@ -294,7 +325,7 @@ export const PlayGamePage: React.FC = () => {
 
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!game) return;
+    if (!game || isDailyArcade) return;
     if (!user) {
       openAuthModal('comment');
       return;
@@ -350,8 +381,8 @@ export const PlayGamePage: React.FC = () => {
   }
 
   const isOwner = user?.id === game.creator_id;
-  const creatorUsername = game.creator?.username ?? 'creator';
-  const creatorDisplay = game.creator?.display_name || creatorUsername;
+  const creatorUsername = isDailyArcade ? 'playforgehub' : game.creator?.username ?? 'creator';
+  const creatorDisplay = isDailyArcade ? 'PlayForge Hub' : game.creator?.display_name || creatorUsername;
   const hasChallengeBeenBeaten = challenge.score !== null && scoreUpdate.score > challenge.score;
   const showScoreActions = scoreUpdate.received && (scoreUpdate.score > 0 || scoreUpdate.state === 'gameover');
   const scoreShareLinks = showScoreActions && scoreUpdate.score > 0
@@ -431,15 +462,22 @@ export const PlayGamePage: React.FC = () => {
             <Users className="h-3.5 w-3.5" />{t.playPage.localTwoPlayer} · {t.playPage.localControls}
           </p>
         )}
-        <SandboxedGamePlayer
-          htmlCode={game.html_code}
-          title={game.title}
-          genre={game.genre}
-          theaterMode={theaterMode}
-          onToggleTheater={() => setTheaterMode((v) => !v)}
-          onScoreUpdate={handleGameScoreUpdate}
-          heightClass={theaterMode ? 'h-[72vh] min-h-[520px]' : 'h-[480px] sm:h-[580px]'}
-        />
+        {isDailyArcade ? (
+          <DailyArcadeGame
+            slug={game.slug}
+            onScoreUpdate={(score, state) => handleGameScoreUpdate({ score, state })}
+          />
+        ) : (
+          <SandboxedGamePlayer
+            htmlCode={game.html_code}
+            title={game.title}
+            genre={game.genre}
+            theaterMode={theaterMode}
+            onToggleTheater={() => setTheaterMode((v) => !v)}
+            onScoreUpdate={handleGameScoreUpdate}
+            heightClass={theaterMode ? 'h-[72vh] min-h-[520px]' : 'h-[480px] sm:h-[580px]'}
+          />
+        )}
       </div>
 
       {showScoreActions && (
@@ -535,16 +573,16 @@ export const PlayGamePage: React.FC = () => {
                   </span>
                 )}
 
-                <button
+                {!isDailyArcade && <button
                   type="button"
                   onClick={handleRemixGame}
                   className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-violet-500/30 bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-violet-800 transition hover:border-violet-500/60 hover:bg-violet-500/15 dark:text-violet-200"
                 >
                   <Repeat2 className="h-3.5 w-3.5" />
                   {t.playPage.remix}
-                </button>
+                </button>}
 
-                <button
+                {!isDailyArcade && <button
                   type="button"
                   onClick={handleToggleLike}
                   className={`btn-tactile tabular-nums inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold ${
@@ -556,7 +594,7 @@ export const PlayGamePage: React.FC = () => {
                   <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
                   <span>{liked ? t.playPage.liked : t.playPage.like}</span>
                   <span>({game.likes_count})</span>
-                </button>
+                </button>}
 
                 <button
                   type="button"
@@ -571,14 +609,14 @@ export const PlayGamePage: React.FC = () => {
                   <span>{copiedLink ? t.studio.prompt.copiedBtn : t.playPage.share}</span>
                 </button>
 
-                <button
+                {!isDailyArcade && <button
                   type="button"
                   onClick={() => setReportOpen(true)}
                   className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:border-rose-400/40 hover:bg-rose-500/10 hover:text-rose-500 dark:text-slate-400"
                 >
                   <Flag className="h-3.5 w-3.5" />
                   <span>{t.playPage.report}</span>
-                </button>
+                </button>}
               </div>
             </div>
 
@@ -625,7 +663,7 @@ export const PlayGamePage: React.FC = () => {
 
           {/* Creator Strip */}
           <div className="glass-surface flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 p-5 dark:border-white/10">
-            <Link to={`/u/${creatorUsername}`} className="group flex items-center gap-3">
+            <div className={`group flex items-center gap-3 ${isDailyArcade ? '' : 'cursor-pointer'}`} onClick={() => { if (!isDailyArcade) navigate(`/u/${creatorUsername}`); }}>
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent)] font-display text-base font-bold text-[var(--on-accent)]">
                 {creatorDisplay.slice(0, 1).toUpperCase()}
               </div>
@@ -637,9 +675,9 @@ export const PlayGamePage: React.FC = () => {
                   @{creatorUsername} • {t.playPage.creatorRole}
                 </p>
               </div>
-            </Link>
+            </div>
 
-            {!isOwner && (
+            {!isOwner && !isDailyArcade && (
               <button
                 type="button"
                 onClick={handleToggleFollow}
@@ -656,7 +694,7 @@ export const PlayGamePage: React.FC = () => {
           </div>
 
           {/* Comments Section */}
-          <div className="glass-surface space-y-4 rounded-2xl border border-slate-200/90 p-6 dark:border-white/10">
+          {!isDailyArcade && <div className="glass-surface space-y-4 rounded-2xl border border-slate-200/90 p-6 dark:border-white/10">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-5 w-5 text-[var(--accent)]" />
               <h2 className="tabular-nums font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -719,7 +757,7 @@ export const PlayGamePage: React.FC = () => {
                 ))}
               </div>
             )}
-          </div>
+          </div>}
         </div>
 
         {/* Similar Games Sidebar */}

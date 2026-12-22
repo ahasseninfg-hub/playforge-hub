@@ -66,8 +66,6 @@ import {
 import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
 import { generateSmartGameCover } from '../utils/smartGameCoverGenerator';
 import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
-import { fetchWeeklyJamSpotlight } from '../services/weeklyJamService';
-import type { WeeklyJam } from '../types';
 
 const DRAFT_STORAGE_KEY = 'playforge_studio_draft_v1';
 const ALLOWED_COVER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -85,8 +83,6 @@ interface StudioDraft {
   aiDraftId?: string | null;
   polishesRemaining?: number;
   playerMode?: 'single' | 'local_2p';
-  jamOptIn?: boolean;
-  jamSlug?: string;
 }
 
 const DEFAULT_BLUEPRINT: GameBlueprint = {
@@ -177,7 +173,6 @@ export const CreateGamePage: React.FC = () => {
 
   const prefill = (location.state as { prefill?: StudioBridgePrefill } | null)?.prefill;
   const remixSourceSlug = useMemo(() => new URLSearchParams(location.search).get('remix') ?? '', [location.search]);
-  const requestedJamSlug = useMemo(() => new URLSearchParams(location.search).get('jam') ?? '', [location.search]);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [blueprint, setBlueprint] = useState<GameBlueprint>(() => ({
@@ -205,6 +200,7 @@ export const CreateGamePage: React.FC = () => {
   const [studioQuota, setStudioQuota] = useState<StudioQuota>({ ...DEFAULT_STUDIO_QUOTA });
   const [quotaLoading, setQuotaLoading] = useState(false);
   const [quotaDiagnosticCode, setQuotaDiagnosticCode] = useState<string | null>(null);
+  const [quotaMissingResource, setQuotaMissingResource] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [generationError, setGenerationError] = useState<StudioServiceErrorCode | null>(null);
@@ -222,10 +218,6 @@ export const CreateGamePage: React.FC = () => {
   const [playerMode, setPlayerMode] = useState<'single' | 'local_2p'>(() =>
     new URLSearchParams(location.search).get('playerMode') === 'local_2p' ? 'local_2p' : 'single'
   );
-  const [weeklyJam, setWeeklyJam] = useState<WeeklyJam | null>(null);
-  const [jamOptIn, setJamOptIn] = useState(false);
-  const [weeklyJamLoading, setWeeklyJamLoading] = useState(false);
-  const [existingWeeklyJamId, setExistingWeeklyJamId] = useState<string | null>(null);
 
   // Load existing game in edit mode, or restore draft / prefill in create mode
   useEffect(() => {
@@ -246,7 +238,6 @@ export const CreateGamePage: React.FC = () => {
             inGameLanguage: game.game_language,
           }));
           setPlayerMode(game.player_mode === 'local_2p' ? 'local_2p' : 'single');
-          setExistingWeeklyJamId(game.weekly_jam_id ?? null);
           setRawHtml(game.html_code);
           setTitle(game.title);
           setDescription(game.description);
@@ -296,26 +287,7 @@ export const CreateGamePage: React.FC = () => {
 
   useEffect(() => {
     if (new URLSearchParams(location.search).get('playerMode') === 'local_2p') setPlayerMode('local_2p');
-    if (!requestedJamSlug) setJamOptIn(false);
-    let active = true;
-    setWeeklyJamLoading(true);
-    fetchWeeklyJamSpotlight(requestedJamSlug || null)
-      .then(({ jam }) => {
-        if (!active) return;
-        const eligible = jam?.status === 'active'
-          && Date.parse(jam.starts_at) <= Date.now()
-          && Date.parse(jam.ends_at) > Date.now();
-        setWeeklyJam(eligible ? jam : null);
-        if (requestedJamSlug) setJamOptIn(Boolean(eligible && jam?.slug === requestedJamSlug));
-      })
-      .catch(() => {
-        if (active) setWeeklyJam(null);
-      })
-      .finally(() => {
-        if (active) setWeeklyJamLoading(false);
-      });
-    return () => { active = false; };
-  }, [location.search, requestedJamSlug]);
+  }, [location.search]);
 
   useEffect(() => {
     if (!remixSourceSlug || isEditMode) return;
@@ -386,14 +358,12 @@ export const CreateGamePage: React.FC = () => {
         aiDraftId,
         polishesRemaining,
         playerMode,
-        jamOptIn,
-        jamSlug: weeklyJam?.slug,
       };
       sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     } catch {
       // ignore storage quota errors
     }
-  }, [isEditMode, step, blueprint, rawHtml, title, description, tags, coverImage, hasCustomCover, aiDraftId, polishesRemaining, playerMode, jamOptIn, weeklyJam?.slug]);
+  }, [isEditMode, step, blueprint, rawHtml, title, description, tags, coverImage, hasCustomCover, aiDraftId, polishesRemaining, playerMode]);
 
   const refreshStudioQuota = useCallback(async () => {
     if (authLoading) {
@@ -403,6 +373,7 @@ export const CreateGamePage: React.FC = () => {
     if (!user) {
       setStudioQuota({ ...DEFAULT_STUDIO_QUOTA });
       setQuotaDiagnosticCode(null);
+      setQuotaMissingResource(null);
       setQuotaLoading(false);
       setGenerationError((current) => current === 'QUOTA_UNAVAILABLE' || current === 'AUTH_REQUIRED' ? null : current);
       return;
@@ -410,11 +381,13 @@ export const CreateGamePage: React.FC = () => {
 
     setQuotaLoading(true);
     setQuotaDiagnosticCode(null);
+    setQuotaMissingResource(null);
     setGenerationError((current) => current === 'QUOTA_UNAVAILABLE' ? null : current);
     try {
       const quota = await getUserStudioQuota(user.id);
       setStudioQuota(quota);
       setQuotaDiagnosticCode(null);
+      setQuotaMissingResource(null);
       if (quota.newlyAwarded.length > 0) showToast(t.studio.aiGeneration.bonusAwarded, 'success');
     } catch (error) {
       if (error instanceof StudioServiceError && error.code === 'AUTH_REQUIRED') {
@@ -422,6 +395,7 @@ export const CreateGamePage: React.FC = () => {
         openAuthModal();
       } else {
         setQuotaDiagnosticCode(error instanceof StudioServiceError ? error.diagnosticCode ?? error.code.toLowerCase() : 'quota_request_failed');
+        setQuotaMissingResource(error instanceof StudioServiceError ? error.missingResource ?? null : null);
         setGenerationError('QUOTA_UNAVAILABLE');
       }
     } finally {
@@ -443,13 +417,7 @@ export const CreateGamePage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [generating]);
 
-  const masterPrompt = useMemo(() => buildMasterPrompt(
-    blueprint,
-    playerMode,
-    jamOptIn && weeklyJam
-      ? blueprint.inGameLanguage === 'ar' ? weeklyJam.theme_ar : weeklyJam.theme_en
-      : ''
-  ), [blueprint, playerMode, jamOptIn, weeklyJam]);
+  const masterPrompt = useMemo(() => buildMasterPrompt(blueprint, playerMode), [blueprint, playerMode]);
   const sanitizeResult = useMemo(() => sanitizeGameHtml(rawHtml), [rawHtml]);
 
   const autoGuessedCover = useMemo(
@@ -515,9 +483,6 @@ export const CreateGamePage: React.FC = () => {
           genre: remixSource?.genre ?? blueprint.genre,
           language: blueprint.inGameLanguage,
           playerMode,
-          ...(jamOptIn && weeklyJam ? {
-            jamTheme: blueprint.inGameLanguage === 'ar' ? weeklyJam.theme_ar : weeklyJam.theme_en,
-          } : {}),
           ...(remixSource ? { mode: 'remix' as const, sourceSlug: remixSource.slug } : {}),
         },
         session.access_token
@@ -750,7 +715,6 @@ export const CreateGamePage: React.FC = () => {
           art_style: blueprint.visualStyle,
           game_language: blueprint.inGameLanguage,
           player_mode: playerMode,
-          weekly_jam_id: existingWeeklyJamId,
           html_code: sanitizeResult.sanitizedHtml,
           cover_image: finalCoverUrl,
           tags,
@@ -769,7 +733,6 @@ export const CreateGamePage: React.FC = () => {
           cover_image: finalCoverUrl,
           tags,
           player_mode: playerMode,
-          weekly_jam_id: jamOptIn && weeklyJam?.status === 'active' ? weeklyJam.id : null,
           ...(remixSource ? {
             remixed_from_slug: remixSource.slug,
             remixed_from_title: remixSource.title,
@@ -1003,33 +966,6 @@ export const CreateGamePage: React.FC = () => {
             )}
           </section>
 
-          {(weeklyJam || weeklyJamLoading || requestedJamSlug) && (
-            <section className="glass-surface flex flex-col gap-3 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/[0.08] to-indigo-500/[0.04] p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">{t.studio.localMultiplayer.jamTitle}</h2>
-                {weeklyJamLoading ? (
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.studio.localMultiplayer.jamLoading}</p>
-                ) : weeklyJam ? (
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    {t.studio.localMultiplayer.jamTheme.replace('{theme}', lang === 'ar' ? weeklyJam.theme_ar : weeklyJam.theme_en)}
-                  </p>
-                ) : (
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.studio.localMultiplayer.noActiveJam}</p>
-                )}
-              </div>
-              {weeklyJam && (
-                <label className="inline-flex shrink-0 items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                  <input
-                    type="checkbox"
-                    checked={jamOptIn}
-                    onChange={(event) => setJamOptIn(event.target.checked)}
-                    className="h-4 w-4 accent-violet-600"
-                  />
-                  {t.studio.localMultiplayer.jamOptIn}
-                </label>
-              )}
-            </section>
-          )}
 
           <div className="glass-surface space-y-4 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/[0.08] via-indigo-500/[0.04] to-transparent p-5 dark:border-violet-400/20 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1133,7 +1069,7 @@ export const CreateGamePage: React.FC = () => {
 
             {generationError && (
               <div role="alert" className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${generationError === 'QUOTA_UNAVAILABLE' ? 'border-amber-500/25 bg-amber-500/[0.07] text-amber-800 dark:text-amber-300' : 'border-rose-500/25 bg-rose-500/[0.07] text-rose-700 dark:text-rose-300'}`}>
-                <span className="min-w-0">{getGenerationErrorMessage(generationError)}{generationError === 'QUOTA_UNAVAILABLE' && quotaDiagnosticCode && <span className="ms-2 inline-flex rounded-full border border-current/20 px-2 py-0.5 font-mono text-[10px]">{quotaDiagnosticCode}</span>}</span>
+                <span className="min-w-0">{getGenerationErrorMessage(generationError)}{generationError === 'QUOTA_UNAVAILABLE' && quotaDiagnosticCode && <span className="ms-2 inline-flex rounded-full border border-current/20 px-2 py-0.5 font-mono text-[10px]">{quotaDiagnosticCode}</span>}{generationError === 'QUOTA_UNAVAILABLE' && quotaMissingResource && <span dir="ltr" className="ms-2 inline-flex rounded-full border border-current/20 px-2 py-0.5 font-mono text-[10px]">public.{quotaMissingResource}</span>}</span>
                 {generationError === 'QUOTA_UNAVAILABLE' && <button type="button" onClick={() => void refreshStudioQuota()} disabled={quotaLoading || authLoading} className="min-h-11 rounded-lg border border-current/30 px-3 font-bold disabled:opacity-50">{quotaLoading ? '…' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>}
               </div>
             )}

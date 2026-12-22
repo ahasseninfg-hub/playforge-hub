@@ -1,11 +1,25 @@
-import {
-  getDailyGuessAccessToken,
-  getMyDailyProfile,
-  type DailyProfileSnapshot,
-  type RecordedDailyResult,
-} from './dailyGuessService';
+import { supabase } from './supabaseClient';
 
-export type DailyTriviaProfileSnapshot = DailyProfileSnapshot;
+export interface RecordedDailyResult {
+  alreadyRecorded: boolean;
+  xpEarned: number;
+  totalXp: number;
+  currentStreak: number;
+  bestStreak: number;
+  gamesPlayed: number;
+  gamesWon: number;
+}
+
+export interface DailyTriviaProfileSnapshot {
+  totalXp: number;
+  triviaCurrentStreak: number;
+  triviaBestStreak: number;
+  triviaWins: number;
+  triviaPlayed: number;
+  triviaLastDate: string | null;
+  todayTriviaCompleted: boolean;
+  todayTriviaWon: boolean;
+}
 
 export interface DailyTriviaQuestion {
   index: number;
@@ -141,9 +155,76 @@ export async function claimDailyTriviaCompletion(completionToken: string, access
 }
 
 export function getDailyTriviaAccessToken(expectedUserId: string): Promise<string | null> {
-  return getDailyGuessAccessToken(expectedUserId);
+  return (async () => {
+    if (!supabase) return null;
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      const session = data.session;
+      if (error || session?.user.id !== expectedUserId || !session.access_token) return null;
+      if (session.expires_at && session.expires_at * 1000 > Date.now() + 60_000) return session.access_token;
+      const refreshed = await supabase.auth.refreshSession();
+      return !refreshed.error && refreshed.data.session?.user.id === expectedUserId
+        ? refreshed.data.session.access_token ?? null
+        : session.access_token;
+    } catch {
+      return null;
+    }
+  })();
 }
 
-export function getMyDailyTriviaProfile(): Promise<DailyTriviaProfileSnapshot | null> {
-  return getMyDailyProfile();
+function normalizeDailyTriviaProfile(value: unknown): DailyTriviaProfileSnapshot {
+  const record = Array.isArray(value) ? value[0] : value;
+  if (!isRecord(record)) {
+    return {
+      totalXp: 0,
+      triviaCurrentStreak: 0,
+      triviaBestStreak: 0,
+      triviaWins: 0,
+      triviaPlayed: 0,
+      triviaLastDate: null,
+      todayTriviaCompleted: false,
+      todayTriviaWon: false,
+    };
+  }
+  const todayRecord = Array.isArray(record.today_records)
+    ? record.today_records.find((item) => isRecord(item) && item.challenge_type === 'daily_trivia')
+    : null;
+  const number = (key: string) => typeof record[key] === 'number' && Number.isFinite(record[key])
+    ? Math.max(0, Math.floor(record[key] as number))
+    : 0;
+  return {
+    totalXp: number('total_xp'),
+    triviaCurrentStreak: number('trivia_current_streak'),
+    triviaBestStreak: number('trivia_best_streak'),
+    triviaWins: number('trivia_wins'),
+    triviaPlayed: number('trivia_played'),
+    triviaLastDate: typeof record.trivia_last_date === 'string' ? record.trivia_last_date : null,
+    todayTriviaCompleted: Boolean(todayRecord),
+    todayTriviaWon: isRecord(todayRecord) && todayRecord.won === true,
+  };
+}
+
+export async function getMyDailyTriviaProfile(): Promise<DailyTriviaProfileSnapshot | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('get_my_daily_profile');
+  if (error) throw new Error('DAILY_PROFILE_UNAVAILABLE');
+  return normalizeDailyTriviaProfile(data);
+}
+
+export function getUtcDateString(now = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+export function formatUtcResetCountdown(target: string, now = Date.now()): { hours: number; minutes: number; seconds: number } {
+  const remaining = Math.max(0, Date.parse(target) - now);
+  const totalSeconds = Math.floor(remaining / 1000);
+  return {
+    hours: Math.floor(totalSeconds / 3600),
+    minutes: Math.floor((totalSeconds % 3600) / 60),
+    seconds: totalSeconds % 60,
+  };
+}
+
+export function getPuzzleNumberLabel(value: number, lang: 'ar' | 'en'): string {
+  return new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en-US', { useGrouping: false }).format(value);
 }

@@ -9,12 +9,14 @@ import {
   fetchDailyTriviaPuzzle,
   getDailyTriviaAccessToken,
   getMyDailyTriviaProfile,
+  formatUtcResetCountdown,
+  getPuzzleNumberLabel,
   submitDailyTriviaAnswer,
   type DailyTriviaAnswerResult,
   type DailyTriviaProfileSnapshot,
   type DailyTriviaPuzzle,
+  type RecordedDailyResult,
 } from '../services/dailyTriviaService';
-import type { RecordedDailyResult } from '../services/dailyGuessService';
 import {
   loadDailyTriviaState,
   loadGuestDailyTriviaStats,
@@ -26,23 +28,14 @@ import {
   type GuestDailyTriviaStats,
 } from '../utils/dailyTriviaStorage';
 import { buildDailyTriviaShareText } from '../utils/dailyTriviaShare';
-import { formatUtcResetCountdown, getPuzzleNumberLabel } from '../services/dailyGuessService';
-import { loadGuestDailyStats } from '../utils/dailyGuessStorage';
 
 const EMPTY_PROFILE: DailyTriviaProfileSnapshot = {
   totalXp: 0,
-  guessCurrentStreak: 0,
-  guessBestStreak: 0,
-  guessWins: 0,
-  guessPlayed: 0,
-  guessLastDate: null,
   triviaCurrentStreak: 0,
   triviaBestStreak: 0,
   triviaWins: 0,
   triviaPlayed: 0,
   triviaLastDate: null,
-  todayCompleted: false,
-  todayWon: false,
   todayTriviaCompleted: false,
   todayTriviaWon: false,
 };
@@ -82,7 +75,6 @@ export const DailyTriviaPage: React.FC = () => {
   const [retrySync, setRetrySync] = useState(0);
   const [now, setNow] = useState(Date.now());
   const answerInFlight = useRef(false);
-  const guestGuessXp = loadGuestDailyStats().totalXp;
 
   useEffect(() => {
     let active = true;
@@ -175,7 +167,7 @@ export const DailyTriviaPage: React.FC = () => {
   const countdown = puzzle ? formatUtcResetCountdown(puzzle.nextResetUtc, now) : null;
   const currentStreak = profile?.triviaCurrentStreak ?? guestStats.currentStreak;
   const bestStreak = profile?.triviaBestStreak ?? guestStats.bestStreak;
-  const totalXp = profile?.totalXp ?? (guestGuessXp + guestStats.totalXp);
+  const totalXp = profile?.totalXp ?? guestStats.totalXp;
   const number = (value: number, pad = false) => {
     const text = new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en-US', { useGrouping: false }).format(value);
     return pad && value < 10 ? `0${text}` : text;
@@ -238,7 +230,7 @@ export const DailyTriviaPage: React.FC = () => {
         const guestResult = recordGuestDailyTriviaResult(guestStats, puzzle.date, result.correctCount);
         nextRun.xpEarned = guestResult.xpEarned;
         nextRun.streakAfter = guestResult.currentStreak;
-        nextRun.totalXpAfter = guestGuessXp + guestResult.stats.totalXp;
+        nextRun.totalXpAfter = guestResult.stats.totalXp;
         nextRun.synced = false;
         setGuestStats(guestResult.stats);
         saveGuestDailyTriviaStats(guestResult.stats);
@@ -252,7 +244,7 @@ export const DailyTriviaPage: React.FC = () => {
       answerInFlight.current = false;
       setSubmitting(false);
     }
-  }, [puzzle, runState, currentQuestion, feedback, submitting, user, questionIndex, currentStreak, guestStats, guestGuessXp, profile?.totalXp, totalXp, updateProfileFromResult, t.dailyTrivia.error]);
+  }, [puzzle, runState, currentQuestion, feedback, submitting, user, questionIndex, currentStreak, guestStats, profile?.totalXp, totalXp, updateProfileFromResult, t.dailyTrivia.error]);
 
   const goToNextQuestion = useCallback(() => {
     if (runState?.finished) return;
@@ -427,8 +419,8 @@ export const DailyTriviaPage: React.FC = () => {
 
       <section className="mt-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div><h2 className="font-bold text-[var(--text-primary)]">{t.dailyTrivia.crossChallengeTitle}</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">{t.dailyTrivia.crossChallengeDescription}</p></div>
-          <Link to="/daily-guess" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-500/25 bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent)]"><Gamepad2 className="h-4 w-4" />{t.dailyTrivia.playGuess}</Link>
+          <div><h2 className="font-bold text-[var(--text-primary)]">{t.dailyTrivia.playArcadeTitle}</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">{t.dailyTrivia.playArcadeDescription}</p></div>
+          <Link to="/web-arcade" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-500/25 bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent)]"><Gamepad2 className="h-4 w-4" />{t.dailyTrivia.playArcade}</Link>
         </div>
       </section>
 

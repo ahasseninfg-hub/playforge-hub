@@ -162,18 +162,17 @@ describe('/api/studio-generate', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('passes validated 2P controls and the selected jam theme into Gemini', async () => {
+  it('passes validated local two-player controls into Gemini', async () => {
     const writer = responseWriter();
     await handler({
       method: 'POST',
       headers: { authorization: 'Bearer valid-access-token' },
-      body: { prompt: 'Create a duel', language: 'en', playerMode: 'local_2p', jamTheme: 'Neon Rush Showdown' },
+      body: { prompt: 'Create a duel', language: 'en', playerMode: 'local_2p' },
     }, writer.response);
     expect(writer.getStatus()).toBe(200);
     const generationRequest = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(([url]) => String(url).includes('generativelanguage.googleapis.com'));
     const requestBody = JSON.parse(generationRequest?.[1].body as string);
     expect(requestBody.systemInstruction.parts[0].text).toContain('Player 1 uses W/A/S/D');
-    expect(requestBody.contents[0].parts[0].text).toContain('Neon Rush Showdown');
   });
 
   afterEach(() => {
@@ -289,7 +288,30 @@ describe('/api/studio-generate', () => {
     expect(getQuotaQueryErrorCode({ code: '42501' })).toBe('quota_rls_denied');
     expect(getQuotaQueryErrorCode({ status: 403 })).toBe('quota_rls_denied');
     expect(getQuotaQueryErrorCode({ status: 502 })).toBe('quota_postgrest_http_502');
+    expect(getQuotaQueryErrorCode({ status: 404 })).toBe('quota_postgrest_http_404');
     expect(getQuotaQueryErrorCode({ name: 'FetchError', message: 'network unavailable' })).toBe('quota_network_error');
+  });
+
+  it('reports the exact missing quota resource when PostgREST returns 404 for its table', async () => {
+    const missingQuotaTable = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST205', status: 404 } }),
+    };
+    missingQuotaTable.select.mockReturnValue(missingQuotaTable);
+    missingQuotaTable.eq.mockReturnValue(missingQuotaTable);
+    supabaseMocks.from.mockReturnValue(missingQuotaTable);
+    supabaseMocks.rpc.mockResolvedValue({ data: null, error: { status: 404 } });
+    const writer = responseWriter();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer valid-access-token' } }, writer.response);
+
+    expect(writer.getStatus()).toBe(503);
+    expect(writer.getBody()).toEqual({
+      error: 'QUOTA_UNAVAILABLE',
+      errorCode: 'quota_table_missing',
+      missingResource: 'user_studio_quotas',
+    });
+    expect(supabaseMocks.from).toHaveBeenCalledWith('user_studio_quotas');
   });
 
   it('returns a distinct diagnostic when no Bearer token is supplied', async () => {

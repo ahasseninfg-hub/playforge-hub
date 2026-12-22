@@ -46,6 +46,11 @@ describe('canonical URLs', () => {
     expect(getDefaultSeoMetadata('en', '/mobile-games/rocket-league-sideswipe').title).toContain('rocket league sideswipe');
   });
 
+  it('uses localized metadata for built-in Daily Arcade games', () => {
+    expect(getDefaultSeoMetadata('en', '/play/forge-prism').title).toContain('Forge Prism');
+    expect(getDefaultSeoMetadata('ar', '/play/circuit-pulse').title).toContain('نبض الدائرة');
+  });
+
   it('uses localized AI Studio metadata for Studio routes', () => {
     expect(getDefaultSeoMetadata('en', '/studio').title).toBe('AI Game Studio — PlayForge Hub');
     expect(getDefaultSeoMetadata('ar', '/studio').title).toContain('استوديو ألعاب الذكاء الاصطناعي');

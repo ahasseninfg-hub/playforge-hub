@@ -50,12 +50,6 @@ const MobileGameDetailPage = lazy(() =>
 const PlayGamePage = lazy(() =>
   import('./pages/PlayGamePage').then((m) => ({ default: m.PlayGamePage }))
 );
-const WeeklyJamPage = lazy(() =>
-  import('./pages/WeeklyJamPage').then((m) => ({ default: m.WeeklyJamPage }))
-);
-const DailyGuessPage = lazy(() =>
-  import('./pages/DailyGuessPage').then((m) => ({ default: m.DailyGuessPage }))
-);
 const DailyTriviaPage = lazy(() =>
   import('./pages/DailyTriviaPage').then((m) => ({ default: m.DailyTriviaPage }))
 );
@@ -177,6 +171,9 @@ const AppShell: React.FC = () => {
               <Route path="/ai-offers" element={<Navigate to="/ai-radar?tab=offers" replace />} />
               <Route path="/github-student-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
               <Route path="/github-student-developer-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
+              <Route path="/weekly-jam" element={<Navigate to="/web-arcade" replace />} />
+              <Route path="/weekly-jam/*" element={<Navigate to="/web-arcade" replace />} />
+              <Route path="/daily-guess" element={<Navigate to="/daily-trivia" replace />} />
               <Route path="/pc-game/:slug" element={<PcGameDetailPage />} />
               <Route path="/pc-games" element={<PcGamesPage />} />
               <Route path="/mobile-games" element={<MobileGamesPage />} />
@@ -189,8 +186,6 @@ const AppShell: React.FC = () => {
               <Route path="/edit/:id" element={<CreateGamePage />} />
               <Route path="/community" element={<CommunityArcadePage />} />
               <Route path="/play/:slug" element={<PlayGamePage />} />
-              <Route path="/weekly-jam" element={<WeeklyJamPage />} />
-              <Route path="/daily-guess" element={<DailyGuessPage />} />
               <Route path="/daily-trivia" element={<DailyTriviaPage />} />
               <Route path="/u/:username" element={<UserProfilePage />} />
               <Route path="/profile" element={<UserProfilePage />} />

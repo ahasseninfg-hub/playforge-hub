@@ -11,7 +11,7 @@ const PRECACHE_URLS = [
 ];
 const READ_ONLY_FEEDS = new Set(['/api/free-games', '/api/pc-pulse', '/api/ai-radar']);
 const CATALOG_FILES = new Set(['/data/pc-games.json', '/data/web-games.json', '/data/mobile-games.json']);
-const NEVER_CACHE_API = new Set(['/api/broadcast-radar', '/api/studio-generate', '/api/daily-guess', '/api/daily-trivia']);
+const NEVER_CACHE_API = new Set(['/api/broadcast-radar', '/api/studio-generate', '/api/daily-trivia']);
 const CACHE_PREFIX = 'playforge-';
 
 self.addEventListener('install', (event) => {

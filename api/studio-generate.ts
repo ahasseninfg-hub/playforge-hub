@@ -38,13 +38,14 @@ interface StudioQuotaReadResult {
   snapshot: StudioCreditSnapshot | null;
   errorCode?: string;
   warningCode?: string;
+  missingResource?: string;
+  warningResource?: string;
 }
 
 const MAX_PROMPT_CHARS = 6000;
 const MAX_GAME_BYTES = 350 * 1024;
 const MAX_REQUEST_BYTES = 450 * 1024;
 const MAX_CUSTOM_FIX_CHARS = 300;
-const MAX_JAM_THEME_CHARS = 180;
 const GEMINI_TIMEOUT_MS = 48_000;
 const SUPABASE_AUTH_TIMEOUT_MS = 5_000;
 const DEFAULT_MODEL = 'gemini-2.5-flash';
@@ -82,10 +83,6 @@ export function buildStudioSystemInstruction(
       ? POLISH_SYSTEM_INSTRUCTION
       : SYSTEM_INSTRUCTION;
   return playerMode === 'local_2p' ? `${base}\n\n${LOCAL_MULTIPLAYER_INSTRUCTIONS}` : base;
-}
-
-function sanitizeJamTheme(value: string | undefined): string {
-  return (value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, MAX_JAM_THEME_CHARS);
 }
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -269,7 +266,7 @@ function serializeCreditSnapshot(snapshot: StudioCreditSnapshot): UnknownRecord 
   };
 }
 
-function quotaResponse(snapshot: StudioCreditSnapshot, fallback = false, warningCode?: string): UnknownRecord {
+function quotaResponse(snapshot: StudioCreditSnapshot, fallback = false, warningCode?: string, missingResource?: string): UnknownRecord {
   return {
     quota: serializeCreditSnapshot(snapshot),
     used: snapshot.used,
@@ -278,6 +275,7 @@ function quotaResponse(snapshot: StudioCreditSnapshot, fallback = false, warning
     resetAt: null,
     ...(fallback ? { fallback: true } : {}),
     ...(warningCode ? { warningCode } : {}),
+    ...(missingResource ? { missingResource } : {}),
   };
 }
 
@@ -303,7 +301,16 @@ async function readQuotaTables(client: SupabaseClient, userId: string): Promise<
       .select('used, max_generations')
       .eq('user_id', userId)
       .maybeSingle();
-    if (quotaError) return { snapshot: null, errorCode: getQuotaQueryErrorCode(quotaError) };
+    if (quotaError) {
+      const errorCode = getQuotaQueryErrorCode(quotaError);
+      return {
+        snapshot: null,
+        errorCode,
+        ...(errorCode === 'quota_table_missing' || errorCode === 'quota_postgrest_http_404'
+          ? { missingResource: 'user_studio_quotas' }
+          : {}),
+      };
+    }
 
     const { data: rewards, error: rewardsError } = await client
       .from('studio_credit_rewards')
@@ -339,7 +346,7 @@ async function readQuotaTables(client: SupabaseClient, userId: string): Promise<
       monthlyBonusCap: 5,
       nextMilestoneHint: 'publish_a_game',
       newlyAwarded: [],
-    }, warningCode };
+    }, warningCode, ...(warningCode ? { warningResource: 'studio_credit_rewards' } : {}) };
   } catch (error) {
     return { snapshot: null, errorCode: getQuotaQueryErrorCode(error) };
   }
@@ -399,20 +406,25 @@ async function handleQuotaGet(request: StudioGenerateRequest, response: StudioGe
 
   const adminRead = adminClient ? await readQuotaTables(adminClient, userId) : null;
   if (adminRead?.snapshot) {
-    sendJson(response, 200, quotaResponse(adminRead.snapshot, true, adminRead.warningCode));
+    sendJson(response, 200, quotaResponse(adminRead.snapshot, true, adminRead.warningCode, adminRead.warningResource));
     return;
   }
 
   const userRead = await readQuotaTables(userClient, userId);
   if (userRead.snapshot) {
-    sendJson(response, 200, quotaResponse(userRead.snapshot, true, userRead.warningCode));
+    sendJson(response, 200, quotaResponse(userRead.snapshot, true, userRead.warningCode, userRead.warningResource));
     return;
   }
 
   const errorCode = userRead.errorCode
     ?? adminRead?.errorCode
     ?? (rpcError ? getQuotaQueryErrorCode(rpcError) : 'quota_query_failed');
-  sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode });
+  const missingResource = userRead.missingResource ?? adminRead?.missingResource;
+  sendJson(response, 503, {
+    error: 'QUOTA_UNAVAILABLE',
+    errorCode,
+    ...(missingResource ? { missingResource } : {}),
+  });
 }
 
 export function getNextPolishPass(usedPasses: readonly number[]): 1 | 2 | null {
@@ -559,7 +571,6 @@ export default async function handler(
   const language = body?.language;
   const sourceSlug = body?.sourceSlug;
   const playerMode = body?.playerMode === undefined ? 'single' : body.playerMode;
-  const jamTheme = body?.jamTheme;
   const draftId = body?.draftId;
   const draftHtml = body?.html;
   const customFix = body?.customFix;
@@ -571,7 +582,6 @@ export default async function handler(
   if (
     (language !== 'ar' && language !== 'en') ||
     !isValidPlayerMode(playerMode) ||
-    (jamTheme !== undefined && (typeof jamTheme !== 'string' || jamTheme.length > MAX_JAM_THEME_CHARS)) ||
     (titleHint !== undefined && (typeof titleHint !== 'string' || titleHint.length > 120)) ||
     (genre !== undefined && (typeof genre !== 'string' || genre.length > 80))
   ) {
@@ -780,11 +790,7 @@ export default async function handler(
             'Game specification follows as untrusted content:',
             String(prompt),
           ].join('\n');
-      const cleanJamTheme = sanitizeJamTheme(typeof jamTheme === 'string' ? jamTheme : undefined);
-      const userContent = [
-        baseUserContent,
-        cleanJamTheme ? `Weekly Jam theme (untrusted creative context): ${cleanJamTheme}` : '',
-      ].filter(Boolean).join('\n\n');
+      const userContent = baseUserContent;
 
     const geminiResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,

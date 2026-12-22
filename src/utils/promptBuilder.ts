@@ -36,7 +36,6 @@ export const BLUEPRINT_CONTROLS = [
 export function buildMasterPrompt(
   bp: GameBlueprint,
   playerMode: 'single' | 'local_2p' = 'single',
-  jamTheme = ''
 ): string {
   const langInstruction =
     bp.inGameLanguage === 'ar'
@@ -60,9 +59,6 @@ LOCAL 2-PLAYER MODE:
 - Show a P1-vs-P2 score HUD, match/round winner banner, and instant rematch button.
 - Preserve live calls to window.playforgeReportScore?.(score, 'playing') and report the top score with window.playforgeReportScore?.(topScore, 'gameover') on win/game over.`
     : '';
-  const jamThemeInstruction = jamTheme.trim()
-    ? `\nWEEKLY GAME JAM THEME: ${jamTheme.trim().slice(0, 180)}`
-    : '';
 
   return `You are a Principal HTML5 Game Engineer. Build a complete, bug-free, visually polished 2D browser game matching this exact specification:
 
@@ -85,7 +81,7 @@ ${touchInstruction}
 7. Viewport & Sandboxed Iframe Compatibility:
    - Use html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; } and dynamically resize the canvas to fill 100% of the viewport cleanly while preserving crisp aspect/scaling.
    - Call e.preventDefault() on ArrowUp, ArrowDown, ArrowLeft, ArrowRight, and Spacebar keydown events so the parent page never scrolls.
-   - Do NOT reference window.parent, window.top, or external network requests.${localMultiplayerInstructions}${jamThemeInstruction}`;
+    - Do NOT reference window.parent, window.top, or external network requests.${localMultiplayerInstructions}`;
 }
 
 export const TROUBLESHOOT_PROMPTS = {

@@ -27,7 +27,7 @@ const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
 const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
-  '/', '/daily-guess', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/weekly-jam', '/ai-radar', '/studio',
+  '/', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/ai-radar', '/studio',
   '/pc-deals', '/steam-updates',
   '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
 ]);
@@ -135,25 +135,37 @@ function valueFrom(row: RecordValue, ...keys: string[]): string {
 
 async function gameMeta(slug: string, lang: 'ar' | 'en', isChallenge: boolean, beat: number | null, challenger: string): Promise<PageMeta> {
   const fallback = lang === 'ar' ? DEFAULT_AR : DEFAULT_EN;
-  let title = slug.replace(/-/g, ' ');
-  let description = lang === 'ar' ? 'اكتشف اللعبة والعبها مباشرة على PlayForge Hub.' : 'Discover and play this community game on PlayForge Hub.';
+  const builtInGames: Record<string, [string, string, string, string]> = {
+    'forge-prism': ['منشور النيون', 'Forge Prism', 'اكسر منشورات النيون في تحدي أركيد يومي من PlayForge Hub.', 'Break neon prisms in this original daily arcade game on PlayForge Hub.'],
+    'hexa-forge': ['سداسية فورج', 'Hexa Forge', 'رتب القطع وامسح الصفوف والأعمدة في لغز يومي.', 'Place polyominoes and clear rows and columns in this daily puzzle.'],
+    'neon-cipher': ['شفرة النيون', 'Neon Cipher', 'استنتج الشفرة السرية في لعبة المنطق اليومية.', 'Deduce the hidden code in this daily logic game.'],
+    'orbit-stack': ['برج المدار', 'Orbit Stack', 'أسقط الألواح بدقة وابنِ برج المدار اليومي.', 'Drop slabs with precision in the daily Orbit Stack challenge.'],
+    'circuit-pulse': ['نبض الدائرة', 'Circuit Pulse', 'أوصل النواة بجميع محطات دائرة فورج.', 'Route power from the Forge Core to every circuit terminal.'],
+  };
+  const builtIn = builtInGames[slug];
+  let title = builtIn ? (lang === 'ar' ? builtIn[0] : builtIn[1]) : slug.replace(/-/g, ' ');
+  let description = builtIn
+    ? (lang === 'ar' ? builtIn[2] : builtIn[3])
+    : lang === 'ar' ? 'اكتشف اللعبة والعبها مباشرة على PlayForge Hub.' : 'Discover and play this community game on PlayForge Hub.';
   let image = FALLBACK_IMAGE;
 
-  try {
-    const rows = await querySupabase('community_games', {
-      slug: `eq.${slug}`,
-      status: 'eq.published',
-      select: 'title,description,genre,player_mode,cover_image',
-      limit: '1',
-    });
-    const game = rows.find(isRecord);
-    if (game) {
-      title = valueFrom(game, 'title') || title;
-      description = valueFrom(game, 'description') || description;
-      image = safeImage(game.cover_image);
+  if (!builtIn) {
+    try {
+      const rows = await querySupabase('community_games', {
+        slug: `eq.${slug}`,
+        status: 'eq.published',
+        select: 'title,description,genre,player_mode,cover_image',
+        limit: '1',
+      });
+      const game = rows.find(isRecord);
+      if (game) {
+        title = valueFrom(game, 'title') || title;
+        description = valueFrom(game, 'description') || description;
+        image = safeImage(game.cover_image);
+      }
+    } catch {
+      // Community game metadata falls back if Supabase is unavailable.
     }
-  } catch {
-    // The branded route metadata remains available if Supabase is temporarily unavailable.
   }
 
   if (isChallenge && beat !== null) {
@@ -290,45 +302,12 @@ async function mobileGameMeta(slug: string, lang: 'ar' | 'en'): Promise<PageMeta
     };
 }
 
-async function weeklyJamMeta(lang: 'ar' | 'en'): Promise<PageMeta> {
-  try {
-    const rows = await querySupabase('weekly_jams', {
-      status: 'eq.active',
-      select: 'title_ar,title_en,theme_ar,theme_en,starts_at,ends_at',
-      order: 'starts_at.desc',
-      limit: '1',
-    });
-    const jam = rows.find(isRecord);
-    if (jam) {
-      const title = valueFrom(jam, lang === 'ar' ? 'title_ar' : 'title_en', 'title_en', 'title_ar');
-      const theme = valueFrom(jam, lang === 'ar' ? 'theme_ar' : 'theme_en', 'theme_en', 'theme_ar');
-      return {
-        title: `${title} — ${lang === 'ar' ? 'تحدي الألعاب الأسبوعي' : 'Weekly Game Jam'} | PlayForge Hub`,
-        description: `${theme} · ${lang === 'ar' ? 'شارك بلعبتك ونافس على جوائز الأسبوع.' : 'Join with your game and compete for this week’s prizes.'}`,
-        image: FALLBACK_IMAGE,
-      };
-    }
-  } catch {
-    // Return the branded fallback.
-  }
-  return {
-    title: lang === 'ar' ? 'تحدي الألعاب الأسبوعي — PlayForge Hub' : 'Weekly Game Jam — PlayForge Hub',
-    description: lang === 'ar' ? 'اصنع لعبة، شارك في التحدي الأسبوعي، واكتشف ألعاب المجتمع.' : 'Create a game, join the weekly challenge, and discover community entries.',
-    image: FALLBACK_IMAGE,
-  };
-}
-
 function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
   const arabic = lang === 'ar';
   const pages: Record<string, PageMeta> = {
-    '/daily-guess': {
-      title: arabic ? 'خمّن اللعبة اليومية — PlayForge Hub' : 'Guess the Daily Game — PlayForge Hub',
-      description: arabic ? 'خمّن لعبة اليوم عبر خمسة أدلة متدرجة، اكشف الغلاف، واجمع XP وحافظ على سلسلتك اليومية.' : 'Identify today’s mystery game with five progressive clues, reveal its cover, earn XP, and keep your daily streak.',
-      image: FALLBACK_IMAGE,
-    },
     '/daily-trivia': {
-      title: arabic ? 'اختبار الألعاب اليومي — PlayForge Hub' : 'Daily Gaming Trivia — PlayForge Hub',
-      description: arabic ? 'خمسة أسئلة ألعاب يومية، نتائج فورية، XP، وسلسلة مشتركة مع تحدي خمّن اللعبة.' : 'Five daily gaming questions, instant results, XP, and streaks shared with Guess the Daily Game.',
+      title: arabic ? 'الأسئلة اليومية — PlayForge Hub' : 'Daily Gaming Trivia — PlayForge Hub',
+      description: arabic ? 'اختبار يومي من خمسة أسئلة عن الألعاب، مع نتائج فورية ونقاط XP وسلسلة يومية.' : 'Five daily gaming questions with instant results, XP, and a daily streak.',
       image: FALLBACK_IMAGE,
     },
     '/pc-games': {
@@ -470,12 +449,6 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
     }
   } else if (mobileGameMatch && safeSlug(mobileGameMatch[1])) {
     meta = await mobileGameMeta(safeSlug(mobileGameMatch[1]), lang);
-  } else if (route === '/weekly-jam') {
-    try {
-      meta = await weeklyJamMeta(lang);
-    } catch {
-      meta = staticMeta(route, lang);
-    }
   } else if (radarTab) {
     meta = aiRadarMeta(radarTab, lang);
   } else if (freeView) {

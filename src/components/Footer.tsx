@@ -70,9 +70,6 @@ export const Footer: React.FC = () => {
           <a href="https://t.me/PlayForgeHub" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 transition-colors hover:text-[var(--accent)]">
             <Send className="h-3.5 w-3.5" aria-hidden="true" />{txt('قناة تيليجرام الرسمية', 'Official Telegram channel')}
           </a>
-          <Link to="/weekly-jam" className="transition-colors hover:text-[var(--accent)]">
-            {t.nav.weeklyJam}
-          </Link>
           <Link to="/community" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.community}
           </Link>

@@ -128,7 +128,9 @@ describe('studioService', () => {
     failedQuotaQuery.eq.mockReturnValue(failedQuotaQuery);
     supabaseMocks.from.mockReturnValue(failedQuotaQuery);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_query_failed' }), { status: 503 })));
-    await expect(getUserStudioQuota('user-1')).rejects.toMatchObject({ code: 'QUOTA_UNAVAILABLE', diagnosticCode: 'quota_table_missing' });
+    await expect(getUserStudioQuota('user-1')).rejects.toMatchObject({
+      code: 'QUOTA_UNAVAILABLE', diagnosticCode: 'quota_table_missing', missingResource: 'user_studio_quotas',
+    });
   });
 
   it('falls back to the signed-in user own quota row when the API auth configuration fails', async () => {

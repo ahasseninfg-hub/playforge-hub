@@ -189,29 +189,8 @@ export interface CommunityGame {
   remix_generation_id?: string | null;
   remix_count?: number;
   player_mode?: 'single' | 'local_2p';
-  weekly_jam_id?: string | null;
   created_at: string;
   updated_at: string;
-}
-
-export type WeeklyJamStatus = 'upcoming' | 'active' | 'completed';
-
-export interface WeeklyJam {
-  id: string;
-  slug: string;
-  title_ar: string;
-  title_en: string;
-  theme_ar: string;
-  theme_en: string;
-  rules_ar: string;
-  rules_en: string;
-  starts_at: string;
-  ends_at: string;
-  status: WeeklyJamStatus;
-  winner_slugs: string[];
-  finalized_at: string | null;
-  created_by?: string | null;
-  created_at?: string;
 }
 
 export interface GameComment {

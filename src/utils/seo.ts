@@ -12,6 +12,22 @@ export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/logo.png?v=20261210`;
 export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: string; description: string } {
   const [pathname, query = ''] = path.split('?', 2);
   const params = new URLSearchParams(query);
+  const dailyArcadeGames: Record<string, [string, string, string, string]> = {
+    'forge-prism': ['منشور النيون', 'Forge Prism', 'اكسر منشورات النيون في تحدي أركيد يومي من PlayForge Hub.', 'Break neon prisms in this original daily arcade game on PlayForge Hub.'],
+    'hexa-forge': ['سداسية فورج', 'Hexa Forge', 'رتب القطع وامسح الصفوف والأعمدة في لغز يومي.', 'Place polyominoes and clear rows and columns in this daily puzzle.'],
+    'neon-cipher': ['شفرة النيون', 'Neon Cipher', 'استنتج الشفرة السرية في لعبة المنطق اليومية.', 'Deduce the hidden code in this daily logic game.'],
+    'orbit-stack': ['برج المدار', 'Orbit Stack', 'أسقط الألواح بدقة وابنِ برج المدار اليومي.', 'Drop slabs with precision in the daily Orbit Stack challenge.'],
+    'circuit-pulse': ['نبض الدائرة', 'Circuit Pulse', 'أوصل النواة بجميع محطات دائرة فورج.', 'Route power from the Forge Core to every circuit terminal.'],
+  };
+  if (pathname.startsWith('/play/')) {
+    const slug = pathname.slice('/play/'.length).split('/')[0];
+    const game = dailyArcadeGames[slug];
+    if (game) {
+      return lang === 'ar'
+        ? { title: `${game[0]} — ألعاب الأركيد اليومية | PlayForge Hub`, description: game[2] }
+        : { title: `${game[1]} — Daily Arcade | PlayForge Hub`, description: game[3] };
+    }
+  }
   const aliases: Record<string, 'news' | 'offers' | 'student-pack'> = {
     '/ai-news': 'news',
     '/ai-offers': 'offers',

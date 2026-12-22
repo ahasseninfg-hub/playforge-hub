@@ -32,6 +32,21 @@
       "source": "/pc-vault/:path*",
       "destination": "/free-games",
       "statusCode": 301
+    },
+    {
+      "source": "/weekly-jam",
+      "destination": "/web-arcade",
+      "statusCode": 301
+    },
+    {
+      "source": "/weekly-jam/:path*",
+      "destination": "/web-arcade",
+      "statusCode": 301
+    },
+    {
+      "source": "/daily-guess",
+      "destination": "/daily-trivia",
+      "statusCode": 301
     }
   ],
   "rewrites": [
@@ -77,19 +92,9 @@
       "destination": "/api/og-meta?route=/mobile-games/:slug&slug=:slug"
     },
     {
-      "source": "/daily-guess",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/daily-guess"
-    },
-    {
       "source": "/daily-trivia",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/daily-trivia"
-    },
-    {
-      "source": "/weekly-jam",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/weekly-jam"
     },
     {
       "source": "/free-games",

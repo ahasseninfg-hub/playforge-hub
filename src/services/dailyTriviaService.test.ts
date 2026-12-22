@@ -1,17 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const dailyGuessMocks = vi.hoisted(() => ({
-  getDailyGuessAccessToken: vi.fn(),
-  getMyDailyProfile: vi.fn(),
+const supabaseMocks = vi.hoisted(() => ({
+  auth: { getSession: vi.fn(), refreshSession: vi.fn() },
+  rpc: vi.fn(),
 }));
 
-vi.mock('./dailyGuessService', () => dailyGuessMocks);
+vi.mock('./supabaseClient', () => ({ supabase: supabaseMocks }));
 
 import {
   claimDailyTriviaCompletion,
   fetchDailyTriviaPuzzle,
   getDailyTriviaAccessToken,
   getMyDailyTriviaProfile,
+  formatUtcResetCountdown,
+  getPuzzleNumberLabel,
   submitDailyTriviaAnswer,
 } from './dailyTriviaService';
 
@@ -92,7 +94,7 @@ describe('Daily Trivia service client', () => {
     });
   });
 
-  it('claims a saved completion and delegates profile/token reads without table writes', async () => {
+  it('claims a saved completion and reads its own profile without table writes', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
       recordedProfile: { already_recorded: true, xp_earned: 45, total_xp: 120, current_streak: 1, best_streak: 2, games_played: 2, games_won: 1 },
     })));
@@ -103,11 +105,30 @@ describe('Daily Trivia service client', () => {
     expect(JSON.parse(String(options?.body))).toEqual({ action: 'claim', completionToken: 'signed-completion' });
     expect(result.totalXp).toBe(120);
 
-    dailyGuessMocks.getDailyGuessAccessToken.mockResolvedValue('session-token');
-    dailyGuessMocks.getMyDailyProfile.mockResolvedValue({ totalXp: 120, triviaCurrentStreak: 1 });
+    supabaseMocks.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'user-1' }, access_token: 'session-token', expires_at: Math.floor(Date.now() / 1000) + 3600 } },
+      error: null,
+    });
+    supabaseMocks.rpc.mockResolvedValue({
+      data: {
+        total_xp: 120, trivia_current_streak: 1, trivia_best_streak: 3, trivia_wins: 2,
+        trivia_played: 4, trivia_last_date: '2026-12-21',
+        today_records: [{ challenge_type: 'daily_trivia', won: true }],
+      },
+      error: null,
+    });
     await expect(getDailyTriviaAccessToken('user-1')).resolves.toBe('session-token');
-    await expect(getMyDailyTriviaProfile()).resolves.toMatchObject({ totalXp: 120, triviaCurrentStreak: 1 });
-    expect(dailyGuessMocks.getDailyGuessAccessToken).toHaveBeenCalledWith('user-1');
-    expect(dailyGuessMocks.getMyDailyProfile).toHaveBeenCalledOnce();
+    await expect(getMyDailyTriviaProfile()).resolves.toMatchObject({
+      totalXp: 120, triviaCurrentStreak: 1, triviaBestStreak: 3, todayTriviaCompleted: true, todayTriviaWon: true,
+    });
+    expect(supabaseMocks.auth.getSession).toHaveBeenCalledOnce();
+    expect(supabaseMocks.rpc).toHaveBeenCalledWith('get_my_daily_profile');
+    expect(supabaseMocks.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('formats trivia date and reset countdown from its own service helpers', () => {
+    expect(getPuzzleNumberLabel(14, 'en')).toBe('14');
+    expect(formatUtcResetCountdown('2026-12-22T01:00:00.000Z', Date.parse('2026-12-22T00:00:00.000Z')))
+      .toEqual({ hours: 1, minutes: 0, seconds: 0 });
   });
 });

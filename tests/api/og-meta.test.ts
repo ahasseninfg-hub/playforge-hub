@@ -75,10 +75,13 @@ describe('dynamic social metadata handler', () => {
 
   it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {
     expect(vercelConfig.redirects).toContainEqual({ source: '/web-games', destination: '/web-arcade', statusCode: 301 });
+    expect(vercelConfig.redirects).toContainEqual({ source: '/daily-guess', destination: '/daily-trivia', statusCode: 301 });
+    expect(vercelConfig.redirects).toContainEqual({ source: '/weekly-jam', destination: '/web-arcade', statusCode: 301 });
+    expect(vercelConfig.redirects).toContainEqual({ source: '/weekly-jam/:path*', destination: '/web-arcade', statusCode: 301 });
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(19);
+    expect(crawlerRules).toHaveLength(17);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
-      '/play/:slug', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug', '/daily-guess', '/daily-trivia', '/weekly-jam',
+      '/play/:slug', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug', '/daily-trivia',
       '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games',
       '/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack', '/studio',
     ]);
@@ -99,7 +102,6 @@ describe('dynamic social metadata handler', () => {
 
   it.each([
     ['/', 'PlayForge Hub'],
-    ['/daily-guess', 'Guess the Daily Game'],
     ['/daily-trivia', 'Daily Gaming Trivia'],
     ['/free-games', 'Free Games'],
     ['/mobile-games', 'Mobile Games'],
@@ -184,26 +186,15 @@ describe('dynamic social metadata handler', () => {
     expect(response.headers.vary).toBe('User-Agent');
   });
 
-  it('includes the active Weekly Jam theme and falls back cleanly when data is unavailable', async () => {
-    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
-    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{
-      title_en: 'Neon Rush',
-      theme_en: 'Fast Arcade Duel',
-    }]), { status: 200 })));
-    const jam = await invoke({ route: '/weekly-jam', lang: 'en' });
-    expect(jam.body).toContain('Neon Rush');
-    expect(jam.body).toContain('Fast Arcade Duel');
-
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
-    const fallback = await invoke({ route: '/weekly-jam' });
-    expect(fallback.statusCode).toBe(200);
-    expect(fallback.body).toContain('تحدي الألعاب الأسبوعي');
-    expect(fallback.body).toContain('og-playforge.png');
+  it('uses the local bilingual metadata for each built-in daily arcade game', async () => {
+    const response = await invoke({ route: '/play/forge-prism', slug: 'forge-prism', lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('Forge Prism');
+    expect(response.body).toContain('Break neon prisms');
   });
 
   it('rejects non-GET methods without returning an upstream error', async () => {
-    const response = await invoke({ route: '/daily-guess' }, 'POST');
+    const response = await invoke({ route: '/daily-trivia' }, 'POST');
     expect(response.statusCode).toBe(405);
     expect(response.headers.allow).toBe('GET, HEAD');
   });

@@ -20,7 +20,6 @@ export interface StudioGenerationPayload {
   mode?: 'generate' | 'remix';
   sourceSlug?: string;
   playerMode?: 'single' | 'local_2p';
-  jamTheme?: string;
 }
 
 export interface StudioGenerationResult {
@@ -60,7 +59,11 @@ export type StudioServiceErrorCode =
   | 'SERVICE_UNAVAILABLE';
 
 export class StudioServiceError extends Error {
-  constructor(public readonly code: StudioServiceErrorCode, public readonly diagnosticCode?: string) {
+  constructor(
+    public readonly code: StudioServiceErrorCode,
+    public readonly diagnosticCode?: string,
+    public readonly missingResource?: string,
+  ) {
     super(code);
     this.name = 'StudioServiceError';
   }
@@ -127,6 +130,7 @@ export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
 
     let response: Response | null = null;
     let serverDiagnostic: string | undefined;
+    let serverMissingResource: string | undefined;
     try {
       response = await requestStudioQuota(session.access_token);
       if (response.status === 401) {
@@ -143,6 +147,7 @@ export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
         serverDiagnostic = 'invalid_quota_response';
       } else {
         serverDiagnostic = readDiagnosticCode(result) ?? `studio_api_http_${response.status}`;
+        serverMissingResource = readMissingResource(result);
       }
     } catch (error) {
       if (error instanceof StudioServiceError && error.code === 'AUTH_REQUIRED') throw error;
@@ -154,7 +159,11 @@ export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
       return await readAuthenticatedQuotaTables(userId);
     } catch (error) {
       if (error instanceof StudioServiceError) {
-        throw new StudioServiceError(error.code, error.diagnosticCode ?? serverDiagnostic ?? 'quota_query_failed');
+        throw new StudioServiceError(
+          error.code,
+          error.diagnosticCode ?? serverDiagnostic ?? 'quota_query_failed',
+          error.missingResource ?? serverMissingResource,
+        );
       }
       throw new StudioServiceError('QUOTA_UNAVAILABLE', serverDiagnostic ?? 'quota_query_failed');
     }
@@ -200,7 +209,11 @@ async function readAuthenticatedQuotaTables(userId: string): Promise<StudioQuota
     .select('used, max_generations')
     .eq('user_id', userId)
     .maybeSingle();
-  if (quotaError) throw new StudioServiceError('QUOTA_UNAVAILABLE', getClientQuotaErrorCode(quotaError));
+  if (quotaError) {
+    const errorCode = getClientQuotaErrorCode(quotaError);
+    throw new StudioServiceError('QUOTA_UNAVAILABLE', errorCode,
+      errorCode === 'quota_table_missing' || errorCode === 'quota_postgrest_http_404' ? 'user_studio_quotas' : undefined);
+  }
 
   const { data: rewardRows, error: rewardError } = await supabase
     .from('studio_credit_rewards')
@@ -271,6 +284,11 @@ async function readResponseJson(response: Response): Promise<unknown> {
 function readDiagnosticCode(value: unknown): string | undefined {
   if (!isRecord(value) || typeof value.errorCode !== 'string') return undefined;
   return /^[a-z0-9_]{1,60}$/i.test(value.errorCode) ? value.errorCode : undefined;
+}
+
+function readMissingResource(value: unknown): string | undefined {
+  if (!isRecord(value) || typeof value.missingResource !== 'string') return undefined;
+  return /^[a-z][a-z0-9_]{0,62}$/.test(value.missingResource) ? value.missingResource : undefined;
 }
 
 function isStudioServiceErrorCode(value: unknown): value is StudioServiceErrorCode {

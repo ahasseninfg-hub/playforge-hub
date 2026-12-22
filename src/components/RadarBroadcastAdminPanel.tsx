@@ -115,7 +115,7 @@ export const RadarBroadcastAdminPanel: React.FC = () => {
     const labels: Record<string, [string, string]> = {
       translated_ok: ['تمت الترجمة للعربية', 'Translated to Arabic'],
       already_arabic: ['النص عربي بالفعل', 'Already Arabic'],
-      missing_gemini_key: ['مفتاح GEMINI_API_KEY غير مضبوط', 'GEMINI_API_KEY is missing'],
+      missing_gemini_key: ['مفتاح Gemini غير مضبوط', 'Gemini key is missing'],
       gemini_timeout: ['انتهت مهلة ترجمة Gemini', 'Gemini translation timed out'],
       gemini_parse_error: ['تعذر تحليل استجابة ترجمة Gemini', 'Could not parse Gemini translation'],
       gemini_empty_output: ['أعاد Gemini ترجمة فارغة', 'Gemini returned empty translation'],
