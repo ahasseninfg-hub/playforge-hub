@@ -204,11 +204,11 @@ export const AiRadarPage: React.FC = () => {
               {txt('أدوات وأفكار جديدة لصنّاع الألعاب', 'Fresh tools and ideas for game creators')}
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--text-secondary)]">
-              {txt('تابع أخبار الذكاء الاصطناعي، واكتشف موارد مجانية، وطوّر مهاراتك — ثم حوّل فكرتك إلى لعبة في استوديو PlayForge.', 'Follow AI news, find free creator resources, and level up your dev skills—then turn an idea into a game in PlayForge Studio.')}
+              {txt('تابع أخبار الذكاء الاصطناعي، واكتشف موارد مجانية، وطوّر مهاراتك كمطوّر ألعاب.', 'Follow AI news, find free creator resources, and level up your game development skills.')}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Link to="/studio" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
-                <Sparkles className="h-4 w-4" />{txt('جرّب بناء لعبتك في الاستوديو', 'Build a game in Studio')}
+              <Link to="/developer-games" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
+                <Sparkles className="h-4 w-4" />{txt('اكتشف ألعاب المطورين', 'Explore Developer Games')}
                 <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" />
               </Link>
               <span className="text-xs text-[var(--text-tertiary)]">

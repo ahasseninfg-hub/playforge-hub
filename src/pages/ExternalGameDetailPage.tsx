@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
   ExternalLink,
   Heart,
-  Sparkles,
   Star,
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
@@ -17,7 +16,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
-import type { ExternalGame, StudioBridgePrefill } from '../types';
+import type { ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 import { getSimilarGamesForExternal } from '../utils/recommendations';
@@ -30,7 +29,6 @@ export const ExternalGameDetailPage: React.FC = () => {
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { isFavorite, toggleFavorite } = useFavorites();
-  const navigate = useNavigate();
 
   const [externalGame, setExternalGame] = useState<ExternalGame | null>(null);
   const [similarGames, setSimilarGames] = useState<ExternalGame[]>([]);
@@ -79,8 +77,7 @@ export const ExternalGameDetailPage: React.FC = () => {
 
         if (foundExt) {
           setSimilarGames(
-            getSimilarGamesForExternal(foundExt, games, [], 6)
-              .flatMap((item) => item.kind === 'external' ? [item.game] : [])
+            getSimilarGamesForExternal(foundExt, games, 6)
           );
         } else {
           setSimilarGames([]);
@@ -143,44 +140,6 @@ export const ExternalGameDetailPage: React.FC = () => {
     showToast(added ? t.explore.bookmarkAdded : t.explore.bookmarkRemoved, 'success');
   };
 
-  const handleBuildSimilar = () => {
-    if (!externalGame) return;
-    const genreMap: Record<string, string> = {
-      'Magic & Fantasy': 'Top-Down Survival',
-      '3D & RPG': 'Top-Down Survival',
-      Platformer: 'Platformer',
-      Action: 'Top-Down Survival',
-      Puzzle: 'Puzzle',
-      'Sci-Fi': 'Space Shooter',
-      Strategy: 'Puzzle',
-      Arcade: 'Endless Runner',
-    };
-    const gTitle = externalGame.title_en;
-    const gSummary = lang === 'ar' ? externalGame.summary_ar : externalGame.summary_en;
-    const prefill: StudioBridgePrefill = {
-      blueprint: {
-        genre: genreMap[externalGame.genre] || 'Retro Arcade',
-        visualStyle:
-          externalGame.genre === 'Magic & Fantasy'
-            ? 'Dark Fantasy'
-            : externalGame.genre === 'Sci-Fi'
-            ? 'Neon Cyberpunk'
-            : 'Retro Pixel Art',
-        difficulty:
-          externalGame.difficulty === 'Hard'
-            ? 'Hardcore Challenge'
-            : externalGame.difficulty === 'Easy'
-            ? 'Casual & Relaxed'
-            : 'Balanced Arcade',
-        inGameLanguage: lang,
-        customConcept:
-          lang === 'ar' ? `مستوحاة من ${gTitle}: ${gSummary}` : `Inspired by ${gTitle}: ${gSummary}`,
-      },
-      suggestedTitle: lang === 'ar' ? `${gTitle} - ريمكس` : `${externalGame.title_en} Remix`,
-      suggestedTags: externalGame.tags.slice(0, 4),
-    };
-    navigate('/create', { state: { prefill } });
-  };
 
   if (loading) {
     return (
@@ -321,14 +280,6 @@ export const ExternalGameDetailPage: React.FC = () => {
                   </a>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleBuildSimilar}
-                  className="btn-tactile inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent-hover)] hover:bg-[var(--surface-container-high)]"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  <span>{t.guide.buildSimilar}</span>
-                </button>
 
                 <button
                   type="button"

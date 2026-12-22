@@ -16,12 +16,12 @@ describe('canonical URLs', () => {
     const english = getDefaultSeoMetadata('en');
     const arabic = getDefaultSeoMetadata('ar');
 
-    expect(english.title).toBe('PlayForge Hub — Instant Web Arcade, Free Official Games & AI Studio');
+    expect(english.title).toBe('PlayForge Hub — Web Arcade, Official Games & Developer Showcase');
     expect(english.description).toBe(
-      'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser Web Arcade games, legal official PC free games & giveaways, and an AI-powered HTML5 game studio.'
+      'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and AI and developer resources.'
     );
-    expect(arabic.title).toContain('صالة ألعاب متصفح فورية');
-    expect(arabic.description).toContain('ألعاب PC مجانية رسمية وهدايا');
+    expect(arabic.title).toContain('ألعاب المطورين');
+    expect(arabic.description).toContain('ألعاب PC وهاتف رسمية');
     expect(arabic.title).not.toMatch(/خزينة الحاسوب|vault/i);
     expect(arabic.description).not.toMatch(/خزينة الحاسوب|vault/i);
   });
@@ -51,9 +51,9 @@ describe('canonical URLs', () => {
     expect(getDefaultSeoMetadata('ar', '/play/circuit-pulse').title).toContain('نبض الدائرة');
   });
 
-  it('uses localized AI Studio metadata for Studio routes', () => {
-    expect(getDefaultSeoMetadata('en', '/studio').title).toBe('AI Game Studio — PlayForge Hub');
-    expect(getDefaultSeoMetadata('ar', '/studio').title).toContain('استوديو ألعاب الذكاء الاصطناعي');
-    expect(getDefaultSeoMetadata('en', '/create').title).toBe('AI Game Studio — PlayForge Hub');
+  it('provides metadata for Developer Games and Submit Game', () => {
+    expect(getDefaultSeoMetadata('en', '/developer-games').title).toBe('Developer Games — PlayForge Hub');
+    expect(getDefaultSeoMetadata('ar', '/developer-games').title).toContain('ألعاب المطورين');
+    expect(getDefaultSeoMetadata('en', '/submit-game').title).toBe('Submit Your Game — PlayForge Hub');
   });
 });

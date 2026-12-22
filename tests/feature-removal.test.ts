@@ -11,6 +11,7 @@ describe('retired challenge surfaces and serverless budget', () => {
       .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.endsWith('.spec.ts') && !name.startsWith('_'));
     expect(apiFiles).toHaveLength(9);
     expect(apiFiles).not.toContain('daily-guess.ts');
+    expect(apiFiles).not.toContain('studio-generate.ts');
   });
 
   it('keeps only the legacy redirects for retired routes, with no crawler metadata routes', () => {
@@ -21,8 +22,20 @@ describe('retired challenge surfaces and serverless budget', () => {
     expect(vercel.redirects).toContainEqual({ source: '/daily-guess', destination: '/daily-trivia', statusCode: 301 });
     expect(vercel.redirects).toContainEqual({ source: '/weekly-jam', destination: '/web-arcade', statusCode: 301 });
     expect(vercel.redirects).toContainEqual({ source: '/weekly-jam/:path*', destination: '/web-arcade', statusCode: 301 });
+    expect(vercel.redirects).toContainEqual({ source: '/studio', destination: '/submit-game', statusCode: 301 });
+    expect(vercel.redirects).toContainEqual({ source: '/community', destination: '/developer-games', statusCode: 301 });
     expect(vercel.rewrites.some((rule) => ['/daily-guess', '/weekly-jam'].includes(rule.source))).toBe(false);
-    expect(read('api/og-meta.ts')).not.toMatch(/daily-guess|weekly-jam/i);
+    expect(read('api/og-meta.ts')).not.toMatch(/daily-guess|weekly-jam|\/studio/i);
+  });
+
+  it('removes retired page bundles and keeps the safe player for daily games and legacy direct links', () => {
+    expect(() => read('src/pages/CreateGamePage.tsx')).toThrow();
+    expect(() => read('src/pages/CommunityArcadePage.tsx')).toThrow();
+    expect(() => read('api/studio-generate.ts')).toThrow();
+    expect(read('src/App.tsx')).toContain('path="/community" element={<Navigate to="/developer-games"');
+    expect(read('src/App.tsx')).toContain('path="/studio" element={<Navigate to="/submit-game"');
+    expect(read('src/components/SandboxedGamePlayer.tsx')).toContain('sandbox="allow-scripts"');
+    expect(read('src/pages/ExplorePage.tsx')).toContain("location.pathname === '/web-arcade'");
   });
 
   it('removes retired challenge navigation, translations, and sitemap entries while preserving Trivia', () => {
@@ -38,13 +51,4 @@ describe('retired challenge surfaces and serverless budget', () => {
     expect(sitemap).not.toMatch(/daily-guess|weekly-jam/i);
   });
 
-  it('repairs Studio quota tables without destructive SQL or weakening credit enforcement', () => {
-    const sql = read('supabase/migrations/ensure_studio_quota_table.sql');
-    expect(sql).toContain('create table if not exists public.user_studio_quotas');
-    expect(sql).toContain('using (auth.uid() = user_id)');
-    expect(sql).toContain('to_regclass(\'public.studio_credit_rewards\')');
-    expect(sql).toContain('current_max := p_max + earned_bonus');
-    expect(sql).toContain('grant execute on function public.consume_studio_quota(uuid, integer) to service_role');
-    expect(sql).not.toMatch(/drop\s+table/i);
-  });
 });

@@ -20,7 +20,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
-import type { CommunityGame, ExternalGame } from '../types';
+import type { ExternalGame } from '../types';
 import { searchAllGames } from '../utils/searchGames';
 import { GameCoverImage } from './GameCoverImage';
 
@@ -38,7 +38,6 @@ const QUICK_GENRES = [
 type PaletteSelectableItem =
   | { type: 'genre'; genre: string; path: string }
   | { type: 'external'; game: ExternalGame; path: string }
-  | { type: 'community'; game: CommunityGame; path: string }
   | { type: 'viewAll'; path: string };
 
 export const Navbar: React.FC = () => {
@@ -57,7 +56,6 @@ export const Navbar: React.FC = () => {
   const [searchLoading, setSearchLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [extResults, setExtResults] = useState<ExternalGame[]>([]);
-  const [commResults, setCommResults] = useState<CommunityGame[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -119,19 +117,12 @@ export const Navbar: React.FC = () => {
     setSearchLoading(true);
 
     import('../services/dataProvider')
-      .then(({ dataProvider }) =>
-        Promise.allSettled([
-          dataProvider.listExternalGames(),
-          dataProvider.listCommunityGames(),
-        ])
-      )
-      .then(([extRes, commRes]) => {
+      .then(({ dataProvider }) => dataProvider.listExternalGames())
+      .then((games) => {
         if (!active) return;
-        setExtResults(
-          extRes.status === 'fulfilled' ? extRes.value : []
-        );
-        setCommResults(commRes.status === 'fulfilled' ? commRes.value : []);
+        setExtResults(games);
       })
+      .catch(() => { if (active) setExtResults([]); })
       .finally(() => {
         if (active) setSearchLoading(false);
       });
@@ -151,28 +142,23 @@ export const Navbar: React.FC = () => {
   const trimmedQuery = searchQuery.trim();
 
   const matched = useMemo(
-    () => searchAllGames(searchQuery, extResults, commResults),
-    [searchQuery, extResults, commResults]
+    () => searchAllGames(searchQuery, extResults),
+    [searchQuery, extResults]
   );
 
   const visibleMatches = useMemo(() => {
     if (!trimmedQuery) {
-      const popularComm = [...commResults]
-        .sort((a, b) => b.plays_count - a.plays_count)
-        .slice(0, 2);
       const popularExt = extResults.slice(0, 4);
       return {
-        community: popularComm,
         external: popularExt,
       };
     }
     return {
-      community: matched.community.slice(0, 4),
       external: matched.external.slice(0, 5),
     };
-  }, [trimmedQuery, matched, commResults, extResults]);
+  }, [trimmedQuery, matched, extResults]);
 
-  const visibleAllMatches = matched.all;
+  const visibleAllMatches = matched.all.filter((item) => item.kind === 'external');
 
   const selectableItems = useMemo<PaletteSelectableItem[]>(() => {
     const list: PaletteSelectableItem[] = [];
@@ -180,19 +166,12 @@ export const Navbar: React.FC = () => {
       for (const g of QUICK_GENRES) {
         list.push({ type: 'genre', genre: g, path: `/web-arcade?genre=${encodeURIComponent(g)}` });
       }
-      for (const cg of visibleMatches.community) {
-        list.push({ type: 'community', game: cg, path: `/play/${cg.slug}` });
-      }
       for (const eg of visibleMatches.external) {
         list.push({ type: 'external', game: eg, path: `/game/${eg.slug}` });
       }
     } else {
       for (const item of visibleAllMatches.slice(0, 12)) {
-        if (item.kind === 'community') {
-          list.push({ type: 'community', game: item.game, path: `/play/${item.game.slug}` });
-        } else {
-          list.push({ type: 'external', game: item.game, path: `/game/${item.game.slug}` });
-        }
+        list.push({ type: 'external', game: item.game, path: `/game/${item.game.slug}` });
       }
       list.push({ type: 'viewAll', path: `/web-arcade?q=${encodeURIComponent(trimmedQuery)}` });
     }
@@ -236,7 +215,7 @@ export const Navbar: React.FC = () => {
     selectableItems.findIndex((item) => {
       if (item.type !== kind) return false;
       if (item.type === 'genre') return item.genre === idOrGenre;
-      if (item.type === 'external' || item.type === 'community') {
+      if (item.type === 'external') {
         return item.game.id === idOrGenre;
       }
       return item.type === 'viewAll';
@@ -258,8 +237,7 @@ export const Navbar: React.FC = () => {
     { to: '/mobile-games', label: t.nav.mobileGames, matchPaths: ['/mobile-games'] },
     { to: '/ai-radar', label: t.nav.aiRadar, matchPaths: ['/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack'] },
     { to: '/daily-trivia', label: t.nav.dailyTriviaLink, matchPaths: ['/daily-trivia'] },
-    { to: '/community', label: t.nav.community, matchPaths: ['/community', '/play'] },
-    { to: '/create', label: t.nav.create, matchPaths: ['/create', '/studio', '/edit'] },
+    { to: '/developer-games', label: t.nav.developerGames, matchPaths: ['/developer-games'], submenu: [{ to: '/submit-game', label: t.nav.submitGame }] },
   ];
 
   const isNavItemActive = (paths: string[]) => {
@@ -636,54 +614,13 @@ export const Navbar: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Popular Games Across Web Arcade & Community */}
+                  {/* Popular Web Arcade games */}
                   <div>
                     <p className="mb-2.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
                       <Flame className="h-3.5 w-3.5 text-[var(--accent)]" />
                       <span>{t.nav.searchTrendingPicks}</span>
                     </p>
                     <div className="space-y-1">
-                      {visibleMatches.community.map((g) => {
-                        const idx = getSelectableIndex('community', g.id);
-                        const isActive = idx === activeIndex;
-                        return (
-                          <button
-                            key={g.id}
-                            type="button"
-                            onClick={() => navigatePaletteItem(`/play/${g.slug}`)}
-                            className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition-colors ${
-                              isActive
-                                ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
-                                : 'hover:bg-[var(--surface-container-high)]'
-                            }`}
-                          >
-                            <div className="flex min-w-0 items-center gap-3">
-                              <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md">
-                                <GameCoverImage
-                                  src={g.cover_image}
-                                  title={g.title}
-                                  genre={g.genre}
-                                  description={g.description}
-                                  alt=""
-                                  className="h-full w-full object-cover"
-                                />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                                  {g.title}
-                                </p>
-                                <p className="truncate text-xs text-[var(--text-secondary)]">
-                                  {t.genres[g.genre] ?? g.genre}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                              {t.nav.searchCommunityBadge}
-                            </span>
-                          </button>
-                        );
-                      })}
-
                       {visibleMatches.external.map((g) => {
                         const idx = getSelectableIndex('external', g.id);
                         const isActive = idx === activeIndex;
@@ -743,48 +680,6 @@ export const Navbar: React.FC = () => {
               ) : (
                 <div className="space-y-1">
                   {visibleAllMatches.slice(0, 12).map((item) => {
-                    if (item.kind === 'community') {
-                      const g = item.game;
-                      const idx = getSelectableIndex('community', g.id);
-                      const isActive = idx === activeIndex;
-                      return (
-                        <button
-                          key={`comm-${g.id}`}
-                          type="button"
-                          onClick={() => navigatePaletteItem(`/play/${g.slug}`)}
-                          className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition-colors ${
-                            isActive
-                              ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
-                              : 'hover:bg-[var(--surface-container-high)]'
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md">
-                              <GameCoverImage
-                                src={g.cover_image}
-                                title={g.title}
-                                genre={g.genre}
-                                description={g.description}
-                                alt=""
-                                className="h-full w-full object-cover"
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                                {g.title}
-                              </p>
-                              <p className="truncate text-xs text-[var(--text-secondary)]">
-                                {t.genres[g.genre] ?? g.genre} · @{g.creator?.username ?? 'creator'}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                            {t.nav.searchCommunityBadge}
-                          </span>
-                        </button>
-                      );
-                    }
-
                     const g = item.game;
                     const idx = getSelectableIndex('external', g.id);
                     const isActive = idx === activeIndex;

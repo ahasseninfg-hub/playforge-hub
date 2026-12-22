@@ -79,11 +79,11 @@ describe('dynamic social metadata handler', () => {
     expect(vercelConfig.redirects).toContainEqual({ source: '/weekly-jam', destination: '/web-arcade', statusCode: 301 });
     expect(vercelConfig.redirects).toContainEqual({ source: '/weekly-jam/:path*', destination: '/web-arcade', statusCode: 301 });
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(17);
+    expect(crawlerRules).toHaveLength(18);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
       '/play/:slug', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug', '/daily-trivia',
       '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games',
-      '/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack', '/studio',
+      '/ai-radar', '/developer-games', '/submit-game', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
     ]);
     for (const rule of crawlerRules) {
       const userAgent = rule.has?.find((condition) => condition.type === 'header' && condition.key === 'user-agent')?.value;
@@ -106,7 +106,8 @@ describe('dynamic social metadata handler', () => {
     ['/free-games', 'Free Games'],
     ['/mobile-games', 'Mobile Games'],
     ['/pc-games', 'Official PC Games'],
-    ['/studio', 'AI Game Studio'],
+    ['/developer-games', 'Developer Games'],
+    ['/submit-game', 'Submit Your Game'],
   ])('returns branded route metadata for %s', async (route, title) => {
     const response = await invoke({ route, lang: 'en' });
     expect(response.statusCode).toBe(200);

@@ -167,6 +167,38 @@ export interface Profile {
   created_at: string;
 }
 
+export type GameSubmissionPlatform = 'pc' | 'mobile' | 'web';
+export type GameSubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface GameSubmission {
+  id: string;
+  user_id: string;
+  developer_name: string;
+  contact_email: string;
+  platform: GameSubmissionPlatform;
+  title: string;
+  description: string;
+  genre: string;
+  tags: string[];
+  game_url: string;
+  cover_image_url: string;
+  platform_meta: Record<string, unknown>;
+  status: GameSubmissionStatus;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  published_game_id: string | null;
+  published_route: string | null;
+  email_notification_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DeveloperPublishedGame extends Omit<GameSubmission, 'contact_email' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'email_notification_status' | 'status'> {
+  profile_username: string;
+  profile_display_name: string;
+}
+
 export interface CommunityGame {
   id: string;
   slug: string;
@@ -183,11 +215,6 @@ export interface CommunityGame {
   plays_count: number;
   likes_count: number;
   status: 'published' | 'flagged' | 'hidden';
-  remixed_from_slug?: string | null;
-  remixed_from_title?: string | null;
-  remixed_from_author?: string | null;
-  remix_generation_id?: string | null;
-  remix_count?: number;
   player_mode?: 'single' | 'local_2p';
   created_at: string;
   updated_at: string;
@@ -208,21 +235,6 @@ export interface GameReport {
   reporter_id: string | null;
   reason: string;
   created_at: string;
-}
-
-export interface GameBlueprint {
-  genre: string;
-  visualStyle: string;
-  difficulty: string;
-  controls: string;
-  inGameLanguage: 'en' | 'ar';
-  customConcept: string;
-}
-
-export interface StudioBridgePrefill {
-  blueprint?: Partial<GameBlueprint>;
-  suggestedTitle?: string;
-  suggestedTags?: string[];
 }
 
 export interface SanitizeResult {

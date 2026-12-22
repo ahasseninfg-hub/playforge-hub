@@ -5,7 +5,6 @@ describe('dynamic sitemap paths', () => {
   it('merges custom visible games and omits hidden static overrides', () => {
     const paths = collectSitemapPaths({
       webArcade: ['visible-web', 'hidden-web'],
-      community: ['community-seed'],
       pcOfficial: ['seed-pc-game'],
       mobileOfficial: ['seed-mobile-game'],
       visibleManagedGames: [
@@ -22,7 +21,10 @@ describe('dynamic sitemap paths', () => {
     expect(paths).toContain('/free-games');
     expect(paths).toContain('/mobile-games');
     expect(paths).toContain('/ai-radar');
-    expect(paths).toContain('/studio');
+    expect(paths).toContain('/developer-games');
+    expect(paths).toContain('/submit-game');
+    expect(paths).not.toContain('/studio');
+    expect(paths).not.toContain('/community');
     expect(paths).toContain('/daily-trivia');
     expect(paths).not.toContain('/weekly-jam');
     expect(paths).not.toContain('/daily-guess');
@@ -38,7 +40,6 @@ describe('dynamic sitemap paths', () => {
     expect(paths).toContain('/mobile-games/seed-mobile-game');
     expect(paths).toContain('/pc-game/managed-pc-game');
     expect(paths).toContain('/mobile-games/managed-mobile-game');
-    expect(paths).toContain('/play/community-seed');
     expect(paths).not.toContain('/game/hidden-web');
   });
 

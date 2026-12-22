@@ -1,9 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/studio-generate.ts": {
-      "maxDuration": 60
-    },
     "api/daily-trivia.ts": {
       "maxDuration": 30
     },
@@ -46,6 +43,41 @@
     {
       "source": "/daily-guess",
       "destination": "/daily-trivia",
+      "statusCode": 301
+    },
+    {
+      "source": "/studio",
+      "destination": "/submit-game",
+      "statusCode": 301
+    },
+    {
+      "source": "/studio/:path*",
+      "destination": "/submit-game",
+      "statusCode": 301
+    },
+    {
+      "source": "/create",
+      "destination": "/submit-game",
+      "statusCode": 301
+    },
+    {
+      "source": "/create/:path*",
+      "destination": "/submit-game",
+      "statusCode": 301
+    },
+    {
+      "source": "/edit/:path*",
+      "destination": "/submit-game",
+      "statusCode": 301
+    },
+    {
+      "source": "/community",
+      "destination": "/developer-games",
+      "statusCode": 301
+    },
+    {
+      "source": "/community/:path*",
+      "destination": "/developer-games",
       "statusCode": 301
     }
   ],
@@ -133,6 +165,16 @@
       "destination": "/api/og-meta?route=/ai-radar"
     },
     {
+      "source": "/developer-games",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/developer-games"
+    },
+    {
+      "source": "/submit-game",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/submit-game"
+    },
+    {
       "source": "/ai-news",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/ai-news"
@@ -151,11 +193,6 @@
       "source": "/github-student-developer-pack",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/github-student-developer-pack"
-    },
-    {
-      "source": "/studio",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/studio"
     },
     {
       "source": "/:path((?!api/|robots\\.txt$|sitemap\\.xml$).*)",

@@ -7,7 +7,7 @@ import { dailyChallengeCardHeaderClass, dailyChallengeTitleClass, formatCompactC
 it('marks the correct core hub active in mobile navigation and exposes current-page semantics', () => {
   expect(getMobileNavActiveKey('/mobile-games/clash-royale')).toBe('mobile');
   expect(getMobileNavActiveKey('/pc-game/elden-ring')).toBe('games');
-  expect(getMobileNavActiveKey('/community')).toBe('games');
+  expect(getMobileNavActiveKey('/developer-games')).toBe('games');
   expect(getMobileNavActiveKey('/free-games?tab=deals')).toBe('free');
   expect(getMobileNavActiveKey('/ai-radar')).toBe('radar');
   expect(getMobileNavActiveKey('/forge-admin')).toBeNull();

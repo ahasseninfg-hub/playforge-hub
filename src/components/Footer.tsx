@@ -70,11 +70,11 @@ export const Footer: React.FC = () => {
           <a href="https://t.me/PlayForgeHub" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 transition-colors hover:text-[var(--accent)]">
             <Send className="h-3.5 w-3.5" aria-hidden="true" />{txt('قناة تيليجرام الرسمية', 'Official Telegram channel')}
           </a>
-          <Link to="/community" className="transition-colors hover:text-[var(--accent)]">
-            {t.nav.community}
+          <Link to="/developer-games" className="transition-colors hover:text-[var(--accent)]">
+            {t.nav.developerGames}
           </Link>
-          <Link to="/create" className="transition-colors hover:text-[var(--accent)]">
-            {t.nav.create}
+          <Link to="/submit-game" className="transition-colors hover:text-[var(--accent)]">
+            {t.nav.submitGame}
           </Link>
           <button type="button" onClick={() => { setSubmitted(false); setDialog('privacy'); }} className="min-h-11 transition-colors hover:text-[var(--accent)]">
             {txt('سياسة الخصوصية', 'Privacy Policy')}
@@ -134,7 +134,7 @@ export const Footer: React.FC = () => {
                 </section>
                 <section>
                   <h3 className="font-semibold text-[var(--text-primary)]">{txt('الألعاب المضمنة', 'Embedded games')}</h3>
-                  <p>{txt('تعمل ألعاب Studio والمجتمع في إطار sandbox معزول، بينما تفتح ألعاب المتصفح والكمبيوتر والهاتف الخارجية على مواقعها الرسمية في علامة تبويب جديدة. قد يجمع مضيف اللعبة بياناته الخاصة؛ راجع سياسة ذلك المضيف عند فتح اللعبة.', 'Studio and community games run in an isolated sandbox, while external Web, PC, and mobile games open on their official websites in a new tab. Game hosts may collect their own data; review their policies when opening a game.')}</p>
+                  <p>{txt('تعمل الألعاب القابلة للعب داخل PlayForge في بيئة معزولة، بينما تفتح ألعاب المتصفح والكمبيوتر والهاتف الخارجية على مواقعها الرسمية في علامة تبويب جديدة. قد يجمع مضيف اللعبة بياناته الخاصة؛ راجع سياسة ذلك المضيف عند فتح اللعبة.', 'Games playable inside PlayForge use an isolated environment, while external Web, PC, and mobile games open on official websites in a new tab. Game hosts may collect their own data; review their policies when opening a game.')}</p>
                 </section>
                 <section>
                   <h3 className="font-semibold text-[var(--text-primary)]">{txt('التحليلات', 'Analytics')}</h3>

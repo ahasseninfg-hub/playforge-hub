@@ -27,18 +27,18 @@ const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
 const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
-  '/', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/ai-radar', '/studio',
+  '/', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/ai-radar', '/developer-games', '/submit-game',
   '/pc-deals', '/steam-updates',
   '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
 ]);
 const DEFAULT_EN: PageMeta = {
-  title: 'PlayForge Hub — Instant Web Arcade, Free Official Games & AI Studio',
-  description: 'Bilingual Arabic and English gaming platform featuring instant browser games, legal official PC freebies and giveaways, daily challenges, and an AI-powered HTML5 game studio.',
+  title: 'PlayForge Hub — Web Arcade, Official Games & Developer Showcase',
+  description: 'Bilingual Arabic and English gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and AI resources.',
   image: FALLBACK_IMAGE,
 };
 const DEFAULT_AR: PageMeta = {
-  title: 'PlayForge Hub — ألعاب متصفح فورية وألعاب مجانية رسمية واستوديو ذكاء اصطناعي',
-  description: 'منصة ألعاب عربية وإنجليزية تضم ألعاب متصفح فورية وعروض ألعاب PC رسمية وتحديات يومية واستوديو لصناعة ألعاب HTML5 بالذكاء الاصطناعي.',
+  title: 'PlayForge Hub — ألعاب متصفح فورية وألعاب رسمية وألعاب المطورين',
+  description: 'منصة ألعاب عربية وإنجليزية تضم ألعاب متصفح فورية وألعاب PC وهاتف رسمية وألعاباً من المطورين وموارد للذكاء الاصطناعي.',
   image: FALLBACK_IMAGE,
 };
 
@@ -325,9 +325,14 @@ function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
       description: arabic ? 'اكتشف ألعاب الهاتف بروابط مباشرة من Google Play وApp Store وألعاب لمس تعمل في متصفح الهاتف.' : 'Discover mobile games with direct Google Play and App Store links, plus touch games that run in your browser.',
       image: FALLBACK_IMAGE,
     },
-    '/studio': {
-      title: arabic ? 'استوديو ألعاب الذكاء الاصطناعي — PlayForge Hub' : 'AI Game Studio — PlayForge Hub',
-      description: arabic ? 'صمّم لعبة HTML5 قابلة للعب في المتصفح، ثم حسّنها وشاركها مع مجتمع PlayForge.' : 'Create a playable HTML5 game in your browser, polish it, and share it with the PlayForge community.',
+    '/developer-games': {
+      title: arabic ? 'ألعاب المطورين — PlayForge Hub' : 'Developer Games — PlayForge Hub',
+      description: arabic ? 'اكتشف ألعاباً أرسلها مطوروها بروابط مباشرة إلى المواقع والمتاجر الرسمية.' : 'Discover developer-submitted games with direct links to official websites and stores.',
+      image: FALLBACK_IMAGE,
+    },
+    '/submit-game': {
+      title: arabic ? 'أضف لعبتك — PlayForge Hub' : 'Submit Your Game — PlayForge Hub',
+      description: arabic ? 'أرسل لعبتك الرسمية للمراجعة واعرضها على PlayForge Hub.' : 'Submit your game for review and showcase it on PlayForge Hub.',
       image: FALLBACK_IMAGE,
     },
   };
@@ -368,11 +373,11 @@ function aiRadarTab(route: string, requestedTab: string): AiRadarTab | null {
 
 function aiRadarMeta(tab: AiRadarTab, lang: 'ar' | 'en'): PageMeta {
   const pages: Record<AiRadarTab, PageMeta> = lang === 'ar' ? {
-    news: { title: 'أخبار الذكاء الاصطناعي — رادار AI & Dev | PlayForge Hub', description: 'تابع أخبار الذكاء الاصطناعي الرسمية وأدوات المطورين وصنّاع الألعاب، ثم جرّب بناء لعبتك في استوديو PlayForge.', image: FALLBACK_IMAGE },
+    news: { title: 'أخبار الذكاء الاصطناعي — رادار AI & Dev | PlayForge Hub', description: 'تابع أخبار الذكاء الاصطناعي الرسمية وأدوات المطورين وصنّاع الألعاب.', image: FALLBACK_IMAGE },
     offers: { title: 'عروض وأدوات AI المجانية — رادار المطورين | PlayForge Hub', description: 'اكتشف الخطط المجانية وأدوات الذكاء الاصطناعي للمبرمجين وصنّاع الألعاب مع روابط رسمية مباشرة.', image: FALLBACK_IMAGE },
     'student-pack': { title: 'باقة GitHub Student Developer Pack — PlayForge Hub', description: 'دليل عربي لمزايا GitHub Student Pack وأدوات البرمجة والسحابة وتطوير الألعاب للطلاب.', image: FALLBACK_IMAGE },
   } : {
-    news: { title: 'Live AI News — AI & Dev Radar | PlayForge Hub', description: 'Follow official AI research, developer tools, and game-creator updates, then build your idea in PlayForge Studio.', image: FALLBACK_IMAGE },
+    news: { title: 'Live AI News — AI & Dev Radar | PlayForge Hub', description: 'Follow official AI research, developer tools, and game-creator updates.', image: FALLBACK_IMAGE },
     offers: { title: 'Free AI Offers & Creator Tools — PlayForge Hub', description: 'Explore free AI plans and creator tools for developers and game makers with direct official links.', image: FALLBACK_IMAGE },
     'student-pack': { title: 'GitHub Student Developer Pack — PlayForge Hub', description: 'A practical guide to GitHub Student Pack perks for coding, cloud, game development, and design.', image: FALLBACK_IMAGE },
   };

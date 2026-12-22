@@ -1,12 +1,12 @@
 import type { Language } from '../types';
 
 export const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
-export const DEFAULT_SEO_TITLE = 'PlayForge Hub — Instant Web Arcade, Free Official Games & AI Studio';
+export const DEFAULT_SEO_TITLE = 'PlayForge Hub — Web Arcade, Official Games & Developer Showcase';
 export const DEFAULT_SEO_DESCRIPTION =
-  'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser Web Arcade games, legal official PC free games & giveaways, and an AI-powered HTML5 game studio.';
-export const DEFAULT_SEO_TITLE_AR = 'PlayForge Hub — صالة ألعاب متصفح فورية، ألعاب PC مجانية رسمية واستوديو ذكاء اصطناعي';
+  'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and AI and developer resources.';
+export const DEFAULT_SEO_TITLE_AR = 'PlayForge Hub — ألعاب متصفح فورية وألعاب رسمية وألعاب المطورين';
 export const DEFAULT_SEO_DESCRIPTION_AR =
-  'منصة ألعاب ثنائية اللغة بالعربية (من اليمين إلى اليسار) والإنجليزية (من اليسار إلى اليمين)، تضم ألعاب متصفح فورية، وألعاب PC مجانية رسمية وهدايا، واستوديو ألعاب HTML5 مدعوماً بالذكاء الاصطناعي.';
+  'منصة ألعاب ثنائية اللغة بالعربية (من اليمين إلى اليسار) والإنجليزية (من اليسار إلى اليمين)، تضم ألعاب متصفح فورية، وألعاب PC وهاتف رسمية، وألعاباً من المطورين، وموارد للذكاء الاصطناعي والمطورين.';
 export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/logo.png?v=20261210`;
 
 export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: string; description: string } {
@@ -57,10 +57,15 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
       ? { title: game ? `${game} — ألعاب الهاتف | PlayForge Hub` : 'ألعاب الهاتف — PlayForge Hub', description: 'اكتشف ألعاب الهاتف بروابط مباشرة من Google Play وApp Store وألعاب لمس تعمل في متصفح الهاتف.' }
       : { title: game ? `${game} — Mobile Games | PlayForge Hub` : 'Mobile Games — PlayForge Hub', description: 'Discover mobile games with direct Google Play and App Store links, plus touch games that run in your browser.' };
   }
-  if (pathname === '/studio' || pathname === '/create') {
+  if (pathname === '/developer-games') {
     return lang === 'ar'
-      ? { title: 'استوديو ألعاب الذكاء الاصطناعي — PlayForge Hub', description: 'صمّم لعبة HTML5 قابلة للعب في المتصفح، ثم حسّنها وشاركها مع مجتمع PlayForge.' }
-      : { title: 'AI Game Studio — PlayForge Hub', description: 'Create a playable HTML5 game in your browser, polish it, and share it with the PlayForge community.' };
+      ? { title: 'ألعاب المطورين — PlayForge Hub', description: 'اكتشف ألعاباً أرسلها مطوروها بروابط مباشرة إلى المواقع والمتاجر الرسمية.' }
+      : { title: 'Developer Games — PlayForge Hub', description: 'Discover games submitted by developers with direct links to official websites and stores.' };
+  }
+  if (pathname === '/submit-game') {
+    return lang === 'ar'
+      ? { title: 'أضف لعبتك — PlayForge Hub', description: 'أرسل لعبتك الرسمية للمراجعة واعرضها على مجتمع PlayForge Hub.' }
+      : { title: 'Submit Your Game — PlayForge Hub', description: 'Submit your game for review and showcase it to the PlayForge Hub community.' };
   }
   const requestedTab = params.get('tab');
   const selectedTab = pathname === '/ai-radar'
@@ -68,11 +73,11 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
     : aliases[pathname];
   if (selectedTab === 'news' || selectedTab === 'offers' || selectedTab === 'student-pack') {
     const metadata = lang === 'ar' ? {
-      news: { title: 'أخبار الذكاء الاصطناعي — رادار AI & Dev | PlayForge Hub', description: 'تابع أخبار الذكاء الاصطناعي الرسمية وأدوات المطورين وصنّاع الألعاب، ثم جرّب بناء لعبتك في استوديو PlayForge.' },
+      news: { title: 'أخبار الذكاء الاصطناعي — رادار AI & Dev | PlayForge Hub', description: 'تابع أخبار الذكاء الاصطناعي الرسمية وأدوات المطورين وصنّاع الألعاب.' },
       offers: { title: 'عروض وأدوات AI المجانية — رادار المطورين | PlayForge Hub', description: 'اكتشف الخطط المجانية وأدوات الذكاء الاصطناعي للمبرمجين وصنّاع الألعاب مع روابط رسمية مباشرة.' },
       'student-pack': { title: 'باقة GitHub Student Developer Pack — PlayForge Hub', description: 'دليل عربي لمزايا GitHub Student Pack وأدوات البرمجة والسحابة وتطوير الألعاب للطلاب.' },
     } : {
-      news: { title: 'Live AI News — AI & Dev Radar | PlayForge Hub', description: 'Follow official AI research, developer tools, and game-creator updates, then build your idea in PlayForge Studio.' },
+      news: { title: 'Live AI News — AI & Dev Radar | PlayForge Hub', description: 'Follow official AI research, developer tools, and game-creator updates.' },
       offers: { title: 'Free AI Offers & Creator Tools — PlayForge Hub', description: 'Explore free AI plans and creator tools for developers and game makers with direct official links.' },
       'student-pack': { title: 'GitHub Student Developer Pack — PlayForge Hub', description: 'A practical guide to GitHub Student Pack perks for coding, cloud, game development, and design.' },
     };

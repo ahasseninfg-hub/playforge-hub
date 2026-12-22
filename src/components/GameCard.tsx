@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Heart, Play, Repeat2, Users } from 'lucide-react';
+import { Bookmark, Heart, Play, Users } from 'lucide-react';
 import { getPlatformLabel } from '../config/platforms';
 import { useLanguage } from '../contexts/LanguageContext';
-import type { CommunityGame, ExternalGame } from '../types';
+import type { ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
@@ -94,11 +94,10 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
         {isLocalTwoPlayerGame(game) && (
           <span className="pointer-events-none absolute bottom-2.5 end-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-violet-300/25 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold text-violet-100 backdrop-blur-sm">
             <Users className="h-3 w-3" />
-            {t.community.localTwoPlayer}
+            {t.playPage.localTwoPlayer}
           </span>
         )}
 
-        {/* Minimal Centered Play Icon on Hover */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#090B0E]/35 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
@@ -108,7 +107,6 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
           </span>
         </div>
 
-        {/* Subtle Top-End Quick Actions (Visible on Hover or Active) */}
         <div
           className={`absolute top-2.5 end-2.5 z-30 flex items-center gap-1.5 transition-opacity duration-150 ${
             favorited || bookmarked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
@@ -146,7 +144,6 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
         </div>
       </div>
 
-      {/* Clean Artwork-First 2-Line Typography */}
       <div className="pt-2.5">
         <h3 className="font-display line-clamp-1 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
           <bdi dir="ltr">{title}</bdi>
@@ -154,83 +151,6 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
         <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
           {genreLabel} · {platformLabel} · {formatPlaytimeLabel(game.playtime_label, lang)}
           {typeof game.rating === 'number' ? ` · ★ ${game.rating.toFixed(1)}` : ''}
-        </p>
-      </div>
-    </Link>
-  );
-};
-
-interface CommunityGameCardProps {
-  game: CommunityGame;
-  rank?: number;
-  trendingLabel?: string;
-}
-
-export const CommunityGameCard: React.FC<CommunityGameCardProps> = ({
-  game,
-  rank,
-}) => {
-  const { t } = useLanguage();
-  const { frameRef, onPointerMove, onPointerLeave, frameStyle } = useCardTilt();
-  const genreLabel = t.genres[game.genre] ?? game.genre;
-
-  return (
-    <Link
-      to={`/play/${game.slug}`}
-      className="group flex h-full w-full flex-col text-start focus-visible:outline-none"
-    >
-      <div
-        ref={frameRef}
-        onPointerMove={onPointerMove}
-        onPointerLeave={onPointerLeave}
-        style={frameStyle}
-        className="relative aspect-[16/9] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] group-hover:border-[var(--accent)]"
-      >
-        <GameCoverImage
-          src={game.cover_image}
-          alt={game.title}
-          title={game.title}
-          description={game.description}
-          genre={game.genre}
-          tags={game.tags}
-          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-        />
-
-        {/* Minimal Centered Play Icon on Hover */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#090B0E]/35 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-        >
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] shadow-lg transition-transform duration-200 group-hover:scale-105">
-            <Play className="ms-0.5 h-5 w-5 fill-current rtl:rotate-180" />
-          </span>
-        </div>
-
-        {rank ? (
-          <span className="font-mono-tabular pointer-events-none absolute top-2.5 end-2.5 z-20 rounded-md border border-white/10 bg-[#090B0E]/80 px-2 py-0.5 text-[11px] font-medium text-[#F5F7FA] backdrop-blur-sm">
-            #{rank}
-          </span>
-        ) : null}
-        {game.player_mode === 'local_2p' && (
-          <span className="pointer-events-none absolute top-2.5 start-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-violet-300/25 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold text-violet-100 backdrop-blur-sm">
-            <Users className="h-3 w-3" />
-            {t.community.localTwoPlayer}
-          </span>
-        )}
-        {(game.remix_count ?? 0) > 0 && (
-          <span className="pointer-events-none absolute bottom-2.5 start-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-violet-300/25 bg-slate-950/80 px-2.5 py-1 text-[10px] font-semibold text-violet-100 backdrop-blur-sm">
-            <Repeat2 className="h-3 w-3" />
-            <span>{game.remix_count} {t.community.remixes}</span>
-          </span>
-        )}
-      </div>
-
-      <div className="pt-2.5">
-        <h3 className="font-display line-clamp-1 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
-          {game.title}
-        </h3>
-        <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
-          {genreLabel} · @{game.creator?.username ?? 'creator'} · {game.plays_count} {t.community.plays}
         </p>
       </div>
     </Link>

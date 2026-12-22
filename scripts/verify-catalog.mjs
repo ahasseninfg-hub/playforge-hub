@@ -36,20 +36,17 @@ function assertUnique(items, label, keyFn) {
 
 async function main() {
   const { WEB_ARCADE_GAMES } = await loadTsModule('src/data/catalog/webGames.ts');
-  const { SEED_COMMUNITY_GAMES } = await loadTsModule('src/data/seedCommunityGames.ts');
   const { searchAllGames } = await loadTsModule('src/utils/searchGames.ts');
 
   console.log(`Loaded Web Arcade: ${WEB_ARCADE_GAMES.length}`);
-  console.log(`Loaded Community Arcade: ${SEED_COMMUNITY_GAMES.length}`);
 
   assert.ok(WEB_ARCADE_GAMES.length >= 130, `Expected >= 130 Web Arcade games, got ${WEB_ARCADE_GAMES.length}`);
   const ratings = WEB_ARCADE_GAMES.map((game) => game.rating);
   assert.ok(ratings.every((rating) => rating >= 4.3 && rating <= 4.9), 'Web Arcade ratings must be between 4.3 and 4.9');
   assert.ok(new Set(ratings).size > 1, 'Web Arcade ratings should not be uniform');
 
-  // 0 duplicate IDs & slugs across the browser and community catalogs
-  const allCombined = [...WEB_ARCADE_GAMES, ...SEED_COMMUNITY_GAMES];
-  assertUnique(allCombined, 'Platform Global ID', (x) => x.id);
+  // 0 duplicate IDs and slugs in the Web Arcade catalog
+  assertUnique(WEB_ARCADE_GAMES, 'Web Arcade ID', (x) => x.id);
   assertUnique(WEB_ARCADE_GAMES, 'Web Arcade Slug', (x) => x.slug);
   assertUnique(WEB_ARCADE_GAMES, 'Web Arcade Title', (x) => x.title_en);
 
@@ -92,9 +89,9 @@ async function main() {
   assert.ok(magicWeb >= 25, 'Expected >= 25 Magic & Fantasy browser games');
   assert.ok(rpgWeb >= 20, 'Expected >= 20 3D & RPG browser games');
 
-  // Verify smart search across browser and community entries (English + Arabic)
-  assert.ok(searchAllGames('Hordes', WEB_ARCADE_GAMES, SEED_COMMUNITY_GAMES).external.some((g) => g.slug === 'hordes-io'));
-  assert.ok(searchAllGames('سحر', WEB_ARCADE_GAMES, SEED_COMMUNITY_GAMES).all.length >= 10);
+  // Verify smart search across official browser entries (English + Arabic)
+  assert.ok(searchAllGames('Hordes', WEB_ARCADE_GAMES).external.some((g) => g.slug === 'hordes-io'));
+  assert.ok(searchAllGames('سحر', WEB_ARCADE_GAMES).all.length >= 10);
 
   // Verify SandboxedGamePlayer strict sandbox invariant (must NEVER contain allow-same-origin)
   const sandboxFile = fs.readFileSync(

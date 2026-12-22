@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Flame, Trophy, Users } from 'lucide-react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Users } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
-import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
+import { ExternalGameCard } from '../components/GameCard';
 import { HeroShowcase, type HeroSlide } from '../components/HeroShowcase';
 import { DailyChallengesHomeCard } from '../components/DailyChallengesHomeCard';
 import { DailyArcadeShowcase } from '../components/DailyArcadeShowcase';
@@ -14,10 +14,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { useToast } from '../contexts/ToastContext';
-import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { dataProvider } from '../services/dataProvider';
 import { getFreeGamesData, type FreeGamesData } from '../services/freeGamesService';
-import type { CommunityGame, DifficultyLevel, ExternalGame } from '../types';
+import type { DifficultyLevel, ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { searchAllGames } from '../utils/searchGames';
 import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
@@ -64,15 +63,11 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const { showToast } = useToast();
   const { favoriteIds } = useFavorites();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const isWebArcadeRoute = location.pathname === '/web-arcade';
 
   const [externalGames, setExternalGames] = useState<ExternalGame[]>([]);
-  const [communityGames, setCommunityGames] = useState<CommunityGame[]>(() =>
-    SEED_COMMUNITY_GAMES.map((g) => ({
-      ...g,
-      creator: g.creator ?? SEED_DEMO_PROFILES.find((p) => p.id === g.creator_id),
-    }))
-  );
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [freeGamesData, setFreeGamesData] = useState<FreeGamesData | null>(null);
@@ -114,24 +109,12 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
 
   useEffect(() => {
     let active = true;
-    const hydratedSeedComm = SEED_COMMUNITY_GAMES.map((g) => ({
-      ...g,
-      creator: g.creator ?? SEED_DEMO_PROFILES.find((p) => p.id === g.creator_id),
-    }));
-
-    Promise.allSettled([
-      dataProvider.listExternalGames(),
-      dataProvider.listCommunityGames(),
-    ])
-      .then(([extRes, commRes]) => {
+    dataProvider.listExternalGames()
+      .then((games) => {
         if (!active) return;
-        setExternalGames(extRes.status === 'fulfilled' ? extRes.value : []);
-        setCommunityGames(
-          commRes.status === 'fulfilled' && commRes.value.length
-            ? commRes.value
-            : hydratedSeedComm
-        );
+        setExternalGames(games);
       })
+      .catch(() => { if (active) setExternalGames([]); })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -223,10 +206,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     }
   };
 
-  const trendingCommunity = useMemo(
-    () => [...communityGames].sort((a, b) => b.plays_count - a.plays_count).slice(0, 8),
-    [communityGames]
-  );
 
   const genreCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: externalGames.length };
@@ -242,8 +221,8 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   );
 
   const searchMatches = useMemo(
-    () => searchAllGames(search, externalGames, communityGames),
-    [search, externalGames, communityGames]
+    () => searchAllGames(search, externalGames),
+    [search, externalGames]
   );
 
   const sortedExternalCatalog = useMemo(() => {
@@ -306,17 +285,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     lang,
   ]);
 
-  const filteredCommunity = useMemo(() => {
-    if (!search.trim() && !favoritesOnly && !localTwoPlayerOnly) return [];
-    const base = search.trim() ? searchMatches.community : communityGames;
-    return base.filter((g) => {
-      if (genre !== 'ALL' && g.genre !== genre) return false;
-      if (platform !== 'ALL' && platform !== 'Web') return false;
-      if (favoritesOnly && !favoriteIds.includes(g.id)) return false;
-      if (localTwoPlayerOnly && !isLocalTwoPlayerGame(g)) return false;
-      return true;
-    });
-  }, [search, searchMatches.community, communityGames, genre, platform, favoritesOnly, favoriteIds, localTwoPlayerOnly]);
 
   const categorizedShelves = useMemo(() => {
     const byGenre = (targetGenres: string[]) =>
@@ -378,7 +346,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const hasActiveFilter = Boolean(
     search.trim() || genre !== 'ALL' || platform !== 'ALL' || difficulty !== 'ALL' || favoritesOnly || localTwoPlayerOnly
   );
-  const totalFilteredCount = filteredExternal.length + filteredCommunity.length;
+  const totalFilteredCount = filteredExternal.length;
   const globalMatchCount = searchMatches.all.length;
   const catalogList = hasActiveFilter ? filteredExternal : sortedExternalCatalog;
   const listPageCount = Math.max(1, Math.ceil(catalogList.length / PAGE_SIZE));
@@ -493,7 +461,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           )}
 
           <DailyChallengesHomeCard />
-          <DailyArcadeShowcase />
 
           {/* Interactive Home Category / Recommendation Filter Strip */}
           <nav
@@ -567,27 +534,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                 </GameCarouselShelf>
               ))}
 
-          {/* 5. Trending Community AI Creations Shelf */}
-          {homeCategory === 'all' && trendingCommunity.length > 0 && (
-            <GameCarouselShelf
-              title={t.explore.shelves.trendingCommunity}
-              subtitle={t.explore.shelves.trendingCommunitySub}
-              count={communityGames.length}
-              badge={<Flame className="h-4 w-4 text-[var(--accent)]" />}
-              viewAllLabel={t.home.viewAllArcade}
-              viewAllTo="/community"
-            >
-              {trendingCommunity.map((game, index) => (
-                <div key={game.id} className="w-[275px] shrink-0 snap-start sm:w-[305px]">
-                  <CommunityGameCard
-                    game={game}
-                    rank={index + 1}
-                    trendingLabel={t.home.trendingBadge}
-                  />
-                </div>
-              ))}
-            </GameCarouselShelf>
-          )}
 
           {/* 6. Editorial Platform Architecture Strip */}
           {homeCategory === 'all' && (
@@ -634,7 +580,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           )}
 
           <div className="space-y-4">
-            <DailyArcadeShowcase />
+            {isWebArcadeRoute && <DailyArcadeShowcase />}
             <WebArcadeHeader
               totalGames={externalGames.length}
               genres={GENRES}
@@ -650,15 +596,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               favoritesCount={externalFavoriteCount}
             />
 
-            {localTwoPlayerOnly && (
-              <Link
-                to="/studio?playerMode=local_2p"
-                className="inline-flex items-center gap-2 rounded-xl border border-violet-500/25 bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-violet-800 transition hover:border-violet-500/60 dark:text-violet-200"
-              >
-                <Users className="h-4 w-4" />
-                {t.community.createTwoPlayer}
-              </Link>
-            )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -698,7 +635,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   }`}
                 >
                   <Users className="h-3.5 w-3.5" />
-                  {t.community.localTwoPlayer}
+                  {t.playPage.localTwoPlayer}
                 </button>
 
                 {hasActiveFilter && (
@@ -719,7 +656,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                     '{shown}',
                     String(
                       hasActiveFilter
-                        ? Math.min(currentListPage * PAGE_SIZE, filteredExternal.length) + filteredCommunity.length
+                        ? Math.min(currentListPage * PAGE_SIZE, filteredExternal.length)
                         : Math.min(currentListPage * PAGE_SIZE, sortedExternalCatalog.length)
                     )
                   )
@@ -744,15 +681,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                 subtitle={t.explore.emptySubtitle}
                 action={
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
-                    {localTwoPlayerOnly && (
-                      <button
-                        type="button"
-                        onClick={() => navigate('/studio?playerMode=local_2p')}
-                        className="rounded-lg bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
-                      >
-                        {t.community.createTwoPlayer}
-                      </button>
-                    )}
                     {search.trim() && globalMatchCount > 0 && (
                       <button
                         type="button"
@@ -797,21 +725,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
             </div>
           ) : (
             <div className="space-y-12">
-              {hasActiveFilter && filteredCommunity.length > 0 && (
-                <section className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Trophy className="h-4 w-4 text-[var(--accent)]" />
-                    <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-                      {t.nav.community} ({filteredCommunity.length})
-                    </h2>
-                  </div>
-                  <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                    {filteredCommunity.map((game) => (
-                      <CommunityGameCard key={game.id} game={game} />
-                    ))}
-                  </div>
-                </section>
-              )}
 
               <section aria-label={t.nav.explore} className="space-y-6">
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-3">

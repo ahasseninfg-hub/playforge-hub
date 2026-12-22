@@ -2,24 +2,24 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Bookmark,
+  BadgeCheck,
   Edit3,
   Gamepad2,
   Heart,
   Loader2,
   Play,
-  Sparkles,
-  Trash2,
   UserCheck,
   UserPlus,
   X,
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
-import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
+import { ExternalGameCard } from '../components/GameCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
-import type { CommunityGame, ExternalGame, Profile } from '../types';
+import { listDeveloperPublishedGames, listMyGameSubmissions } from '../services/gameSubmissionService';
+import type { DeveloperPublishedGame, ExternalGame, GameSubmission, Profile } from '../types';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
 
@@ -31,12 +31,13 @@ export const UserProfilePage: React.FC = () => {
   const { showToast } = useToast();
 
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [games, setGames] = useState<CommunityGame[]>([]);
+  const [developerGames, setDeveloperGames] = useState<DeveloperPublishedGame[]>([]);
+  const [mySubmissions, setMySubmissions] = useState<GameSubmission[]>([]);
   const [bookmarks, setBookmarks] = useState<ExternalGame[]>([]);
   const [viewerBookmarkIds, setViewerBookmarkIds] = useState<string[]>([]);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
   const [following, setFollowing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'games' | 'bookmarks'>('games');
+  const [activeTab, setActiveTab] = useState<'developer-games' | 'submissions' | 'bookmarks'>('developer-games');
   const [loading, setLoading] = useState(true);
 
   const [editOpen, setEditOpen] = useState(false);
@@ -68,15 +69,20 @@ export const UserProfilePage: React.FC = () => {
         setProfile(prof);
         if (!prof) return;
 
-        const [creatorGames, savedGuides, counts] = await Promise.all([
-          dataProvider.listGamesByCreator(prof.id),
+        const [savedGuides, counts, developed] = await Promise.all([
           dataProvider.getBookmarkedExternalGames(prof.id),
           dataProvider.getFollowCounts(prof.id),
+          listDeveloperPublishedGames(prof.id).catch(() => []),
         ]);
         if (!active) return;
-        setGames(creatorGames);
+        setDeveloperGames(developed);
         setBookmarks(savedGuides);
         setFollowCounts(counts);
+
+        if (user?.id === prof.id) {
+          const ownSubmissions = await listMyGameSubmissions(prof.id).catch(() => []);
+          if (active) setMySubmissions(ownSubmissions);
+        }
 
         if (user && user.id !== prof.id) {
           const isFol = await dataProvider.isFollowingCreator(user.id, prof.id);
@@ -137,8 +143,6 @@ export const UserProfilePage: React.FC = () => {
   }
 
   const isOwner = user?.id === profile.id;
-  const totalPlays = games.reduce((sum, g) => sum + g.plays_count, 0);
-  const totalLikes = games.reduce((sum, g) => sum + g.likes_count, 0);
 
   const openEditModal = () => {
     setEditDisplay(profile.display_name);
@@ -214,13 +218,6 @@ export const UserProfilePage: React.FC = () => {
     }));
   };
 
-  const handleDeleteGame = async (gameId: string) => {
-    if (!isOwner || !user) return;
-    if (!window.confirm(t.playPage.confirmDelete)) return;
-    await dataProvider.deleteCommunityGame(gameId, user.id);
-    setGames((prev) => prev.filter((g) => g.id !== gameId));
-    showToast(t.playPage.deletedToast, 'info');
-  };
 
   const handleToggleBookmark = async (e: React.MouseEvent, externalGameId: string) => {
     e.preventDefault();
@@ -271,6 +268,7 @@ export const UserProfilePage: React.FC = () => {
               <p className="text-sm font-semibold text-violet-600 dark:text-violet-400">
                 @{profile.username}
               </p>
+              {developerGames.length > 0 && <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]"><BadgeCheck className="h-3.5 w-3.5" />{lang === 'ar' ? 'مطوّر ألعاب' : 'Game Developer'}</span>}
               {profile.bio && (
                 <p className="mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-300">
                   {profile.bio}
@@ -321,28 +319,28 @@ export const UserProfilePage: React.FC = () => {
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <Gamepad2 className="h-3.5 w-3.5 text-violet-500" />
-              {t.profile.stats.published}
+              {lang === 'ar' ? 'ألعاب مطوّرة' : 'Developed games'}
             </p>
             <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
-              {games.length}
+              {developerGames.length}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <Play className="h-3.5 w-3.5 text-[var(--accent)]" />
-              {t.profile.stats.totalPlays}
+              {lang === 'ar' ? 'المتابعون' : 'Followers'}
             </p>
             <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
-              {totalPlays}
+              {followCounts.followers}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <Heart className="h-3.5 w-3.5 text-rose-500" />
-              {t.profile.stats.totalLikes}
+              {lang === 'ar' ? 'يتابع' : 'Following'}
             </p>
             <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
-              {totalLikes}
+              {followCounts.following}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
@@ -361,16 +359,19 @@ export const UserProfilePage: React.FC = () => {
       <div className="flex border-b border-slate-200/80 dark:border-white/10">
         <button
           type="button"
-          onClick={() => setActiveTab('games')}
-          className={`inline-flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-bold transition ${
-            activeTab === 'games'
-              ? 'border-violet-500 text-violet-600 dark:text-violet-300'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
-          }`}
+          onClick={() => setActiveTab('developer-games')}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${activeTab === 'developer-games' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}
         >
-          <Sparkles className="h-4 w-4" />
-          <span>{t.profile.tabs.games}</span>
+          <Gamepad2 className="h-4 w-4" />
+          <span>{lang === 'ar' ? 'ألعاب من تطويره' : 'Developed Games'}</span>
         </button>
+        {isOwner && <button
+          type="button"
+          onClick={() => setActiveTab('submissions')}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${activeTab === 'submissions' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}
+        >
+          <span>{lang === 'ar' ? 'حالة طلباتي' : 'My submissions'}</span>
+        </button>}
         <button
           type="button"
           onClick={() => setActiveTab('bookmarks')}
@@ -385,53 +386,27 @@ export const UserProfilePage: React.FC = () => {
         </button>
       </div>
 
-      {activeTab === 'games' && (
-        <>
-          {games.length === 0 ? (
-            <EmptyState
-              title={isOwner ? t.profile.noGamesOwner : t.profile.noGamesVisitor}
-              subtitle=""
-              action={
-                isOwner ? (
-                  <Link
-                    to="/create"
-                    className="btn-tactile rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
-                  >
-                    {t.nav.create}
-                  </Link>
-                ) : undefined
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {games.map((g) => (
-                <div key={g.id} className="space-y-2">
-                  <CommunityGameCard game={g} />
-                  {isOwner && (
-                    <div className="flex items-center justify-end gap-2 px-1">
-                      <Link
-                        to={`/edit/${g.id}`}
-                        className="btn-tactile inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-violet-500 dark:border-white/10 dark:bg-[var(--surface-container)] dark:text-slate-200"
-                      >
-                        <Edit3 className="h-3 w-3" />
-                        {t.common.edit}
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteGame(g.id)}
-                        className="btn-tactile inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-600 dark:text-rose-300"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        {t.common.delete}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      {activeTab === 'developer-games' && <section className="space-y-4">
+        {developerGames.length === 0 ? <EmptyState
+          title={lang === 'ar' ? 'لا توجد ألعاب منشورة لهذا المطور بعد' : 'No approved developer games yet'}
+          subtitle={lang === 'ar' ? 'يمكنك إرسال لعبة للمراجعة لتظهر هنا بعد اعتمادها.' : 'Submit a game for review and it will appear here after approval.'}
+          action={<Link to="/submit-game" className="btn-tactile inline-flex min-h-11 items-center rounded-xl bg-[var(--accent)] px-5 text-xs font-bold text-[var(--on-accent)]">{lang === 'ar' ? 'أضف لعبة جديدة' : 'Submit a game'}</Link>}
+        /> : <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{developerGames.map((game) => {
+          const titleAr = game.platform_meta.title_ar;
+          const summaryAr = game.platform_meta.summary_ar;
+          const route = game.published_route;
+          return <article key={game.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-[var(--surface-container)] dark:border-white/10">
+            <div className="aspect-video bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950"><img src={game.cover_image_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /></div>
+            <div className="space-y-2 p-4"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{game.platform}</span><h3 className="font-display text-lg font-bold">{lang === 'ar' && typeof titleAr === 'string' ? titleAr : game.title}</h3><p className="line-clamp-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{lang === 'ar' && typeof summaryAr === 'string' ? summaryAr : game.description}</p>{route && <Link to={route} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)]">{lang === 'ar' ? 'عرض اللعبة' : 'View game'}</Link>}</div>
+          </article>;
+        })}</div>}
+      </section>}
+
+      {activeTab === 'submissions' && isOwner && <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">{lang === 'ar' ? 'حالة طلبات ألعابي' : 'My Game Submissions'}</h2><Link to="/submit-game" className="inline-flex min-h-11 items-center rounded-xl bg-[var(--accent)] px-4 text-xs font-bold text-[var(--on-accent)]">{lang === 'ar' ? 'إضافة لعبة جديدة' : 'Submit a game'}</Link></div>
+        {mySubmissions.length === 0 ? <p className="rounded-xl border border-slate-200 p-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">{lang === 'ar' ? 'لا توجد طلبات بعد.' : 'No submissions yet.'}</p> : mySubmissions.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-4 dark:border-white/10"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{item.title}</h3><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.status === 'approved' ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : item.status === 'rejected' ? 'bg-rose-500/10 text-rose-600 dark:text-rose-300' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>{item.status === 'approved' ? (lang === 'ar' ? 'مقبولة' : 'Approved') : item.status === 'rejected' ? (lang === 'ar' ? 'مرفوضة' : 'Rejected') : (lang === 'ar' ? 'قيد المراجعة' : 'Pending')}</span></div>{item.review_note && <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{item.review_note}</p>}{item.published_route && <Link to={item.published_route} className="mt-2 inline-flex min-h-10 items-center text-xs font-bold text-[var(--accent)]">{lang === 'ar' ? 'فتح اللعبة' : 'Open game'}</Link>}</article>)}
+      </section>}
+
 
       {activeTab === 'bookmarks' && (
         <>

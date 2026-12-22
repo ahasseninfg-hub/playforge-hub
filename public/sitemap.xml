@@ -2,8 +2,8 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://www.playforgehub.me/</loc></url>
   <url><loc>https://www.playforgehub.me/ai-radar</loc></url>
-  <url><loc>https://www.playforgehub.me/community</loc></url>
   <url><loc>https://www.playforgehub.me/daily-trivia</loc></url>
+  <url><loc>https://www.playforgehub.me/developer-games</loc></url>
   <url><loc>https://www.playforgehub.me/explore</loc></url>
   <url><loc>https://www.playforgehub.me/free-games</loc></url>
   <url><loc>https://www.playforgehub.me/game/2048-puzzle</loc></url>
@@ -1822,10 +1822,8 @@
   <url><loc>https://www.playforgehub.me/play/circuit-pulse</loc></url>
   <url><loc>https://www.playforgehub.me/play/forge-prism</loc></url>
   <url><loc>https://www.playforgehub.me/play/hexa-forge</loc></url>
-  <url><loc>https://www.playforgehub.me/play/neon-asteroid-dodger</loc></url>
   <url><loc>https://www.playforgehub.me/play/neon-cipher</loc></url>
   <url><loc>https://www.playforgehub.me/play/orbit-stack</loc></url>
-  <url><loc>https://www.playforgehub.me/play/prism-brick-breaker</loc></url>
-  <url><loc>https://www.playforgehub.me/studio</loc></url>
+  <url><loc>https://www.playforgehub.me/submit-game</loc></url>
   <url><loc>https://www.playforgehub.me/web-arcade</loc></url>
 </urlset>

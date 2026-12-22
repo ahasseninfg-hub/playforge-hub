@@ -16,7 +16,7 @@ interface RuntimeEnvironment {
 
 const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
 const SITEMAP_CACHE_CONTROL = 'no-store, max-age=0';
-const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-games', '/free-games', '/mobile-games', '/ai-radar', '/studio', '/daily-trivia', '/community'];
+const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-games', '/free-games', '/mobile-games', '/ai-radar', '/developer-games', '/submit-game', '/daily-trivia'];
 const DAILY_ARCADE_SLUGS = ['forge-prism', 'hexa-forge', 'neon-cipher', 'orbit-stack', 'circuit-pulse'];
 
 interface ManagedGameSitemapEntry {

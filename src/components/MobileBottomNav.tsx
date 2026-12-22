@@ -6,7 +6,7 @@ export type MobileNavKey = 'home' | 'mobile' | 'games' | 'free' | 'radar';
 
 export function getMobileNavActiveKey(pathname: string): MobileNavKey | null {
   if (pathname.startsWith('/mobile-games')) return 'mobile';
-  if (pathname.startsWith('/pc-games') || pathname.startsWith('/pc-game') || pathname.startsWith('/web-arcade') || pathname.startsWith('/explore') || pathname.startsWith('/game/') || pathname.startsWith('/community') || pathname.startsWith('/play/')) return 'games';
+  if (pathname.startsWith('/pc-games') || pathname.startsWith('/pc-game') || pathname.startsWith('/web-arcade') || pathname.startsWith('/explore') || pathname.startsWith('/game/') || pathname.startsWith('/developer-games') || pathname.startsWith('/submit-game') || pathname.startsWith('/play/')) return 'games';
   if (pathname.startsWith('/free-games') || pathname.startsWith('/pc-deals') || pathname.startsWith('/steam-updates')) return 'free';
   if (pathname.startsWith('/ai-radar') || pathname.startsWith('/ai-news') || pathname.startsWith('/ai-offers') || pathname.startsWith('/github-student')) return 'radar';
   return pathname === '/' ? 'home' : null;

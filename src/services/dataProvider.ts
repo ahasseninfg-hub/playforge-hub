@@ -1,8 +1,4 @@
-import {
-  SEED_COMMENTS,
-  SEED_COMMUNITY_GAMES,
-  SEED_DEMO_PROFILES,
-} from '../data/seedCommunityGames';
+import { SEED_DEMO_PROFILES } from '../data/seedProfiles';
 import type {
   CommunityGame,
   ExternalGame,
@@ -21,8 +17,6 @@ import type {
   SupportTicketType,
 } from '../types';
 import { generateTitleCover } from '../utils/coverPresets';
-import { sanitizeGameHtml } from '../utils/sanitizeGameHtml';
-import { serializeRemixAttribution } from '../utils/remixAttribution';
 import { compressImageToWebP } from '../utils/imageCompressor';
 import { prepareManagedGameSave } from '../utils/managedGameSave';
 import {
@@ -218,13 +212,13 @@ function createInitialDemoStore(): DemoStore {
   return {
     profiles: [...SEED_DEMO_PROFILES],
     externalGames: [],
-    communityGames: [...SEED_COMMUNITY_GAMES],
-    likes: [{ user_id: 'demo-user-1', game_id: 'comm-prism-brick-breaker' }],
+    communityGames: [],
+    likes: [],
     bookmarks: [
       { user_id: 'demo-user-1', external_game_id: 'ext-celeste-classic' },
       { user_id: 'demo-user-1', external_game_id: 'ext-krunker' },
     ],
-    comments: [...SEED_COMMENTS],
+    comments: [],
     follows: [{ follower_id: 'demo-user-1', following_id: 'demo-user-2' }],
     reports: [],
   };
@@ -246,20 +240,10 @@ function readDemoStore(): DemoStore {
     const parsedComments = Array.isArray(parsed.comments) ? parsed.comments : [];
     const parsedFollows = Array.isArray(parsed.follows) ? parsed.follows : [];
     const parsedReports = Array.isArray(parsed.reports) ? parsed.reports : [];
-    const cachedCommunity = parsedCommunity;
-    const cachedCommIds = new Set(cachedCommunity.map((g) => g.id));
-    const syncedCommunity = [
-      ...cachedCommunity.map((g) => {
-        const seedMatch = SEED_COMMUNITY_GAMES.find((s) => s.id === g.id);
-        return seedMatch ? { ...g, html_code: seedMatch.html_code } : g;
-      }),
-      ...SEED_COMMUNITY_GAMES.filter((s) => !cachedCommIds.has(s.id)),
-    ];
-
     return {
       profiles: parsedProfiles.length ? parsedProfiles : [...SEED_DEMO_PROFILES],
       externalGames: [],
-      communityGames: syncedCommunity.length ? syncedCommunity : [...SEED_COMMUNITY_GAMES],
+      communityGames: parsedCommunity,
       likes: parsedLikes,
       bookmarks: parsedBookmarks,
       comments: parsedComments,
@@ -279,18 +263,6 @@ function writeDemoStore(store: DemoStore): void {
   }
 }
 
-function slugify(text: string): string {
-  const base = text
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\u0600-\u06FF\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .slice(0, 40);
-  const clean = base.replace(/[^\x20-\x7E]/g, '') || 'ai-game';
-  return `${clean}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
 function hydrateCommunityGame(game: CommunityGame, profiles: Profile[]): CommunityGame {
   const creator = game.creator ?? profiles.find((p) => p.id === game.creator_id);
   return { ...game, creator };
@@ -300,30 +272,7 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
-function getHydratedSeedCommunityGames(): CommunityGame[] {
-  return SEED_COMMUNITY_GAMES.filter((g) => g.status === 'published').map((g) =>
-    hydrateCommunityGame(g, SEED_DEMO_PROFILES)
-  );
-}
-
 export const isDemoMode = !isSupabaseConfigured;
-
-export interface CreateCommunityGameInput {
-  creator_id: string;
-  title: string;
-  description: string;
-  genre: string;
-  art_style: string;
-  game_language: 'en' | 'ar';
-  html_code: string;
-  cover_image: string;
-  tags: string[];
-  player_mode?: 'single' | 'local_2p';
-  remixed_from_slug?: string | null;
-  remixed_from_title?: string | null;
-  remixed_from_author?: string | null;
-  remix_generation_id?: string | null;
-}
 
 export const dataProvider = {
   isDemoMode,
@@ -433,7 +382,7 @@ export const dataProvider = {
         id: `demo-user-${Date.now()}`,
         username: uniqueUsername,
         display_name: params.displayName?.trim() || uniqueUsername,
-        bio: 'Forging new browser games with Google AI Studio.',
+        bio: 'Discovering browser games and official storefronts.',
         avatar_url: '',
         created_at: new Date().toISOString(),
       };
@@ -623,33 +572,8 @@ export const dataProvider = {
   },
 
   // --------------------------------------------------------------------------
-  // COMMUNITY GAMES (SIDE 2 & ARCADE)
+  // Legacy direct-play games and engagement
   // --------------------------------------------------------------------------
-  async listCommunityGames(): Promise<CommunityGame[]> {
-    if (!supabase) {
-      const store = readDemoStore();
-      return store.communityGames
-        .filter((g) => g.status === 'published')
-        .map((g) => hydrateCommunityGame(g, store.profiles));
-    }
-
-    const { data, error } = await supabase
-      .from('community_games')
-      .select('*, creator:profiles(*)')
-      .eq('status', 'published')
-      .order('created_at', { ascending: false });
-
-    const seedGames = getHydratedSeedCommunityGames();
-    if (error || !data) {
-      return seedGames;
-    }
-
-    const dbGames = data as CommunityGame[];
-    const dbSlugs = new Set(dbGames.map((g) => g.slug));
-    const missingSeeds = seedGames.filter((s) => !dbSlugs.has(s.slug));
-    return [...dbGames, ...missingSeeds];
-  },
-
   async getCommunityGameBySlug(slug: string): Promise<CommunityGame | null> {
     if (!supabase) {
       const store = readDemoStore();
@@ -664,7 +588,7 @@ export const dataProvider = {
     if (!error && data) {
       return data as CommunityGame;
     }
-    return getHydratedSeedCommunityGames().find((g) => g.slug === slug) ?? null;
+    return null;
   },
 
   async getCommunityGameById(id: string): Promise<CommunityGame | null> {
@@ -681,151 +605,11 @@ export const dataProvider = {
     return (data as CommunityGame) ?? null;
   },
 
-  async listGamesByCreator(creatorId: string): Promise<CommunityGame[]> {
-    if (!supabase || !isUuid(creatorId)) {
-      const store = readDemoStore();
-      return store.communityGames
-        .filter((g) => g.creator_id === creatorId && g.status === 'published')
-        .map((g) => hydrateCommunityGame(g, store.profiles))
-        .sort((a, b) => b.created_at.localeCompare(a.created_at));
-    }
-    const { data } = await supabase
-      .from('community_games')
-      .select('*, creator:profiles(*)')
-      .eq('creator_id', creatorId)
-      .eq('status', 'published')
-      .order('created_at', { ascending: false });
-    return (data ?? []) as CommunityGame[];
-  },
-
-  async createCommunityGame(input: CreateCommunityGameInput): Promise<CommunityGame> {
-    const check = sanitizeGameHtml(input.html_code);
-    if (!check.ok) {
-      throw new Error(check.errors.join(' '));
-    }
-    const slug = slugify(input.title);
-    const cover = input.cover_image || generateTitleCover(input.title, input.genre);
-    const remixAttribution = serializeRemixAttribution(
-      input.remixed_from_slug
-        ? {
-            slug: input.remixed_from_slug,
-            title: input.remixed_from_title ?? '',
-            author: input.remixed_from_author ?? '',
-          }
-        : null,
-      slug
-    );
-
-    if (!supabase) {
-      const store = readDemoStore();
-      const now = new Date().toISOString();
-      const created: CommunityGame = {
-        id: `comm-${Date.now()}`,
-        slug,
-        creator_id: input.creator_id,
-        title: input.title.trim(),
-        description: input.description.trim(),
-        genre: input.genre,
-        art_style: input.art_style,
-        game_language: input.game_language,
-        html_code: check.sanitizedHtml,
-        cover_image: cover,
-        tags: input.tags,
-        plays_count: 1,
-        likes_count: 0,
-        status: 'published',
-        player_mode: input.player_mode ?? 'single',
-        ...(remixAttribution ?? {}),
-        ...(remixAttribution ? { remix_generation_id: input.remix_generation_id ?? null } : {}),
-        remix_count: 0,
-        created_at: now,
-        updated_at: now,
-      };
-      if (remixAttribution) {
-        const parent = store.communityGames.find(
-          (game) => game.slug === remixAttribution.remixed_from_slug && game.status === 'published' && game.slug !== slug
-        );
-        if (parent) parent.remix_count = (parent.remix_count ?? 0) + 1;
-      }
-      store.communityGames.unshift(created);
-      writeDemoStore(store);
-      return hydrateCommunityGame(created, store.profiles);
-    }
-
-    const { data, error } = await supabase
-      .from('community_games')
-      .insert({
-        slug,
-        creator_id: input.creator_id,
-        title: input.title.trim(),
-        description: input.description.trim(),
-        genre: input.genre,
-        art_style: input.art_style,
-        game_language: input.game_language,
-        html_code: check.sanitizedHtml,
-        cover_image: cover,
-        tags: input.tags,
-        player_mode: input.player_mode ?? 'single',
-        ...(remixAttribution ?? {}),
-        ...(remixAttribution ? { remix_generation_id: input.remix_generation_id ?? null } : {}),
-      })
-      .select('*, creator:profiles(*)')
-      .single();
-
-    if (error) throw error;
-    return data as CommunityGame;
-  },
-
-  async updateCommunityGame(
-    id: string,
-    creatorId: string,
-    patch: Partial<Omit<CreateCommunityGameInput, 'creator_id'>>
-  ): Promise<CommunityGame> {
-    let nextHtml = patch.html_code;
-    if (nextHtml !== undefined) {
-      const check = sanitizeGameHtml(nextHtml);
-      if (!check.ok) throw new Error(check.errors.join(' '));
-      nextHtml = check.sanitizedHtml;
-    }
-
-    if (!supabase) {
-      const store = readDemoStore();
-      const idx = store.communityGames.findIndex((g) => g.id === id && g.creator_id === creatorId);
-      if (idx === -1) throw new Error('Game not found or permission denied.');
-      store.communityGames[idx] = {
-        ...store.communityGames[idx],
-        ...patch,
-        ...(nextHtml !== undefined ? { html_code: nextHtml } : {}),
-        updated_at: new Date().toISOString(),
-      };
-      writeDemoStore(store);
-      return hydrateCommunityGame(store.communityGames[idx], store.profiles);
-    }
-
-    const { data, error } = await supabase
-      .from('community_games')
-      .update({
-        ...patch,
-        ...(nextHtml !== undefined ? { html_code: nextHtml } : {}),
-      })
-      .eq('id', id)
-      .eq('creator_id', creatorId)
-      .select('*, creator:profiles(*)')
-      .single();
-
-    if (error) throw error;
-    return data as CommunityGame;
-  },
 
   async deleteCommunityGame(id: string, creatorId: string): Promise<void> {
     if (!supabase) {
       const store = readDemoStore();
-      const removed = store.communityGames.find((g) => g.id === id && g.creator_id === creatorId);
       store.communityGames = store.communityGames.filter((g) => !(g.id === id && g.creator_id === creatorId));
-      if (removed?.status === 'published' && removed.remixed_from_slug && removed.remixed_from_slug !== removed.slug) {
-        const parent = store.communityGames.find((game) => game.slug === removed.remixed_from_slug);
-        if (parent) parent.remix_count = Math.max(0, (parent.remix_count ?? 0) - 1);
-      }
       writeDemoStore(store);
       return;
     }
@@ -1533,50 +1317,4 @@ export const dataProvider = {
     return { url: data.publicUrl, compression };
   },
 
-  /**
-   * Compress and upload a user-selected cover image to Supabase Storage (`game-covers`),
-   * falling back cleanly to a compact inline WebP/JPEG data URL when running in Local Demo
-   * mode or when the storage bucket migration has not been executed yet.
-   */
-  async uploadCommunityCover(
-    userId: string,
-    gameTitle: string,
-    file: File
-  ): Promise<{ url: string; usedFallback: boolean }> {
-    const compressed = await compressImageToWebP(file, 'cover');
-    const blob = compressed.file;
-    const dataUrl = await blobToDataUrl(blob);
-    const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
-
-    if (!supabase || !isUuid(userId)) {
-      return { url: dataUrl, usedFallback: true };
-    }
-
-    const safeSlug =
-      gameTitle
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 40) || 'custom-game';
-    const filePath = `${userId}/${safeSlug}-${Date.now()}.${ext}`;
-    const contentType = blob.type;
-
-    const { error } = await supabase.storage
-      .from('game-covers')
-      .upload(filePath, blob, { contentType, upsert: true });
-
-    if (error) {
-      console.warn(
-        '[PlayForge] Supabase Storage bucket "game-covers" unavailable; using compact inline WebP cover fallback. Run supabase/migrations/setup_game_covers_storage.sql to enable bucket uploads:',
-        error.message
-      );
-      return { url: dataUrl, usedFallback: true };
-    }
-
-    const { data: pub } = supabase.storage.from('game-covers').getPublicUrl(filePath);
-    if (!pub?.publicUrl) {
-      return { url: dataUrl, usedFallback: true };
-    }
-    return { url: pub.publicUrl, usedFallback: false };
-  },
 };

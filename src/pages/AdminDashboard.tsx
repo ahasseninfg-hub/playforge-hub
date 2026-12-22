@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Eye,
   EyeOff,
+  Inbox,
   ChevronLeft,
   ChevronRight,
   Gamepad2,
@@ -58,11 +59,13 @@ import { ResponsivePagination } from '../components/ResponsivePagination';
 import { AiContentAdminPanel } from '../components/AiContentAdminPanel';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
+import { GameSubmissionsAdminPanel } from '../components/admin/GameSubmissionsAdminPanel';
+import { listGameSubmissionsForReview } from '../services/gameSubmissionService';
 import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditService';
 import { beginAdminTabStripDrag, consumeAdminTabClickSuppression, createAdminTabStripDragState, getAdminTabLogicalAction, getAdminTabScrollDelta, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
 
-type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'ai-hub' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
-const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'ai-hub', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
+type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'ai-hub' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
+const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'ai-hub', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
 
 function isAdminTab(value: string | null): value is AdminTab {
   return value !== null && ADMIN_TAB_IDS.includes(value as AdminTab);
@@ -178,6 +181,7 @@ export const AdminDashboard: React.FC = () => {
   });
   const [games, setGames] = useState<AdminCatalogGame[]>([]);
   const [pcGames, setPcGames] = useState<AdminCatalogGame[]>([]);
+  const [submissionPendingCount, setSubmissionPendingCount] = useState(0);
   const [access, setAccess] = useState<AdminAccess | null>(null);
   const [gameSearch, setGameSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
@@ -295,6 +299,7 @@ export const AdminDashboard: React.FC = () => {
         const requestedAllowed = result.isOwner || (requestedTab === 'games' && result.scopes.manage_web_games)
           || (requestedTab === 'pc-games' && result.scopes.manage_pc_games)
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
+          || (requestedTab === 'submissions' && (result.isOwner || result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games))
           || (requestedTab === 'ai-hub' && (result.scopes.manage_ai_content || result.scopes.manage_radar_bot))
           || (requestedTab === 'radar' && result.scopes.manage_radar_bot)
           || (requestedTab === 'settings' && (result.scopes.manage_settings || result.scopes.manage_announcements))
@@ -305,7 +310,8 @@ export const AdminDashboard: React.FC = () => {
           const firstTab: AdminTab = result.scopes.manage_web_games ? 'games'
             : result.scopes.manage_pc_games ? 'pc-games'
               : result.scopes.manage_mobile_games ? 'mobile-games'
-                : result.scopes.manage_ai_content || result.scopes.manage_radar_bot ? 'ai-hub'
+                    : result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games ? 'submissions'
+                      : result.scopes.manage_ai_content || result.scopes.manage_radar_bot ? 'ai-hub'
                   : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
                     : result.scopes.manage_announcements || result.scopes.manage_settings ? 'settings' : 'guide';
           setTab(firstTab);
@@ -401,6 +407,19 @@ export const AdminDashboard: React.FC = () => {
     [gamesForTab]
   );
 
+  const canLoadSubmissions = Boolean(access?.isOwner || access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
+  useEffect(() => {
+    let active = true;
+    if (!canLoadSubmissions) {
+      setSubmissionPendingCount(0);
+      return () => { active = false; };
+    }
+    listGameSubmissionsForReview()
+      .then((rows) => { if (active) setSubmissionPendingCount(rows.filter((item) => item.status === 'pending').length); })
+      .catch(() => { if (active) setSubmissionPendingCount(0); });
+    return () => { active = false; };
+  }, [canLoadSubmissions]);
+
   if (authLoading || checking) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center" role="status">
@@ -424,6 +443,7 @@ export const AdminDashboard: React.FC = () => {
   const canViewAuditLog = isAdminAuditOwner({ isOwner });
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
   const canViewGames = hasActiveGameScope;
+  const canReviewSubmissions = isOwner || Boolean(access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
 
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -770,10 +790,11 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
+  const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode; count?: number }> = [
     ...(isOwner || access?.scopes.manage_web_games ? [{ id: 'games' as const, label: txt('صالة المتصفح', 'Web Arcade'), icon: <Gamepad2 className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_pc_games ? [{ id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
+    ...(canReviewSubmissions ? [{ id: 'submissions' as const, label: txt('طلبات إضافة الألعاب', 'Game Submissions'), icon: <Inbox className="h-4 w-4" />, count: submissionPendingCount }] : []),
     ...(canAccessAiHub ? [{ id: 'ai-hub' as const, label: txt('عروض وأخبار AI', 'AI Hub'), icon: <Newspaper className="h-4 w-4" /> }] : []),
     ...(canManageRadar ? [{ id: 'radar' as const, label: txt('رادار البوت', 'Radar Bot'), icon: <Radio className="h-4 w-4" /> }] : []),
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
@@ -887,7 +908,7 @@ export const AdminDashboard: React.FC = () => {
                 : 'bg-[var(--surface-container)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {item.icon}{item.label}
+            {item.icon}{item.label}{typeof item.count === 'number' && item.count > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">{item.count}</span>}
           </button>
         ))}
       </nav>
@@ -1215,6 +1236,14 @@ export const AdminDashboard: React.FC = () => {
           showToast={showToast}
         />
       )}
+
+      {tab === 'submissions' && canReviewSubmissions && access && <GameSubmissionsAdminPanel
+        isArabic={isArabic}
+        isOwner={isOwner}
+        scopes={access.scopes}
+        onPendingCountChange={setSubmissionPendingCount}
+        showToast={showToast}
+      />}
 
 
       {tab === 'radar' && canManageRadar && <RadarBroadcastAdminPanel />}

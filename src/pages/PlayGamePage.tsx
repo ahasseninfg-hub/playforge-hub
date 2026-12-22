@@ -4,13 +4,11 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  Edit3,
   Flag,
   Heart,
   MessageSquare,
   PartyPopper,
   Play,
-  Repeat2,
   Send,
   Share2,
   Sparkles,
@@ -23,18 +21,17 @@ import {
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
-import { CommunityGameCard, ExternalGameCard } from '../components/GameCard';
+import { ExternalGameCard } from '../components/GameCard';
 import { GameLeaderboard } from '../components/GameLeaderboard';
 import { ReportModal } from '../components/ReportModal';
 import { SandboxedGamePlayer, type PlayForgeScoreUpdate } from '../components/SandboxedGamePlayer';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
-import { SEED_COMMUNITY_GAMES, SEED_DEMO_PROFILES } from '../data/seedCommunityGames';
 import { dataProvider } from '../services/dataProvider';
 import { submitGameScore } from '../services/leaderboardService';
-import type { CommunityGame, GameComment } from '../types';
-import { getSimilarGamesForCommunity, type RecommendedGameItem } from '../utils/recommendations';
+import type { CommunityGame, ExternalGame, GameComment } from '../types';
+import { getRelatedExternalGamesForLegacyPlay } from '../utils/recommendations';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { buildChallengeUrl, parseChallengeParams } from '../utils/challengeLinks';
 import { DailyArcadeGame, getDailyArcadeDefinition } from '../games/daily-arcade/DailyArcadeGame';
@@ -51,8 +48,7 @@ export const PlayGamePage: React.FC = () => {
   const isDailyArcade = Boolean(dailyArcadeDefinition);
 
   const [game, setGame] = useState<CommunityGame | null>(null);
-  const [similarGames, setSimilarGames] = useState<CommunityGame[]>([]);
-  const [moreToPlay, setMoreToPlay] = useState<RecommendedGameItem[]>([]);
+  const [moreToPlay, setMoreToPlay] = useState<ExternalGame[]>([]);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [comments, setComments] = useState<GameComment[]>([]);
   const [liked, setLiked] = useState(false);
@@ -87,10 +83,6 @@ export const PlayGamePage: React.FC = () => {
     lastSubmittedGameOverRef.current = null;
     if (scoreSaveTimerRef.current !== null) window.clearTimeout(scoreSaveTimerRef.current);
 
-    const hydratedSeedComm = SEED_COMMUNITY_GAMES.map((g) => ({
-      ...g,
-      creator: g.creator ?? SEED_DEMO_PROFILES.find((p) => p.id === g.creator_id),
-    }));
 
     if (dailyArcadeDefinition) {
       const now = new Date().toISOString();
@@ -113,7 +105,6 @@ export const PlayGamePage: React.FC = () => {
         created_at: now,
         updated_at: now,
       });
-      setSimilarGames([]);
       setMoreToPlay([]);
       setLoading(false);
       return () => { active = false; };
@@ -121,34 +112,16 @@ export const PlayGamePage: React.FC = () => {
 
     Promise.allSettled([
       dataProvider.getCommunityGameBySlug(slug),
-      dataProvider.listCommunityGames(),
       dataProvider.listExternalGames(),
     ])
-      .then(async ([foundRes, allCommRes, allExtRes]) => {
+      .then(async ([foundRes, allExtRes]) => {
         if (!active) return;
-        const allGames =
-          allCommRes.status === 'fulfilled' && allCommRes.value.length
-            ? allCommRes.value
-            : hydratedSeedComm;
         const allExt = allExtRes.status === 'fulfilled' ? allExtRes.value : [];
-        const found =
-          (foundRes.status === 'fulfilled' ? foundRes.value : null) ??
-          allGames.find((g) => g.slug === slug) ??
-          null;
+        const found = foundRes.status === 'fulfilled' ? foundRes.value : null;
 
         setGame(found);
         if (found) {
-          const similar = allGames
-            .filter(
-              (g) =>
-                g.id !== found.id &&
-                (g.genre === found.genre || g.tags.some((tg) => found.tags.includes(tg)))
-            )
-            .slice(0, 3);
-          setSimilarGames(
-            similar.length ? similar : allGames.filter((g) => g.id !== found.id).slice(0, 3)
-          );
-          setMoreToPlay(getSimilarGamesForCommunity(found, allGames, allExt, 6));
+          setMoreToPlay(getRelatedExternalGamesForLegacyPlay(found, allExt, 6));
 
           const cmts = await dataProvider.listGameComments(found.id).catch(() => []);
           if (active) setComments(cmts);
@@ -284,10 +257,6 @@ export const PlayGamePage: React.FC = () => {
     }
   };
 
-  const handleRemixGame = () => {
-    if (!game || game.status !== 'published' || isDailyArcade) return;
-    navigate(`/studio?remix=${encodeURIComponent(game.slug)}`);
-  };
 
   const handleCopyChallenge = async (score: number) => {
     if (!game) return;
@@ -369,7 +338,7 @@ export const PlayGamePage: React.FC = () => {
           subtitle={t.playPage.notFoundSubtitle}
           action={
             <Link
-              to="/community"
+              to="/web-arcade"
               className="btn-tactile rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white"
             >
               {t.playPage.backToArcade}
@@ -393,7 +362,7 @@ export const PlayGamePage: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
       <Link
-        to="/community"
+        to="/web-arcade"
         className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-violet-600 dark:text-slate-400 dark:hover:text-violet-300"
       >
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
@@ -546,19 +515,6 @@ export const PlayGamePage: React.FC = () => {
                 <h1 className="mt-2.5 font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
                   {game.title}
                 </h1>
-                {game.remixed_from_slug && (
-                  <Link
-                    to={`/play/${encodeURIComponent(game.remixed_from_slug)}`}
-                    className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-violet-500/25 bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-semibold text-violet-800 transition hover:border-violet-500/50 dark:text-violet-200"
-                  >
-                    <Repeat2 className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">
-                      {t.playPage.remixAttribution
-                        .replace('{title}', game.remixed_from_title || game.remixed_from_slug)
-                        .replace('{author}', game.remixed_from_author || t.playPage.creatorRole)}
-                    </span>
-                  </Link>
-                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-white/10 dark:bg-[var(--bg-canvas)]">
@@ -566,21 +522,6 @@ export const PlayGamePage: React.FC = () => {
                   <Play className="h-3.5 w-3.5 text-[var(--accent)]" />
                   {t.playPage.playsCount.replace('{count}', String(game.plays_count))}
                 </span>
-                {(game.remix_count ?? 0) > 0 && (
-                  <span className="tabular-nums inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-violet-800 dark:text-violet-200">
-                    <Repeat2 className="h-3.5 w-3.5" />
-                    {t.playPage.remixCount.replace('{count}', String(game.remix_count))}
-                  </span>
-                )}
-
-                {!isDailyArcade && <button
-                  type="button"
-                  onClick={handleRemixGame}
-                  className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-violet-500/30 bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-violet-800 transition hover:border-violet-500/60 hover:bg-violet-500/15 dark:text-violet-200"
-                >
-                  <Repeat2 className="h-3.5 w-3.5" />
-                  {t.playPage.remix}
-                </button>}
 
                 {!isDailyArcade && <button
                   type="button"
@@ -606,7 +547,7 @@ export const PlayGamePage: React.FC = () => {
                   }`}
                 >
                   {copiedLink ? <Check className="h-3.5 w-3.5 text-violet-500" /> : <Share2 className="h-3.5 w-3.5" />}
-                  <span>{copiedLink ? t.studio.prompt.copiedBtn : t.playPage.share}</span>
+                  <span>{copiedLink ? t.playPage.linkCopied : t.playPage.share}</span>
                 </button>
 
                 {!isDailyArcade && <button
@@ -642,13 +583,6 @@ export const PlayGamePage: React.FC = () => {
             {/* Owner Actions */}
             {isOwner && (
               <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-4 dark:border-white/10">
-                <Link
-                  to={`/edit/${game.id}`}
-                  className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border border-violet-500/40 bg-violet-500/10 px-3.5 py-2 text-xs font-bold text-violet-700 hover:bg-violet-500/20 dark:text-violet-300"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  <span>{t.playPage.editGame}</span>
-                </Link>
                 <button
                   type="button"
                   onClick={handleDelete}
@@ -760,17 +694,10 @@ export const PlayGamePage: React.FC = () => {
           </div>}
         </div>
 
-        {/* Similar Games Sidebar */}
-        <aside className="space-y-4 lg:col-span-4">
-          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-            {t.playPage.similarTitle}
-          </h2>
-          <div className="space-y-4">
-            {similarGames.map((sg) => (
-              <CommunityGameCard key={sg.id} game={sg} />
-            ))}
-          </div>
-        </aside>
+        {moreToPlay.length > 0 && <aside className="space-y-4 lg:col-span-4">
+          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">{t.playPage.similarTitle}</h2>
+          <div className="space-y-4">{moreToPlay.slice(0, 3).map((item) => <ExternalGameCard key={item.id} game={item} bookmarked={bookmarkedIds.includes(item.id)} onToggleBookmark={handleToggleRecommendedBookmark} />)}</div>
+        </aside>}
       </div>
 
       {/* More Games to Play Next Shelf */}
@@ -785,18 +712,14 @@ export const PlayGamePage: React.FC = () => {
         >
           {moreToPlay.map((item) => (
             <div
-              key={`${item.kind}-${item.game.id}`}
+              key={item.id}
               className="w-[275px] shrink-0 snap-start sm:w-[300px]"
             >
-              {item.kind === 'community' ? (
-                <CommunityGameCard game={item.game} />
-              ) : (
-                <ExternalGameCard
-                  game={item.game}
-                  bookmarked={bookmarkedIds.includes(item.game.id)}
-                  onToggleBookmark={handleToggleRecommendedBookmark}
-                />
-              )}
+              <ExternalGameCard
+                game={item}
+                bookmarked={bookmarkedIds.includes(item.id)}
+                onToggleBookmark={handleToggleRecommendedBookmark}
+              />
             </div>
           ))}
         </GameCarouselShelf>

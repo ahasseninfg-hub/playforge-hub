@@ -17,11 +17,11 @@ const Interactive3DBackground = lazy(() =>
   import('./components/Interactive3DBackground').then((m) => ({ default: m.Interactive3DBackground }))
 );
 const AuthCallback = lazy(() => import('./pages/AuthCallback').then((m) => ({ default: m.AuthCallback })));
-const CommunityArcadePage = lazy(() =>
-  import('./pages/CommunityArcadePage').then((m) => ({ default: m.CommunityArcadePage }))
+const DeveloperGamesPage = lazy(() =>
+  import('./pages/DeveloperGamesPage').then((m) => ({ default: m.DeveloperGamesPage }))
 );
-const CreateGamePage = lazy(() =>
-  import('./pages/CreateGamePage').then((m) => ({ default: m.CreateGamePage }))
+const SubmitGamePage = lazy(() =>
+  import('./pages/SubmitGamePage').then((m) => ({ default: m.SubmitGamePage }))
 );
 const ExplorePage = lazy(() =>
   import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage }))
@@ -174,6 +174,8 @@ const AppShell: React.FC = () => {
               <Route path="/weekly-jam" element={<Navigate to="/web-arcade" replace />} />
               <Route path="/weekly-jam/*" element={<Navigate to="/web-arcade" replace />} />
               <Route path="/daily-guess" element={<Navigate to="/daily-trivia" replace />} />
+              <Route path="/developer-games" element={<DeveloperGamesPage />} />
+              <Route path="/submit-game" element={<SubmitGamePage />} />
               <Route path="/pc-game/:slug" element={<PcGameDetailPage />} />
               <Route path="/pc-games" element={<PcGamesPage />} />
               <Route path="/mobile-games" element={<MobileGamesPage />} />
@@ -181,10 +183,12 @@ const AppShell: React.FC = () => {
               <Route path="/pc-vault" element={<Navigate to="/free-games" replace />} />
               <Route path="/pc-vault/*" element={<Navigate to="/free-games" replace />} />
               <Route path="/game/:slug" element={<ExternalGameDetailPage />} />
-              <Route path="/create" element={<CreateGamePage />} />
-              <Route path="/studio" element={<CreateGamePage />} />
-              <Route path="/edit/:id" element={<CreateGamePage />} />
-              <Route path="/community" element={<CommunityArcadePage />} />
+              <Route path="/studio" element={<Navigate to="/submit-game" replace />} />
+              <Route path="/studio/*" element={<Navigate to="/submit-game" replace />} />
+              <Route path="/create" element={<Navigate to="/submit-game" replace />} />
+              <Route path="/edit/:id" element={<Navigate to="/submit-game" replace />} />
+              <Route path="/community" element={<Navigate to="/developer-games" replace />} />
+              <Route path="/community/*" element={<Navigate to="/developer-games" replace />} />
               <Route path="/play/:slug" element={<PlayGamePage />} />
               <Route path="/daily-trivia" element={<DailyTriviaPage />} />
               <Route path="/u/:username" element={<UserProfilePage />} />

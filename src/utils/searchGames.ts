@@ -1,6 +1,6 @@
 import { getPlatformLabel } from '../config/platforms';
 import { ar } from '../i18n/ar';
-import type { CommunityGame, ExternalGame } from '../types';
+import type { ExternalGame } from '../types';
 
 /**
  * Normalizes Arabic and English text for forgiving, instant search:
@@ -21,13 +21,10 @@ export function normalizeSearchText(input: string | null | undefined): string {
     .trim();
 }
 
-export type SearchMatchItem =
-  | { kind: 'external'; score: number; game: ExternalGame }
-  | { kind: 'community'; score: number; game: CommunityGame };
+export type SearchMatchItem = { kind: 'external'; score: number; game: ExternalGame };
 
 export interface SmartSearchResult {
   external: ExternalGame[];
-  community: CommunityGame[];
   all: SearchMatchItem[];
 }
 
@@ -83,18 +80,13 @@ function scoreFields(
 
 export function searchAllGames(
   rawQuery: string,
-  externalGames: ExternalGame[],
-  communityGames: CommunityGame[]
+  externalGames: ExternalGame[]
 ): SmartSearchResult {
   const query = normalizeSearchText(rawQuery);
   if (!query) {
     return {
       external: externalGames,
-      community: communityGames,
-      all: [
-        ...externalGames.map((game) => ({ kind: 'external' as const, score: 0, game })),
-        ...communityGames.map((game) => ({ kind: 'community' as const, score: 0, game })),
-      ],
+      all: externalGames.map((game) => ({ kind: 'external' as const, score: 0, game })),
     };
   }
 
@@ -118,41 +110,10 @@ export function searchAllGames(
   }
   scoredExternal.sort((a, b) => b.score - a.score);
 
-  const scoredCommunity: Array<{ game: CommunityGame; score: number }> = [];
-  for (const g of communityGames) {
-    const genreAr = ar.genres[g.genre] ?? '';
-    const styleAr = ar.styles[g.art_style] ?? '';
-    const score = scoreFields(
-      query,
-      tokens,
-      [g.title, g.slug.replace(/-/g, ' ')],
-      [
-        g.genre,
-        genreAr,
-        g.art_style,
-        styleAr,
-        'Web',
-        'الويب',
-        ...(g.tags ?? []),
-        g.creator?.username ?? '',
-        g.creator?.display_name ?? '',
-      ],
-      [g.description]
-    );
-    if (score > 0) {
-      scoredCommunity.push({ game: g, score });
-    }
-  }
-  scoredCommunity.sort((a, b) => b.score - a.score);
-
-  const all: SearchMatchItem[] = [
-    ...scoredExternal.map((x) => ({ kind: 'external' as const, score: x.score, game: x.game })),
-    ...scoredCommunity.map((x) => ({ kind: 'community' as const, score: x.score, game: x.game })),
-  ].sort((a, b) => b.score - a.score);
+  const all: SearchMatchItem[] = scoredExternal.map((x) => ({ kind: 'external', score: x.score, game: x.game }));
 
   return {
     external: scoredExternal.map((x) => x.game),
-    community: scoredCommunity.map((x) => x.game),
     all,
   };
 }

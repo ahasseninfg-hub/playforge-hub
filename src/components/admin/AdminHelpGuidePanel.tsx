@@ -5,6 +5,7 @@ import type { AdminScopeKey, AdminScopes } from '../../types';
 interface GuideSection {
   id: string;
   scope?: AdminScopeKey;
+  scopeAny?: AdminScopeKey[];
   ownerOnly?: boolean;
   ar: { title: string; inside: string; actions: string; tip: string };
   en: { title: string; inside: string; actions: string; tip: string };
@@ -14,6 +15,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
   { id: 'games', scope: 'manage_web_games', ar: { title: 'صالة المتصفح', inside: 'ألعاب Web Arcade وبياناتها العامة.', actions: 'إضافة وتعديل وإخفاء الألعاب، وإدارة الأغلفة ولقطات الشاشة.', tip: 'استخدم مرشح «بدون غلاف» للعثور سريعاً على الألعاب التي تحتاج صورة.' }, en: { title: 'Web Arcade', inside: 'Public Web Arcade games and their catalog metadata.', actions: 'Add, edit, hide games, and manage covers/screenshots.', tip: 'Use Missing Cover to locate games that need artwork.' } },
   { id: 'pc-games', scope: 'manage_pc_games', ar: { title: 'ألعاب PC الرسمية', inside: 'كتالوج ألعاب PC الرسمية وروابط المتاجر والمتطلبات.', actions: 'إضافة وتعديل وإخفاء وإدارة روابط المتاجر والأغلفة.', tip: 'تحقق من روابط المتاجر الرسمية قبل النشر.' }, en: { title: 'Official PC Games', inside: 'The official PC catalog, storefront links, and requirements.', actions: 'Create, edit, hide games, and manage storefronts and covers.', tip: 'Verify official storefront URLs before publishing.' } },
   { id: 'mobile-games', scope: 'manage_mobile_games', ar: { title: 'ألعاب الهاتف', inside: 'ألعاب المتاجر الرسمية وألعاب الهاتف عبر المتصفح.', actions: 'إدارة الروابط الرسمية والتغطية والوصف والمنصة.', tip: 'روابط Google Play وApp Store يجب أن تبقى رسمية وآمنة.' }, en: { title: 'Mobile Games', inside: 'Official mobile-store games and touch browser games.', actions: 'Manage official links, covers, descriptions, and platforms.', tip: 'Keep Google Play and App Store URLs official and secure.' } },
+  { id: 'submissions', scopeAny: ['manage_web_games', 'manage_pc_games', 'manage_mobile_games'], ar: { title: 'طلبات إضافة الألعاب', inside: 'طلبات الألعاب المرسلة من المطورين لمنصات الويب والهاتف وPC.', actions: 'راجع الطلبات ضمن صلاحيات منصتك، عدّل البيانات، ثم اعتمد اللعبة وانشرها أو ارفضها مع ملاحظة.', tip: 'تأكد من الرابط الرسمي HTTPS قبل النشر؛ إشعار البريد اختياري.' }, en: { title: 'Game Submissions', inside: 'Developer submissions for Web, Mobile, and PC catalogs.', actions: 'Review submissions within your platform scopes, edit details, then approve and publish or reject with a note.', tip: 'Verify the official HTTPS link before publishing; email notices are optional.' } },
   { id: 'ai-hub', scope: 'manage_ai_content', ar: { title: 'عروض وأخبار AI', inside: 'العروض اليدوية والأخبار التحريرية وباقة الطلاب على AI Radar.', actions: 'إنشاء محتوى ثنائي اللغة، تثبيت الأخبار، إخفاء العناصر وإدارة الرموز والانتهاء.', tip: 'تأكد من صلاحية الرابط HTTPS وتاريخ انتهاء العروض.' }, en: { title: 'AI Hub', inside: 'Manual offers, editorial news, and student perks synced to AI Radar.', actions: 'Create bilingual content, pin news, hide items, and set codes/expiry.', tip: 'Check HTTPS URLs and offer expiration dates.' } },
   { id: 'radar', scope: 'manage_radar_bot', ar: { title: 'رادار البوت', inside: 'معاينة البث وتهيئة خط الأساس ونشر العناصر الجديدة.', actions: 'استخدم Dry Run لمعاينة العناصر قبل البث.', tip: 'يُسجل النظام العملية بعد نجاحها؛ لا تضع أسرار البوت في الملاحظات.' }, en: { title: 'Radar Bot', inside: 'Preview broadcasts, seed the baseline, and publish new radar items.', actions: 'Run Dry Run to preview items before broadcasting.', tip: 'Successful actions are logged; never put bot secrets in notes.' } },
   { id: 'tickets', scope: 'manage_complaints', ar: { title: 'الشكاوى والصيانة', inside: 'رسائل الزوار وبلاغات المجتمع.', actions: 'راجع البلاغ وحدّث حالته بعد معالجته.', tip: 'لا تضف بيانات شخصية للزوار في الملاحظات.' }, en: { title: 'Complaints & Maintenance', inside: 'Visitor feedback and community reports.', actions: 'Review reports and update their status after handling.', tip: 'Avoid copying visitor personal data into notes.' } },
@@ -49,7 +51,9 @@ export const AdminHelpGuidePanel: React.FC<{
     </header>
     <div className="grid gap-3 lg:grid-cols-2">{sections.map((section) => {
       const allowed = isOwner || (!section.ownerOnly && Boolean(
-        (section.scope && scopes[section.scope]) || (section.id === 'settings' && scopes.manage_announcements)
+        (section.scope && scopes[section.scope])
+        || section.scopeAny?.some((scope) => scopes[scope])
+        || (section.id === 'settings' && scopes.manage_announcements)
       ));
       const copy = isArabic ? section.ar : section.en;
       return <article key={section.id} className="min-w-0 space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">

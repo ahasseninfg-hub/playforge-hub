@@ -65,7 +65,9 @@ describe('sitemap serverless handler', () => {
     expect(response.body).toContain('https://www.playforgehub.me/mobile-games/catalog-mobile-game');
     expect(response.body).toContain('https://www.playforgehub.me/daily-trivia');
     expect(response.body).toContain('https://www.playforgehub.me/ai-radar');
-    expect(response.body).toContain('https://www.playforgehub.me/studio');
+    expect(response.body).toContain('https://www.playforgehub.me/developer-games');
+    expect(response.body).toContain('https://www.playforgehub.me/submit-game');
+    expect(response.body).not.toContain('https://www.playforgehub.me/studio');
   });
 
   it('merges visible database games and removes hidden static overrides', async () => {

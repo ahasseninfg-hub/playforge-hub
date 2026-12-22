@@ -62,7 +62,7 @@ export const PwaStatusBar: React.FC = () => {
   return <div className="space-y-2">
     {!online && <div role="status" aria-live="polite" className="flex min-w-0 items-start gap-2 border-b border-amber-400/25 bg-amber-400/[0.08] px-4 py-2.5 text-xs leading-5 text-amber-800 dark:text-amber-200 sm:px-6">
       <WifiOff aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-      <p>{isArabic ? 'أنت في وضع عدم الاتصال — يمكنك تصفّح البيانات المحفوظة وتشغيل ألعاب الاستوديو المحلية.' : 'Offline Mode — browse cached data and play local Studio games.'}</p>
+      <p>{isArabic ? 'أنت في وضع عدم الاتصال — يمكنك تصفّح الصفحات والبيانات المحفوظة.' : 'Offline Mode — cached pages and previously saved data remain available.'}</p>
     </div>}
     {showInstall && <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-6 lg:px-8">
       <div className="flex min-w-0 flex-1 items-start gap-2 rounded-xl border border-[var(--accent-soft)] bg-[var(--surface-container)] px-3 py-2 text-xs text-[var(--text-secondary)]">

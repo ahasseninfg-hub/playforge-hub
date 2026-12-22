@@ -1,7 +1,7 @@
 {
   "name": "PlayForge Hub",
   "short_name": "PlayForge",
-  "description": "Bilingual gaming hub for free games, PC deals, official Steam updates, daily challenges, and AI game creation.",
+  "description": "Bilingual hub for browser games, official PC and mobile games, developer submissions, and AI resources.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -19,6 +19,7 @@
     { "name": "Mobile Games", "short_name": "Mobile", "url": "/mobile-games", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Daily Trivia", "short_name": "Trivia", "url": "/daily-trivia", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "AI Radar", "short_name": "AI Radar", "url": "/ai-radar", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Game Studio", "short_name": "Studio", "url": "/studio", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Developer Games", "short_name": "Developers", "url": "/developer-games", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" } ] },
+    { "name": "Submit a Game", "short_name": "Submit", "url": "/submit-game", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" } ] }
   ]
 }
