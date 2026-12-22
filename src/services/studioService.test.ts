@@ -129,7 +129,57 @@ describe('studioService', () => {
     supabaseMocks.from.mockReturnValue(failedQuotaQuery);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_query_failed' }), { status: 503 })));
     await expect(getUserStudioQuota('user-1')).rejects.toMatchObject({
-      code: 'QUOTA_UNAVAILABLE', diagnosticCode: 'quota_table_missing', missingResource: 'user_studio_quotas',
+      code: 'QUOTA_UNAVAILABLE', diagnosticCode: 'quota_table_missing', failingPath: 'rest/v1/user_studio_quotas',
+    });
+  });
+
+  it('keeps the authenticated fallback quota when the optional reward table returns HTTP 404', async () => {
+    const quotaQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { used: 0, max_generations: 2 }, error: null }),
+    };
+    quotaQuery.select.mockReturnValue(quotaQuery);
+    quotaQuery.eq.mockReturnValue(quotaQuery);
+    const rewardQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: { status: 404 } }).then(resolve, reject),
+    };
+    rewardQuery.select.mockReturnValue(rewardQuery);
+    rewardQuery.eq.mockReturnValue(rewardQuery);
+    supabaseMocks.from.mockImplementation((table: string) => table === 'user_studio_quotas' ? quotaQuery : rewardQuery);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_postgrest_http_404', failingPath: 'rest/v1/rpc/sync_and_get_studio_credits',
+    }), { status: 503 })));
+
+    await expect(getUserStudioQuota('user-1')).resolves.toMatchObject({
+      used: 0, max: 2, remaining: 2, bonusCreditsEarned: 0,
+    });
+    expect(supabaseMocks.from).toHaveBeenCalledWith('user_studio_quotas');
+    expect(supabaseMocks.from).toHaveBeenCalledWith('studio_credit_rewards');
+  });
+
+  it('preserves a sanitized server failing path when the authenticated primary quota read also fails', async () => {
+    const quotaQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { statusCode: 404 } }),
+    };
+    quotaQuery.select.mockReturnValue(quotaQuery);
+    quotaQuery.eq.mockReturnValue(quotaQuery);
+    supabaseMocks.from.mockReturnValue(quotaQuery);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error: 'QUOTA_UNAVAILABLE',
+      errorCode: 'quota_postgrest_http_404',
+      failingPath: 'rest/v1/user_studio_quotas',
+    }), { status: 503 })));
+
+    await expect(getUserStudioQuota('user-1')).rejects.toMatchObject({
+      code: 'QUOTA_UNAVAILABLE',
+      diagnosticCode: 'quota_postgrest_http_404',
+      failingPath: 'rest/v1/user_studio_quotas',
     });
   });
 

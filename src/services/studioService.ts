@@ -62,7 +62,7 @@ export class StudioServiceError extends Error {
   constructor(
     public readonly code: StudioServiceErrorCode,
     public readonly diagnosticCode?: string,
-    public readonly missingResource?: string,
+    public readonly failingPath?: string,
   ) {
     super(code);
     this.name = 'StudioServiceError';
@@ -130,7 +130,7 @@ export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
 
     let response: Response | null = null;
     let serverDiagnostic: string | undefined;
-    let serverMissingResource: string | undefined;
+    let serverFailingPath: string | undefined;
     try {
       response = await requestStudioQuota(session.access_token);
       if (response.status === 401) {
@@ -147,7 +147,7 @@ export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
         serverDiagnostic = 'invalid_quota_response';
       } else {
         serverDiagnostic = readDiagnosticCode(result) ?? `studio_api_http_${response.status}`;
-        serverMissingResource = readMissingResource(result);
+        serverFailingPath = readFailingPath(result);
       }
     } catch (error) {
       if (error instanceof StudioServiceError && error.code === 'AUTH_REQUIRED') throw error;
@@ -162,7 +162,7 @@ export async function getUserStudioQuota(userId: string): Promise<StudioQuota> {
         throw new StudioServiceError(
           error.code,
           error.diagnosticCode ?? serverDiagnostic ?? 'quota_query_failed',
-          error.missingResource ?? serverMissingResource,
+          error.failingPath ?? serverFailingPath,
         );
       }
       throw new StudioServiceError('QUOTA_UNAVAILABLE', serverDiagnostic ?? 'quota_query_failed');
@@ -211,16 +211,15 @@ async function readAuthenticatedQuotaTables(userId: string): Promise<StudioQuota
     .maybeSingle();
   if (quotaError) {
     const errorCode = getClientQuotaErrorCode(quotaError);
-    throw new StudioServiceError('QUOTA_UNAVAILABLE', errorCode,
-      errorCode === 'quota_table_missing' || errorCode === 'quota_postgrest_http_404' ? 'user_studio_quotas' : undefined);
+    throw new StudioServiceError('QUOTA_UNAVAILABLE', errorCode, 'rest/v1/user_studio_quotas');
   }
 
   const { data: rewardRows, error: rewardError } = await supabase
     .from('studio_credit_rewards')
     .select('credits_awarded, reward_key, created_at')
     .eq('user_id', userId);
-  if (rewardError && getClientQuotaErrorCode(rewardError) !== 'quota_table_missing') {
-    throw new StudioServiceError('QUOTA_UNAVAILABLE', getClientQuotaErrorCode(rewardError));
+  if (rewardError && !isOptionalBonusTableMissing(rewardError)) {
+    throw new StudioServiceError('QUOTA_UNAVAILABLE', getClientQuotaErrorCode(rewardError), 'rest/v1/studio_credit_rewards');
   }
 
   const rows = Array.isArray(rewardRows) ? rewardRows.filter(isRecord) : [];
@@ -256,10 +255,18 @@ function getClientQuotaErrorCode(error: unknown): string {
   const code = typeof error.code === 'string' ? error.code.toUpperCase() : '';
   if (code === 'PGRST205' || code === '42P01') return 'quota_table_missing';
   if (code === '42703' || code === 'PGRST204') return 'quota_column_mismatch';
-  if (code === '42501' || error.status === 401 || error.status === 403) return 'quota_rls_denied';
-  if (typeof error.status === 'number' && error.status >= 400) return `quota_postgrest_http_${error.status}`;
+  const statusValue = error.status ?? error.statusCode;
+  const status = typeof statusValue === 'number' ? statusValue : Number(statusValue);
+  if (code === '42501' || status === 401 || status === 403) return 'quota_rls_denied';
+  if (Number.isInteger(status) && status >= 400) return `quota_postgrest_http_${status}`;
   if (typeof error.message === 'string' && /fetch|network|timeout|abort|socket/i.test(error.message)) return 'quota_network_error';
   return 'quota_query_failed';
+}
+
+function isOptionalBonusTableMissing(error: unknown): boolean {
+  if (!isRecord(error)) return false;
+  const code = typeof error.code === 'string' ? error.code.toUpperCase() : '';
+  return code === 'PGRST205' || code === '42P01' || error.status === 404 || error.statusCode === 404;
 }
 
 async function requestStudioQuota(accessToken: string): Promise<Response> {
@@ -286,9 +293,13 @@ function readDiagnosticCode(value: unknown): string | undefined {
   return /^[a-z0-9_]{1,60}$/i.test(value.errorCode) ? value.errorCode : undefined;
 }
 
-function readMissingResource(value: unknown): string | undefined {
-  if (!isRecord(value) || typeof value.missingResource !== 'string') return undefined;
-  return /^[a-z][a-z0-9_]{0,62}$/.test(value.missingResource) ? value.missingResource : undefined;
+function readFailingPath(value: unknown): string | undefined {
+  if (!isRecord(value) || typeof value.failingPath !== 'string') return undefined;
+  const allowedPaths = new Set([
+    'rest/v1/user_studio_quotas',
+    'rest/v1/studio_credit_rewards',
+  ]);
+  return allowedPaths.has(value.failingPath) ? value.failingPath : undefined;
 }
 
 function isStudioServiceErrorCode(value: unknown): value is StudioServiceErrorCode {

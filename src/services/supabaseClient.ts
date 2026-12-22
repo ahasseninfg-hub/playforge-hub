@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { normalizeSupabaseBaseUrl } from '../utils/supabaseUrl';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseUrl = normalizeSupabaseBaseUrl(import.meta.env.VITE_SUPABASE_URL as string | undefined);
 const supabaseKey = (
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
@@ -12,7 +13,7 @@ const isConfigured =
   Boolean(supabaseKey && supabaseKey.trim().length > 0 && !supabaseKey.includes('your-public-anon-key'));
 
 export const supabase: SupabaseClient | null = isConfigured
-  ? createClient(supabaseUrl!.trim(), supabaseKey!.trim(), {
+  ? createClient(supabaseUrl!, supabaseKey!.trim(), {
       auth: {
         persistSession: true,
         autoRefreshToken: true,

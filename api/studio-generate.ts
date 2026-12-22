@@ -38,8 +38,8 @@ interface StudioQuotaReadResult {
   snapshot: StudioCreditSnapshot | null;
   errorCode?: string;
   warningCode?: string;
-  missingResource?: string;
-  warningResource?: string;
+  failingPath?: string;
+  warningPath?: string;
 }
 
 const MAX_PROMPT_CHARS = 6000;
@@ -93,12 +93,20 @@ function readServerEnv(name: string): string | undefined {
   const runtime = globalThis as typeof globalThis & {
     process?: { env?: Record<string, string | undefined> };
   };
-  const value = runtime.process?.env?.[name];
-  return typeof value === 'string' ? value.trim() || undefined : undefined;
+  const rawValue = runtime.process?.env?.[name];
+  if (typeof rawValue !== 'string') return undefined;
+  let value = rawValue.trim();
+  if (value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
+    value = value.slice(1, -1).trim();
+  }
+  return value || undefined;
 }
 
 function getSupabaseUrl(): string {
-  return (readServerEnv('SUPABASE_URL') || readServerEnv('VITE_SUPABASE_URL') || '').replace(/\/+$/, '');
+  return (readServerEnv('SUPABASE_URL') || readServerEnv('VITE_SUPABASE_URL') || '')
+    .replace(/\/+$/, '')
+    .replace(/(?:\/rest\/v1)+$/i, '')
+    .replace(/\/+$/, '');
 }
 
 function getSupabaseAuthKeys(): string[] {
@@ -266,7 +274,7 @@ function serializeCreditSnapshot(snapshot: StudioCreditSnapshot): UnknownRecord 
   };
 }
 
-function quotaResponse(snapshot: StudioCreditSnapshot, fallback = false, warningCode?: string, missingResource?: string): UnknownRecord {
+function quotaResponse(snapshot: StudioCreditSnapshot, fallback = false, warningCode?: string, warningPath?: string): UnknownRecord {
   return {
     quota: serializeCreditSnapshot(snapshot),
     used: snapshot.used,
@@ -275,7 +283,7 @@ function quotaResponse(snapshot: StudioCreditSnapshot, fallback = false, warning
     resetAt: null,
     ...(fallback ? { fallback: true } : {}),
     ...(warningCode ? { warningCode } : {}),
-    ...(missingResource ? { missingResource } : {}),
+    ...(warningPath ? { warningPath } : {}),
   };
 }
 
@@ -294,7 +302,16 @@ export function getQuotaQueryErrorCode(error: unknown): string {
   return 'quota_query_failed';
 }
 
+function isOptionalBonusTableMissing(error: unknown): boolean {
+  if (!isRecord(error)) return false;
+  const code = typeof error.code === 'string' ? error.code.toUpperCase() : '';
+  const statusValue = error.status ?? error.statusCode;
+  const status = typeof statusValue === 'number' ? statusValue : Number(statusValue);
+  return code === 'PGRST205' || code === '42P01' || status === 404;
+}
+
 async function readQuotaTables(client: SupabaseClient, userId: string): Promise<StudioQuotaReadResult> {
+  let failingPath = 'rest/v1/user_studio_quotas';
   try {
     const { data: quotaRow, error: quotaError } = await client
       .from('user_studio_quotas')
@@ -306,21 +323,22 @@ async function readQuotaTables(client: SupabaseClient, userId: string): Promise<
       return {
         snapshot: null,
         errorCode,
-        ...(errorCode === 'quota_table_missing' || errorCode === 'quota_postgrest_http_404'
-          ? { missingResource: 'user_studio_quotas' }
-          : {}),
+        failingPath,
       };
     }
 
+    failingPath = 'rest/v1/studio_credit_rewards';
     const { data: rewards, error: rewardsError } = await client
       .from('studio_credit_rewards')
       .select('credits_awarded, reward_key, created_at')
       .eq('user_id', userId);
     let warningCode: string | undefined;
+    let warningPath: string | undefined;
     if (rewardsError) {
       const errorCode = getQuotaQueryErrorCode(rewardsError);
-      if (errorCode !== 'quota_table_missing') return { snapshot: null, errorCode };
+      if (!isOptionalBonusTableMissing(rewardsError)) return { snapshot: null, errorCode, failingPath };
       warningCode = errorCode;
+      warningPath = failingPath;
     }
     const rows = Array.isArray(rewards) ? rewards.filter(isRecord) : [];
     const now = Date.now();
@@ -346,9 +364,9 @@ async function readQuotaTables(client: SupabaseClient, userId: string): Promise<
       monthlyBonusCap: 5,
       nextMilestoneHint: 'publish_a_game',
       newlyAwarded: [],
-    }, warningCode, ...(warningCode ? { warningResource: 'studio_credit_rewards' } : {}) };
+    }, warningCode, ...(warningPath ? { warningPath } : {}) };
   } catch (error) {
-    return { snapshot: null, errorCode: getQuotaQueryErrorCode(error) };
+    return { snapshot: null, errorCode: getQuotaQueryErrorCode(error), failingPath };
   }
 }
 
@@ -363,7 +381,11 @@ async function handleQuotaGet(request: StudioGenerateRequest, response: StudioGe
   const serviceRoleKey = readServerEnv('SUPABASE_SERVICE_ROLE_KEY') || '';
   const authKeys = getSupabaseAuthKeys();
   if (!supabaseUrl || authKeys.length === 0) {
-    sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_env_missing' });
+    sendJson(response, 503, {
+      error: 'QUOTA_UNAVAILABLE',
+      errorCode: 'quota_env_missing',
+      failingPath: 'rest/v1/user_studio_quotas',
+    });
     return;
   }
 
@@ -386,44 +408,37 @@ async function handleQuotaGet(request: StudioGenerateRequest, response: StudioGe
       });
     }
   } catch {
-    sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_query_failed' });
+    sendJson(response, 503, {
+      error: 'QUOTA_UNAVAILABLE',
+      errorCode: 'quota_query_failed',
+      failingPath: 'rest/v1/user_studio_quotas',
+    });
     return;
   }
 
   const userId = authResult.userId;
-  let rpcError: unknown = null;
-  try {
-    const { data, error } = await userClient.rpc('sync_and_get_studio_credits');
-    const snapshot = error ? null : normalizeCreditSnapshot(data);
-    if (snapshot) {
-      sendJson(response, 200, quotaResponse(snapshot));
-      return;
-    }
-    rpcError = error ?? new Error('Studio credit RPC returned an invalid response.');
-  } catch (error) {
-    rpcError = error;
-  }
-
   const adminRead = adminClient ? await readQuotaTables(adminClient, userId) : null;
   if (adminRead?.snapshot) {
-    sendJson(response, 200, quotaResponse(adminRead.snapshot, true, adminRead.warningCode, adminRead.warningResource));
+    sendJson(response, 200, quotaResponse(adminRead.snapshot, true, adminRead.warningCode, adminRead.warningPath));
     return;
   }
 
   const userRead = await readQuotaTables(userClient, userId);
   if (userRead.snapshot) {
-    sendJson(response, 200, quotaResponse(userRead.snapshot, true, userRead.warningCode, userRead.warningResource));
+    sendJson(response, 200, quotaResponse(userRead.snapshot, true, userRead.warningCode, userRead.warningPath));
     return;
   }
 
   const errorCode = userRead.errorCode
     ?? adminRead?.errorCode
-    ?? (rpcError ? getQuotaQueryErrorCode(rpcError) : 'quota_query_failed');
-  const missingResource = userRead.missingResource ?? adminRead?.missingResource;
+    ?? 'quota_query_failed';
+  const failingPath = userRead.failingPath
+    ?? adminRead?.failingPath
+    ?? 'rest/v1/user_studio_quotas';
   sendJson(response, 503, {
     error: 'QUOTA_UNAVAILABLE',
     errorCode,
-    ...(missingResource ? { missingResource } : {}),
+    ...(failingPath ? { failingPath } : {}),
   });
 }
 
@@ -707,14 +722,18 @@ export default async function handler(
         auth: { autoRefreshToken: false, persistSession: false },
       });
       const { data: creditData, error: creditError } = await userClient.rpc('sync_and_get_studio_credits');
-      if (creditError) {
-        sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode: getQuotaQueryErrorCode(creditError) });
-        return;
-      }
-      creditSnapshot = normalizeCreditSnapshot(creditData);
+      creditSnapshot = creditError ? null : normalizeCreditSnapshot(creditData);
       if (!creditSnapshot) {
-        sendJson(response, 503, { error: 'QUOTA_UNAVAILABLE', errorCode: 'quota_query_failed' });
-        return;
+        const quotaRead = await readQuotaTables(admin, userId);
+        creditSnapshot = quotaRead.snapshot;
+        if (!creditSnapshot) {
+          sendJson(response, 503, {
+            error: 'QUOTA_UNAVAILABLE',
+            errorCode: quotaRead.errorCode ?? (creditError ? getQuotaQueryErrorCode(creditError) : 'quota_query_failed'),
+            failingPath: quotaRead.failingPath ?? 'rest/v1/user_studio_quotas',
+          });
+          return;
+        }
       }
       const { data, error } = await admin.rpc('consume_studio_quota', { p_user_id: userId, p_max: 2 });
       if (error) {

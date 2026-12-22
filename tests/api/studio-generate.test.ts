@@ -209,6 +209,22 @@ describe('/api/studio-generate', () => {
   });
 
   it('returns a full balance to a signed-in first-time user with no quota row', async () => {
+    const emptyQuotaQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    emptyQuotaQuery.select.mockReturnValue(emptyQuotaQuery);
+    emptyQuotaQuery.eq.mockReturnValue(emptyQuotaQuery);
+    const emptyRewardsQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: null }).then(resolve, reject),
+    };
+    emptyRewardsQuery.select.mockReturnValue(emptyRewardsQuery);
+    emptyRewardsQuery.eq.mockReturnValue(emptyRewardsQuery);
+    supabaseMocks.from.mockImplementation((table: string) => table === 'user_studio_quotas' ? emptyQuotaQuery : emptyRewardsQuery);
     const writer = responseWriter();
     await handler({ method: 'GET', headers: { authorization: 'Bearer valid-access-token' } }, writer.response);
 
@@ -222,11 +238,11 @@ describe('/api/studio-generate', () => {
       monthly_bonus_cap: 5,
       next_milestone_hint: 'publish_a_game',
       newly_awarded: [],
-    }, used: 0, remaining: 2, dailyLimit: 2, resetAt: null });
+    }, used: 0, remaining: 2, dailyLimit: 2, resetAt: null, fallback: true });
     expect(fetch).toHaveBeenCalledWith('https://supabase.example/auth/v1/user', expect.objectContaining({
       headers: expect.objectContaining({ apikey: 'public-anon-key', Authorization: 'Bearer valid-access-token' }),
     }));
-    expect(supabaseMocks.rpc).toHaveBeenCalledWith('sync_and_get_studio_credits');
+    expect(supabaseMocks.rpc).not.toHaveBeenCalledWith('sync_and_get_studio_credits');
   });
 
   it('trims server Supabase values and verifies with the service key when the anon key is rejected', async () => {
@@ -296,7 +312,7 @@ describe('/api/studio-generate', () => {
     const missingQuotaTable = {
       select: vi.fn(),
       eq: vi.fn(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST205', status: 404 } }),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { status: 404 } }),
     };
     missingQuotaTable.select.mockReturnValue(missingQuotaTable);
     missingQuotaTable.eq.mockReturnValue(missingQuotaTable);
@@ -308,10 +324,61 @@ describe('/api/studio-generate', () => {
     expect(writer.getStatus()).toBe(503);
     expect(writer.getBody()).toEqual({
       error: 'QUOTA_UNAVAILABLE',
-      errorCode: 'quota_table_missing',
-      missingResource: 'user_studio_quotas',
+      errorCode: 'quota_postgrest_http_404',
+      failingPath: 'rest/v1/user_studio_quotas',
     });
     expect(supabaseMocks.from).toHaveBeenCalledWith('user_studio_quotas');
+  });
+
+  it('keeps the base quota available when the optional reward table returns HTTP 404', async () => {
+    const quotaQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { used: 0, max_generations: 2 }, error: null }),
+    };
+    quotaQuery.select.mockReturnValue(quotaQuery);
+    quotaQuery.eq.mockReturnValue(quotaQuery);
+    const rewardsQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: { status: 404 } }).then(resolve, reject),
+    };
+    rewardsQuery.select.mockReturnValue(rewardsQuery);
+    rewardsQuery.eq.mockReturnValue(rewardsQuery);
+    supabaseMocks.from.mockImplementation((table: string) => table === 'user_studio_quotas' ? quotaQuery : rewardsQuery);
+    supabaseMocks.rpc.mockResolvedValue({ data: null, error: { status: 404 } });
+
+    const writer = responseWriter();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer valid-access-token' } }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({
+      quota: { base_limit: 2, used_generations: 0, bonus_credits_earned: 0, remaining_credits: 2 },
+      used: 0,
+      remaining: 2,
+      dailyLimit: 2,
+      resetAt: null,
+      fallback: true,
+    });
+    expect(supabaseMocks.from).toHaveBeenCalledWith('studio_credit_rewards');
+    expect(supabaseMocks.rpc).not.toHaveBeenCalledWith('sync_and_get_studio_credits');
+  });
+
+  it('normalizes quoted Supabase URLs ending in /rest/v1 before auth and PostgREST client creation', async () => {
+    vi.stubEnv('SUPABASE_URL', '  "https://supabase.example/rest/v1/"  ');
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe('https://supabase.example/auth/v1/user');
+      return new Response(JSON.stringify({ id: 'user-1' }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const writer = responseWriter();
+
+    await handler({ method: 'GET', headers: { authorization: 'Bearer valid-access-token' } }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(supabaseMocks.createClient).toHaveBeenCalledWith('https://supabase.example', 'public-anon-key', expect.any(Object));
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('returns a distinct diagnostic when no Bearer token is supplied', async () => {
@@ -348,7 +415,7 @@ describe('/api/studio-generate', () => {
     }));
   });
 
-  it('falls back to verified-user quota and reward table reads when the credit RPC is unavailable', async () => {
+  it('reads quota and rewards directly without requiring the optional credit RPC on GET', async () => {
     const quotaQuery = {
       select: vi.fn(),
       eq: vi.fn(),
@@ -366,9 +433,6 @@ describe('/api/studio-generate', () => {
     rewardsQuery.select.mockReturnValue(rewardsQuery);
     rewardsQuery.eq.mockReturnValue(rewardsQuery);
     supabaseMocks.from.mockImplementation((table: string) => table === 'user_studio_quotas' ? quotaQuery : rewardsQuery);
-    supabaseMocks.rpc.mockImplementation(async (name: string) => name === 'sync_and_get_studio_credits'
-      ? { data: null, error: new Error('RPC unavailable') }
-      : { data: null, error: null });
     const writer = responseWriter();
     await handler({ method: 'GET', headers: { authorization: 'Bearer valid-access-token' } }, writer.response);
 
@@ -383,6 +447,46 @@ describe('/api/studio-generate', () => {
       next_milestone_hint: 'publish_a_game',
       newly_awarded: [],
     }, used: 1, remaining: 2, dailyLimit: 2, resetAt: null, fallback: true });
+    expect(supabaseMocks.rpc).not.toHaveBeenCalledWith('sync_and_get_studio_credits');
+  });
+
+  it('uses the atomic quota RPC when the optional credit-sync RPC and reward table are missing', async () => {
+    const quotaQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { used: 0, max_generations: 2 }, error: null }),
+    };
+    quotaQuery.select.mockReturnValue(quotaQuery);
+    quotaQuery.eq.mockReturnValue(quotaQuery);
+    const rewardsQuery = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: { status: 404 } }).then(resolve, reject),
+    };
+    rewardsQuery.select.mockReturnValue(rewardsQuery);
+    rewardsQuery.eq.mockReturnValue(rewardsQuery);
+    supabaseMocks.from.mockImplementation((table: string) => {
+      if (table === 'user_studio_quotas') return quotaQuery;
+      if (table === 'studio_credit_rewards') return rewardsQuery;
+      return logQuery;
+    });
+    supabaseMocks.rpc.mockImplementation(async (name: string) => name === 'sync_and_get_studio_credits'
+      ? { data: null, error: { status: 404 } }
+      : { data: { allowed: true, used: 1, max: 2, remaining: 1, base_limit: 2, bonus_credits_earned: 0 }, error: null });
+
+    const writer = responseWriter();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-access-token' },
+      body: { prompt: 'Build a game', language: 'en' },
+    }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(supabaseMocks.rpc.mock.calls.map(([name]) => name)).toEqual(['sync_and_get_studio_credits', 'consume_studio_quota']);
+    expect(writer.getBody()).toMatchObject({
+      quota: { used: 1, max: 2, remaining: 1, bonusCreditsEarned: 0 },
+    });
   });
 
   it('returns a safe diagnostic when quota auth is missing or invalid', async () => {

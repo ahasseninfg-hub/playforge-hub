@@ -29,6 +29,7 @@ grant all on public.user_studio_quotas to service_role;
 revoke all on public.studio_generation_logs from anon, authenticated;
 grant all on public.studio_generation_logs to service_role;
 
+drop function if exists public.consume_studio_quota(uuid, integer);
 create or replace function public.consume_studio_quota(p_user_id uuid, p_max integer)
 returns jsonb
 language plpgsql
@@ -74,6 +75,7 @@ begin
 end;
 $$;
 
+drop function if exists public.refund_studio_quota(uuid);
 create or replace function public.refund_studio_quota(p_user_id uuid)
 returns jsonb
 language plpgsql

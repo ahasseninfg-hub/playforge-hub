@@ -37,6 +37,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { SandboxedGamePlayer } from '../components/SandboxedGamePlayer';
+import { StudioQuotaDiagnostics } from '../components/StudioQuotaDiagnostics';
 import { BRAND_CONFIG } from '../config/brand';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -200,7 +201,7 @@ export const CreateGamePage: React.FC = () => {
   const [studioQuota, setStudioQuota] = useState<StudioQuota>({ ...DEFAULT_STUDIO_QUOTA });
   const [quotaLoading, setQuotaLoading] = useState(false);
   const [quotaDiagnosticCode, setQuotaDiagnosticCode] = useState<string | null>(null);
-  const [quotaMissingResource, setQuotaMissingResource] = useState<string | null>(null);
+  const [quotaFailingPath, setQuotaFailingPath] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [generationError, setGenerationError] = useState<StudioServiceErrorCode | null>(null);
@@ -373,7 +374,7 @@ export const CreateGamePage: React.FC = () => {
     if (!user) {
       setStudioQuota({ ...DEFAULT_STUDIO_QUOTA });
       setQuotaDiagnosticCode(null);
-      setQuotaMissingResource(null);
+      setQuotaFailingPath(null);
       setQuotaLoading(false);
       setGenerationError((current) => current === 'QUOTA_UNAVAILABLE' || current === 'AUTH_REQUIRED' ? null : current);
       return;
@@ -381,13 +382,13 @@ export const CreateGamePage: React.FC = () => {
 
     setQuotaLoading(true);
     setQuotaDiagnosticCode(null);
-    setQuotaMissingResource(null);
+    setQuotaFailingPath(null);
     setGenerationError((current) => current === 'QUOTA_UNAVAILABLE' ? null : current);
     try {
       const quota = await getUserStudioQuota(user.id);
       setStudioQuota(quota);
       setQuotaDiagnosticCode(null);
-      setQuotaMissingResource(null);
+      setQuotaFailingPath(null);
       if (quota.newlyAwarded.length > 0) showToast(t.studio.aiGeneration.bonusAwarded, 'success');
     } catch (error) {
       if (error instanceof StudioServiceError && error.code === 'AUTH_REQUIRED') {
@@ -395,7 +396,7 @@ export const CreateGamePage: React.FC = () => {
         openAuthModal();
       } else {
         setQuotaDiagnosticCode(error instanceof StudioServiceError ? error.diagnosticCode ?? error.code.toLowerCase() : 'quota_request_failed');
-        setQuotaMissingResource(error instanceof StudioServiceError ? error.missingResource ?? null : null);
+        setQuotaFailingPath(error instanceof StudioServiceError ? error.failingPath ?? null : null);
         setGenerationError('QUOTA_UNAVAILABLE');
       }
     } finally {
@@ -1069,7 +1070,7 @@ export const CreateGamePage: React.FC = () => {
 
             {generationError && (
               <div role="alert" className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${generationError === 'QUOTA_UNAVAILABLE' ? 'border-amber-500/25 bg-amber-500/[0.07] text-amber-800 dark:text-amber-300' : 'border-rose-500/25 bg-rose-500/[0.07] text-rose-700 dark:text-rose-300'}`}>
-                <span className="min-w-0">{getGenerationErrorMessage(generationError)}{generationError === 'QUOTA_UNAVAILABLE' && quotaDiagnosticCode && <span className="ms-2 inline-flex rounded-full border border-current/20 px-2 py-0.5 font-mono text-[10px]">{quotaDiagnosticCode}</span>}{generationError === 'QUOTA_UNAVAILABLE' && quotaMissingResource && <span dir="ltr" className="ms-2 inline-flex rounded-full border border-current/20 px-2 py-0.5 font-mono text-[10px]">public.{quotaMissingResource}</span>}</span>
+                <span className="min-w-0">{getGenerationErrorMessage(generationError)}{generationError === 'QUOTA_UNAVAILABLE' && <StudioQuotaDiagnostics errorCode={quotaDiagnosticCode} failingPath={quotaFailingPath} />}</span>
                 {generationError === 'QUOTA_UNAVAILABLE' && <button type="button" onClick={() => void refreshStudioQuota()} disabled={quotaLoading || authLoading} className="min-h-11 rounded-lg border border-current/30 px-3 font-bold disabled:opacity-50">{quotaLoading ? '…' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button>}
               </div>
             )}
