@@ -11,6 +11,9 @@ import { ResponsivePagination } from './ResponsivePagination';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
 import { logAdminActivity } from '../services/adminAuditService';
 import { isMissingGameCover } from '../utils/gameCover';
+import { appendScreenshotUrls, formatCompressionStats, MAX_GAME_SCREENSHOTS } from '../utils/clipboardImage';
+import { useFormImagePaste } from '../hooks/useFormImagePaste';
+import { ImagePasteTargetSwitcher, PasteImageZone } from './PasteImageZone';
 
 const PAGE_SIZE = 24;
 type ListingFilter = 'all' | 'store' | 'web' | 'database' | 'hidden' | 'featured' | 'missing-cover';
@@ -74,6 +77,9 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
   const [coverUploading, setCoverUploading] = useState(false);
   const [coverCompression, setCoverCompression] = useState<AdminCoverCompression | null>(null);
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
+  const [screenshots, setScreenshots] = useState<string[]>([]);
+  const [screenshotsUploading, setScreenshotsUploading] = useState(false);
+  const [screenshotCompression, setScreenshotCompression] = useState<AdminCoverCompression | null>(null);
 
   const text = (ar: string, en: string) => isArabic ? ar : en;
   const refresh = async () => {
@@ -124,13 +130,14 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
 
   const resetForm = () => {
     setEditingSlug(null); setTitle(''); setSlug(''); setSlugTouched(false); setSummaryAr(''); setSummaryEn(''); setCoverUrl('');
-    setRating(4.5); setFeatured(false); setHidden(false); setForm(EMPTY_FORM); setFormError(''); setCoverCompression(null); setCoverUploadError(null);
+    setRating(4.5); setFeatured(false); setHidden(false); setForm(EMPTY_FORM); setFormError(''); setCoverCompression(null); setCoverUploadError(null); setScreenshots([]); setScreenshotCompression(null);
   };
   const editEntry = ({ game }: MobileAdminEntry) => {
     setEditingSlug(game.slug); setTitle(game.title); setSlug(game.slug); setSlugTouched(true); setSummaryAr(game.summary_ar); setSummaryEn(game.summary_en);
     setCoverUrl(game.coverUrl); setRating(game.rating ?? 4.5); setFeatured(game.featured === true); setHidden(game.hidden === true);
+    setScreenshots([...(entries.find((entry) => entry.game.slug === game.slug)?.managed?.screenshots ?? [])]);
     setForm({ ...EMPTY_FORM, developer: game.developer, mode: game.mode, platforms: [...game.platforms], genre: game.genre, orientation: game.orientation, pricing: game.pricing, offlinePlayable: game.offlinePlayable, multiplayer: game.multiplayer, sizeLabel: game.sizeLabel, googlePlay: game.officialLinks.googlePlay ?? '', appStore: game.officialLinks.appStore ?? '', webPlay: game.officialLinks.webPlay ?? '', officialSite: game.officialLinks.officialSite ?? '' });
-    setFormError(''); setCoverCompression(null); setCoverUploadError(null); window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) });
+    setFormError(''); setCoverCompression(null); setCoverUploadError(null); setScreenshotCompression(null); window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) });
   };
 
   const uploadCover = async (file: File) => {
@@ -150,6 +157,45 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
       setCoverUploading(false);
     }
   };
+
+  const uploadScreenshots = async (files: File[]) => {
+    if (files.length === 0) return;
+    const available = Math.max(0, MAX_GAME_SCREENSHOTS - screenshots.length);
+    if (available === 0) {
+      showToast(text(`الحد الأقصى ${MAX_GAME_SCREENSHOTS} لقطات شاشة.`, `The limit is ${MAX_GAME_SCREENSHOTS} screenshots.`), 'error');
+      return;
+    }
+    const selected = files.slice(0, available);
+    if (selected.length < files.length) {
+      showToast(text(`يمكن إضافة ${available} لقطة فقط؛ الحد الأقصى ${MAX_GAME_SCREENSHOTS}.`, `Only ${available} more screenshot${available === 1 ? '' : 's'} can be added (maximum ${MAX_GAME_SCREENSHOTS}).`), 'error');
+    }
+    setScreenshotsUploading(true);
+    try {
+      const results = await Promise.allSettled(selected.map((file) => dataProvider.uploadAdminGameAsset(file, 'screenshot', 'manage_mobile_games')));
+      const successful = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+      if (successful.length > 0) {
+        setScreenshots((current) => appendScreenshotUrls(current, successful.map((result) => result.url)).screenshots);
+        setScreenshotCompression(successful[0].compression);
+      }
+      const failedCount = results.length - successful.length;
+      if (failedCount > 0) {
+        const firstFailure = results.find((result) => result.status === 'rejected');
+        const detail = firstFailure?.status === 'rejected' && firstFailure.reason instanceof Error ? ` ${firstFailure.reason.message}` : '';
+        showToast(text(`فشل رفع ${failedCount} من لقطات الشاشة.${detail}`, `Failed to upload ${failedCount} screenshot${failedCount === 1 ? '' : 's'}.${detail}`), 'error');
+      } else {
+        showToast(text('تم ضغط لقطات الشاشة ورفعها.', 'Screenshots compressed and uploaded.'), 'success');
+      }
+    } finally {
+      setScreenshotsUploading(false);
+    }
+  };
+
+  const formImagePaste = useFormImagePaste({
+    coverIsSet: Boolean(coverUrl),
+    screenshotsAvailable: screenshots.length < MAX_GAME_SCREENSHOTS,
+    onCover: (file) => { void uploadCover(file); },
+    onScreenshots: uploadScreenshots,
+  });
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -171,7 +217,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
       summary_ar: summaryAr.trim(), summary_en: summaryEn.trim(), coverUrl: coverUrl.trim(),
     });
     if (!metadata) { setFormError(text('تحقق من روابط المتاجر والمنصات المحددة.', 'Check store links against the selected platforms.')); return; }
-    const managed: ManagedGame = mobileGameToManagedGame({ ...metadata, featured, hidden }, existing);
+    const managed: ManagedGame = mobileGameToManagedGame({ ...metadata, featured, hidden }, existing, screenshots);
     setSaving(true); setFormError('');
     try {
       await dataProvider.saveManagedGame(managed, existing ? 'edit' : 'add');
@@ -224,7 +270,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
 
   return <section className="space-y-5 text-[var(--text-primary)]">
     <header className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center"><div className="min-w-0"><h2 className="font-display text-xl font-bold">{text('إدارة ألعاب الهاتف', 'Mobile Games Manager')}</h2><p className="mt-1 break-words text-xs text-[var(--text-secondary)]">{text('تُحفظ إضافات الهاتف في managed_games مع فصلها عن الويب وPC.', 'Mobile records use managed_games and remain isolated from Web and PC catalogs.')}</p></div><button type="button" onClick={() => { resetForm(); window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) }); }} disabled={!canAdd} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] disabled:opacity-40"><Plus aria-hidden="true" className="h-4 w-4" />{text('إضافة لعبة هاتف', 'Add Mobile Game')}</button></header>
-    <form onSubmit={(event) => void save(event)} className="mobile-admin-form space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5">
+    <form onSubmit={(event) => void save(event)} onPaste={formImagePaste.handleFormPaste} className="mobile-admin-form space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3"><h3 className="font-display text-base font-bold">{editingSlug ? text('تعديل لعبة الهاتف', 'Edit Mobile Game') : text('إضافة لعبة هاتف', 'Add Mobile Game')}</h3>{editingSlug && <button type="button" onClick={resetForm} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]"><X className="h-4 w-4" />{text('إلغاء التعديل', 'Cancel edit')}</button>}</div>
       <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold">{text('الاسم الرسمي بالإنجليزية', 'Official English title')}<input dir="ltr" value={title} onChange={(event) => { setTitle(event.target.value); if (!slugTouched) setSlug(slugify(event.target.value)); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required /></label><label className="block text-xs font-semibold">Slug<input dir="ltr" value={slug} onChange={(event) => { setSlug(event.target.value); setSlugTouched(true); }} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required /></label></div>
       {slug && entries.some((entry) => entry.game.slug === slugify(slug) && entry.game.slug !== editingSlug) && <p className="text-xs font-semibold text-amber-500">{text('الرابط المختصر مستخدم؛ اختر اسماً آخر أو عدّل الموجود.', 'This slug already exists; choose another or edit the existing game.')}</p>}
@@ -233,10 +279,29 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold">Google Play URL<input dir="ltr" value={form.googlePlay} onChange={(event) => setForm((value) => ({ ...value, googlePlay: event.target.value }))} placeholder="https://play.google.com/store/apps/details?id=..." className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label><label className="text-xs font-semibold">App Store URL<input dir="ltr" value={form.appStore} onChange={(event) => setForm((value) => ({ ...value, appStore: event.target.value }))} placeholder="https://apps.apple.com/.../id..." className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label><label className="text-xs font-semibold">{text('رابط اللعب المباشر من الهاتف', 'Mobile web play URL')}<input dir="ltr" value={form.webPlay} onChange={(event) => setForm((value) => ({ ...value, webPlay: event.target.value }))} placeholder="https://official-game-domain.example" className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label><label className="text-xs font-semibold">{text('الموقع الرسمي (اختياري)', 'Official website (optional)')}<input dir="ltr" value={form.officialSite} onChange={(event) => setForm((value) => ({ ...value, officialSite: event.target.value }))} placeholder="https://official-publisher.example" className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label></div>
       <div className="grid gap-3 sm:grid-cols-4"><label className="text-xs font-semibold">{text('النوع', 'Genre')}<select value={form.genre} onChange={(event) => setForm((value) => ({ ...value, genre: event.target.value as MobileGameGenre }))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-base sm:text-sm">{GENRES.map((value) => <option key={value} value={value}>{text(...GENRE_LABELS[value])}</option>)}</select></label><label className="text-xs font-semibold">{text('الاتجاه', 'Orientation')}<select value={form.orientation} onChange={(event) => setForm((value) => ({ ...value, orientation: event.target.value as MobileOrientation }))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-base sm:text-sm">{ORIENTATIONS.map((value) => <option key={value} value={value}>{value === 'portrait' ? text('عمودي', 'Portrait') : value === 'landscape' ? text('أفقي', 'Landscape') : text('كلاهما', 'Both')}</option>)}</select></label><label className="text-xs font-semibold">{text('السعر', 'Pricing')}<select value={form.pricing} onChange={(event) => setForm((value) => ({ ...value, pricing: event.target.value as MobilePricing }))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-base sm:text-sm">{PRICING.map((value) => <option key={value} value={value}>{value === 'free' ? text('مجانية', 'Free') : value === 'freemium' ? text('مجانية مع مشتريات', 'Freemium') : text('مدفوعة', 'Paid')}</option>)}</select></label><label className="text-xs font-semibold">{text('الحجم', 'Size label')}<input dir="ltr" value={form.sizeLabel} onChange={(event) => setForm((value) => ({ ...value, sizeLabel: event.target.value }))} placeholder="~1.8 GB / Instant Web" className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-left text-base sm:text-sm" required /></label></div>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold">{text('الوصف بالعربية', 'Arabic summary')}<textarea dir="rtl" value={summaryAr} onChange={(event) => setSummaryAr(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-base sm:text-sm" required /></label><label className="text-xs font-semibold">{text('الوصف بالإنجليزية', 'English summary')}<textarea dir="ltr" value={summaryEn} onChange={(event) => setSummaryEn(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required /></label></div>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_150px]"><AdminCoverImageField value={coverUrl} onChange={(value) => { setCoverUrl(value); setCoverCompression(null); setCoverUploadError(null); }} onUpload={uploadCover} isArabic={isArabic} uploading={coverUploading} error={coverUploadError} compression={coverCompression} /><label className="text-xs font-semibold">{text('التقييم من 5', 'Rating / 5')}<input type="number" min="1" max="5" step="0.1" value={rating} onChange={(event) => setRating(Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label></div>
+      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_150px]"><AdminCoverImageField value={coverUrl} onChange={(value) => { setCoverUrl(value); setCoverCompression(null); setCoverUploadError(null); }} onUpload={uploadCover} isArabic={isArabic} uploading={coverUploading} error={coverUploadError} compression={coverCompression} onFocusTarget={() => formImagePaste.selectTarget('cover')} /><label className="text-xs font-semibold">{text('التقييم من 5', 'Rating / 5')}<input type="number" min="1" max="5" step="0.1" value={rating} onChange={(event) => setRating(Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label></div>
+      <ImagePasteTargetSwitcher target={formImagePaste.target} isArabic={isArabic} onChange={formImagePaste.selectTarget} />
+      <PasteImageZone
+        purpose="screenshot"
+        isArabic={isArabic}
+        multiple
+        count={screenshots.length}
+        maxFiles={MAX_GAME_SCREENSHOTS}
+        uploading={screenshotsUploading}
+        onFiles={uploadScreenshots}
+        onFocusTarget={() => formImagePaste.selectTarget('screenshot')}
+        onLimitExceeded={(overflow) => showToast(text(`تجاوزت الحد الأقصى؛ لم تُضف ${overflow} صورة.`, `The screenshot limit was exceeded; ${overflow} image${overflow === 1 ? '' : 's'} were not added.`), 'error')}
+      />
+      {screenshotCompression && <p className="text-xs font-semibold text-[var(--accent)]">{text('الحجم بعد الضغط', 'Compressed')}: <bdi dir="ltr" className="inline-block text-left tabular-nums">{formatCompressionStats(screenshotCompression.originalSize, screenshotCompression.compressedSize)}</bdi></p>}
+      {screenshots.length > 0 && <div className="flex gap-2 overflow-x-auto py-1" aria-label={text('معاينة لقطات الشاشة', 'Screenshot previews')}>
+        {screenshots.map((url, index) => <div key={`${url}-${index}`} className="group relative h-14 w-20 shrink-0">
+          {isSafeAdminCoverUrl(url) ? <img src={url} alt={text(`لقطة شاشة ${index + 1}`, `Screenshot ${index + 1}`)} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full rounded-md object-cover" /> : <div className="h-full w-full rounded-md bg-[var(--surface-container-high)]" />}
+          <button type="button" aria-label={text('إزالة لقطة الشاشة', 'Remove screenshot')} title={text('إزالة لقطة الشاشة', 'Remove screenshot')} onClick={() => setScreenshots((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="absolute -right-2 -top-2 flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/85 text-lg leading-none text-white shadow-sm">×</button>
+        </div>)}
+      </div>}
       <div className="grid gap-2 sm:grid-cols-2">{formToggles.map(({ key, checked, label }) => <label key={key} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs"><input type="checkbox" checked={checked} onChange={(event) => { const value = event.target.checked; if (key === 'featured') setFeatured(value); else if (key === 'hidden') setHidden(value); else setForm((current) => ({ ...current, [key]: value })); }} />{label}</label>)}</div>
       {formError && <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-xs text-rose-500">{formError}</p>}
-      <div className="grid gap-2 sm:flex sm:flex-wrap"><button type="submit" disabled={saving || coverUploading || (editingSlug ? !canModifyEntry(entries.find((entry) => entry.game.slug === editingSlug) ?? { game: {} as MobileGame, managed: null, source: 'builtin' }) : !canAdd)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50"><Check className="h-4 w-4" />{saving ? text('جارٍ الحفظ...', 'Saving...') : text('حفظ', 'Save')}</button>{editingSlug && <button type="button" onClick={resetForm} className="min-h-11 rounded-lg border border-[var(--border-hairline)] px-4 py-2.5 text-xs font-semibold">{text('إلغاء التعديل', 'Cancel edit')}</button>}</div>
+      <div className="grid gap-2 sm:flex sm:flex-wrap"><button type="submit" disabled={saving || coverUploading || screenshotsUploading || (editingSlug ? !canModifyEntry(entries.find((entry) => entry.game.slug === editingSlug) ?? { game: {} as MobileGame, managed: null, source: 'builtin' }) : !canAdd)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50"><Check className="h-4 w-4" />{saving ? text('جارٍ الحفظ...', 'Saving...') : text('حفظ', 'Save')}</button>{editingSlug && <button type="button" onClick={resetForm} className="min-h-11 rounded-lg border border-[var(--border-hairline)] px-4 py-2.5 text-xs font-semibold">{text('إلغاء التعديل', 'Cancel edit')}</button>}</div>
     </form>
     <section className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4"><label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3"><Search className="h-4 w-4 text-[var(--text-secondary)]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text('ابحث بالاسم أو الرابط أو المطور...', 'Search title, slug, or developer...')} className="min-w-0 w-full bg-transparent text-base outline-none sm:text-sm" /></label><div className="scrollbar-none flex snap-x gap-2 overflow-x-auto">{filters.map(([id, ar, en]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`min-h-11 min-w-max shrink-0 snap-start rounded-full border px-3 py-1.5 text-xs font-semibold ${filter === id ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{text(ar, en)}</button>)}</div><p className="text-xs text-[var(--text-secondary)]">{text(`${visibleEntries.length.toLocaleString('ar')} لعبة · صفحة ${currentPage} من ${pageCount}`, `${visibleEntries.length.toLocaleString()} games · page ${currentPage} of ${pageCount}`)}</p></section>
     {loading ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="pf-skeleton h-32 rounded-xl" />)}</div> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{currentEntries.map((entry) => <article key={entry.game.slug} className="flex gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3"><img src={entry.game.coverUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-20 w-28 rounded-lg bg-[var(--surface-container-high)] object-cover" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1"><span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent)]">{entry.source === 'database' ? text('قاعدة البيانات', 'DB') : text('مدمجة', 'Built-in')}</span><span className="rounded-full border border-[var(--border-hairline)] px-2 py-0.5 text-[9px]">{entry.game.platforms.map((platform) => platform === 'mobile_web' ? 'Web' : platform).join(' · ')}</span></div><h3 className="mt-1 truncate text-sm font-bold">{entry.game.title}</h3><p className="truncate text-[10px] text-[var(--text-secondary)]">{entry.game.developer} · /{entry.game.slug}</p><div className="mt-2 flex flex-wrap gap-1">{canModifyEntry(entry) && <><button type="button" onClick={() => editEntry(entry)} title={text('تعديل', 'Edit')} className="rounded-md border border-[var(--border-hairline)] p-1.5 text-[var(--accent)]"><Edit3 className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void persistFlags(entry, { hidden: !entry.game.hidden })} title={entry.game.hidden ? text('إظهار', 'Unhide') : text('إخفاء', 'Hide')} className="rounded-md border border-[var(--border-hairline)] p-1.5">{entry.game.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}</button><button type="button" onClick={() => void persistFlags(entry, { featured: !entry.game.featured })} title={entry.game.featured ? text('إزالة التمييز', 'Unfeature') : text('تمييز', 'Feature')} className={`rounded-md border border-[var(--border-hairline)] p-1.5 ${entry.game.featured ? 'text-amber-500' : ''}`}><Star className="h-3.5 w-3.5" /></button></>}{canDelete && entry.managed && <button type="button" onClick={() => void removeEntry(entry)} title={text('حذف من قاعدة البيانات', 'Delete DB record')} className="rounded-md border border-[var(--border-hairline)] p-1.5 text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>}</div></div></article>)}</div>}

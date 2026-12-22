@@ -74,7 +74,7 @@ export function mobileFormToMetadata(form: MobileAdminForm, common: Pick<MobileG
   };
 }
 
-export function mobileGameToManagedGame(game: MobileGame, existing?: ManagedGame): ManagedGame {
+export function mobileGameToManagedGame(game: MobileGame, existing?: ManagedGame, screenshots?: string[]): ManagedGame {
   const playUrl = game.officialLinks.webPlay || game.officialLinks.googlePlay || game.officialLinks.appStore || game.officialLinks.officialSite || '';
   return {
     ...(existing?.id ? { id: existing.id } : {}),
@@ -86,7 +86,7 @@ export function mobileGameToManagedGame(game: MobileGame, existing?: ManagedGame
     summary_ar: game.summary_ar,
     genre: game.genre,
     tags: [...game.platforms],
-    screenshots: [],
+    screenshots: screenshots ?? existing?.screenshots ?? [],
     rating: game.rating ?? 4.5,
     play_url: playUrl,
     cover_url: game.coverUrl,

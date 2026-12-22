@@ -63,10 +63,13 @@ import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
 import { GameSubmissionsAdminPanel } from '../components/admin/GameSubmissionsAdminPanel';
 import { PendingSubmissionsBadge } from '../components/admin/GameSubmissionStatus';
+import { PasteImageZone, ImagePasteTargetSwitcher } from '../components/PasteImageZone';
 import { countPendingGameSubmissions } from '../services/gameSubmissionService';
 import { supabase } from '../services/supabaseClient';
 import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditService';
 import { beginAdminTabStripDrag, consumeAdminTabClickSuppression, createAdminTabStripDragState, getAdminTabLogicalAction, getAdminTabScrollDelta, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
+import { appendScreenshotUrls, formatCompressionStats, MAX_GAME_SCREENSHOTS } from '../utils/clipboardImage';
+import { useFormImagePaste } from '../hooks/useFormImagePaste';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'ai-hub' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
 const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'ai-hub', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
@@ -216,6 +219,7 @@ export const AdminDashboard: React.FC = () => {
   const [uploading, setUploading] = useState(false);
   const [uploadingScreenshots, setUploadingScreenshots] = useState(false);
   const [compression, setCompression] = useState<CompressionStats | null>(null);
+  const [screenshotCompression, setScreenshotCompression] = useState<CompressionStats | null>(null);
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
   const [officialStoreLinks, setOfficialStoreLinks] = useState<OfficialStoreLink[]>([
     { platform: 'Steam', url: '' },
@@ -511,6 +515,7 @@ export const AdminDashboard: React.FC = () => {
     );
     setEditingEntry(entry);
     setCompression(null);
+    setScreenshotCompression(null);
     setCoverUploadError(null);
     window.setTimeout(
       () => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
@@ -522,6 +527,7 @@ export const AdminDashboard: React.FC = () => {
     setForm(emptyGame(catalog));
     setEditingEntry(null);
     setCompression(null);
+    setScreenshotCompression(null);
     setCoverUploadError(null);
     setOfficialStoreLinks([{ platform: 'Steam', url: '' }]);
     setRecommendedRequirements({});
@@ -582,9 +588,17 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const uploadScreenshots = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const selectedFiles = Array.from(files);
+  const uploadScreenshots = async (files: File[]) => {
+    if (!files.length) return;
+    const available = Math.max(0, MAX_GAME_SCREENSHOTS - (form.screenshots?.length ?? 0));
+    if (available === 0) {
+      showToast(txt(`الحد الأقصى ${MAX_GAME_SCREENSHOTS} لقطات شاشة.`, `The limit is ${MAX_GAME_SCREENSHOTS} screenshots.`), 'error');
+      return;
+    }
+    const selectedFiles = files.slice(0, available);
+    if (selectedFiles.length < files.length) {
+      showToast(txt(`يمكن إضافة ${available} لقطة فقط؛ الحد الأقصى ${MAX_GAME_SCREENSHOTS}.`, `Only ${available} more screenshot${available === 1 ? '' : 's'} can be added (maximum ${MAX_GAME_SCREENSHOTS}).`), 'error');
+    }
     setUploadingScreenshots(true);
     try {
       const results = await Promise.allSettled(
@@ -604,9 +618,9 @@ export const AdminDashboard: React.FC = () => {
       if (uploaded.length > 0) {
         setForm((current) => ({
           ...current,
-          screenshots: [...(current.screenshots ?? []), ...uploaded.map((result) => result.url)],
+          screenshots: appendScreenshotUrls(current.screenshots ?? [], uploaded.map((result) => result.url)).screenshots,
         }));
-        setCompression(uploaded[0].compression);
+        setScreenshotCompression(uploaded[0].compression);
         const scope = form.catalog === 'web_arcade' ? 'manage_web_games' : 'manage_pc_games';
         void logAdminActivity({ section: scope === 'manage_web_games' ? 'web_games' : 'pc_games', action: 'update', targetId: editingEntry?.game.id ?? form.slug, targetTitle: form.title_en || 'Game screenshots', details: { screenshots: uploaded.length } });
       }
@@ -635,6 +649,13 @@ export const AdminDashboard: React.FC = () => {
       setUploadingScreenshots(false);
     }
   };
+
+  const formImagePaste = useFormImagePaste({
+    coverIsSet: Boolean(form.cover_url),
+    screenshotsAvailable: (form.screenshots ?? []).length < MAX_GAME_SCREENSHOTS,
+    onCover: (file) => { void uploadCover(file); },
+    onScreenshots: uploadScreenshots,
+  });
 
   const deleteGame = async (entry: AdminCatalogGame) => {
     const { game, isBuiltin } = entry;
@@ -1055,7 +1076,7 @@ export const AdminDashboard: React.FC = () => {
           </section>
 
           {(canAddGames || (editingEntry && canEditGames)) && (
-          <form ref={editorRef} onSubmit={saveGame} className="scroll-mt-6 self-start space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
+          <form ref={editorRef} onSubmit={saveGame} onPaste={formImagePaste.handleFormPaste} className="scroll-mt-6 self-start space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">
                 {editingEntry ? txt('تعديل اللعبة', 'Edit game') : txt('إضافة لعبة', 'Add a game')}
@@ -1194,22 +1215,22 @@ export const AdminDashboard: React.FC = () => {
                 uploading={uploading}
                 error={coverUploadError}
                 compression={compression}
+                onFocusTarget={() => formImagePaste.selectTarget('cover')}
               />
             </div>
-            <label className="block text-xs font-semibold">
-              {txt('صور لقطات الشاشة (اختياري)', 'Screenshots (optional)')}
-              <input
-                type="file"
-                multiple
-                accept="image/png,image/jpeg,image/webp"
-                disabled={uploadingScreenshots}
-                onChange={(event) => {
-                  void uploadScreenshots(event.currentTarget.files);
-                  event.currentTarget.value = '';
-                }}
-                className="mt-1 block w-full text-xs"
-              />
-            </label>
+            <ImagePasteTargetSwitcher target={formImagePaste.target} isArabic={isArabic} onChange={formImagePaste.selectTarget} />
+            <PasteImageZone
+              purpose="screenshot"
+              isArabic={isArabic}
+              multiple
+              count={(form.screenshots ?? []).length}
+              maxFiles={MAX_GAME_SCREENSHOTS}
+              uploading={uploadingScreenshots}
+              onFiles={uploadScreenshots}
+              onFocusTarget={() => formImagePaste.selectTarget('screenshot')}
+              onLimitExceeded={(overflow) => showToast(txt(`تجاوزت الحد الأقصى؛ لم تُضف ${overflow} صورة.`, `The screenshot limit was exceeded; ${overflow} image${overflow === 1 ? '' : 's'} were not added.`), 'error')}
+            />
+            {screenshotCompression && <p className="text-xs font-semibold text-[var(--accent)]">{txt('الحجم بعد الضغط', 'Compressed')}: <bdi dir="ltr" className="inline-block text-left tabular-nums">{formatCompressionStats(screenshotCompression.originalSize, screenshotCompression.compressedSize)}</bdi></p>}
             {uploadingScreenshots && (
               <p className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]" role="status" aria-live="polite">
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1233,7 +1254,7 @@ export const AdminDashboard: React.FC = () => {
                           screenshots: (current.screenshots ?? []).filter((_, itemIndex) => itemIndex !== index),
                         }))
                       }
-                      className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/80 text-sm leading-none text-white opacity-100 shadow-sm sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                      className="absolute -right-2 -top-2 flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/85 text-lg leading-none text-white shadow-sm"
                     >
                       ×
                     </button>

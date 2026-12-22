@@ -11,7 +11,7 @@ describe('admin cover upload validation', () => {
   });
 
   it('rejects unsupported, empty, and oversized files', () => {
-    expect(validateAdminCoverFile(file('image/gif', 100))).toBe('unsupported_type');
+    expect(validateAdminCoverFile(file('image/gif', 100))).toBeNull();
     expect(validateAdminCoverFile(file('image/png', 0))).toBe('empty_file');
     expect(validateAdminCoverFile(file('image/jpeg', MAX_ADMIN_COVER_UPLOAD_BYTES + 1))).toBe('too_large');
   });
@@ -25,12 +25,12 @@ describe('admin cover upload validation', () => {
   });
 
   it('extracts only supported image files from pasted or dropped transfer data', () => {
-    const image = file('image/png', 1024);
+    const image = new File(['image'], 'game-cover.png', { type: 'image/png' });
     const transfer = {
       items: [{ kind: 'file', type: 'image/png', getAsFile: () => image }],
       files: [],
     } as unknown as DataTransfer;
-    expect(getImageFileFromTransfer(transfer)).toBe(image);
-    expect(getImageFileFromTransfer({ items: [], files: [file('image/gif', 100)] } as unknown as DataTransfer)).toBeNull();
+    expect(getImageFileFromTransfer(transfer)?.name).toBe('game-cover.png');
+    expect(getImageFileFromTransfer({ items: [], files: [new File(['gif'], 'copy.gif', { type: 'image/gif' })] } as unknown as DataTransfer)?.type).toBe('image/gif');
   });
 });

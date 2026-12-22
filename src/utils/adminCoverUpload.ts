@@ -1,6 +1,8 @@
+import { extractImageFilesFromTransfer } from './clipboardImage';
+
 export const MAX_ADMIN_COVER_UPLOAD_BYTES = 20 * 1024 * 1024;
 
-const SUPPORTED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const SUPPORTED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 export type AdminCoverFileValidation = 'unsupported_type' | 'empty_file' | 'too_large' | null;
 
@@ -26,10 +28,5 @@ export function isSafeAdminCoverUrl(value: string): boolean {
 }
 
 export function getImageFileFromTransfer(transfer: Pick<DataTransfer, 'items' | 'files'>): File | null {
-  for (const item of Array.from(transfer.items ?? [])) {
-    if (item.kind !== 'file' || !SUPPORTED_IMAGE_TYPES.has(item.type)) continue;
-    const file = item.getAsFile();
-    if (file) return file;
-  }
-  return Array.from(transfer.files ?? []).find((file) => SUPPORTED_IMAGE_TYPES.has(file.type)) ?? null;
+  return extractImageFilesFromTransfer(transfer, 'cover')[0] ?? null;
 }

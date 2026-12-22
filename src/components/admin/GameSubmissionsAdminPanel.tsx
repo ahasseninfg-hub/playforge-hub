@@ -7,6 +7,7 @@ import { dataProvider } from '../../services/dataProvider';
 import { logAdminActivity } from '../../services/adminAuditService';
 import { supabase } from '../../services/supabaseClient';
 import { AdminCoverImageField } from '../AdminCoverImageField';
+import { useFormImagePaste } from '../../hooks/useFormImagePaste';
 import { ResponsivePagination } from '../ResponsivePagination';
 import { isSafeAdminCoverUrl } from '../../utils/adminCoverUpload';
 import { mobileGameToManagedGame } from '../../utils/mobileGameAdmin';
@@ -296,6 +297,11 @@ export const GameSubmissionsAdminPanel: React.FC<{
     finally { setUploading(false); }
   };
 
+  const editingCoverPaste = useFormImagePaste({
+    coverIsSet: Boolean(editing?.cover_image_url),
+    onCover: (file) => { void uploadCover(file); },
+  });
+
   const startEditing = (item: GameSubmission, mode: EditingMode) => {
     setEditing({ ...item, tags: [...(item.tags ?? [])], platform_meta: { ...(item.platform_meta ?? {}) } });
     setEditingMode(mode);
@@ -373,7 +379,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
                 {item.published_route && <Link to={item.published_route} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)]">{text('فتح اللعبة المنشورة', 'Open published game')}</Link>}
               </div>
 
-              {isEditing && editing && editingMode === 'edit' && <div className="mt-4 space-y-3 border-t border-[var(--border-hairline)] pt-4">
+              {isEditing && editing && editingMode === 'edit' && <div onPaste={editingCoverPaste.handleFormPaste} className="mt-4 space-y-3 border-t border-[var(--border-hairline)] pt-4">
                 <h4 className="font-semibold">{text('تعديل الطلب قبل المراجعة', 'Edit submission before review')}</h4>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold">{text('العنوان', 'Title')}<input dir="ltr" value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} className={`${inputClass} text-left`} /></label>
@@ -384,7 +390,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
                 <label className="block text-xs font-semibold">{text('الوسوم، افصل بينها بفاصلة', 'Tags, comma separated')}<input dir="ltr" value={editing.tags.join(', ')} onChange={(event) => setEditing({ ...editing, tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 12) })} className={`${inputClass} text-left`} /></label>
                 <label className="block text-xs font-semibold">{text('الوصف', 'Description')}<textarea dir="ltr" rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} className={`${inputClass} min-h-24 p-3 text-left`} /></label>
                 <label className="block text-xs font-semibold">{text('رابط اللعبة الرسمي', 'Official game URL')}<input dir="ltr" value={editing.game_url} type="url" inputMode="url" onChange={(event) => setEditing({ ...editing, game_url: event.target.value })} className={`${inputClass} text-left`} /></label>
-                <AdminCoverImageField value={editing.cover_image_url} onChange={(value) => setEditing({ ...editing, cover_image_url: value })} onUpload={uploadCover} isArabic={isArabic} uploading={uploading} />
+                <AdminCoverImageField value={editing.cover_image_url} onChange={(value) => setEditing({ ...editing, cover_image_url: value })} onUpload={uploadCover} isArabic={isArabic} uploading={uploading} onFocusTarget={() => editingCoverPaste.selectTarget('cover')} />
                 <label className="block text-xs font-semibold">{text('بيانات المنصة (JSON)', 'Platform metadata (JSON)')}<textarea dir="ltr" rows={4} value={platformMetaText} onChange={(event) => { setPlatformMetaText(event.target.value); setPlatformMetaError(''); }} className={`${inputClass} min-h-28 p-3 text-left font-mono text-xs`} /></label>
                 {platformMetaError && <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-xs text-rose-700 dark:text-rose-300">{platformMetaError}</p>}
                 <div className="flex flex-wrap gap-2"><button type="button" disabled={saving || uploading} onClick={() => void saveEdits()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-50"><Save aria-hidden="true" className="h-4 w-4" />{text('حفظ مسودة التعديلات', 'Save Draft Edits')}</button><button type="button" disabled={saving || uploading} onClick={() => void review(item, 'approved', editing)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] disabled:opacity-50"><Check aria-hidden="true" className="h-4 w-4" />{text('قبول ونشر', 'Approve & Publish')}</button><button type="button" onClick={() => setEditing(null)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm text-[var(--text-primary)]"><X aria-hidden="true" className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>

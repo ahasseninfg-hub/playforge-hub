@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ExternalLink, Gamepad2, Loader2, Send } from 'lucide-react';
 import { AdminCoverImageField } from '../components/AdminCoverImageField';
 import { SubmitGameGuide } from '../components/SubmitGameGuide';
+import { useFormImagePaste } from '../hooks/useFormImagePaste';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
@@ -172,6 +173,11 @@ export const SubmitGamePage: React.FC = () => {
     } finally { setUploading(false); }
   };
 
+  const formImagePaste = useFormImagePaste({
+    coverIsSet: Boolean(coverUrl),
+    onCover: (file) => { void uploadCover(file); },
+  });
+
   const platformLabels: Record<GameSubmissionPlatform, [string, string]> = {
     web: ['ألعاب الويب', 'Web Games'], mobile: ['ألعاب الهاتف', 'Mobile Games'], pc: ['ألعاب PC', 'PC Games'],
   };
@@ -195,7 +201,7 @@ export const SubmitGamePage: React.FC = () => {
     </header>
 
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,.8fr)]">
-      <form onSubmit={submit} className="min-w-0 space-y-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-6">
+      <form onSubmit={submit} onPaste={formImagePaste.handleFormPaste} className="min-w-0 space-y-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-6">
         <div className="flex flex-wrap gap-2" role="group" aria-label={text('نوع اللعبة', 'Game platform')}>
           {(Object.keys(platformLabels) as GameSubmissionPlatform[]).map((value) => <button key={value} type="button" aria-pressed={platform === value} onClick={() => setPlatform(value)} className={`min-h-11 rounded-xl border px-4 text-sm font-bold ${platform === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{text(...platformLabels[value])}</button>)}
         </div>

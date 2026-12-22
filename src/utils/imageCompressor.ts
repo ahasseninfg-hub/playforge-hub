@@ -23,8 +23,8 @@ export async function compressImageToWebP(
   input: File,
   kind: ImageCompressionKind = 'cover'
 ): Promise<ImageCompressionResult> {
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(input.type)) {
-    throw new Error('Choose a PNG, JPEG, or WebP image.');
+  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(input.type)) {
+    throw new Error('Choose a PNG, JPEG, WebP, or GIF image.');
   }
   if (input.size > MAX_INPUT_BYTES) {
     throw new Error('Images must be smaller than 20 MB before compression.');
