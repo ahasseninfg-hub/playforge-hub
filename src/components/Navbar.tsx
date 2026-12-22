@@ -248,7 +248,7 @@ export const Navbar: React.FC = () => {
   return (
     <>
       <header className="theme-surface sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--surface-glass)] pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-2 py-2 sm:gap-6 sm:px-4 sm:py-3.5 md:px-6 xl:gap-3 xl:px-5 2xl:max-w-[1680px]">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-2 py-2 sm:gap-6 sm:px-4 sm:py-3.5 md:px-6 xl:gap-4 xl:px-5 2xl:max-w-[1680px] 2xl:gap-6">
           {/* Zone 1: Custom PlayForge logo + brand wordmark */}
           <Link
             to="/"
@@ -267,7 +267,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Zone 2: Clean Single-Line Typography Navigation */}
-          <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden items-center gap-1 2xl:gap-3 xl:flex">
+          <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:gap-2 xl:gap-3 2xl:gap-4 xl:flex">
             {navItems.map((item) => {
               const isActive = isNavItemActive(item.matchPaths);
               if (item.submenu) {
@@ -276,17 +276,17 @@ export const Navbar: React.FC = () => {
                     <NavLink
                       to={item.to}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:text-sm ${isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                      className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors duration-150 hover:bg-white/5 xl:px-3 xl:text-sm ${isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
                     >
                       {item.label}<ChevronDown className="h-3 w-3" aria-hidden="true" />
-                      <span aria-hidden="true" className={`absolute inset-x-0 -bottom-[15px] h-[2px] transition-all duration-300 ${isActive ? 'bg-[var(--accent)] opacity-100' : 'bg-transparent opacity-0'}`} />
+                      <span aria-hidden="true" className={`absolute inset-x-2 -bottom-[15px] h-[2px] transition-all duration-300 ${isActive ? 'bg-[var(--accent)] opacity-100' : 'bg-transparent opacity-0'}`} />
                     </NavLink>
-                    <div className="absolute start-0 top-full z-50 hidden min-w-52 flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-1.5 shadow-xl group-hover:flex group-focus-within:flex">
+                    <div className="absolute start-0 top-full z-50 hidden w-max min-w-[160px] flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-1.5 shadow-xl group-hover:flex group-focus-within:flex">
                       {item.submenu.map((subItem) => (
                         <NavLink
                           key={subItem.to}
                           to={subItem.to}
-                          className={({ isActive: subActive }) => `rounded-lg px-3 py-2 text-xs font-semibold transition ${subActive ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
+                          className={({ isActive: subActive }) => `whitespace-nowrap rounded-lg px-4 py-2.5 text-xs font-semibold transition ${subActive ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-container-high)] hover:text-[var(--text-primary)]'}`}
                         >
                           {subItem.label}
                         </NavLink>
@@ -300,19 +300,19 @@ export const Navbar: React.FC = () => {
                   key={item.to}
                   to={item.to}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative shrink-0 whitespace-nowrap rounded-sm py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:text-sm ${
+                  className={`relative shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors duration-150 hover:bg-white/5 xl:px-3 xl:text-sm ${
                     isActive
                       ? 'text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5">
                     {item.label}
                     {item.live && <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent-soft)]" />}
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-0 -bottom-[15px] h-[2px] transition-all duration-300 ${
+                    className={`absolute inset-x-2 -bottom-[15px] h-[2px] transition-all duration-300 ${
                       isActive ? 'bg-[var(--accent)] opacity-100' : 'bg-transparent opacity-0'
                     }`}
                   />
