@@ -20,6 +20,6 @@ describe('admin catalog display and form direction', () => {
     expect(submitPage).toContain('dir="ltr" required type="email"');
     expect(submitPage).toContain('dir="ltr" required type="url" inputMode="url"');
     expect(submissionsAdmin).toContain('dir="ltr" value={editing.game_url}');
-    expect(submissionsAdmin).toContain('dir="ltr" rows={4} value={JSON.stringify(editing.platform_meta, null, 2)}');
+    expect(submissionsAdmin).toContain('dir="ltr" rows={4} value={platformMetaText}');
   });
 });

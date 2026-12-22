@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ExternalLink, RefreshCw, Save, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, RefreshCw, Save, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { AdminScopes, GameSubmission, GameSubmissionPlatform, ManagedGame, OfficialStorePlatform } from '../../types';
+import type { AdminScopes, GameSubmission, GameSubmissionPlatform, GameSubmissionStatus, ManagedGame, OfficialStorePlatform } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import { dataProvider } from '../../services/dataProvider';
 import { logAdminActivity } from '../../services/adminAuditService';
@@ -10,13 +10,17 @@ import { AdminCoverImageField } from '../AdminCoverImageField';
 import { ResponsivePagination } from '../ResponsivePagination';
 import { isSafeAdminCoverUrl } from '../../utils/adminCoverUpload';
 import { mobileGameToManagedGame } from '../../utils/mobileGameAdmin';
-import { parseSafeSubmissionUrl, validateGameSubmission } from '../../utils/gameSubmission';
+import { validateGameSubmission } from '../../utils/gameSubmission';
 import { getSubmissionRoute, listGameSubmissionsForReview, updateGameSubmission } from '../../services/gameSubmissionService';
 import { formatGameSubmissionError, getPendingCountAfterReview } from '../../utils/gameSubmissionErrors';
+import { createSubmissionDraftUpdates, filterGameSubmissions, getSubmissionFilterCounts, type SubmissionReviewPlatformFilter, type SubmissionReviewStatusFilter } from '../../utils/gameSubmissionReview';
 import { SubmissionLoadErrorBanner } from './GameSubmissionStatus';
+import { GameSubmissionActions } from './GameSubmissionActions';
+import { GameSubmissionSummary } from './GameSubmissionSummary';
 
-type StatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
-type PlatformFilter = 'all' | GameSubmissionPlatform;
+type StatusFilter = SubmissionReviewStatusFilter;
+type PlatformFilter = SubmissionReviewPlatformFilter;
+type EditingMode = 'edit' | 'reject';
 
 type GameSubmissionScope = 'manage_pc_games' | 'manage_mobile_games' | 'manage_web_games';
 const PLATFORM_SCOPE: Record<GameSubmissionPlatform, GameSubmissionScope> = { pc: 'manage_pc_games', mobile: 'manage_mobile_games', web: 'manage_web_games' };
@@ -52,7 +56,7 @@ function gameFromSubmission(submission: GameSubmission): ManagedGame {
     return {
       ...common,
       catalog: 'pc_official',
-      payload: { officialStoreLinks: [{ platform, url: submission.game_url }], publisher: submission.developer_name, developer: submission.developer_name, pricing: String(meta.priceLabel ?? 'paid').toLowerCase().includes('free') ? 'free' : 'paid' },
+      payload: { officialStoreLinks: [{ platform, url: submission.game_url }], publisher: submission.developer_name, developer: submission.developer_name, pricing: String(meta.priceLabel ?? 'paid').toLowerCase().includes('free') ? 'free' : 'paid', developerSubmissionId: submission.id },
     };
   }
   if (submission.platform === 'mobile') {
@@ -78,9 +82,11 @@ function gameFromSubmission(submission: GameSubmission): ManagedGame {
       coverUrl: submission.cover_image_url,
       officialLinks: links,
     } as Parameters<typeof mobileGameToManagedGame>[0];
-    return mobileGameToManagedGame(mobileGame);
+    const managed = mobileGameToManagedGame(mobileGame);
+    managed.payload = { ...managed.payload, developerSubmissionId: submission.id };
+    return managed;
   }
-  return { ...common, catalog: 'web_arcade', payload: { platform: 'Web', controls: meta.controls ?? '', mobileFriendly: meta.mobileFriendly === true } };
+  return { ...common, catalog: 'web_arcade', payload: { platform: 'Web', controls: meta.controls ?? '', mobileFriendly: meta.mobileFriendly === true, developerSubmissionId: submission.id } };
 }
 
 export const GameSubmissionsAdminPanel: React.FC<{
@@ -100,53 +106,77 @@ export const GameSubmissionsAdminPanel: React.FC<{
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<GameSubmission | null>(null);
+  const [editingMode, setEditingMode] = useState<EditingMode>('edit');
+  const [platformMetaText, setPlatformMetaText] = useState('');
+  const [platformMetaError, setPlatformMetaError] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [reviewNote, setReviewNote] = useState('');
+  const [notificationBusy, setNotificationBusy] = useState<Record<string, boolean>>({});
+  const [notificationErrors, setNotificationErrors] = useState<Record<string, string>>({});
+  const refreshVersion = useRef(0);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
+    const requestVersion = ++refreshVersion.current;
     setLoading(true);
     setLoadError(null);
     try {
       const all = await listGameSubmissionsForReview();
-      setRows(all);
-      onPendingCountChange(all.filter((item) => item.status === 'pending').length);
+      if (requestVersion !== refreshVersion.current) return;
+      const uniqueRows = [...new Map(all.map((item) => [item.id, item])).values()];
+      setRows(uniqueRows);
+      onPendingCountChange(uniqueRows.filter((item) => item.status === 'pending').length);
     } catch (error) {
+      if (requestVersion !== refreshVersion.current) return;
       setLoadError(formatGameSubmissionError(error));
       onPendingCountChange(null);
-    } finally { setLoading(false); }
-  };
+    } finally {
+      if (requestVersion === refreshVersion.current) setLoading(false);
+    }
+  }, [onPendingCountChange]);
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    void refresh();
+    window.addEventListener('focus', refresh);
+    const channel = supabase?.channel(`admin-submission-queue-${user?.id ?? 'session'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'game_submissions' }, () => { void refresh(); })
+      .subscribe();
+    return () => {
+      window.removeEventListener('focus', refresh);
+      if (channel) void supabase?.removeChannel(channel);
+    };
+  }, [refresh, user?.id]);
 
-  const filtered = useMemo(() => rows.filter((item) => {
-    if (platform !== 'all' && item.platform !== platform) return false;
-    if (status !== 'all' && item.status !== status) return false;
-    const q = search.trim().toLowerCase();
-    return !q || [item.title, item.developer_name, item.genre, item.contact_email, item.id].some((value) => value.toLowerCase().includes(q));
-  }), [rows, platform, status, search]);
+  const filtered = useMemo(() => filterGameSubmissions(rows, platform, status, search), [rows, platform, status, search]);
+  const filterCounts = useMemo(() => getSubmissionFilterCounts(rows, search), [rows, search]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / 24));
   const visibleRows = filtered.slice((page - 1) * 24, page * 24);
 
   useEffect(() => { setPage(1); }, [platform, status, search]);
+  useEffect(() => { if (page > pageCount) setPage(pageCount); }, [page, pageCount]);
 
   const saveEdits = async () => {
     if (!editing) return;
+    let platformMeta: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(platformMetaText);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('Expected a JSON object.');
+      platformMeta = parsed as Record<string, unknown>;
+    } catch {
+      setPlatformMetaError(text('يجب أن تكون بيانات المنصة كائن JSON صالحاً.', 'Platform metadata must be a valid JSON object.'));
+      return;
+    }
+    if (!isOwner && !scopes[PLATFORM_SCOPE[editing.platform]]) {
+      showToast(text('لا تملك صلاحية لهذه المنصة.', 'You do not have permission for this platform.'), 'error');
+      return;
+    }
+    const draft = { ...editing, platform_meta: platformMeta };
     setSaving(true);
     try {
-      const stored = await updateGameSubmission(editing.id, {
-        developer_name: editing.developer_name,
-        platform: editing.platform,
-        title: editing.title,
-        description: editing.description,
-        genre: editing.genre,
-        tags: editing.tags,
-        game_url: editing.game_url,
-        cover_image_url: editing.cover_image_url,
-        platform_meta: editing.platform_meta,
-      });
+      const stored = await updateGameSubmission(draft.id, createSubmissionDraftUpdates(draft));
       setRows((current) => current.map((item) => item.id === stored.id ? stored : item));
       setEditing(null);
+      setPlatformMetaError('');
       const section = stored.platform === 'pc' ? 'pc_games' : stored.platform === 'mobile' ? 'mobile_games' : 'web_games';
       void logAdminActivity({ section, action: 'update', targetId: stored.id, targetTitle: stored.title, details: { submissionEdit: true } });
       showToast(text('تم حفظ التعديلات.', 'Edits saved.'), 'success');
@@ -154,22 +184,36 @@ export const GameSubmissionsAdminPanel: React.FC<{
     finally { setSaving(false); }
   };
 
-  const sendNotification = async (submissionId: string): Promise<string> => {
-    if (!supabase) return 'skipped_not_configured';
+  const sendNotification = async (submissionId: string): Promise<{ status: string; errorCode?: string }> => {
+    if (!supabase) return { status: 'failed', errorCode: 'supabase_unavailable' };
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
-    if (!token) return 'skipped_not_configured';
+    if (!token) return { status: 'failed', errorCode: 'auth_session_missing' };
     const response = await fetch('/api/game-submission-notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ submissionId }),
     });
-    const result = await response.json() as { emailStatus?: string };
-    return result.emailStatus ?? (response.ok ? 'skipped_not_configured' : 'failed');
+    const result = await response.json() as { emailStatus?: string; emailError?: string; error?: string };
+    if (!response.ok) return { status: 'failed', errorCode: result.error ?? `notification_http_${response.status}` };
+    return { status: result.emailStatus ?? 'failed', errorCode: result.emailError };
   };
 
-  const review = async (item: GameSubmission, decision: 'approved' | 'rejected') => {
-    if (!user || !isOwner && !scopes[PLATFORM_SCOPE[item.platform]]) return;
+  const review = async (original: GameSubmission, decision: Exclude<GameSubmissionStatus, 'pending'>, candidate = original) => {
+    if (!user || !isOwner && !scopes[PLATFORM_SCOPE[original.platform]] || !isOwner && !scopes[PLATFORM_SCOPE[candidate.platform]]) return;
+    let candidateMeta = candidate.platform_meta;
+    if (editing?.id === original.id && editingMode === 'edit') {
+      try {
+        const parsed: unknown = JSON.parse(platformMetaText);
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('Invalid metadata.');
+        candidateMeta = parsed as Record<string, unknown>;
+        setPlatformMetaError('');
+      } catch {
+        setPlatformMetaError(text('يجب أن تكون بيانات المنصة كائن JSON صالحاً.', 'Platform metadata must be a valid JSON object.'));
+        return;
+      }
+    }
+    const item = { ...candidate, platform_meta: candidateMeta };
     setSaving(true);
     try {
       let publishedId: string | null = null;
@@ -189,8 +233,21 @@ export const GameSubmissionsAdminPanel: React.FC<{
         });
         if (errorCode) throw new Error(`Please fix the submission link or metadata before approval (${errorCode}).`);
         if (!isSafeAdminCoverUrl(item.cover_image_url)) throw new Error('The cover URL is invalid.');
-        const saved = await dataProvider.saveManagedGame(game, 'add');
-        publishedId = saved.id ?? null;
+        const catalogRows = item.platform === 'pc'
+          ? await dataProvider.listOfficialPcGamesForAdmin()
+          : item.platform === 'mobile'
+            ? await dataProvider.listMobileGamesForAdmin()
+            : await dataProvider.listCatalogGamesForAdmin();
+        const priorPublish = catalogRows.find((entry) => !entry.isBuiltin && entry.game.catalog === game.catalog
+          && (entry.game.payload as Record<string, unknown> | null)?.developerSubmissionId === item.id);
+        const duplicateSlug = catalogRows.find((entry) => entry.game.catalog === game.catalog && entry.game.slug === game.slug);
+        if (priorPublish) {
+          publishedId = priorPublish.game.id ?? null;
+        } else {
+          if (duplicateSlug) throw new Error(`A ${game.catalog} game already uses the slug "${game.slug}". Edit the submission slug/title before approving.`);
+          const saved = await dataProvider.saveManagedGame(game, 'add');
+          publishedId = saved.id ?? null;
+        }
         publishedRoute = getSubmissionRoute(item.platform, game.slug);
       }
       const updated = await updateGameSubmission(item.id, {
@@ -213,10 +270,16 @@ export const GameSubmissionsAdminPanel: React.FC<{
       setRows((current) => current.map((row) => row.id === updated.id ? updated : row));
       onPendingCountChange(getPendingCountAfterReview(rows, updated.id, decision));
       setEditing(null);
-      const emailStatus = await sendNotification(item.id).catch(() => 'failed');
+      setEditingMode('edit');
+      setPlatformMetaError('');
+      const emailResult = await sendNotification(item.id).catch(() => ({ status: 'failed', errorCode: 'notification_request_failed' }));
+      const notified = { ...updated, email_notification_status: emailResult.status };
+      setRows((current) => current.map((row) => row.id === notified.id ? notified : row));
+      if (emailResult.errorCode) setNotificationErrors((current) => ({ ...current, [item.id]: emailResult.errorCode! }));
+      else setNotificationErrors((current) => { const next = { ...current }; delete next[item.id]; return next; });
       const section = item.platform === 'pc' ? 'pc_games' : item.platform === 'mobile' ? 'mobile_games' : 'web_games';
-      void logAdminActivity({ section, action: decision === 'approved' ? 'create' : 'update', targetId: item.id, targetTitle: item.title, details: { submission: decision, emailStatus } });
-      showToast(`${decision === 'approved' ? text('تم النشر.', 'Published.') : text('تم رفض الطلب.', 'Submission rejected.')} ${text('حالة البريد:', 'Email:')} ${emailStatus}`, 'success');
+      void logAdminActivity({ section, action: decision === 'approved' ? 'create' : 'update', targetId: item.id, targetTitle: item.title, details: { submission: decision, emailStatus: emailResult.status } });
+      showToast(`${decision === 'approved' ? text('تم النشر.', 'Published.') : text('تم رفض الطلب.', 'Submission rejected.')} ${text('حالة البريد:', 'Email:')} ${emailResult.status}${emailResult.errorCode ? ` (${emailResult.errorCode})` : ''}`, emailResult.status === 'failed' ? 'info' : 'success');
       setReviewNote('');
     } catch (error) { showToast(error instanceof Error ? error.message : text('تعذر إكمال المراجعة.', 'Could not complete the review.'), 'error'); }
     finally { setSaving(false); }
@@ -228,36 +291,112 @@ export const GameSubmissionsAdminPanel: React.FC<{
     try {
       const scope = PLATFORM_SCOPE[editing.platform];
       const uploaded = await dataProvider.uploadAdminGameAsset(file, 'cover', scope);
-      setEditing({ ...editing, cover_image_url: uploaded.url });
+      setEditing((current) => current ? { ...current, cover_image_url: uploaded.url } : current);
     } catch (error) { showToast(formatGameSubmissionError(error), 'error'); }
     finally { setUploading(false); }
   };
 
+  const startEditing = (item: GameSubmission, mode: EditingMode) => {
+    setEditing({ ...item, tags: [...(item.tags ?? [])], platform_meta: { ...(item.platform_meta ?? {}) } });
+    setEditingMode(mode);
+    setPlatformMetaText(JSON.stringify(item.platform_meta ?? {}, null, 2));
+    setPlatformMetaError('');
+    setReviewNote(mode === 'reject' ? '' : item.review_note ?? '');
+  };
+
+  const retryEmail = async (item: GameSubmission) => {
+    setNotificationBusy((current) => ({ ...current, [item.id]: true }));
+    try {
+      const result = await sendNotification(item.id);
+      setRows((current) => current.map((row) => row.id === item.id ? { ...row, email_notification_status: result.status } : row));
+      if (result.errorCode) setNotificationErrors((current) => ({ ...current, [item.id]: result.errorCode! }));
+      else setNotificationErrors((current) => { const next = { ...current }; delete next[item.id]; return next; });
+      showToast(`${text('حالة البريد:', 'Email status:')} ${result.status}${result.errorCode ? ` (${result.errorCode})` : ''}`, result.status === 'sent' ? 'success' : 'info');
+    } catch (error) {
+      const code = error instanceof Error ? formatGameSubmissionError(error) : 'notification_request_failed';
+      setNotificationErrors((current) => ({ ...current, [item.id]: code }));
+      showToast(`${text('تعذرت إعادة الإرسال:', 'Email retry failed:')} ${code}`, 'error');
+    } finally {
+      setNotificationBusy((current) => ({ ...current, [item.id]: false }));
+    }
+  };
+
   const platformLabels: Record<GameSubmissionPlatform, [string, string]> = { pc: ['ألعاب PC', 'PC Games'], mobile: ['ألعاب الهاتف', 'Mobile Games'], web: ['ألعاب الويب', 'Web Games'] };
   const statusLabels: Record<StatusFilter, [string, string]> = { pending: ['قيد المراجعة', 'Pending'], approved: ['مقبولة', 'Approved'], rejected: ['مرفوضة', 'Rejected'], all: ['الكل', 'All'] };
-  return <section className="space-y-4">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-xl font-bold">{text('طلبات إضافة الألعاب', 'Game Submission Review')}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{text('راجع الطلب وعدّل البيانات قبل نشرها في كتالوج المنصة المناسبة.', 'Review and edit submissions before publishing them into the matching platform catalog.')}</p></div><button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />{text('تحديث', 'Refresh')}</button></header>
-    <div className="flex gap-2 overflow-x-auto pb-1">{(['all', 'pc', 'mobile', 'web'] as const).map((value) => { const label: [string, string] = value === 'all' ? ['الكل', 'All'] : platformLabels[value]; return <button key={value} type="button" onClick={() => setPlatform(value)} className={`min-h-11 shrink-0 rounded-lg border px-3 text-xs font-bold ${platform === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)]'}`}>{text(...label)}<span className="ms-1 font-mono">{value === 'all' ? rows.length : rows.filter((item) => item.platform === value).length}</span></button>; })}</div>
-    <div className="flex flex-wrap gap-2">{(['pending', 'approved', 'rejected', 'all'] as const).map((value) => <button key={value} type="button" onClick={() => setStatus(value)} className={`min-h-10 rounded-full border px-3 text-xs font-semibold ${status === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{text(...statusLabels[value])}{value === 'pending' ? ` (${rows.filter((row) => row.status === 'pending').length})` : ''}</button>)}</div>
-    <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text('بحث بالاسم أو المطور أو البريد أو المعرّف', 'Search title, developer, email, or ID')} className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-base sm:text-sm" />
+  const inputClass = 'mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)] focus:outline-none text-base sm:text-sm';
+  const platformOptions = (['pc', 'mobile', 'web'] as const).filter((value) => isOwner || scopes[PLATFORM_SCOPE[value]]);
+
+  return <section className="min-w-0 space-y-4 text-[var(--text-primary)]">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0"><h2 className="font-display text-xl font-bold">{text('طلبات إضافة الألعاب', 'Game Submission Review')}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{text('راجع الطلب وعدّل البيانات قبل نشرها في كتالوج المنصة المناسبة.', 'Review and edit submissions before publishing them into the matching platform catalog.')}</p></div>
+      <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-60" aria-label={text('تحديث الطلبات والعداد', 'Refresh submissions and pending count')}><RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />{text('تحديث', 'Refresh')}</button>
+    </header>
+
+    <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1" role="group" aria-label={text('تصفية المنصة', 'Filter by platform')}>
+      {(['all', 'pc', 'mobile', 'web'] as const).map((value) => <button key={value} type="button" aria-pressed={platform === value} onClick={() => setPlatform(value)} className={`min-h-11 shrink-0 rounded-lg border px-3 text-xs font-bold ${platform === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}>
+        {value === 'all' ? text('الكل', 'All') : text(...platformLabels[value])}<span className="ms-1 font-mono tabular-nums">{filterCounts.platforms[value]}</span>
+      </button>)}
+    </div>
+    <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1" role="group" aria-label={text('تصفية الحالة', 'Filter by status')}>
+      {(['pending', 'approved', 'rejected', 'all'] as const).map((value) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${status === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}>
+        {text(...statusLabels[value])}<span className="ms-1 font-mono tabular-nums">{filterCounts.statuses[value]}</span>
+      </button>)}
+    </div>
+    <label className="block">
+      <span className="sr-only">{text('ابحث بالاسم أو المطور أو البريد أو الرابط أو الوصف', 'Search title, developer, email, link, or description')}</span>
+      <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text('ابحث بالاسم أو المطور أو البريد أو الرابط أو الوصف...', 'Search title, developer, email, link, or description...')} className={`${inputClass} bg-[var(--surface-container)]`} />
+    </label>
+
     {loadError ? <SubmissionLoadErrorBanner error={loadError} isArabic={isArabic} onRetry={() => void refresh()} />
-      : loading ? <p className="py-8 text-center text-sm text-[var(--text-secondary)]">{text('جارٍ تحميل الطلبات…', 'Loading submissions…')}</p>
-        : filtered.length === 0 ? <p className="rounded-xl border border-[var(--border-hairline)] p-6 text-center text-sm text-[var(--text-secondary)]">{text('لا توجد طلبات مطابقة لهذا المرشح.', 'No submissions match these filters.')}</p>
-          : <div className="space-y-4">{visibleRows.map((item) => <article key={item.id} className="min-w-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap gap-2"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{text(...platformLabels[item.platform])}</span><span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[10px] font-bold">{item.status}</span></div><h3 dir="auto" className="mt-2 break-words font-display text-lg font-bold text-[var(--text-primary)]">{item.title}</h3><p className="mt-1 break-words text-xs text-[var(--text-secondary)]"><span>{item.developer_name}</span> · <bdi dir="ltr">{item.contact_email}</bdi> · <bdi dir="ltr">{new Date(item.created_at).toLocaleDateString(isArabic ? 'ar' : 'en')}</bdi></p></div><a href={parseSafeSubmissionUrl(item.game_url)?.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-[var(--accent)]">{text('الرابط الرسمي', 'Official link')}<ExternalLink className="h-3.5 w-3.5" /></a></div>
-            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text-secondary)]">{item.description}</p>
-            {item.review_note && item.status === 'rejected' && <p className="mt-2 rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs">{item.review_note}</p>}
-            {editing?.id === item.id ? <div className="mt-4 space-y-3 border-t border-[var(--border-hairline)] pt-4">
-              <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold">{text('العنوان', 'Title')}<input dir="ltr" value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label><label className="text-xs font-semibold">{text('المطور', 'Developer')}<input dir="auto" value={editing.developer_name} onChange={(event) => setEditing({ ...editing, developer_name: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label><label className="text-xs font-semibold">{text('المنصة', 'Platform')}<select value={editing.platform} onChange={(event) => setEditing({ ...editing, platform: event.target.value as GameSubmissionPlatform })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm">{(['pc', 'mobile', 'web'] as const).map((value) => <option key={value} value={value}>{text(...platformLabels[value])}</option>)}</select></label><label className="text-xs font-semibold">{text('التصنيف', 'Genre')}<input dir="ltr" value={editing.genre} onChange={(event) => setEditing({ ...editing, genre: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label></div>
-              <label className="block text-xs font-semibold">{text('الوسوم، افصل بينها بفاصلة', 'Tags, comma separated')}<input dir="ltr" value={editing.tags.join(', ')} onChange={(event) => setEditing({ ...editing, tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 12) })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
-              <label className="block text-xs font-semibold">{text('الوصف', 'Description')}<textarea dir="ltr" rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-left text-base sm:text-sm" /></label>
-              <label className="block text-xs font-semibold">{text('رابط HTTPS', 'HTTPS game URL')}<input dir="ltr" value={editing.game_url} onChange={(event) => setEditing({ ...editing, game_url: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
-              <AdminCoverImageField value={editing.cover_image_url} onChange={(value) => setEditing({ ...editing, cover_image_url: value })} onUpload={uploadCover} isArabic={isArabic} uploading={uploading} />
-              <label className="block text-xs font-semibold">{text('بيانات المنصة (JSON)', 'Platform metadata (JSON)')}<textarea dir="ltr" rows={4} value={JSON.stringify(editing.platform_meta, null, 2)} onChange={(event) => { try { const parsed = JSON.parse(event.target.value) as unknown; if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) setEditing({ ...editing, platform_meta: parsed as Record<string, unknown> }); } catch { /* Keep the last valid object until the JSON is corrected. */ } }} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-left font-mono text-xs" /></label>
-              <label className="block text-xs font-semibold">{text('ملاحظة الرفض (تُرسل للمطور)', 'Review note (included in rejection email)')}<textarea rows={2} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" /></label>
-              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void saveEdits()} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold"><Save className="h-4 w-4" />{text('حفظ التعديلات', 'Save edits')}</button>{item.status === 'pending' && <><button type="button" disabled={saving} onClick={() => void review(editing, 'approved')} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]"><Check className="h-4 w-4" />{text('اعتماد ونشر', 'Approve & publish')}</button><button type="button" disabled={saving} onClick={() => void review(editing, 'rejected')} className="inline-flex min-h-11 items-center rounded-lg border border-rose-500/30 px-3 text-sm font-semibold text-rose-600 dark:text-rose-300">{text('رفض', 'Reject')}</button></>}<button type="button" onClick={() => setEditing(null)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm"><X className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>
-            </div> : <div className="mt-4 flex flex-wrap gap-2">{item.status === 'pending' && <><button type="button" onClick={() => { setEditing(item); setReviewNote(item.review_note ?? ''); }} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold">{text('تعديل قبل النشر', 'Edit before publishing')}</button><button type="button" disabled={saving} onClick={() => void review(item, 'approved')} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]"><Check className="h-4 w-4" />{text('اعتماد ونشر', 'Approve & publish')}</button><button type="button" disabled={saving} onClick={() => { setEditing(item); setReviewNote(''); }} className="inline-flex min-h-11 items-center rounded-lg border border-rose-500/30 px-3 text-sm font-semibold text-rose-600 dark:text-rose-300">{text('رفض', 'Reject')}</button></>}{item.published_route && <Link to={item.published_route} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold">{text('فتح المنشور', 'Open published game')}</Link>}</div>}
-          </article>)}</div>}
+      : loading ? <p className="py-8 text-center text-sm text-[var(--text-secondary)]" role="status">{text('جارٍ تحميل الطلبات…', 'Loading submissions…')}</p>
+        : filtered.length === 0 ? <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6 text-center">
+          <p className="text-sm text-[var(--text-secondary)]">{rows.length === 0 ? text('لا توجد طلبات ألعاب حتى الآن.', 'There are no game submissions yet.') : text('لا توجد طلبات تطابق البحث أو عوامل التصفية.', 'No submissions match the current search or filters.')}</p>
+          {rows.length > 0 && <button type="button" onClick={() => { setPlatform('all'); setStatus('all'); setSearch(''); }} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--accent)]">{text('إعادة ضبط الفلاتر', 'Reset filters')}</button>}
+        </div>
+          : <div className="space-y-4">{visibleRows.map((item) => {
+            const isEditing = editing?.id === item.id;
+            const canReviewItem = isOwner || scopes[PLATFORM_SCOPE[item.platform]];
+            return <article key={item.id} className="min-w-0 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3 text-[var(--text-primary)] sm:p-4">
+              <GameSubmissionSummary item={item} isArabic={isArabic} emailError={notificationErrors[item.id]} />
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--border-hairline)] pt-3">
+                <GameSubmissionActions
+                  item={item}
+                  isArabic={isArabic}
+                  canReview={canReviewItem}
+                  saving={saving}
+                  retrying={notificationBusy[item.id]}
+                  onEdit={() => startEditing(item, 'edit')}
+                  onApprove={() => void review(item, 'approved', isEditing && editingMode === 'edit' ? editing! : item)}
+                  onReject={() => startEditing(item, 'reject')}
+                  onRetryEmail={() => void retryEmail(item)}
+                />
+                {item.published_route && <Link to={item.published_route} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)]">{text('فتح اللعبة المنشورة', 'Open published game')}</Link>}
+              </div>
+
+              {isEditing && editing && editingMode === 'edit' && <div className="mt-4 space-y-3 border-t border-[var(--border-hairline)] pt-4">
+                <h4 className="font-semibold">{text('تعديل الطلب قبل المراجعة', 'Edit submission before review')}</h4>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold">{text('العنوان', 'Title')}<input dir="ltr" value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} className={`${inputClass} text-left`} /></label>
+                  <label className="text-xs font-semibold">{text('المطور', 'Developer')}<input dir="auto" value={editing.developer_name} onChange={(event) => setEditing({ ...editing, developer_name: event.target.value })} className={inputClass} /></label>
+                  <label className="text-xs font-semibold">{text('المنصة', 'Platform')}<select value={editing.platform} onChange={(event) => setEditing({ ...editing, platform: event.target.value as GameSubmissionPlatform })} className={inputClass}>{platformOptions.map((value) => <option key={value} value={value}>{text(...platformLabels[value])}</option>)}</select></label>
+                  <label className="text-xs font-semibold">{text('التصنيف', 'Genre')}<input dir="ltr" value={editing.genre} onChange={(event) => setEditing({ ...editing, genre: event.target.value })} className={`${inputClass} text-left`} /></label>
+                </div>
+                <label className="block text-xs font-semibold">{text('الوسوم، افصل بينها بفاصلة', 'Tags, comma separated')}<input dir="ltr" value={editing.tags.join(', ')} onChange={(event) => setEditing({ ...editing, tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 12) })} className={`${inputClass} text-left`} /></label>
+                <label className="block text-xs font-semibold">{text('الوصف', 'Description')}<textarea dir="ltr" rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} className={`${inputClass} min-h-24 p-3 text-left`} /></label>
+                <label className="block text-xs font-semibold">{text('رابط اللعبة الرسمي', 'Official game URL')}<input dir="ltr" value={editing.game_url} type="url" inputMode="url" onChange={(event) => setEditing({ ...editing, game_url: event.target.value })} className={`${inputClass} text-left`} /></label>
+                <AdminCoverImageField value={editing.cover_image_url} onChange={(value) => setEditing({ ...editing, cover_image_url: value })} onUpload={uploadCover} isArabic={isArabic} uploading={uploading} />
+                <label className="block text-xs font-semibold">{text('بيانات المنصة (JSON)', 'Platform metadata (JSON)')}<textarea dir="ltr" rows={4} value={platformMetaText} onChange={(event) => { setPlatformMetaText(event.target.value); setPlatformMetaError(''); }} className={`${inputClass} min-h-28 p-3 text-left font-mono text-xs`} /></label>
+                {platformMetaError && <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-xs text-rose-700 dark:text-rose-300">{platformMetaError}</p>}
+                <div className="flex flex-wrap gap-2"><button type="button" disabled={saving || uploading} onClick={() => void saveEdits()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-50"><Save aria-hidden="true" className="h-4 w-4" />{text('حفظ مسودة التعديلات', 'Save Draft Edits')}</button><button type="button" disabled={saving || uploading} onClick={() => void review(item, 'approved', editing)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] disabled:opacity-50"><Check aria-hidden="true" className="h-4 w-4" />{text('قبول ونشر', 'Approve & Publish')}</button><button type="button" onClick={() => setEditing(null)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm text-[var(--text-primary)]"><X aria-hidden="true" className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>
+              </div>}
+
+              {isEditing && editing && editingMode === 'reject' && <div className="mt-4 space-y-3 border-t border-[var(--border-hairline)] pt-4">
+                <label className="block text-xs font-semibold">{text('سبب الرفض (يظهر للمطور ويُرسل بالبريد)', 'Rejection reason (shown to the developer and emailed)')}<textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} maxLength={2000} className={`${inputClass} min-h-24 p-3`} /></label>
+                <div className="flex flex-wrap gap-2">{[text('يرجى استخدام الرابط الرسمي المباشر.', 'Please use a direct official game URL.'), text('يرجى إكمال وصف اللعبة وبياناتها.', 'Please complete the game description and details.')].map((preset) => <button key={preset} type="button" onClick={() => setReviewNote(preset)} className="min-h-10 rounded-full border border-[var(--border-hairline)] px-3 text-xs text-[var(--text-secondary)]">{preset}</button>)}</div>
+                <div className="flex flex-wrap gap-2"><button type="button" disabled={saving} onClick={() => void review(item, 'rejected')} className="inline-flex min-h-11 items-center rounded-lg border border-rose-500/30 px-3 text-sm font-semibold text-rose-700 dark:text-rose-300 disabled:opacity-50">{text('تأكيد رفض الطلب', 'Confirm Rejection')}</button><button type="button" onClick={() => setEditing(null)} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm">{text('إلغاء', 'Cancel')}</button></div>
+              </div>}
+            </article>;
+          })}</div>}
     {!loadError && !loading && filtered.length > 24 && <ResponsivePagination page={page} pageCount={pageCount} isArabic={isArabic} label={text('صفحات طلبات الألعاب', 'Game submission pages')} onPageChange={setPage} />}
   </section>;
 };

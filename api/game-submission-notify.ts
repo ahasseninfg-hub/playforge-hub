@@ -48,9 +48,15 @@ function safeHttps(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2048 || /javascript:|data:|iframe|embed/i.test(value)) return false;
   try {
     const url = new URL(value);
-    const host = url.hostname.toLowerCase();
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    const ipv4 = host.split('.').map(Number);
+    const privateIpv4 = ipv4.length === 4 && ipv4.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)
+      && (ipv4[0] === 0 || ipv4[0] === 10 || ipv4[0] === 127 || (ipv4[0] === 169 && ipv4[1] === 254)
+        || (ipv4[0] === 172 && ipv4[1] >= 16 && ipv4[1] <= 31) || (ipv4[0] === 192 && ipv4[1] === 168));
     return url.protocol === 'https:' && !url.username && !url.password && (!url.port || url.port === '443')
-      && host !== 'localhost' && !host.endsWith('.localhost') && !host.endsWith('.local') && !/^127\./.test(host) && host !== '::1';
+      && !privateIpv4 && host !== 'localhost' && !host.endsWith('.localhost') && !host.endsWith('.local')
+      && !host.endsWith('.internal') && !host.endsWith('.test') && host !== '::1'
+      && !host.startsWith('fc') && !host.startsWith('fd') && !host.startsWith('fe80:');
   } catch { return false; }
 }
 
@@ -72,6 +78,14 @@ function getRequiredScope(platform: string): string | null {
   if (platform === 'mobile') return 'manage_mobile_games';
   if (platform === 'web') return 'manage_web_games';
   return null;
+}
+
+function getResendErrorCode(status: number): string {
+  if (status === 400 || status === 422) return 'sender_or_message_rejected';
+  if (status === 401 || status === 403) return 'sender_domain_or_address_not_verified';
+  if (status === 429) return 'provider_rate_limited';
+  if (status >= 500) return 'provider_temporarily_unavailable';
+  return `provider_http_${status}`;
 }
 
 export default async function handler(request: NotifyRequest, response: NotifyResponse): Promise<void> {
@@ -111,7 +125,7 @@ export default async function handler(request: NotifyRequest, response: NotifyRe
     if (!submissionResponse.ok) { respond(response, 503, { error: 'SUBMISSION_LOOKUP_FAILED' }); return; }
     const submissionRows = await submissionResponse.json() as unknown;
     const submission = Array.isArray(submissionRows) && isRecord(submissionRows[0]) ? submissionRows[0] : null;
-    if (!submission || !['approved', 'rejected'].includes(String(submission.status)) || submission.reviewed_by !== user.id) {
+    if (!submission || !['approved', 'rejected'].includes(String(submission.status))) {
       respond(response, 404, { error: 'REVIEW_NOT_FOUND' });
       return;
     }
@@ -129,12 +143,13 @@ export default async function handler(request: NotifyRequest, response: NotifyRe
     const resendKey = env('RESEND_API_KEY');
     const from = env('RESEND_FROM_EMAIL') || 'PlayForge Hub <onboarding@resend.dev>';
     if (!resendKey) {
-      await updateNotificationStatus(supabase, serviceKey, body.submissionId, 'skipped_not_configured');
-      respond(response, 200, { ok: true, emailSent: false, emailStatus: 'skipped_not_configured' });
+      const saved = await updateNotificationStatus(supabase, serviceKey, body.submissionId, 'skipped_not_configured');
+      respond(response, 200, { ok: true, emailSent: false, emailStatus: 'skipped_not_configured', emailError: saved ? 'resend_not_configured' : 'notification_status_update_failed' });
       return;
     }
     if (typeof submission.contact_email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(submission.contact_email)) {
-      respond(response, 422, { error: 'CONTACT_EMAIL_INVALID' });
+      const saved = await updateNotificationStatus(supabase, serviceKey, body.submissionId, 'failed');
+      respond(response, 422, { error: 'CONTACT_EMAIL_INVALID', emailError: saved ? 'contact_email_invalid' : 'notification_status_update_failed' });
       return;
     }
 
@@ -145,28 +160,39 @@ export default async function handler(request: NotifyRequest, response: NotifyRe
     const html = approved
       ? `<div dir="rtl" style="font-family:Arial,sans-serif"><h1>تمت الموافقة على لعبتك</h1><p>تهانينا! تمت مراجعة <strong>${title}</strong> ونشرها على PlayForge Hub.</p><p><a href="${escapeHtml(gameUrl)}">افتح صفحة لعبتك</a></p><hr><p dir="ltr">Your game has been approved and published on PlayForge Hub.</p></div>`
       : `<div dir="rtl" style="font-family:Arial,sans-serif"><h1>تحديث بشأن طلب لعبتك</h1><p>لم تتم الموافقة على <strong>${title}</strong> حالياً.</p>${note ? `<p><strong>ملاحظة المراجعة:</strong> ${note}</p>` : ''}<p><a href="https://www.playforgehub.me/submit-game">راجع بيانات لعبتك وأرسلها مجدداً</a></p><hr><p dir="ltr">Your game submission was not approved at this time. Please review the notes and resubmit if appropriate.</p></div>`;
-    const emailResponse = await fetchWithTimeout('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [submission.contact_email], subject: approved ? `PlayForge Hub: ${String(submission.title)} approved` : `PlayForge Hub: submission update for ${String(submission.title)}`, html }),
-    }, 8000);
-    if (!emailResponse.ok) {
-      await updateNotificationStatus(supabase, serviceKey, body.submissionId, 'failed');
-      respond(response, 200, { ok: true, emailSent: false, emailStatus: `provider_http_${emailResponse.status}` });
+    let emailResponse: Response;
+    try {
+      emailResponse = await fetchWithTimeout('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to: [submission.contact_email], subject: approved ? `PlayForge Hub: ${String(submission.title)} approved` : `PlayForge Hub: submission update for ${String(submission.title)}`, html }),
+      }, 8000);
+    } catch (error) {
+      const providerError = error instanceof Error && error.name === 'AbortError' ? 'provider_timeout' : 'provider_network_error';
+      const saved = await updateNotificationStatus(supabase, serviceKey, body.submissionId, 'failed').catch(() => false);
+      respond(response, 200, { ok: true, emailSent: false, emailStatus: 'failed', emailError: saved ? providerError : `${providerError};notification_status_update_failed` });
       return;
     }
-    await updateNotificationStatus(supabase, serviceKey, body.submissionId, 'sent');
-    respond(response, 200, { ok: true, emailSent: true, emailStatus: 'sent' });
+    if (!emailResponse.ok) {
+      const providerError = getResendErrorCode(emailResponse.status);
+      const saved = await updateNotificationStatus(supabase, serviceKey, body.submissionId, 'failed');
+      const emailError = saved ? providerError : `${providerError};notification_status_update_failed`;
+      respond(response, 200, { ok: true, emailSent: false, emailStatus: 'failed', providerStatus: emailResponse.status, emailError });
+      return;
+    }
+    const saved = await updateNotificationStatus(supabase, serviceKey, body.submissionId, 'sent');
+    respond(response, 200, { ok: true, emailSent: true, emailStatus: 'sent', emailError: saved ? null : 'notification_status_update_failed' });
   } catch (error) {
     console.error('[game-submission-notify] request failed', { code: error instanceof Error && error.name === 'AbortError' ? 'upstream_timeout' : 'upstream_failure' });
     respond(response, 503, { error: 'NOTIFICATION_TEMPORARILY_UNAVAILABLE' });
   }
 }
 
-async function updateNotificationStatus(base: string, key: string, id: string, status: string): Promise<void> {
-  await fetchWithTimeout(`${base}/rest/v1/game_submissions?id=eq.${encodeURIComponent(id)}`, {
+async function updateNotificationStatus(base: string, key: string, id: string, status: string): Promise<boolean> {
+  const response = await fetchWithTimeout(`${base}/rest/v1/game_submissions?id=eq.${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
     body: JSON.stringify({ email_notification_status: status }),
   });
+  return response.ok;
 }
