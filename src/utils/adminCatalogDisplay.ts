@@ -3,6 +3,7 @@ import type { ManagedGame } from '../types';
 export interface AdminCatalogCardDetails {
   title: string;
   secondaryTitle: string;
+  titleDirection: 'ltr' | 'rtl';
   genre: string;
   slug: string;
   domain: string;
@@ -29,12 +30,25 @@ export function getAdminCatalogCardDetails(game: ManagedGame): AdminCatalogCardD
   );
   const urls = [game.play_url, ...storeUrls];
   const domain = urls.map(readUrlHost).find(Boolean) ?? '';
+  const englishTitle = game.title_en?.trim() || '';
+  const arabicTitle = game.title_ar?.trim() || '';
+  const primaryTitle = englishTitle || arabicTitle || game.slug?.trim() || game.id?.trim() || 'Untitled game';
+  const distinctArabicTitle = arabicTitle && arabicTitle.toLocaleLowerCase() !== primaryTitle.toLocaleLowerCase()
+    ? arabicTitle
+    : '';
 
   return {
-    title: game.title_en?.trim() || game.title_ar?.trim() || game.slug || 'Untitled game',
-    secondaryTitle: game.title_ar?.trim() || '',
+    title: primaryTitle,
+    secondaryTitle: distinctArabicTitle,
+    titleDirection: englishTitle ? 'ltr' : 'rtl',
     genre: game.genre?.trim() || 'Uncategorized',
-    slug: game.slug?.trim() || '',
+    slug: game.slug?.trim() || game.id?.trim() || '',
     domain,
   };
+}
+
+export function getAdminCatalogCounts<T extends { game: Pick<ManagedGame, 'hidden'> }>(entries: readonly T[]) {
+  const hidden = entries.reduce((count, entry) => count + (entry.game.hidden ? 1 : 0), 0);
+  const total = entries.length;
+  return { visible: total - hidden, hidden, total };
 }

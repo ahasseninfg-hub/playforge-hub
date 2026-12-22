@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ManagedGame } from '../types';
-import { getAdminCatalogCardDetails } from './adminCatalogDisplay';
+import { getAdminCatalogCardDetails, getAdminCatalogCounts } from './adminCatalogDisplay';
 
 const game = {
   catalog: 'web_arcade', slug: 'krunker-io', title_en: 'Krunker.io', title_ar: 'كرونكر', genre: 'Shooter',
@@ -11,13 +11,22 @@ const game = {
 describe('admin catalog card details', () => {
   it('keeps the bilingual name, genre, slug, and official host available to list cards', () => {
     expect(getAdminCatalogCardDetails(game)).toEqual({
-      title: 'Krunker.io', secondaryTitle: 'كرونكر', genre: 'Shooter', slug: 'krunker-io', domain: 'krunker.io',
+      title: 'Krunker.io', secondaryTitle: 'كرونكر', titleDirection: 'ltr', genre: 'Shooter', slug: 'krunker-io', domain: 'krunker.io',
     });
   });
 
-  it('falls back to the Arabic title and ignores malformed or credential-bearing URLs', () => {
+  it('falls back through Arabic title, slug, and id while ignoring unsafe URLs', () => {
     expect(getAdminCatalogCardDetails({ ...game, title_en: ' ', play_url: 'https://user:pass@bad.example' })).toMatchObject({
-      title: 'كرونكر', domain: '',
+      title: 'كرونكر', secondaryTitle: '', titleDirection: 'rtl', domain: '',
     });
+    expect(getAdminCatalogCardDetails({ ...game, title_en: '', title_ar: '', slug: 'fallback-slug' })).toMatchObject({ title: 'fallback-slug', slug: 'fallback-slug' });
+    expect(getAdminCatalogCardDetails({ ...game, id: 'fallback-id', title_en: '', title_ar: '', slug: '' })).toMatchObject({ title: 'fallback-id', slug: 'fallback-id' });
+  });
+
+  it('keeps visible, hidden, and total counts internally consistent for one admin list', () => {
+    const entries = Array.from({ length: 176 }, (_, index) => ({ game: { hidden: index < 3 } }));
+    const counts = getAdminCatalogCounts(entries);
+    expect(counts).toEqual({ visible: 173, hidden: 3, total: 176 });
+    expect(counts.visible + counts.hidden).toBe(counts.total);
   });
 });

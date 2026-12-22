@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ExternalLink, Gamepad2, Loader2, Send } from 'lucide-react';
 import { AdminCoverImageField } from '../components/AdminCoverImageField';
+import { SubmitGameGuide } from '../components/SubmitGameGuide';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
@@ -14,7 +15,7 @@ import { getSubmissionContactEmail, listMyGameSubmissions, submitGameSubmission,
 const PLATFORM_GENRES = ['Action', 'Adventure', 'Arcade', 'Battle Royale', 'Casual', 'Puzzle', 'Racing', 'RPG', 'Sports', 'Strategy'];
 
 export const SubmitGamePage: React.FC = () => {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
@@ -180,6 +181,7 @@ export const SubmitGamePage: React.FC = () => {
       <Gamepad2 className="mx-auto h-10 w-10 text-[var(--accent)]" />
       <h1 className="mt-4 font-display text-2xl font-bold">{text('أضف لعبتك إلى ألعاب المطورين', 'List your game in Developer Games')}</h1>
       <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--text-secondary)]">{text('سجّل الدخول لإرسال لعبة برابط رسمي مباشر. سيراجعها فريق PlayForge قبل ظهورها في الكتالوج.', 'Sign in to submit a game with its direct official link. The PlayForge team reviews submissions before publication.')}</p>
+      <SubmitGameGuide guide={t.submitGameGuide} platform={platform} />
       <button type="button" onClick={() => openAuthModal()} className="mt-6 min-h-11 rounded-xl bg-[var(--accent)] px-5 font-bold text-[var(--on-accent)]">{text('تسجيل الدخول', 'Sign in')}</button>
     </section>
   </div>;
@@ -197,6 +199,7 @@ export const SubmitGamePage: React.FC = () => {
         <div className="flex flex-wrap gap-2" role="group" aria-label={text('نوع اللعبة', 'Game platform')}>
           {(Object.keys(platformLabels) as GameSubmissionPlatform[]).map((value) => <button key={value} type="button" aria-pressed={platform === value} onClick={() => setPlatform(value)} className={`min-h-11 rounded-xl border px-4 text-sm font-bold ${platform === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{text(...platformLabels[value])}</button>)}
         </div>
+        <SubmitGameGuide guide={t.submitGameGuide} platform={platform} />
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-semibold">{text('اسم اللعبة', 'Game title')}<input dir="ltr" required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
           <label className="text-sm font-semibold">{text('اسم المطور / الاستوديو', 'Developer / Studio')}<input dir="auto" required maxLength={80} value={developerName} onChange={(event) => setDeveloperName(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>

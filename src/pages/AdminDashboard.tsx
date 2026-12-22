@@ -32,7 +32,7 @@ import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { dataProvider } from '../services/dataProvider';
 import { isMissingGameCover } from '../utils/gameCover';
 import { isSafeAdminCoverUrl } from '../utils/adminCoverUpload';
-import { getAdminCatalogCardDetails } from '../utils/adminCatalogDisplay';
+import { getAdminCatalogCounts } from '../utils/adminCatalogDisplay';
 import { DEFAULT_MODERATOR_PERMISSIONS } from '../utils/adminAccess';
 import type {
   AdminCatalogGame,
@@ -56,6 +56,7 @@ import { RadarBroadcastAdminPanel } from '../components/RadarBroadcastAdminPanel
 import { MobileGamesAdminPanel } from '../components/MobileGamesAdminPanel';
 import { AdminCoverImageField } from '../components/AdminCoverImageField';
 import { GameCoverImage } from '../components/GameCoverImage';
+import { AdminCatalogIdentity } from '../components/admin/AdminCatalogIdentity';
 import { ResponsivePagination } from '../components/ResponsivePagination';
 import { AiContentAdminPanel } from '../components/AiContentAdminPanel';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
@@ -184,7 +185,6 @@ export const AdminDashboard: React.FC = () => {
   });
   const [games, setGames] = useState<AdminCatalogGame[]>([]);
   const [pcGames, setPcGames] = useState<AdminCatalogGame[]>([]);
-  const [publicWebGameCount, setPublicWebGameCount] = useState<number | null>(null);
   const [submissionPendingCount, setSubmissionPendingCount] = useState<number | null>(null);
   const [submissionPendingCountError, setSubmissionPendingCountError] = useState(false);
   const [access, setAccess] = useState<AdminAccess | null>(null);
@@ -355,13 +355,11 @@ export const AdminDashboard: React.FC = () => {
       canViewSettings ? dataProvider.listSiteSettings() : Promise.resolve([]),
       dataProvider.getCurrentAdminEmail(),
       canViewTickets ? dataProvider.listSupportTickets() : Promise.resolve([]),
-      canViewWebGames ? dataProvider.listExternalGames().catch(() => null) : Promise.resolve(null),
     ])
-      .then(([managed, pcManaged, adminUsers, rows, email, supportTickets, publicWebGames]) => {
+      .then(([managed, pcManaged, adminUsers, rows, email, supportTickets]) => {
         if (!active) return;
         setGames(managed);
         setPcGames(pcManaged);
-        setPublicWebGameCount(publicWebGames?.length ?? null);
         setAdmins(adminUsers);
         setCurrentEmail(email ?? '');
         setTickets(supportTickets);
@@ -413,10 +411,8 @@ export const AdminDashboard: React.FC = () => {
       ).length,
     [gamesForTab]
   );
-  const hiddenGameCount = useMemo(
-    () => gamesForTab.filter(({ game }) => game.hidden).length,
-    [gamesForTab],
-  );
+  const catalogCounts = useMemo(() => getAdminCatalogCounts(gamesForTab), [gamesForTab]);
+  const hiddenGameCount = catalogCounts.hidden;
 
   const canLoadSubmissions = Boolean(access?.isOwner || access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
   useEffect(() => {
@@ -483,14 +479,12 @@ export const AdminDashboard: React.FC = () => {
     }));
 
   const refreshGames = async () => {
-    const [webGames, officialPcGames, publicWebGames] = await Promise.all([
+    const [webGames, officialPcGames] = await Promise.all([
       dataProvider.listCatalogGamesForAdmin(),
       dataProvider.listOfficialPcGamesForAdmin(),
-      tab === 'games' ? dataProvider.listExternalGames().catch(() => null) : Promise.resolve(null),
     ]);
     setGames(webGames);
     setPcGames(officialPcGames);
-    setPublicWebGameCount(publicWebGames?.length ?? null);
   };
   const refreshTickets = async () => {
     setTickets(await dataProvider.listSupportTickets());
@@ -957,10 +951,10 @@ export const AdminDashboard: React.FC = () => {
             <p className="text-xs text-[var(--text-secondary)]">
               {tab === 'games'
                 ? txt(
-                  `الكتالوج العام: ${publicWebGameCount ?? '—'} ظاهرة · ${hiddenGameCount} مخفية · إجمالي الإدارة: ${gamesForTab.length}.`,
-                  `Public catalog: ${publicWebGameCount ?? '—'} visible · ${hiddenGameCount} hidden · admin total: ${gamesForTab.length}.`,
-                )
-                : txt(`${hiddenGameCount} لعبة مخفية ضمن الإجمالي الإداري ولا تظهر للعامة.`, `${hiddenGameCount} hidden games are included in the admin total and excluded from public pages.`)}
+                `الكتالوج الإداري: ${catalogCounts.visible} ظاهرة · ${catalogCounts.hidden} مخفية · الإجمالي: ${catalogCounts.total}.`,
+                `Admin catalog: ${catalogCounts.visible} visible · ${catalogCounts.hidden} hidden · total: ${catalogCounts.total}.`,
+              )
+              : txt(`${hiddenGameCount} لعبة مخفية ضمن الإجمالي الإداري ولا تظهر للعامة.`, `${hiddenGameCount} hidden games are included in the admin total and excluded from public pages.`)}
             </p>
             <label className="relative block">
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
@@ -1017,25 +1011,9 @@ export const AdminDashboard: React.FC = () => {
             )}
             {visibleManagedGames.map((entry) => {
               const { game } = entry;
-              const cardDetails = getAdminCatalogCardDetails(game);
               return (
                 <article key={`${game.catalog}:${game.slug}`} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    {game.cover_url && isSafeAdminCoverUrl(game.cover_url) ? (
-                      <GameCoverImage src={game.cover_url} alt={game.title_en} title={game.title_en} loading="lazy" imageWidth={160} className="h-14 w-20 shrink-0 rounded-md bg-[var(--surface-container-high)] object-cover" />
-                    ) : (
-                      <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-md bg-[var(--surface-container-high)] text-[var(--text-secondary)]"><Gamepad2 className="h-5 w-5" /></div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-left font-semibold text-[var(--text-primary)]" dir="ltr">{cardDetails.title}</p>
-                      <p className="flex min-w-0 flex-wrap gap-x-1 text-xs text-[var(--text-secondary)]">
-                        {cardDetails.secondaryTitle && <span className="truncate">{cardDetails.secondaryTitle}</span>}
-                        <bdi className="truncate" dir="ltr">{cardDetails.slug}</bdi>
-                        <span className="truncate">· {cardDetails.genre}</span>
-                        {cardDetails.domain && <bdi className="truncate" dir="ltr">· {cardDetails.domain}</bdi>}
-                      </p>
-                    </div>
-                  </div>
+                  <AdminCatalogIdentity game={game} />
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
                     <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">
                       {game.catalog === 'pc_official' ? txt('PC رسمية', 'Official PC') : 'Web Arcade'}

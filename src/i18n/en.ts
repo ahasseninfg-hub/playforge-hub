@@ -395,6 +395,45 @@ export const en = {
     authGenericError: 'We could not complete authentication. Please try again.',
     or: 'or',
   },
+  submitGameGuide: {
+    toggleLabel: '? How to submit: field guide & example',
+    intro: 'Fill in each field with accurate details. The link example below changes with your selected platform.',
+    exampleLabel: 'Example',
+    fields: {
+      platform: { label: 'Platform', description: 'Choose where players can access the game.', example: 'PC', direction: 'auto' },
+      title: { label: 'Game title', description: 'Use the short official name shown to players.', example: 'Shadow Drift', direction: 'ltr' },
+      developer: { label: 'Developer / Studio', description: 'This name appears on the game card and your profile.', example: 'Desert Pixel Studio', direction: 'ltr' },
+      contactEmail: { label: 'Contact email', description: 'Used only for approval or rejection updates; it is private and not shown publicly.', example: 'dev@example.com', direction: 'ltr' },
+      genre: { label: 'Genre', description: 'Choose the main category so players can find your game.', example: 'Action / أكشن', direction: 'auto' },
+      tags: { label: 'Tags (optional)', description: 'Add a few short keywords separated by commas.', example: 'indie, racing, pixel-art', direction: 'ltr' },
+      arabicTitle: { label: 'Arabic title (optional)', description: 'Add a natural Arabic title for Arabic-speaking players.', example: 'انجراف الظلال', direction: 'rtl' },
+      description: { label: 'Description', description: 'Write 2–4 sentences about the game and what makes it distinctive.', example: 'A fast night-city racer with daily challenges and global leaderboards.', direction: 'ltr' },
+      arabicDescription: { label: 'Arabic description (optional)', description: 'A clear Arabic version helps local players understand the game.', example: 'لعبة سباق سريعة في شوارع ليلية مع تحديات يومية وترتيب عالمي.', direction: 'rtl' },
+      officialUrl: { label: 'Official game URL', description: 'Use a direct, safe HTTPS link; do not use URL shorteners.' },
+      coverImage: { label: 'Game cover', description: 'Upload a clear 16:9 image up to 2 MB, or provide a direct HTTPS image URL.', example: 'https://example.com/cover.jpg', direction: 'ltr' },
+    },
+    urlExamples: {
+      web: 'https://yourstudio.itch.io/shadow-drift',
+      mobile: 'https://play.google.com/store/apps/details?id=com.studio.game',
+      pc: 'https://store.steampowered.com/app/123456/Shadow_Drift/',
+    },
+    platformDetails: {
+      web: [
+        { label: 'Mobile friendly', description: 'Mark this if the game works well on touch screens.', example: 'Yes, supports phone screens', direction: 'ltr' },
+        { label: 'Controls', description: 'Tell players how to control the game.', example: 'Keyboard + touch controls', direction: 'ltr' },
+      ],
+      mobile: [
+        { label: 'Platform / Store', description: 'Choose Android, iOS, both stores, or Mobile Web.', example: 'Android', direction: 'ltr' },
+        { label: 'Price / Free label', description: 'State whether the game is free or paid.', example: 'Free', direction: 'ltr' },
+        { label: 'Other store URL (optional)', description: 'For Android & iOS, add the direct link to the second official store.', example: 'https://apps.apple.com/us/app/shadow-drift/id123456789', direction: 'ltr' },
+      ],
+      pc: [
+        { label: 'Official store', description: 'Select the store that matches your game URL.', example: 'Steam', direction: 'ltr' },
+        { label: 'Price / Free label', description: 'Show the current price or that the game is free.', example: 'Free or $9.99', direction: 'ltr' },
+      ],
+    },
+    reviewNote: 'Every game is reviewed before publishing. External iframes are not allowed; official links open directly. You can track your submission status below.',
+  },
   common: {
     loading: 'Loading...',
     cancel: 'Cancel',
