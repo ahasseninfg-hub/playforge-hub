@@ -248,7 +248,7 @@ export const Navbar: React.FC = () => {
   return (
     <>
       <header className="theme-surface sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--surface-glass)] pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-2 py-2 sm:gap-6 sm:px-4 sm:py-3.5 md:px-8">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-2 py-2 sm:gap-6 sm:px-4 sm:py-3.5 md:px-6 xl:gap-3 xl:px-5 2xl:max-w-[1680px]">
           {/* Zone 1: Custom PlayForge logo + brand wordmark */}
           <Link
             to="/"
@@ -267,7 +267,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Zone 2: Clean Single-Line Typography Navigation */}
-          <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden items-center gap-4 2xl:gap-6 xl:flex">
+          <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden items-center gap-1 2xl:gap-3 xl:flex">
             {navItems.map((item) => {
               const isActive = isNavItemActive(item.matchPaths);
               if (item.submenu) {
@@ -276,7 +276,7 @@ export const Navbar: React.FC = () => {
                     <NavLink
                       to={item.to}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm py-1.5 text-sm font-medium transition-colors duration-150 ${isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                      className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:text-sm ${isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
                     >
                       {item.label}<ChevronDown className="h-3 w-3" aria-hidden="true" />
                       <span aria-hidden="true" className={`absolute inset-x-0 -bottom-[15px] h-[2px] transition-all duration-300 ${isActive ? 'bg-[var(--accent)] opacity-100' : 'bg-transparent opacity-0'}`} />
@@ -300,7 +300,7 @@ export const Navbar: React.FC = () => {
                   key={item.to}
                   to={item.to}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative shrink-0 whitespace-nowrap rounded-sm py-1.5 text-sm font-medium transition-colors duration-150 ${
+                  className={`relative shrink-0 whitespace-nowrap rounded-sm py-1.5 text-[13px] font-medium transition-colors duration-150 2xl:text-sm ${
                     isActive
                       ? 'text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -322,29 +322,20 @@ export const Navbar: React.FC = () => {
           </nav>
 
           {/* Zone 3: Search, Theme, Language & Account Controls */}
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            {/* Desktop Ctrl+K Search Trigger */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2 xl:gap-1.5 2xl:gap-2">
+            {/* Responsive Ctrl+K Search Trigger */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label={t.nav.searchPlaceholder}
-              className="hidden h-10 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] xl:inline-flex"
+              title={t.nav.searchPlaceholder}
+              className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:h-10 sm:min-h-10 sm:w-10 sm:min-w-10 2xl:h-10 2xl:w-auto 2xl:gap-2 2xl:justify-start 2xl:px-3 2xl:text-xs 2xl:font-medium"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="max-w-[130px] truncate">{t.nav.searchPlaceholder}</span>
-              <kbd className="font-mono-tabular ms-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-tertiary)]">
+              <span className="hidden max-w-[130px] truncate 2xl:inline">{t.nav.searchPlaceholder}</span>
+              <kbd className="font-mono-tabular hidden rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-tertiary)] 2xl:inline">
                 {t.nav.searchShortcut}
               </kbd>
-            </button>
-
-            {/* Icon Search Button (Compact Viewports) */}
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label={t.nav.searchPlaceholder}
-              className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] xl:hidden sm:h-10 sm:min-h-10 sm:w-10 sm:min-w-10"
-            >
-              <Search className="h-4 w-4" aria-hidden="true" />
             </button>
 
             {/* Theme Toggle */}
@@ -365,7 +356,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={toggleLanguage}
-              className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] sm:h-10 sm:min-h-10 sm:w-auto sm:min-w-0 sm:px-3"
+              className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] sm:h-10 sm:min-h-10 sm:w-auto sm:min-w-0 sm:px-3"
             >
               <Languages className="h-3.5 w-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
               <span className="hidden sm:inline">{t.nav.language}</span>
