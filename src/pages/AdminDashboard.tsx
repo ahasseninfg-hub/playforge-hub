@@ -449,15 +449,6 @@ export const AdminDashboard: React.FC = () => {
     };
   }, [canLoadSubmissions, user?.id]);
 
-  if (authLoading || checking) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center" role="status">
-        <Loader2 className="h-7 w-7 animate-spin text-[var(--accent)]" />
-      </div>
-    );
-  }
-  if (!authorized) return <Navigate to="/" replace />;
-
   const isOwner = access?.isOwner ?? false;
   const activeGameScope: AdminScopeKey | null = tab === 'games' ? 'manage_web_games' : tab === 'pc-games' ? 'manage_pc_games' : tab === 'mobile-games' ? 'manage_mobile_games' : null;
   const hasActiveGameScope = isOwner || Boolean(activeGameScope && access?.scopes[activeGameScope]);
@@ -656,6 +647,15 @@ export const AdminDashboard: React.FC = () => {
     onCover: (file) => { void uploadCover(file); },
     onScreenshots: uploadScreenshots,
   });
+
+  if (authLoading || checking) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center" role="status">
+        <Loader2 className="h-7 w-7 animate-spin text-[var(--accent)]" />
+      </div>
+    );
+  }
+  if (!authorized) return <Navigate to="/" replace />;
 
   const deleteGame = async (entry: AdminCatalogGame) => {
     const { game, isBuiltin } = entry;
