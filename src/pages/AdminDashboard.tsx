@@ -1256,7 +1256,7 @@ export const AdminDashboard: React.FC = () => {
                           screenshots: (current.screenshots ?? []).filter((_, itemIndex) => itemIndex !== index),
                         }))
                       }
-                      className="absolute -right-2 -top-2 flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/85 text-lg leading-none text-white shadow-sm"
+                      className="absolute right-1 top-1 z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full border border-white/80 bg-rose-600 text-xl font-bold leading-none text-white shadow-lg ring-2 ring-black/50 transition-colors hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     >
                       ×
                     </button>
