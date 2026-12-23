@@ -28,11 +28,12 @@ import {
 } from '../utils/adminAccess';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { listSiteSettings } from './siteSettings';
-import { getWebArcadeCatalog } from './catalogService';
+import { getPcGameCatalog, getWebArcadeCatalog } from './catalogService';
 import type { MobileGame } from '../types/mobileGame';
 import { managedMobileGameToMetadata } from '../utils/mobileGameAdmin';
 import { isCatalogEntryVisible } from '../utils/catalogVisibility';
 import { filterVisibleBaseWebGames } from '../utils/webCatalogVisibility';
+import { mergeOfficialPcGamesForAdmin } from '../utils/pcGameCatalog';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
@@ -1000,8 +1001,11 @@ export const dataProvider = {
     if (!access.isOwner && !hasAdminScope(access.scopes, 'manage_pc_games')) {
       throw new Error('Game management permission is required.');
     }
-    const managedRows = (await loadManagedGames(true)).filter((game) => game.catalog === 'pc_official');
-    return managedRows.map((game) => ({ game, source: 'db', isBuiltin: false }));
+    const [managedRows, catalogGames] = await Promise.all([
+      loadManagedGames(true),
+      getPcGameCatalog().catch(() => []),
+    ]);
+    return mergeOfficialPcGamesForAdmin(catalogGames, managedRows);
   },
 
   async saveManagedGame(input: ManagedGame, mode: 'add' | 'edit' = 'add'): Promise<ManagedGame> {

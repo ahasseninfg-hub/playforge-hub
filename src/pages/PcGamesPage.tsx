@@ -6,7 +6,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { dataProvider } from '../services/dataProvider';
 import { getPcGameCatalog } from '../services/catalogService';
 import type { PcGameDetail } from '../types/pcGame';
-import { mapManagedPcGame, mapStaticPcGame } from '../utils/pcGameCatalog';
+import { mergeVisiblePcGameCatalog } from '../utils/pcGameCatalog';
 import { filterCatalogItems, paginateCatalogItems } from '../utils/catalogFiltering';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
 import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
@@ -33,21 +33,22 @@ export const PcGamesPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([getPcGameCatalog(), dataProvider.listVisibleOfficialPcGames()])
-      .then(([catalogResult, managedResult]) => {
+    Promise.allSettled([
+      getPcGameCatalog(),
+      dataProvider.listVisibleOfficialPcGames(),
+      dataProvider.listHiddenManagedGameSlugs(),
+    ])
+      .then(([catalogResult, managedResult, hiddenResult]) => {
         if (!active) return;
         if (catalogResult.status === 'rejected') {
           setFailed(true);
           return;
         }
-        const catalogGames = catalogResult.value.map(mapStaticPcGame);
-        const managedGames = managedResult.status === 'fulfilled' ? managedResult.value.map(mapManagedPcGame) : [];
-        const managedBySlug = new Map(managedGames.map((game) => [game.slug, game]));
-        const builtInSlugs = new Set(catalogGames.map((game) => game.slug));
-        setGames([
-          ...catalogGames.map((game) => managedBySlug.get(game.slug) ?? game),
-          ...managedGames.filter((game) => !builtInSlugs.has(game.slug)),
-        ]);
+        const managedGames = managedResult.status === 'fulfilled' ? managedResult.value : [];
+        const hiddenSlugs = new Set(hiddenResult.status === 'fulfilled'
+          ? hiddenResult.value.filter((entry) => entry.catalog === 'pc_official').map((entry) => entry.slug)
+          : []);
+        setGames(mergeVisiblePcGameCatalog(catalogResult.value, managedGames, hiddenSlugs));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

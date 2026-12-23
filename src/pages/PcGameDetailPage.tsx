@@ -11,7 +11,7 @@ import { getFreeGamesData, type FreeToPlayPcGame } from '../services/freeGamesSe
 import { getFreeToGamePcDetails } from '../services/pcGameService';
 import { getPcGameCatalog } from '../services/catalogService';
 import type { PcGameDetail } from '../types/pcGame';
-import { mapFreeToGamePcDetails, mapManagedPcGame, mapStaticPcGame } from '../utils/pcGameCatalog';
+import { mapFreeToGamePcDetails, mapManagedPcGame, mergeVisiblePcGameCatalog } from '../utils/pcGameCatalog';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
 import {
   createStorefrontLink,
@@ -195,21 +195,20 @@ export const PcGameDetailPage: React.FC = () => {
     };
 
     void (async () => {
-      const [catalogResult, managedResult, detailsResult] = await Promise.allSettled([
+      const [catalogResult, managedResult, hiddenResult, detailsResult] = await Promise.allSettled([
         getPcGameCatalog(),
         dataProvider.listVisibleOfficialPcGames(),
+        dataProvider.listHiddenManagedGameSlugs(),
         numericMatch ? getFreeToGamePcDetails(numericMatch[1]) : Promise.resolve(null),
       ]);
       if (!active) return;
-      const catalogGames = catalogResult.status === 'fulfilled' ? catalogResult.value.map(mapStaticPcGame) : [];
-      const managedGames = managedResult.status === 'fulfilled'
-        ? managedResult.value.map((entry) => mapManagedPcGame(entry))
-        : [];
-      const managedBySlug = new Map(managedGames.map((entry) => [entry.slug, entry]));
-      const mergedCatalog = [
-        ...catalogGames.map((entry) => managedBySlug.get(entry.slug) ?? entry),
-        ...managedGames.filter((entry) => !catalogGames.some((catalogGame) => catalogGame.slug === entry.slug)),
-      ];
+      const catalogGames = catalogResult.status === 'fulfilled' ? catalogResult.value : [];
+      const managedRows = managedResult.status === 'fulfilled' ? managedResult.value : [];
+      const managedGames = managedRows.map((entry) => mapManagedPcGame(entry));
+      const hiddenSlugs = new Set(hiddenResult.status === 'fulfilled'
+        ? hiddenResult.value.filter((entry) => entry.catalog === 'pc_official').map((entry) => entry.slug)
+        : []);
+      const mergedCatalog = mergeVisiblePcGameCatalog(catalogGames, managedRows, hiddenSlugs);
       const foundManaged = managedGames.find((entry) => entry.slug === slug);
       const foundStatic = mergedCatalog.find((entry) => entry.slug === slug);
       const foundFreeToGame = detailsResult.status === 'fulfilled' && detailsResult.value

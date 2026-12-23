@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ManagedGame } from '../types';
-import { getFreeToGameSlug, isSupportedManagedGameCatalog, mapManagedPcGame, validateOfficialStoreLinks } from './pcGameCatalog';
+import type { PcCatalogEntry } from '../types/catalogs';
+import {
+  getFreeToGameSlug,
+  getPcGameCatalogKey,
+  isSupportedManagedGameCatalog,
+  mapManagedPcGame,
+  mapStaticPcGameToManagedGame,
+  mergeOfficialPcGamesForAdmin,
+  mergeVisiblePcGameCatalog,
+  validateOfficialStoreLinks,
+} from './pcGameCatalog';
 import { prepareManagedGameSave } from './managedGameSave';
 
 const managedPcGame: ManagedGame = {
@@ -27,6 +37,25 @@ const managedPcGame: ManagedGame = {
   },
 };
 
+const staticPcGame: PcCatalogEntry = {
+  id: 'pc-steam-632470',
+  slug: 'disco-elysium-the-final-cut',
+  title_en: 'Disco Elysium - The Final Cut',
+  title_ar: 'Disco Elysium - The Final Cut',
+  summary_en: 'Static English summary',
+  summary_ar: 'Static Arabic summary',
+  genre: 'RPG',
+  tags: ['PC'],
+  pricing: 'paid',
+  publisher: 'Static publisher',
+  developer: 'Static developer',
+  releaseYear: '2019',
+  steamAppId: '632470',
+  officialUrl: 'https://store.steampowered.com/app/632470/',
+  coverUrl: 'https://cdn.example/disco.webp',
+  source: 'steam',
+};
+
 describe('Official PC game catalog handling', () => {
   it('accepts supported storefronts only with HTTPS URLs', () => {
     expect(validateOfficialStoreLinks([{ platform: 'Steam', url: 'https://store.steampowered.com/app/1' }])).toHaveLength(1);
@@ -45,6 +74,56 @@ describe('Official PC game catalog handling', () => {
       storeLinks: [{ platform: 'steam', label: 'Steam', url: 'https://store.steampowered.com/app/1', domain: 'store.steampowered.com' }],
       performanceWeight: 'heavy',
     });
+  });
+
+  it('maps static catalog entries into editable PC managed-game records without database IDs', () => {
+    const mapped = mapStaticPcGameToManagedGame(staticPcGame);
+
+    expect(mapped).toMatchObject({
+      catalog: 'pc_official',
+      slug: staticPcGame.slug,
+      title_en: staticPcGame.title_en,
+      cover_url: staticPcGame.coverUrl,
+      featured_hero: false,
+      hidden: false,
+      payload: {
+        officialStoreLinks: [{ platform: 'Steam', url: staticPcGame.officialUrl }],
+        pricing: 'paid',
+        publisher: 'Static publisher',
+        developer: 'Static developer',
+        releaseDate: '2019',
+      },
+    });
+    expect(mapped).not.toHaveProperty('id');
+  });
+
+  it('uses the public slug key and lets hidden database overrides replace static fields in Admin', () => {
+    const override: ManagedGame = {
+      ...mapStaticPcGameToManagedGame(staticPcGame),
+      ...managedPcGame,
+      id: 'managed-pc-override',
+      slug: staticPcGame.slug,
+      title_en: 'Admin title',
+      hidden: true,
+      featured_hero: true,
+    };
+    const adminEntries = mergeOfficialPcGamesForAdmin([staticPcGame], [override]);
+
+    expect(getPcGameCatalogKey(override)).toBe(getPcGameCatalogKey(staticPcGame));
+    expect(adminEntries).toHaveLength(1);
+    expect(adminEntries[0]).toMatchObject({ game: override, source: 'db', isBuiltin: true });
+    expect(mergeVisiblePcGameCatalog([staticPcGame], [], new Set([staticPcGame.slug]))).toEqual([]);
+  });
+
+  it('merges visible PC overrides and custom DB rows without duplicate static slugs', () => {
+    const override = { ...managedPcGame, slug: staticPcGame.slug };
+    const custom = { ...managedPcGame, slug: 'custom-pc-game', title_en: 'Custom PC game' };
+    const merged = mergeVisiblePcGameCatalog([staticPcGame], [override, custom]);
+
+    expect(merged).toHaveLength(2);
+    expect(merged.filter((game) => game.slug === staticPcGame.slug)).toHaveLength(1);
+    expect(merged.find((game) => game.slug === staticPcGame.slug)?.titleEn).toBe(override.title_en);
+    expect(merged.find((game) => game.slug === custom.slug)?.titleEn).toBe(custom.title_en);
   });
 
   it('uses the ftg numeric slug namespace and does not permit the retired catalog', () => {

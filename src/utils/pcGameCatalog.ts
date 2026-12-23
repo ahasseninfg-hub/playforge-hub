@@ -1,4 +1,4 @@
-import type { ManagedGame, OfficialStoreLink, OfficialStorePlatform, PcSystemRequirements } from '../types';
+import type { AdminCatalogGame, ManagedGame, OfficialStoreLink, OfficialStorePlatform, PcSystemRequirements } from '../types';
 import type { FreeToGamePcDetails, PcGameDetail } from '../types/pcGame';
 import type { PcCatalogEntry } from '../types/catalogs';
 import { createStorefrontLink, getStorePlatformId, normalizeStorefrontLinks, sanitizeStoreUrl, sortAdminStoreLinks } from './pcStorefronts';
@@ -120,6 +120,84 @@ export function mapStaticPcGame(game: PcCatalogEntry): PcGameDetail {
     recommendedRequirements: {},
     performanceWeight: 'medium',
   };
+}
+
+export function getPcGameCatalogKey(game: { slug: string }): string {
+  return game.slug;
+}
+
+export function mapStaticPcGameToManagedGame(game: PcCatalogEntry): ManagedGame {
+  return {
+    catalog: 'pc_official',
+    slug: game.slug,
+    title_en: game.title_en,
+    title_ar: game.title_ar,
+    summary_en: game.summary_en,
+    summary_ar: game.summary_ar,
+    genre: game.genre,
+    tags: [...game.tags],
+    screenshots: [],
+    rating: game.rating ?? 4.5,
+    play_url: '',
+    cover_url: game.coverUrl,
+    featured_hero: false,
+    hidden: false,
+    allow_iframe: false,
+    payload: {
+      officialStoreLinks: [{ platform: 'Steam', url: game.officialUrl }],
+      pricing: game.pricing,
+      publisher: game.publisher,
+      developer: game.developer,
+      releaseDate: game.releaseYear,
+      ...(game.steamAppId ? { steamAppId: game.steamAppId } : {}),
+      catalogSource: game.source,
+    },
+  };
+}
+
+export function mergeOfficialPcGamesForAdmin(
+  catalogGames: PcCatalogEntry[],
+  managedGames: ManagedGame[]
+): AdminCatalogGame[] {
+  const managedRows = managedGames.filter((game) => game.catalog === 'pc_official');
+  const managedByKey = new Map(managedRows.map((game) => [getPcGameCatalogKey(game), game]));
+  const catalogKeys = new Set(catalogGames.map(getPcGameCatalogKey));
+
+  return [
+    ...catalogGames.map((catalogGame) => {
+      const key = getPcGameCatalogKey(catalogGame);
+      const override = managedByKey.get(key);
+      return {
+        game: override ?? mapStaticPcGameToManagedGame(catalogGame),
+        source: override ? 'db' as const : 'built-in' as const,
+        isBuiltin: true,
+      };
+    }),
+    ...managedRows
+      .filter((game) => !catalogKeys.has(getPcGameCatalogKey(game)))
+      .map((game) => ({ game, source: 'db' as const, isBuiltin: false })),
+  ];
+}
+
+export function mergeVisiblePcGameCatalog(
+  catalogGames: PcCatalogEntry[],
+  managedGames: ManagedGame[],
+  hiddenSlugs: ReadonlySet<string> = new Set()
+): PcGameDetail[] {
+  const catalogKeys = new Set(catalogGames.map(getPcGameCatalogKey));
+  const managedByKey = new Map(managedGames.map((game) => [getPcGameCatalogKey(game), game]));
+
+  return [
+    ...catalogGames
+      .filter((game) => !hiddenSlugs.has(getPcGameCatalogKey(game)))
+      .map((game) => {
+        const override = managedByKey.get(getPcGameCatalogKey(game));
+        return override ? mapManagedPcGame(override) : mapStaticPcGame(game);
+      }),
+    ...managedGames
+      .filter((game) => !catalogKeys.has(getPcGameCatalogKey(game)))
+      .map(mapManagedPcGame),
+  ];
 }
 
 export function mapFreeToGamePcDetails(game: FreeToGamePcDetails): PcGameDetail {
