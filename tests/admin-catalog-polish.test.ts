@@ -12,7 +12,9 @@ describe('admin catalog display and form direction', () => {
     expect(dashboard).toContain('catalogCounts.visible} visible');
     expect(dashboard).toContain('catalogCounts.hidden} hidden');
     expect(dashboard).not.toContain('publicWebGameCount');
-    expect(mobileAdmin).toContain('space-y-5 text-[var(--text-primary)]');
+    expect(mobileAdmin).toContain('lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]');
+    expect(mobileAdmin).toContain('bg-[var(--accent)] text-[var(--on-accent)]');
+    expect(mobileAdmin).toContain('entry.managed && canDelete');
     expect(mobileAdmin).toContain('entry.game.title');
   });
 

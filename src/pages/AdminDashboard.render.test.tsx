@@ -176,7 +176,7 @@ describe('AdminDashboard mounted render regression', () => {
   it.each([
     ['games', 'Web Arcade catalog'],
     ['pc-games', 'Official PC Games catalog'],
-    ['mobile-games', 'Mobile Games Manager'],
+    ['mobile-games', 'Mobile Games'],
     ['submissions', 'Game Submission Review'],
   ])('renders the authenticated owner dashboard on the %s tab without an ErrorBoundary fallback', async (tab, heading) => {
     renderDashboard(tab);
