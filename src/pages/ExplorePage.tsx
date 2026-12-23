@@ -39,7 +39,7 @@ const GENRES = [
   'Platformer',
   'Sci-Fi',
 ] as const;
-const DIFFICULTIES: DifficultyLevel[] = ['Easy', 'Medium', 'Hard'];
+const DIFFICULTIES: DifficultyLevel[] = ['Easy', 'Medium', 'Hard', 'Variable'];
 
 type HomeCategoryTab =
   | 'all'
@@ -387,7 +387,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
         getPlatformLabel(a.platform, lang),
         a.playtime_label,
         typeof a.rating === 'number' ? `★ ${a.rating.toFixed(1)}` : '60 FPS',
-      ],
+      ].filter((segment): segment is string => Boolean(segment)),
       primaryLabel: t.home.playInstantly,
       secondaryLabel: t.home.heroViewDetails,
       onPrimaryAction: () => navigate(`/game/${a.slug}`),
@@ -412,7 +412,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
           t.genres[g.genre] ?? g.genre,
           g.playtime_label,
           typeof g.rating === 'number' ? `★ ${g.rating.toFixed(1)}` : 'HTML5 / WebGL2',
-        ],
+        ].filter((segment): segment is string => Boolean(segment)),
         primaryLabel: t.home.playInstantly,
         secondaryLabel: t.home.heroViewDetails,
         onPrimaryAction: () => navigate(`/game/${g.slug}`),
@@ -620,7 +620,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                   <option value="ALL">{t.explore.allDifficulties}</option>
                   {DIFFICULTIES.map((d) => (
                     <option key={d} value={d}>
-                      {t.explore.difficulty[d]}
+                      {d === 'Variable' ? (lang === 'ar' ? 'متغيرة' : 'Variable') : t.explore.difficulty[d]}
                     </option>
                   ))}
                 </select>

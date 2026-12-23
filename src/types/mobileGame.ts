@@ -1,3 +1,5 @@
+import type { DifficultyLevel, GameControl } from './index';
+
 export type MobileGameMode = 'store' | 'mobile_web' | 'hybrid';
 export type MobilePlatform = 'android' | 'ios' | 'mobile_web';
 export type MobileGameGenre =
@@ -37,6 +39,9 @@ export interface MobileGame {
   summary_en: string;
   coverUrl: string;
   officialLinks: MobileGameOfficialLinks;
+  controls?: GameControl[];
+  difficulty?: DifficultyLevel | null;
+  estimated_duration?: string | null;
   featured?: boolean;
   hidden?: boolean;
 }

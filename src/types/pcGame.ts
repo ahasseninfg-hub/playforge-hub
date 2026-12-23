@@ -1,4 +1,4 @@
-import type { PcSystemRequirements } from './index';
+import type { DifficultyLevel, GameControl, PcSystemRequirements } from './index';
 import type { ResolvedStorefrontLink } from '../utils/pcStorefronts';
 
 export interface FreeToGamePcDetails {
@@ -36,5 +36,8 @@ export interface PcGameDetail {
   storeLinks: ResolvedStorefrontLink[];
   minimumRequirements: PcSystemRequirements;
   recommendedRequirements: PcSystemRequirements;
+  controls?: GameControl[];
+  difficulty?: DifficultyLevel;
+  estimated_duration?: string;
   performanceWeight?: 'light' | 'medium' | 'heavy' | 'ultra';
 }

@@ -149,7 +149,7 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
           <bdi dir="ltr">{title}</bdi>
         </h3>
         <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
-          {genreLabel} · {platformLabel} · {formatPlaytimeLabel(game.playtime_label, lang)}
+          {genreLabel} · {platformLabel}{game.playtime_label ? ` · ${formatPlaytimeLabel(game.playtime_label, lang)}` : ''}
           {typeof game.rating === 'number' ? ` · ★ ${game.rating.toFixed(1)}` : ''}
         </p>
       </div>

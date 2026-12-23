@@ -27,39 +27,6 @@ export interface CompactWebEntry {
   cover_url?: string;
 }
 
-const DEFAULT_CONTROLS_BY_GENRE: Record<string, ControlBinding[]> = {
-  'Magic & Fantasy': [
-    { keys: ['W', 'A', 'S', 'D'], actionEn: 'Move Character', actionAr: 'تحريك الشخصية' },
-    { keys: ['Mouse'], actionEn: 'Aim & Cast Spells', actionAr: 'التصويب وإطلاق السحر' },
-    { keys: ['1', '4'], actionEn: 'Elemental Skills', actionAr: 'مهارات العناصر' },
-  ],
-  '3D & RPG': [
-    { keys: ['W', 'A', 'S', 'D'], actionEn: 'Explore World', actionAr: 'استكشاف العالم' },
-    { keys: ['Left Click'], actionEn: 'Attack / Interact', actionAr: 'هجوم / تفاعل' },
-    { keys: ['Space'], actionEn: 'Jump / Dodge', actionAr: 'قفز / مراوغة' },
-  ],
-  Action: [
-    { keys: ['W', 'A', 'S', 'D'], actionEn: 'Move', actionAr: 'الحركة' },
-    { keys: ['Left Click', 'Right Click'], actionEn: 'Shoot / Aim', actionAr: 'إطلاق / تصويب' },
-    { keys: ['Space'], actionEn: 'Jump / Dash', actionAr: 'قفز / اندفاع' },
-  ],
-  Arcade: [
-    { keys: ['↑', '↓', '←', '→'], actionEn: 'Steer / Drive', actionAr: 'التوجيه / القيادة' },
-    { keys: ['Space'], actionEn: 'Action / Boost', actionAr: 'إجراء / تسريع' },
-  ],
-  Platformer: [
-    { keys: ['W', 'A', 'S', 'D'], actionEn: 'Run & Climb', actionAr: 'الجري والتسلق' },
-    { keys: ['Space'], actionEn: 'Jump', actionAr: 'القفز' },
-  ],
-  Strategy: [
-    { keys: ['Left Click'], actionEn: 'Command / Select', actionAr: 'توجيه / اختيار' },
-    { keys: ['Scroll'], actionEn: 'Zoom Map', actionAr: 'تكبير الخريطة' },
-  ],
-  Puzzle: [
-    { keys: ['Left Click', 'Keyboard'], actionEn: 'Solve & Input', actionAr: 'الحل والإدخال' },
-  ],
-};
-
 export function hydrateWebArcadeEntries(
   entries: CompactWebEntry[],
   baseTimestampMs = Date.parse('2026-06-01T12:00:00Z')
@@ -100,14 +67,13 @@ export function hydrateWebArcadeEntries(
         'اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.',
         'احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت.',
       ],
-      controls_json:
-        g.controls ?? DEFAULT_CONTROLS_BY_GENRE[g.genre] ?? DEFAULT_CONTROLS_BY_GENRE.Arcade,
+      controls_json: g.controls ?? [],
       external_url: g.external_url,
       platform: 'Web',
       genre: g.genre,
       genres: g.genres && g.genres.length ? g.genres : [g.genre],
-      difficulty: g.difficulty ?? 'Medium',
-      playtime_label: g.playtime_label ?? '10-25 min',
+      difficulty: g.difficulty,
+      playtime_label: g.playtime_label,
       cover_url: poster,
       screenshots: [poster],
       tags: g.tags,

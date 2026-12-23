@@ -11,6 +11,7 @@ import {
 import { EmptyState } from '../components/EmptyState';
 import { ExternalGameCard } from '../components/GameCard';
 import { GameCoverImage } from '../components/GameCoverImage';
+import { GameDetailsCard } from '../components/GameDetailsCard';
 import { getPlatformLabel } from '../config/platforms';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -243,8 +244,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                 </span>
                 <span>·</span>
                 <span>{t.genres[externalGame.genre] ?? externalGame.genre}</span>
-                <span>·</span>
-                <span>{formatPlaytimeLabel(externalGame.playtime_label, lang)}</span>
+                {externalGame.playtime_label && <><span>·</span><span>{formatPlaytimeLabel(externalGame.playtime_label, lang)}</span></>}
                 <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
                   <Star aria-hidden="true" className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" />
                   {(externalGame.rating ?? 4.5).toFixed(1)}
@@ -396,51 +396,15 @@ export const ExternalGameDetailPage: React.FC = () => {
             )}
           </div>
 
-          {/* Right Column: Controls & Metadata Sidebar */}
-          <aside className="lg:col-span-1">
-            <div className="theme-surface rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6">
-              <h2 className="font-display mb-4 text-lg font-semibold text-[var(--text-primary)]">
-                {t.guide.tabs.controls}
-              </h2>
-              <div className="space-y-3">
-                {externalGame.controls_json.map((ctrl, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3"
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {ctrl.keys.map((k) => (
-                        <kbd
-                          key={k}
-                          className="font-mono-tabular rounded border border-[var(--border-strong)] bg-[var(--surface-container)] px-2 py-0.5 text-xs font-semibold text-[var(--text-primary)]"
-                        >
-                          {k}
-                        </kbd>
-                      ))}
-                    </div>
-                    <span className="text-xs font-medium text-[var(--text-secondary)]">
-                      {lang === 'ar' ? ctrl.actionAr : ctrl.actionEn}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <dl className="mt-5 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] pt-2 text-xs">
-                <div className="flex items-center justify-between py-2.5">
-                  <dt className="text-[var(--text-secondary)]">{t.guide.difficulty}</dt>
-                  <dd className="font-semibold text-[var(--text-primary)]">
-                    {t.explore.difficulty[externalGame.difficulty]}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between py-2.5">
-                  <dt className="text-[var(--text-secondary)]">{t.guide.playtime}</dt>
-                  <dd className="font-mono-tabular font-semibold text-[var(--text-primary)]">
-                    {formatPlaytimeLabel(externalGame.playtime_label, lang)}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </aside>
+          {(externalGame.controls?.length || externalGame.controls_json.length || externalGame.difficulty || externalGame.estimated_duration || externalGame.playtime_label) ? <aside className="lg:col-span-1">
+            <GameDetailsCard
+              controls={externalGame.controls}
+              legacyControls={externalGame.controls_json}
+              difficulty={externalGame.difficulty}
+              estimatedDuration={externalGame.estimated_duration ?? externalGame.playtime_label}
+              isArabic={lang === 'ar'}
+            />
+          </aside> : null}
         </div>
 
         {similarGames.length > 0 && (

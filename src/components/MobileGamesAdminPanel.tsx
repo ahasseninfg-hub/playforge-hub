@@ -14,6 +14,8 @@ import { isMissingGameCover } from '../utils/gameCover';
 import { appendScreenshotUrls, formatCompressionStats, MAX_GAME_SCREENSHOTS } from '../utils/clipboardImage';
 import { useFormImagePaste } from '../hooks/useFormImagePaste';
 import { ImagePasteTargetSwitcher, PasteImageZone } from './PasteImageZone';
+import { OptionalGameDetailsFields } from './admin/OptionalGameDetailsFields';
+import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../utils/gameDetails';
 
 const PAGE_SIZE = 24;
 type ListingFilter = 'all' | 'store' | 'web' | 'database' | 'hidden' | 'featured';
@@ -74,6 +76,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
   const [featured, setFeatured] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [form, setForm] = useState<MobileAdminForm>(EMPTY_FORM);
+  const [gameDetails, setGameDetails] = useState<OptionalGameDetails>(emptyOptionalGameDetails);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
@@ -136,10 +139,12 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
   const resetForm = () => {
     setEditingSlug(null); setTitle(''); setSlug(''); setSlugTouched(false); setSummaryAr(''); setSummaryEn(''); setCoverUrl('');
     setRating(4.5); setFeatured(false); setHidden(false); setForm(EMPTY_FORM); setFormError(''); setCoverCompression(null); setCoverUploadError(null); setScreenshots([]); setScreenshotCompression(null);
+    setGameDetails(emptyOptionalGameDetails());
   };
   const editEntry = ({ game }: MobileAdminEntry) => {
     setEditingSlug(game.slug); setTitle(game.title); setSlug(game.slug); setSlugTouched(true); setSummaryAr(game.summary_ar); setSummaryEn(game.summary_en);
     setCoverUrl(game.coverUrl); setRating(game.rating ?? 4.5); setFeatured(game.featured === true); setHidden(game.hidden === true);
+    setGameDetails(readOptionalGameDetails(game));
     setScreenshots([...(entries.find((entry) => entry.game.slug === game.slug)?.managed?.screenshots ?? [])]);
     setForm({ ...EMPTY_FORM, developer: game.developer, mode: game.mode, platforms: [...game.platforms], genre: game.genre, orientation: game.orientation, pricing: game.pricing, offlinePlayable: game.offlinePlayable, multiplayer: game.multiplayer, sizeLabel: game.sizeLabel, googlePlay: game.officialLinks.googlePlay ?? '', appStore: game.officialLinks.appStore ?? '', webPlay: game.officialLinks.webPlay ?? '', officialSite: game.officialLinks.officialSite ?? '' });
     setFormError(''); setCoverCompression(null); setCoverUploadError(null); setScreenshotCompression(null); formRef.current?.scrollIntoView({ behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches), block: 'start' });
@@ -222,7 +227,15 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
       summary_ar: summaryAr.trim(), summary_en: summaryEn.trim(), coverUrl: coverUrl.trim(),
     });
     if (!metadata) { setFormError(text('تحقق من روابط المتاجر والمنصات المحددة.', 'Check store links against the selected platforms.')); return; }
-    const managed: ManagedGame = mobileGameToManagedGame({ ...metadata, featured, hidden }, existing, screenshots);
+    const savedDetails = readOptionalGameDetails(optionalDetailsToMetadata(gameDetails));
+    const managed: ManagedGame = mobileGameToManagedGame({
+      ...metadata,
+      ...savedDetails,
+      difficulty: savedDetails.difficulty ?? null,
+      estimated_duration: savedDetails.estimated_duration ?? null,
+      featured,
+      hidden,
+    }, existing, screenshots);
     setSaving(true); setFormError('');
     try {
       await dataProvider.saveManagedGame(managed, existing ? 'edit' : 'add');
@@ -289,7 +302,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
       </button>
     </header>
 
-    {(canAdd || (editingSlug && canEdit)) && <form ref={formRef} onSubmit={(event) => void save(event)} onPaste={formImagePaste.handleFormPaste} className="mobile-admin-form min-w-0 scroll-mt-6 space-y-4 self-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-4 lg:row-start-1">
+    {(canAdd || (editingSlug && canEdit)) && <form ref={formRef} onSubmit={(event) => void save(event)} onPaste={formImagePaste.handleFormPaste} className="mobile-admin-form min-h-0 min-w-0 scroll-mt-[calc(5rem+env(safe-area-inset-top))] space-y-4 self-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5 lg:sticky lg:top-[calc(5rem+env(safe-area-inset-top))] lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:max-h-[calc(100dvh-6.5rem-env(safe-area-inset-top))] lg:overflow-y-auto lg:overscroll-contain lg:pe-5 lg:pb-6 admin-form-scrollbar">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-display text-base font-bold">{editingSlug ? text('تعديل لعبة الهاتف', 'Edit Mobile Game') : text('إضافة لعبة هاتف', 'Add Mobile Game')}</h3>
         {editingSlug && <button type="button" onClick={resetForm} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]"><X aria-hidden="true" className="h-4 w-4" />{text('إلغاء التعديل', 'Cancel edit')}</button>}
@@ -320,6 +333,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
         <label className="block min-w-0 text-xs font-semibold">{text('الوصف بالعربية', 'Arabic summary')}<textarea dir="rtl" value={summaryAr} onChange={(event) => setSummaryAr(event.target.value)} rows={3} className="mt-1 w-full min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-base sm:text-sm" required /></label>
         <label className="block min-w-0 text-xs font-semibold">{text('الوصف بالإنجليزية', 'English summary')}<textarea dir="ltr" value={summaryEn} onChange={(event) => setSummaryEn(event.target.value)} rows={3} className="mt-1 w-full min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required /></label>
       </div>
+      <OptionalGameDetailsFields value={gameDetails} onChange={setGameDetails} isArabic={isArabic} />
       <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_100px]"><AdminCoverImageField value={coverUrl} onChange={(value) => { setCoverUrl(value); setCoverCompression(null); setCoverUploadError(null); }} onUpload={uploadCover} isArabic={isArabic} uploading={coverUploading} error={coverUploadError} compression={coverCompression} onFocusTarget={() => formImagePaste.selectTarget('cover')} /><label className="block min-w-0 text-xs font-semibold">{text('التقييم من 5', 'Rating / 5')}<input type="number" min="1" max="5" step="0.1" value={rating} onChange={(event) => setRating(Number(event.target.value))} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label></div>
       <ImagePasteTargetSwitcher target={formImagePaste.target} isArabic={isArabic} onChange={formImagePaste.selectTarget} />
       <PasteImageZone purpose="screenshot" isArabic={isArabic} multiple count={screenshots.length} maxFiles={MAX_GAME_SCREENSHOTS} uploading={screenshotsUploading} onFiles={uploadScreenshots} onFocusTarget={() => formImagePaste.selectTarget('screenshot')} onLimitExceeded={(overflow) => showToast(text(`تجاوزت الحد الأقصى؛ لم تُضف ${overflow} صورة.`, `The screenshot limit was exceeded; ${overflow} image${overflow === 1 ? '' : 's'} were not added.`), 'error')} />

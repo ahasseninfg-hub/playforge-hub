@@ -20,7 +20,9 @@ describe('shared image-paste form integration', () => {
     expect(mobileAdmin).toContain('onPaste={formImagePaste.handleFormPaste}');
     expect(mobileAdmin).toContain('onFiles={uploadScreenshots}');
     expect(mobileAdmin).toContain('appendScreenshotUrls(current, successful.map((result) => result.url))');
-    expect(mobileAdmin).toContain('mobileGameToManagedGame({ ...metadata, featured, hidden }, existing, screenshots)');
+    expect(mobileAdmin).toContain('const managed: ManagedGame = mobileGameToManagedGame({');
+    expect(mobileAdmin).toContain('estimated_duration: savedDetails.estimated_duration ?? null,');
+    expect(mobileAdmin).toContain('}, existing, screenshots);');
     expect(mobileAdmin).toContain('className="absolute -right-2 -top-2 flex min-h-11 min-w-11');
   });
 

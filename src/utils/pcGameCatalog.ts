@@ -2,6 +2,7 @@ import type { AdminCatalogGame, ManagedGame, OfficialStoreLink, OfficialStorePla
 import type { FreeToGamePcDetails, PcGameDetail } from '../types/pcGame';
 import type { PcCatalogEntry } from '../types/catalogs';
 import { createStorefrontLink, getStorePlatformId, normalizeStorefrontLinks, sanitizeStoreUrl, sortAdminStoreLinks } from './pcStorefronts';
+import { readOptionalGameDetails } from './gameDetails';
 
 export const OFFICIAL_STORE_PLATFORMS: OfficialStorePlatform[] = [
   'Steam',
@@ -69,6 +70,7 @@ function pcRequirements(value: unknown): PcSystemRequirements {
 export function mapManagedPcGame(game: ManagedGame): PcGameDetail {
   const payload = game.payload ?? {};
   const performanceWeight = payload.performanceWeight;
+  const gameDetails = readOptionalGameDetails(payload);
   return {
     id: game.id ?? game.slug,
     slug: game.slug,
@@ -89,6 +91,9 @@ export function mapManagedPcGame(game: ManagedGame): PcGameDetail {
     storeLinks: normalizeStorefrontLinks(payload.officialStoreLinks),
     minimumRequirements: pcRequirements(game.minimum_requirements),
     recommendedRequirements: pcRequirements(payload.recommendedRequirements),
+    controls: gameDetails.controls,
+    difficulty: gameDetails.difficulty,
+    estimated_duration: gameDetails.estimated_duration,
     performanceWeight:
       performanceWeight === 'light' || performanceWeight === 'medium' || performanceWeight === 'heavy' || performanceWeight === 'ultra'
         ? performanceWeight

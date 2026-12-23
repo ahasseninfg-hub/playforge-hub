@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ExternalLink, Gamepad2, Pencil, Star, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { GameCoverImage } from '../components/GameCoverImage';
+import { GameDetailsCard } from '../components/GameDetailsCard';
 import { PcSpecChecker } from '../components/PcSpecChecker';
 import { SteamUpdatesWidget } from '../components/PcPulsePanels';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -344,6 +345,7 @@ export const PcGameDetailPage: React.FC = () => {
               <h2 className="mb-3 font-display text-xl font-bold">{isArabic ? 'نبذة عن اللعبة' : 'About this game'}</h2>
               <p className="max-w-prose whitespace-pre-line text-[15px] leading-relaxed text-[var(--text-secondary)]">{summary || (isArabic ? 'لا يوجد وصف متاح حالياً.' : 'No description is available yet.')}</p>
             </section>
+            <GameDetailsCard controls={game.controls} difficulty={game.difficulty} estimatedDuration={game.estimated_duration} isArabic={isArabic} />
             {safeStoreLinks.length > 0 && (
               <section id="official-storefronts" className="scroll-mt-24 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5">
                 <div className="mb-4">

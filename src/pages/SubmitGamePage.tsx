@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ExternalLink, Gamepad2, Loader2, Send } from 'lucide-react';
 import { AdminCoverImageField } from '../components/AdminCoverImageField';
+import { OptionalGameDetailsFields } from '../components/admin/OptionalGameDetailsFields';
 import { SubmitGameGuide } from '../components/SubmitGameGuide';
 import { useFormImagePaste } from '../hooks/useFormImagePaste';
 import { useAuth } from '../contexts/AuthContext';
@@ -11,6 +12,7 @@ import type { GameSubmission, GameSubmissionPlatform } from '../types';
 import { isSafeAdminCoverUrl } from '../utils/adminCoverUpload';
 import { parseSafeSubmissionUrl, submissionPlatformFromQuery, validateGameSubmission } from '../utils/gameSubmission';
 import { formatGameSubmissionError } from '../utils/gameSubmissionErrors';
+import { emptyOptionalGameDetails, optionalDetailsToMetadata, type OptionalGameDetails } from '../utils/gameDetails';
 import { getSubmissionContactEmail, listMyGameSubmissions, submitGameSubmission, uploadGameSubmissionCover } from '../services/gameSubmissionService';
 
 const PLATFORM_GENRES = ['Action', 'Adventure', 'Arcade', 'Battle Royale', 'Casual', 'Puzzle', 'Racing', 'RPG', 'Sports', 'Strategy'];
@@ -38,7 +40,7 @@ export const SubmitGamePage: React.FC = () => {
   const [secondaryUrl, setSecondaryUrl] = useState('');
   const [priceLabel, setPriceLabel] = useState('Free');
   const [mobileFriendly, setMobileFriendly] = useState(true);
-  const [controls, setControls] = useState('Touch controls');
+  const [gameDetails, setGameDetails] = useState<OptionalGameDetails>(emptyOptionalGameDetails);
   const [uploading, setUploading] = useState(false);
   const [compression, setCompression] = useState<{ originalSize: number; compressedSize: number; savingsPercent: number } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -135,7 +137,8 @@ export const SubmitGamePage: React.FC = () => {
           rating: 4.5,
           mode: mobileOs === 'Mobile Web' ? 'mobile_web' : secondaryUrl.trim() ? 'hybrid' : 'store',
         } : {}),
-        ...(platform === 'web' ? { mobileFriendly, controls } : {}),
+        ...(platform === 'web' ? { mobileFriendly } : {}),
+        ...optionalDetailsToMetadata(gameDetails),
       };
       const result = await submitGameSubmission({
         user_id: user.id,
@@ -152,6 +155,7 @@ export const SubmitGamePage: React.FC = () => {
       });
       setSubmissions((current) => [result, ...current]);
       setTitle(''); setTitleAr(''); setDescription(''); setDescriptionAr(''); setTags(''); setGameUrl(''); setCoverUrl(''); setSecondaryUrl('');
+      setGameDetails(emptyOptionalGameDetails());
       showToast(text('تم استلام طلبك للمراجعة.', 'Your submission was sent for review.'), 'success');
     } catch (submitError) {
       const message = submitError instanceof Error ? submitError.message : '';
@@ -224,10 +228,9 @@ export const SubmitGamePage: React.FC = () => {
           <label className="text-sm font-semibold">{text('السعر / مجاني', 'Price / Free label')}<input value={priceLabel} onChange={(event) => setPriceLabel(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>
           {mobileOs === 'Android & iOS' && <label className="text-sm font-semibold sm:col-span-2">{text('رابط المتجر الآخر (اختياري)', 'Other store URL (optional)')}<input dir="ltr" type="url" value={secondaryUrl} onChange={(event) => setSecondaryUrl(event.target.value)} placeholder="https://" className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>}
         </div>}
-        {platform === 'web' && <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm"><input type="checkbox" checked={mobileFriendly} onChange={(event) => setMobileFriendly(event.target.checked)} className="accent-[var(--accent)]" />{text('متوافقة مع الهاتف', 'Mobile friendly')}</label>
-          <label className="text-sm font-semibold">{text('التحكم', 'Controls')}<input value={controls} onChange={(event) => setControls(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>
-        </div>}
+        {platform === 'web' && <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm"><input type="checkbox" checked={mobileFriendly} onChange={(event) => setMobileFriendly(event.target.checked)} className="accent-[var(--accent)]" />{text('متوافقة مع الهاتف', 'Mobile friendly')}</label>}
+
+        <OptionalGameDetailsFields value={gameDetails} onChange={setGameDetails} isArabic={isArabic} />
 
         <label className="block text-sm font-semibold">{text('الوصف', 'Description')}<textarea dir="ltr" required maxLength={4000} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className="mt-1 min-h-28 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-left text-base sm:text-sm" /><span className="mt-1 block text-end text-xs text-[var(--text-secondary)]">{description.length}/4000</span></label>
         <label className="block text-sm font-semibold">{text('الوصف بالعربية (اختياري)', 'Arabic description (optional)')}<textarea dir="rtl" rows={3} value={descriptionAr} onChange={(event) => setDescriptionAr(event.target.value)} className="mt-1 min-h-24 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" /></label>

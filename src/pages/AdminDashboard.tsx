@@ -70,6 +70,8 @@ import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditServi
 import { beginAdminTabStripDrag, consumeAdminTabClickSuppression, createAdminTabStripDragState, getAdminTabLogicalAction, getAdminTabScrollDelta, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
 import { appendScreenshotUrls, formatCompressionStats, MAX_GAME_SCREENSHOTS } from '../utils/clipboardImage';
 import { useFormImagePaste } from '../hooks/useFormImagePaste';
+import { OptionalGameDetailsFields } from '../components/admin/OptionalGameDetailsFields';
+import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../utils/gameDetails';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'ai-hub' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
 const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'ai-hub', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
@@ -216,6 +218,7 @@ export const AdminDashboard: React.FC = () => {
     support_email: '',
   });
   const [form, setForm] = useState<ManagedGame>(emptyGame());
+  const [gameDetails, setGameDetails] = useState<OptionalGameDetails>(emptyOptionalGameDetails);
   const [editingEntry, setEditingEntry] = useState<AdminCatalogGame | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -489,6 +492,7 @@ export const AdminDashboard: React.FC = () => {
 
   const editGame = (entry: AdminCatalogGame) => {
     const payload = entry.game.payload ?? {};
+    setGameDetails(readOptionalGameDetails(payload));
     setForm({
       ...entry.game,
       allow_iframe: false,
@@ -518,6 +522,7 @@ export const AdminDashboard: React.FC = () => {
 
   const resetForm = (catalog: ManagedGame['catalog'] = tab === 'pc-games' ? 'pc_official' : 'web_arcade') => {
     setForm(emptyGame(catalog));
+    setGameDetails(emptyOptionalGameDetails());
     setEditingEntry(null);
     setCompression(null);
     setScreenshotCompression(null);
@@ -542,6 +547,7 @@ export const AdminDashboard: React.FC = () => {
           allow_iframe: false,
           payload: {
             ...(form.payload ?? {}),
+            ...optionalDetailsToMetadata(gameDetails),
             ...(form.catalog === 'pc_official'
               ? { officialStoreLinks: sortAdminStoreLinks(officialStoreLinks), recommendedRequirements, performanceWeight }
               : {}),
@@ -963,7 +969,7 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {(tab === 'games' || tab === 'pc-games') && canViewGames && (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
+        <div className="grid min-h-0 items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-lg font-bold">
@@ -1078,7 +1084,7 @@ export const AdminDashboard: React.FC = () => {
           </section>
 
           {(canAddGames || (editingEntry && canEditGames)) && (
-          <form ref={editorRef} onSubmit={saveGame} onPaste={formImagePaste.handleFormPaste} className="scroll-mt-6 self-start space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
+          <form ref={editorRef} onSubmit={saveGame} onPaste={formImagePaste.handleFormPaste} className="min-h-0 scroll-mt-[calc(5rem+env(safe-area-inset-top))] self-start space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 lg:sticky lg:top-[calc(5rem+env(safe-area-inset-top))] lg:max-h-[calc(100dvh-6.5rem-env(safe-area-inset-top))] lg:overflow-y-auto lg:overscroll-contain lg:pe-5 lg:pb-6 admin-form-scrollbar">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">
                 {editingEntry ? txt('تعديل اللعبة', 'Edit game') : txt('إضافة لعبة', 'Add a game')}
@@ -1206,6 +1212,7 @@ export const AdminDashboard: React.FC = () => {
                 </label>
               </section>
             )}
+            <OptionalGameDetailsFields value={gameDetails} onChange={setGameDetails} isArabic={isArabic} />
             <label className="block text-xs font-semibold">{txt('الوسوم مفصولة بفواصل', 'Tags, separated by commas')}<input dir="ltr" value={form.tags.join(', ')} onChange={(event) => updateForm('tags', event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <label className="block text-xs font-semibold">{txt('التقييم من 5', 'Rating out of 5')}<input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(event) => updateForm('rating', Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>

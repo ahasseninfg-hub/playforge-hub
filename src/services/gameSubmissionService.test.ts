@@ -14,7 +14,11 @@ const input: NewGameSubmission = {
   tags: ['arcade'],
   game_url: 'https://games.example.com/play',
   cover_image_url: 'https://images.example.com/cover.jpg',
-  platform_meta: { controls: 'Touch' },
+  platform_meta: {
+    controls: [{ key: 'Touch', action: 'Select', actionAr: 'اختيار' }],
+    difficulty: 'Medium',
+    estimated_duration: '5-10 min',
+  },
 };
 
 function makeClient(options: {

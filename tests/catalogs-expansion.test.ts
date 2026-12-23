@@ -6,7 +6,7 @@ import { filterCatalogItems, paginateCatalogItems } from '../src/utils/catalogFi
 import { mobileGameToManagedGame } from '../src/utils/mobileGameAdmin';
 
 const pcCatalog = JSON.parse(readFileSync(new URL('../public/data/pc-games.json', import.meta.url), 'utf8')) as PcCatalogEntry[];
-const webCatalog = JSON.parse(readFileSync(new URL('../public/data/web-games.json', import.meta.url), 'utf8')) as WebCatalogEntry[];
+const webCatalog = JSON.parse(readFileSync(new URL('../public/data/web-games.json', import.meta.url), 'utf8')) as Array<WebCatalogEntry & { controls_json?: unknown; difficulty?: string; playtime_label?: string }>;
 const mobileCatalog = JSON.parse(readFileSync(new URL('../public/data/mobile-games.json', import.meta.url), 'utf8')) as MobileGame[];
 const mobileMigration = readFileSync(new URL('../supabase/migrations/add_mobile_games_admin_support.sql', import.meta.url), 'utf8');
 
@@ -51,6 +51,16 @@ describe('lazy catalog datasets', () => {
       safeHttps(game.cover_url);
       expect(game.allow_iframe).toBe(false);
       expect(game.playMode).toBe('external');
+    }
+  });
+
+  it('does not ship synthetic gameplay details on imported FreeToGame entries', () => {
+    const importedGames = webCatalog.filter((game) => game.id.startsWith('web-freetogame-'));
+    expect(importedGames.length).toBeGreaterThan(0);
+    for (const game of importedGames) {
+      expect(game.controls_json).toBeUndefined();
+      expect(game.difficulty).toBeUndefined();
+      expect(game.playtime_label).toBeUndefined();
     }
   });
 

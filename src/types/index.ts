@@ -2,7 +2,13 @@ export type Language = 'en' | 'ar';
 export type ThemeMode = 'dark' | 'light';
 
 export type ExternalPlatform = string;
-export type DifficultyLevel = 'Easy' | 'Medium' | 'Hard';
+export type DifficultyLevel = 'Easy' | 'Medium' | 'Hard' | 'Variable';
+
+export interface GameControl {
+  key: string;
+  action: string;
+  actionAr?: string;
+}
 
 export interface ControlBinding {
   keys: string[];
@@ -22,12 +28,14 @@ export interface ExternalGame {
   tips_ar: string[];
   tips_en: string[];
   controls_json: ControlBinding[];
+  controls?: GameControl[];
   external_url: string;
   platform: ExternalPlatform;
   genre: string;
   genres?: string[];
-  difficulty: DifficultyLevel;
-  playtime_label: string;
+  difficulty?: DifficultyLevel;
+  playtime_label?: string;
+  estimated_duration?: string;
   cover_url: string;
   screenshots: string[];
   tags: string[];

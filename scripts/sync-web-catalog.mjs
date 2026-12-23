@@ -118,6 +118,7 @@ async function main() {
   const games = [...bySlug.values()].map((game) => {
     const coverUrl = verifiedDirectUrl(game.cover_url) ?? BRAND_COVER;
     const screenshots = Array.isArray(game.screenshots) ? game.screenshots.map(verifiedDirectUrl).filter(Boolean) : [];
+    const hasCuratedGameplayDetails = !String(game.id).startsWith('web-freetogame-');
     return ({
     id: game.id,
     slug: game.slug,
@@ -129,7 +130,7 @@ async function main() {
     guide_ar: game.guide_ar,
     tips_en: game.tips_en,
     tips_ar: game.tips_ar,
-    controls_json: game.controls_json,
+    ...(hasCuratedGameplayDetails && Array.isArray(game.controls_json) ? { controls_json: game.controls_json } : {}),
     external_url: game.external_url,
     genre: game.genre,
     genres: game.genres ?? [game.genre],
@@ -140,8 +141,8 @@ async function main() {
     releaseYear: game.releaseYear ?? '',
     featured: Boolean(game.featured),
     hidden: Boolean(game.hidden),
-    difficulty: game.difficulty ?? 'Medium',
-    playtime_label: game.playtime_label ?? '10-25 min',
+    ...(hasCuratedGameplayDetails && game.difficulty ? { difficulty: game.difficulty } : {}),
+    ...(hasCuratedGameplayDetails && game.playtime_label ? { playtime_label: game.playtime_label } : {}),
     created_at: game.created_at,
     allow_iframe: false,
     playMode: 'external',

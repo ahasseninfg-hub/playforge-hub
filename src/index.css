@@ -276,6 +276,30 @@ button,
   background: linear-gradient(180deg, #0891b2, #64748b);
 }
 
+.admin-form-scrollbar {
+  scrollbar-color: var(--text-tertiary) var(--bg-canvas);
+  scrollbar-width: thin;
+}
+
+.admin-form-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.admin-form-scrollbar::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: var(--bg-canvas);
+}
+
+.admin-form-scrollbar::-webkit-scrollbar-thumb {
+  border: 2px solid var(--bg-canvas);
+  border-radius: 999px;
+  background: var(--text-tertiary);
+}
+
+.admin-form-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
 .pf-skeleton::after {
   content: "";
   position: absolute;

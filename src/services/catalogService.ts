@@ -1,5 +1,6 @@
 import type { ExternalGame } from '../types';
 import type { PcCatalogEntry } from '../types/catalogs';
+import { optionalControlsToBindings, readOptionalGameDetails } from '../utils/gameDetails';
 
 const WEB_CATALOG_URL = '/data/web-games.json';
 const PC_CATALOG_URL = '/data/pc-games.json';
@@ -50,6 +51,7 @@ function parseWebCatalog(value: unknown): ExternalGame[] {
     const genre = requireText(record, 'genre');
     const tags = Array.isArray(record.tags) ? record.tags.filter((tag): tag is string => typeof tag === 'string') : [];
     const createdAt = typeof record.created_at === 'string' ? record.created_at : new Date(0).toISOString();
+    const details = readOptionalGameDetails(record);
     return {
       id: requireText(record, 'id'), slug, title_en: titleEn, title_ar: titleAr,
       summary_en: summaryEn, summary_ar: summaryAr,
@@ -57,12 +59,13 @@ function parseWebCatalog(value: unknown): ExternalGame[] {
       guide_ar: typeof record.guide_ar === 'string' ? record.guide_ar : summaryAr,
       tips_en: Array.isArray(record.tips_en) ? record.tips_en.filter((tip): tip is string => typeof tip === 'string') : [],
       tips_ar: Array.isArray(record.tips_ar) ? record.tips_ar.filter((tip): tip is string => typeof tip === 'string') : [],
-      controls_json: Array.isArray(record.controls_json) ? record.controls_json as ExternalGame['controls_json'] : [],
+      controls_json: Array.isArray(record.controls_json) ? record.controls_json as ExternalGame['controls_json'] : optionalControlsToBindings(details.controls),
+      controls: details.controls,
       external_url: externalUrl,
       platform: 'Web', genre,
       genres: Array.isArray(record.genres) ? record.genres.filter((item): item is string => typeof item === 'string') : [genre],
-      difficulty: record.difficulty === 'Easy' || record.difficulty === 'Hard' ? record.difficulty : 'Medium',
-      playtime_label: typeof record.playtime_label === 'string' ? record.playtime_label : '10-25 min',
+      ...(details.difficulty ? { difficulty: details.difficulty } : {}),
+      ...(details.estimated_duration ? { estimated_duration: details.estimated_duration, playtime_label: details.estimated_duration } : {}),
       cover_url: coverUrl,
       screenshots: Array.isArray(record.screenshots) ? record.screenshots.filter((image): image is string => typeof image === 'string' && safeHttps(image)) : [coverUrl],
       tags, created_at: createdAt, playMode: 'external', category: 'browser', allow_iframe: false,

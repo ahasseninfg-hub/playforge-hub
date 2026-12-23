@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Copy, ExternalLink, Gamepad2, Penc
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
+import { GameDetailsCard } from '../components/GameDetailsCard';
 import { dataProvider } from '../services/dataProvider';
 import { getMobileGameCatalog, isMobileGameOfficialLink } from '../services/mobileGameService';
 import type { MobileGame } from '../types/mobileGame';
@@ -97,6 +98,9 @@ export const MobileGameDetailPage: React.FC = () => {
         <button type="button" onClick={() => void share()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] sm:w-auto"><Share2 aria-hidden="true" className="h-4 w-4" />{isArabic ? 'مشاركة اللعبة' : 'Share game'}<Copy aria-hidden="true" className="h-3.5 w-3.5" /></button>
       </div>
     </section>
+    {(game.controls?.length || game.difficulty || game.estimated_duration) && <div className="mt-8 max-w-2xl">
+      <GameDetailsCard controls={game.controls} difficulty={game.difficulty} estimatedDuration={game.estimated_duration} isArabic={isArabic} />
+    </div>}
     {related.length > 0 && <section className="mt-10"><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-bold">{isArabic ? 'ألعاب هاتف مشابهة' : 'Similar Mobile Games'}</h2><Link to="/mobile-games" className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)]">{isArabic ? 'عرض الكل' : 'View all'}<ArrowRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" /></Link></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{related.map((item) => <Link key={item.slug} to={`/mobile-games/${item.slug}`} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 transition hover:border-[var(--accent-soft)]"><p className="line-clamp-1 text-sm font-bold">{item.title}</p><p className="mt-1 text-xs text-[var(--text-secondary)]">{isArabic ? genreName[item.genre].ar : genreName[item.genre].en} · {item.developer}</p></Link>)}</div></section>}
   </main>;
 };

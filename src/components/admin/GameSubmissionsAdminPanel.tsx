@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, RefreshCw, Save, ShieldCheck, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { AdminScopes, GameSubmission, GameSubmissionPlatform, GameSubmissionStatus, ManagedGame, OfficialStorePlatform } from '../../types';
+import type { AdminScopes, GameSubmission, GameSubmissionPlatform, GameSubmissionStatus } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import { dataProvider } from '../../services/dataProvider';
 import { logAdminActivity } from '../../services/adminAuditService';
@@ -10,14 +10,16 @@ import { AdminCoverImageField } from '../AdminCoverImageField';
 import { useFormImagePaste } from '../../hooks/useFormImagePaste';
 import { ResponsivePagination } from '../ResponsivePagination';
 import { isSafeAdminCoverUrl } from '../../utils/adminCoverUpload';
-import { mobileGameToManagedGame } from '../../utils/mobileGameAdmin';
 import { validateGameSubmission } from '../../utils/gameSubmission';
+import { gameFromSubmission } from '../../utils/gameSubmissionPublish';
+import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../../utils/gameDetails';
 import { getSubmissionRoute, listGameSubmissionsForReview, updateGameSubmission } from '../../services/gameSubmissionService';
 import { formatGameSubmissionError, getPendingCountAfterReview } from '../../utils/gameSubmissionErrors';
 import { createSubmissionDraftUpdates, filterGameSubmissions, getSubmissionFilterCounts, type SubmissionReviewPlatformFilter, type SubmissionReviewStatusFilter } from '../../utils/gameSubmissionReview';
 import { SubmissionLoadErrorBanner } from './GameSubmissionStatus';
 import { GameSubmissionActions } from './GameSubmissionActions';
 import { GameSubmissionSummary } from './GameSubmissionSummary';
+import { OptionalGameDetailsFields } from './OptionalGameDetailsFields';
 
 type StatusFilter = SubmissionReviewStatusFilter;
 type PlatformFilter = SubmissionReviewPlatformFilter;
@@ -25,70 +27,6 @@ type EditingMode = 'edit' | 'reject';
 
 type GameSubmissionScope = 'manage_pc_games' | 'manage_mobile_games' | 'manage_web_games';
 const PLATFORM_SCOPE: Record<GameSubmissionPlatform, GameSubmissionScope> = { pc: 'manage_pc_games', mobile: 'manage_mobile_games', web: 'manage_web_games' };
-
-function safeSlug(value: string): string {
-  return value.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || `developer-game-${Date.now()}`;
-}
-
-function gameFromSubmission(submission: GameSubmission): ManagedGame {
-  const meta = submission.platform_meta ?? {};
-  const slug = safeSlug(submission.title);
-  const titleAr = typeof meta.title_ar === 'string' && meta.title_ar.trim() ? meta.title_ar : submission.title;
-  const summaryAr = typeof meta.summary_ar === 'string' && meta.summary_ar.trim() ? meta.summary_ar : submission.description;
-  const common = {
-    slug,
-    title_en: submission.title,
-    title_ar: titleAr,
-    summary_en: submission.description,
-    summary_ar: summaryAr,
-    genre: submission.genre,
-    tags: submission.tags ?? [],
-    screenshots: [],
-    rating: 4.5,
-    play_url: submission.game_url,
-    cover_url: submission.cover_image_url,
-    featured_hero: false,
-    hidden: false,
-    allow_iframe: false,
-  };
-  if (submission.platform === 'pc') {
-    const store = String(meta.store ?? 'Official Site');
-    const platform = (store === 'Epic' ? 'Epic Games' : store === 'Official Site' ? 'Official Site' : store) as OfficialStorePlatform;
-    return {
-      ...common,
-      catalog: 'pc_official',
-      payload: { officialStoreLinks: [{ platform, url: submission.game_url }], publisher: submission.developer_name, developer: submission.developer_name, pricing: String(meta.priceLabel ?? 'paid').toLowerCase().includes('free') ? 'free' : 'paid', developerSubmissionId: submission.id },
-    };
-  }
-  if (submission.platform === 'mobile') {
-    const mobileMeta = meta as Record<string, unknown>;
-    const platforms = Array.isArray(mobileMeta.platforms) ? mobileMeta.platforms.filter((entry): entry is 'android' | 'ios' | 'mobile_web' => ['android', 'ios', 'mobile_web'].includes(String(entry))) : ['android'];
-    const links = typeof mobileMeta.officialLinks === 'object' && mobileMeta.officialLinks !== null ? mobileMeta.officialLinks as Record<string, string> : {};
-    const mobileGame = {
-      id: `submission-${submission.id}`,
-      slug,
-      title: submission.title,
-      developer: submission.developer_name,
-      mode: mobileMeta.mode === 'mobile_web' || mobileMeta.mode === 'hybrid' ? mobileMeta.mode : 'store',
-      platforms,
-      genre: ['action', 'battle_royale', 'racing', 'puzzle', 'sports', 'strategy', 'rpg'].includes(submission.genre.toLowerCase().replace(/ /g, '_')) ? submission.genre.toLowerCase().replace(/ /g, '_') : 'arcade_io',
-      orientation: 'both',
-      pricing: String(mobileMeta.pricing) === 'free' || String(mobileMeta.pricing) === 'freemium' ? mobileMeta.pricing : 'paid',
-      offlinePlayable: mobileMeta.offlinePlayable === true,
-      multiplayer: mobileMeta.multiplayer === true,
-      rating: 4.5,
-      sizeLabel: typeof mobileMeta.sizeLabel === 'string' ? mobileMeta.sizeLabel : 'See official store',
-      summary_ar: summaryAr,
-      summary_en: submission.description,
-      coverUrl: submission.cover_image_url,
-      officialLinks: links,
-    } as Parameters<typeof mobileGameToManagedGame>[0];
-    const managed = mobileGameToManagedGame(mobileGame);
-    managed.payload = { ...managed.payload, developerSubmissionId: submission.id };
-    return managed;
-  }
-  return { ...common, catalog: 'web_arcade', payload: { platform: 'Web', controls: meta.controls ?? '', mobileFriendly: meta.mobileFriendly === true, developerSubmissionId: submission.id } };
-}
 
 export const GameSubmissionsAdminPanel: React.FC<{
   isArabic: boolean;
@@ -109,6 +47,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
   const [editing, setEditing] = useState<GameSubmission | null>(null);
   const [editingMode, setEditingMode] = useState<EditingMode>('edit');
   const [platformMetaText, setPlatformMetaText] = useState('');
+  const [gameDetails, setGameDetails] = useState<OptionalGameDetails>(emptyOptionalGameDetails);
   const [platformMetaError, setPlatformMetaError] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -306,6 +245,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
     setEditing({ ...item, tags: [...(item.tags ?? [])], platform_meta: { ...(item.platform_meta ?? {}) } });
     setEditingMode(mode);
     setPlatformMetaText(JSON.stringify(item.platform_meta ?? {}, null, 2));
+    setGameDetails(readOptionalGameDetails(item.platform_meta));
     setPlatformMetaError('');
     setReviewNote(mode === 'reject' ? '' : item.review_note ?? '');
   };
@@ -396,7 +336,21 @@ export const GameSubmissionsAdminPanel: React.FC<{
                 <label className="block text-xs font-semibold">{text('الوصف', 'Description')}<textarea dir="ltr" rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} className={`${inputClass} min-h-24 p-3 text-left`} /></label>
                 <label className="block text-xs font-semibold">{text('رابط اللعبة الرسمي', 'Official game URL')}<input dir="ltr" value={editing.game_url} type="url" inputMode="url" onChange={(event) => setEditing({ ...editing, game_url: event.target.value })} className={`${inputClass} text-left`} /></label>
                 <AdminCoverImageField value={editing.cover_image_url} onChange={(value) => setEditing({ ...editing, cover_image_url: value })} onUpload={uploadCover} isArabic={isArabic} uploading={uploading} onFocusTarget={() => editingCoverPaste.selectTarget('cover')} />
-                <label className="block text-xs font-semibold">{text('بيانات المنصة (JSON)', 'Platform metadata (JSON)')}<textarea dir="ltr" rows={4} value={platformMetaText} onChange={(event) => { setPlatformMetaText(event.target.value); setPlatformMetaError(''); }} className={`${inputClass} min-h-28 p-3 text-left font-mono text-xs`} /></label>
+                <OptionalGameDetailsFields value={gameDetails} onChange={(value) => {
+                  setGameDetails(value);
+                  const metadata = { ...(editing.platform_meta ?? {}), ...optionalDetailsToMetadata(value) };
+                  setEditing((current) => current ? { ...current, platform_meta: metadata } : current);
+                  setPlatformMetaText(JSON.stringify(metadata, null, 2));
+                }} isArabic={isArabic} />
+                <label className="block text-xs font-semibold">{text('بيانات المنصة (JSON)', 'Platform metadata (JSON)')}<textarea dir="ltr" rows={4} value={platformMetaText} onChange={(event) => {
+                  const value = event.target.value;
+                  setPlatformMetaText(value);
+                  setPlatformMetaError('');
+                  try {
+                    const parsed: unknown = JSON.parse(value);
+                    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) setGameDetails(readOptionalGameDetails(parsed));
+                  } catch { /* The JSON validation is shown when edits are saved or approved. */ }
+                }} className={`${inputClass} min-h-28 p-3 text-left font-mono text-xs`} /></label>
                 {platformMetaError && <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-xs text-rose-700 dark:text-rose-300">{platformMetaError}</p>}
                 <div className="flex flex-wrap gap-2"><button type="button" disabled={saving || uploading} onClick={() => void saveEdits()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-50"><Save aria-hidden="true" className="h-4 w-4" />{text('حفظ مسودة التعديلات', 'Save Draft Edits')}</button><button type="button" disabled={saving || uploading} onClick={() => void review(item, 'approved', editing)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] disabled:opacity-50"><Check aria-hidden="true" className="h-4 w-4" />{text('قبول ونشر', 'Approve & Publish')}</button><button type="button" onClick={() => setEditing(null)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm text-[var(--text-primary)]"><X aria-hidden="true" className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>
               </div>}

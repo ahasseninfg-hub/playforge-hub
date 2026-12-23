@@ -2164,33 +2164,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://hordes.io/",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2212,8 +2186,6 @@
     "releaseYear": "2025",
     "featured": true,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T12:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2237,33 +2209,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://universe.flyff.com/",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2284,8 +2230,6 @@
     "releaseYear": "2025",
     "featured": true,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T11:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2309,32 +2253,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Explore World",
-        "actionAr": "استكشاف العالم"
-      },
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Attack / Interact",
-        "actionAr": "هجوم / تفاعل"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dodge",
-        "actionAr": "قفز / مراوغة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://stein.world/",
     "genre": "3D & RPG",
     "genres": [
@@ -2355,8 +2274,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T10:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2380,33 +2297,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.aq.com/",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2427,8 +2318,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T09:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2452,32 +2341,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Explore World",
-        "actionAr": "استكشاف العالم"
-      },
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Attack / Interact",
-        "actionAr": "هجوم / تفاعل"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dodge",
-        "actionAr": "قفز / مراوغة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/avatarstar-web",
     "genre": "3D & RPG",
     "genres": [
@@ -2499,8 +2363,6 @@
     "releaseYear": "2025",
     "featured": true,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T08:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2524,33 +2386,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/wizard-io",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2571,8 +2407,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T07:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2596,33 +2430,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/magic-finger-3d",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2643,8 +2451,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T06:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2668,33 +2474,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/dark-stones-card-battle-rpg",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2716,8 +2496,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T05:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2741,33 +2519,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/one-path-dungeon",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2788,8 +2540,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T04:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2813,33 +2563,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/dragon-hoard",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2860,8 +2584,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T03:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2885,33 +2607,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/arx-arcana-dungeon-royale",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -2932,8 +2628,6 @@
     "releaseYear": "2025",
     "featured": true,
     "hidden": true,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T02:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -2957,33 +2651,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/skill-knight",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3004,8 +2672,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T01:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3029,33 +2695,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/knight-brawl",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3076,8 +2716,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-06-01T00:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3101,33 +2739,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/dungeon-crawl-theater",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3148,8 +2760,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T23:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3173,32 +2783,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Explore World",
-        "actionAr": "استكشاف العالم"
-      },
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Attack / Interact",
-        "actionAr": "هجوم / تفاعل"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dodge",
-        "actionAr": "قفز / مراوغة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://pokerogue.net/",
     "genre": "3D & RPG",
     "genres": [
@@ -3220,8 +2805,6 @@
     "releaseYear": "2025",
     "featured": true,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T22:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3245,33 +2828,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/fireboy-and-watergirl-the-forest-temple",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3294,7 +2851,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T21:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3318,33 +2874,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.a10.com/game/fireboy-and-watergirl-2-the-light-temple",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3367,7 +2897,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T20:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3391,33 +2920,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.a10.com/game/fireboy-and-watergirl-3-ice-temple",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3439,8 +2942,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T19:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3464,33 +2965,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.a10.com/game/fireboy-and-watergirl-4-the-crystal-temple",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3512,8 +2987,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T18:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3537,33 +3010,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://taming.io/",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3585,8 +3032,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T17:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3610,33 +3055,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://wilds.io/",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3657,8 +3076,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": true,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T16:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3682,32 +3099,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Explore World",
-        "actionAr": "استكشاف العالم"
-      },
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Attack / Interact",
-        "actionAr": "هجوم / تفاعل"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dodge",
-        "actionAr": "قفز / مراوغة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://narrow.one/",
     "genre": "3D & RPG",
     "genres": [
@@ -3729,8 +3121,6 @@
     "releaseYear": "2025",
     "featured": true,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T15:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3754,33 +3144,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://lordz.io/",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3801,8 +3165,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T14:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3826,33 +3188,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/stickman-archero-fight",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3873,8 +3209,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T13:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3898,33 +3232,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move Character",
-        "actionAr": "تحريك الشخصية"
-      },
-      {
-        "keys": [
-          "Mouse"
-        ],
-        "actionEn": "Aim & Cast Spells",
-        "actionAr": "التصويب وإطلاق السحر"
-      },
-      {
-        "keys": [
-          "1",
-          "4"
-        ],
-        "actionEn": "Elemental Skills",
-        "actionAr": "مهارات العناصر"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/realm-grinder",
     "genre": "Magic & Fantasy",
     "genres": [
@@ -3945,8 +3253,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T12:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -3970,33 +3276,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://kirka.io/",
     "genre": "Action",
     "genres": [
@@ -4017,8 +3297,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T11:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4042,33 +3320,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://venge.io/",
     "genre": "Action",
     "genres": [
@@ -4089,8 +3341,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T10:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4114,25 +3364,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://ev.io/",
     "genre": "Sci-Fi",
     "genres": [
@@ -4154,8 +3386,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T09:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4179,33 +3409,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://voxiom.io/",
     "genre": "Action",
     "genres": [
@@ -4226,8 +3430,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T08:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4251,33 +3453,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://kour.io/",
     "genre": "Action",
     "genres": [
@@ -4298,8 +3474,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T07:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4323,33 +3497,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://cryzen.io/",
     "genre": "Action",
     "genres": [
@@ -4370,8 +3518,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T06:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4395,33 +3541,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poxel.io/",
     "genre": "Action",
     "genres": [
@@ -4442,8 +3562,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T05:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4467,33 +3585,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/hazmob-fps-online-shooter",
     "genre": "Action",
     "genres": [
@@ -4514,8 +3606,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T04:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4539,33 +3629,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/bullet-force-multiplayer",
     "genre": "Action",
     "genres": [
@@ -4586,8 +3650,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T03:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4611,33 +3673,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/forward-assault",
     "genre": "Action",
     "genres": [
@@ -4658,8 +3694,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T02:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4683,33 +3717,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/combat-reloaded",
     "genre": "Action",
     "genres": [
@@ -4730,8 +3738,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T01:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4755,33 +3761,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/masked-forces",
     "genre": "Action",
     "genres": [
@@ -4802,8 +3782,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-31T00:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4827,33 +3805,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://zombsroyale.io/",
     "genre": "Action",
     "genres": [
@@ -4873,8 +3825,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T23:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4898,33 +3848,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://buildroyale.io/",
     "genre": "Action",
     "genres": [
@@ -4944,8 +3868,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T22:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -4969,33 +3891,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/shootup-io",
     "genre": "Action",
     "genres": [
@@ -5015,8 +3911,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T21:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5040,25 +3934,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://repuls.io/",
     "genre": "Sci-Fi",
     "genres": [
@@ -5080,8 +3956,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T20:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5105,33 +3979,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://warbrokers.io/",
     "genre": "Action",
     "genres": [
@@ -5152,8 +4000,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T19:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5177,33 +4023,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/sandstrike-io",
     "genre": "Action",
     "genres": [
@@ -5224,8 +4044,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T18:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5249,33 +4067,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/time-shooter-2",
     "genre": "Action",
     "genres": [
@@ -5297,8 +4089,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T17:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5322,33 +4112,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/time-shooter-3-swat",
     "genre": "Action",
     "genres": [
@@ -5370,8 +4134,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T16:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5395,25 +4157,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/madalin-stunt-cars-2",
     "genre": "Arcade",
     "genres": [
@@ -5435,7 +4179,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T15:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5459,25 +4202,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/madalin-stunt-cars-3",
     "genre": "Arcade",
     "genres": [
@@ -5499,7 +4224,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T14:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5523,25 +4247,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/drift-boss",
     "genre": "Arcade",
     "genres": [
@@ -5562,7 +4268,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T13:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5586,25 +4291,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/drive-mad",
     "genre": "Arcade",
     "genres": [
@@ -5625,8 +4312,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T12:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5650,25 +4335,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/moto-x3m",
     "genre": "Arcade",
     "genres": [
@@ -5689,8 +4356,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T11:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5714,25 +4379,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/moto-x3m-spooky-land",
     "genre": "Arcade",
     "genres": [
@@ -5753,8 +4400,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T10:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5778,25 +4423,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/subway-surfers",
     "genre": "Arcade",
     "genres": [
@@ -5818,7 +4445,6 @@
     "featured": true,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T09:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5842,25 +4468,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/temple-run-2",
     "genre": "Arcade",
     "genres": [
@@ -5882,7 +4490,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T08:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5906,25 +4513,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/slope",
     "genre": "Arcade",
     "genres": [
@@ -5945,8 +4534,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T07:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -5970,25 +4557,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Run & Climb",
-        "actionAr": "الجري والتسلق"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump",
-        "actionAr": "القفز"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/run-3",
     "genre": "Platformer",
     "genres": [
@@ -6009,8 +4578,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T06:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6034,25 +4601,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/crazy-roll-3d",
     "genre": "Arcade",
     "genres": [
@@ -6073,8 +4622,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T05:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6098,25 +4645,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/mr-racer---car-racing",
     "genre": "Arcade",
     "genres": [
@@ -6137,7 +4666,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T04:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6161,25 +4689,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/rally-racer-dirt",
     "genre": "Arcade",
     "genres": [
@@ -6199,8 +4709,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T03:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6224,25 +4732,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/eggy-car",
     "genre": "Arcade",
     "genres": [
@@ -6263,7 +4753,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T02:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6287,25 +4776,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Run & Climb",
-        "actionAr": "الجري والتسلق"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump",
-        "actionAr": "القفز"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/ovo",
     "genre": "Platformer",
     "genres": [
@@ -6327,7 +4798,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Hard",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T01:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6351,33 +4821,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/ragdoll-archers",
     "genre": "Action",
     "genres": [
@@ -6398,8 +4842,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-30T00:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6423,25 +4865,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Run & Climb",
-        "actionAr": "الجري والتسلق"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump",
-        "actionAr": "القفز"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/stickman-hook",
     "genre": "Platformer",
     "genres": [
@@ -6463,7 +4887,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T23:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6487,33 +4910,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/stickman-boxing-ko-champion",
     "genre": "Action",
     "genres": [
@@ -6534,8 +4931,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T22:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6559,33 +4954,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/rooftop-snipers",
     "genre": "Action",
     "genres": [
@@ -6607,7 +4976,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T21:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6631,33 +4999,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/getaway-shootout",
     "genre": "Action",
     "genres": [
@@ -6679,7 +5021,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T20:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6703,16 +5044,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://sandspiel.club/",
     "genre": "Puzzle",
     "genres": [
@@ -6734,7 +5066,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T19:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6758,16 +5089,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://sandboxels.r74n.com/",
     "genre": "Puzzle",
     "genres": [
@@ -6789,7 +5111,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T18:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6813,25 +5134,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://paper-io.com/",
     "genre": "Arcade",
     "genres": [
@@ -6852,7 +5155,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T17:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6876,25 +5178,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://hole-io.com/",
     "genre": "Arcade",
     "genres": [
@@ -6915,7 +5199,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T16:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -6939,25 +5222,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://mope.io/",
     "genre": "Arcade",
     "genres": [
@@ -6978,8 +5243,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T15:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7003,25 +5266,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://starblast.io/",
     "genre": "Sci-Fi",
     "genres": [
@@ -7042,8 +5287,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T14:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7067,33 +5310,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://yohoho.io/",
     "genre": "Action",
     "genres": [
@@ -7115,7 +5332,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T13:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7139,33 +5355,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "W",
-          "A",
-          "S",
-          "D"
-        ],
-        "actionEn": "Move",
-        "actionAr": "الحركة"
-      },
-      {
-        "keys": [
-          "Left Click",
-          "Right Click"
-        ],
-        "actionEn": "Shoot / Aim",
-        "actionAr": "إطلاق / تصويب"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Jump / Dash",
-        "actionAr": "قفز / اندفاع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://wings.io/",
     "genre": "Action",
     "genres": [
@@ -7186,8 +5376,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T12:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7211,25 +5399,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://bonk.io/",
     "genre": "Arcade",
     "genres": [
@@ -7250,8 +5420,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T11:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7275,25 +5443,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://deeeep.io/",
     "genre": "Arcade",
     "genres": [
@@ -7313,8 +5463,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T10:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7338,22 +5486,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Command / Select",
-        "actionAr": "توجيه / اختيار"
-      },
-      {
-        "keys": [
-          "Scroll"
-        ],
-        "actionEn": "Zoom Map",
-        "actionAr": "تكبير الخريطة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://openfront.io/",
     "genre": "Strategy",
     "genres": [
@@ -7373,8 +5506,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T09:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7398,22 +5529,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Command / Select",
-        "actionAr": "توجيه / اختيار"
-      },
-      {
-        "keys": [
-          "Scroll"
-        ],
-        "actionEn": "Zoom Map",
-        "actionAr": "تكبير الخريطة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://generals.io/",
     "genre": "Strategy",
     "genres": [
@@ -7433,8 +5549,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T08:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7458,22 +5572,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Command / Select",
-        "actionAr": "توجيه / اختيار"
-      },
-      {
-        "keys": [
-          "Scroll"
-        ],
-        "actionEn": "Zoom Map",
-        "actionAr": "تكبير الخريطة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://colonist.io/",
     "genre": "Strategy",
     "genres": [
@@ -7494,8 +5593,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T07:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7519,16 +5616,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.worldguessr.com/",
     "genre": "Puzzle",
     "genres": [
@@ -7550,7 +5638,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T06:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7574,16 +5661,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://codenames.game/",
     "genre": "Puzzle",
     "genres": [
@@ -7605,7 +5683,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T05:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7629,22 +5706,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Command / Select",
-        "actionAr": "توجيه / اختيار"
-      },
-      {
-        "keys": [
-          "Scroll"
-        ],
-        "actionEn": "Zoom Map",
-        "actionAr": "تكبير الخريطة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.chess.com/play/computer",
     "genre": "Strategy",
     "genres": [
@@ -7665,8 +5727,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T04:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7690,22 +5750,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Command / Select",
-        "actionAr": "توجيه / اختيار"
-      },
-      {
-        "keys": [
-          "Scroll"
-        ],
-        "actionEn": "Zoom Map",
-        "actionAr": "تكبير الخريطة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://boardgamearena.com/",
     "genre": "Strategy",
     "genres": [
@@ -7726,8 +5771,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T03:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7751,16 +5794,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://minesweeper.online/",
     "genre": "Puzzle",
     "genres": [
@@ -7781,8 +5815,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T02:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7806,16 +5838,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://sudoku.com/",
     "genre": "Puzzle",
     "genres": [
@@ -7836,7 +5859,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T01:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7860,16 +5882,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://jstris.jezevec10.com/",
     "genre": "Puzzle",
     "genres": [
@@ -7890,8 +5903,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-29T00:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7915,16 +5926,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://connectionsplus.io/",
     "genre": "Puzzle",
     "genres": [
@@ -7945,7 +5947,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T23:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -7969,16 +5970,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://globle-game.com/",
     "genre": "Puzzle",
     "genres": [
@@ -7999,7 +5991,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T22:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8023,16 +6014,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://worldle.teuteuf.fr/",
     "genre": "Puzzle",
     "genres": [
@@ -8053,7 +6035,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T21:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8077,16 +6058,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://geotastic.net/",
     "genre": "Puzzle",
     "genres": [
@@ -8107,8 +6079,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T20:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8132,16 +6102,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://littlealchemy2.com/",
     "genre": "Puzzle",
     "genres": [
@@ -8163,7 +6124,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T19:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8187,16 +6147,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://neal.fun/infinite-craft/",
     "genre": "Puzzle",
     "genres": [
@@ -8218,7 +6169,6 @@
     "featured": true,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T18:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8242,16 +6192,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://neal.fun/password-game/",
     "genre": "Puzzle",
     "genres": [
@@ -8272,7 +6213,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Hard",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T17:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8296,25 +6236,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/basketball-stars-2019",
     "genre": "Arcade",
     "genres": [
@@ -8335,7 +6257,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T16:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8359,25 +6280,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/basket-random",
     "genre": "Arcade",
     "genres": [
@@ -8398,7 +6301,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T15:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8422,25 +6324,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/soccer-random",
     "genre": "Arcade",
     "genres": [
@@ -8461,7 +6345,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T14:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8485,22 +6368,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Command / Select",
-        "actionAr": "توجيه / اختيار"
-      },
-      {
-        "keys": [
-          "Scroll"
-        ],
-        "actionEn": "Zoom Map",
-        "actionAr": "تكبير الخريطة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://poki.com/en/g/retro-bowl",
     "genre": "Strategy",
     "genres": [
@@ -8521,8 +6389,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T13:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8546,25 +6412,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/8-ball-billiards-classic",
     "genre": "Arcade",
     "genres": [
@@ -8586,7 +6434,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T12:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8610,25 +6457,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "↑",
-          "↓",
-          "←",
-          "→"
-        ],
-        "actionEn": "Steer / Drive",
-        "actionAr": "التوجيه / القيادة"
-      },
-      {
-        "keys": [
-          "Space"
-        ],
-        "actionEn": "Action / Boost",
-        "actionAr": "إجراء / تسريع"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://curvefever.pro/",
     "genre": "Arcade",
     "genres": [
@@ -8649,8 +6478,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T11:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8674,16 +6501,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click",
-          "Keyboard"
-        ],
-        "actionEn": "Solve & Input",
-        "actionAr": "الحل والإدخال"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://makeitmeme.com/",
     "genre": "Puzzle",
     "genres": [
@@ -8704,7 +6522,6 @@
     "featured": false,
     "hidden": false,
     "difficulty": "Easy",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T10:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8728,22 +6545,7 @@
       "اضبط جودة الرسوميات داخل اللعبة لثبات الإطارات على الأجهزة الخفيفة.",
       "احفظ هذا الدليل في المفضلة للعودة إليه في أي وقت."
     ],
-    "controls_json": [
-      {
-        "keys": [
-          "Left Click"
-        ],
-        "actionEn": "Command / Select",
-        "actionAr": "توجيه / اختيار"
-      },
-      {
-        "keys": [
-          "Scroll"
-        ],
-        "actionEn": "Zoom Map",
-        "actionAr": "تكبير الخريطة"
-      }
-    ],
+    "controls_json": [],
     "external_url": "https://www.crazygames.com/game/bloons-tower-defense-4",
     "genre": "Strategy",
     "genres": [
@@ -8764,8 +6566,6 @@
     "releaseYear": "2025",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "created_at": "2026-05-28T09:00:00.000Z",
     "allow_iframe": false,
     "playMode": "external"
@@ -8793,8 +6593,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -8821,8 +6619,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -8849,8 +6645,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -8877,8 +6671,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -8905,8 +6697,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -8933,8 +6723,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -8961,8 +6749,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -8989,8 +6775,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9017,8 +6801,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9045,8 +6827,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9073,8 +6853,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9101,8 +6879,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9129,8 +6905,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9157,8 +6931,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9185,8 +6957,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9213,8 +6983,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9241,8 +7009,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9269,8 +7035,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9297,8 +7061,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9325,8 +7087,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9353,8 +7113,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9381,8 +7139,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9409,8 +7165,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9437,8 +7191,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9465,8 +7217,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9493,8 +7243,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9521,8 +7269,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9549,8 +7295,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9577,8 +7321,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9605,8 +7347,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9633,8 +7373,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9661,8 +7399,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9689,8 +7425,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9717,8 +7451,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9745,8 +7477,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9773,8 +7503,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9801,8 +7529,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9829,8 +7555,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9857,8 +7581,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9885,8 +7607,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9913,8 +7633,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9941,8 +7659,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9969,8 +7685,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -9997,8 +7711,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   },
@@ -10025,8 +7737,6 @@
     "releaseYear": "",
     "featured": false,
     "hidden": false,
-    "difficulty": "Medium",
-    "playtime_label": "10-25 min",
     "allow_iframe": false,
     "playMode": "external"
   }

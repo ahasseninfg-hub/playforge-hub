@@ -23,11 +23,21 @@ const META_LABELS: Record<string, [string, string]> = {
   offlinePlayable: ['تعمل دون اتصال', 'Offline playable'],
   multiplayer: ['متعددة اللاعبين', 'Multiplayer'],
   sizeLabel: ['الحجم', 'Size'],
+  difficulty: ['الصعوبة', 'Difficulty'],
+  estimated_duration: ['المدة التقديرية', 'Estimated duration'],
 };
 
-function displayMetaValue(value: unknown): string {
+function displayMetaValue(value: unknown, isArabic: boolean): string {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (Array.isArray(value)) return value.map(String).join(', ');
+  if (Array.isArray(value)) return value.map((entry) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return String(entry);
+    const control = entry as Record<string, unknown>;
+    const key = typeof control.key === 'string' ? control.key : '';
+    const action = isArabic && typeof control.actionAr === 'string' && control.actionAr
+      ? control.actionAr
+      : typeof control.action === 'string' ? control.action : '';
+    return [key, action].filter(Boolean).join(': ');
+  }).filter(Boolean).join(', ');
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   return '';
 }
@@ -35,7 +45,7 @@ function displayMetaValue(value: unknown): string {
 function submissionMetaRows(meta: Record<string, unknown>, isArabic: boolean): Array<[string, string]> {
   const rows = Object.entries(meta)
     .filter(([key]) => key in META_LABELS)
-    .map(([key, value]) => [isArabic ? META_LABELS[key][0] : META_LABELS[key][1], displayMetaValue(value)] as [string, string])
+    .map(([key, value]) => [isArabic ? META_LABELS[key][0] : META_LABELS[key][1], displayMetaValue(value, isArabic)] as [string, string])
     .filter(([, value]) => Boolean(value));
   const links = meta.officialLinks;
   if (typeof links === 'object' && links !== null && !Array.isArray(links)) {

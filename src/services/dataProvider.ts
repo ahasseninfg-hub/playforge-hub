@@ -34,6 +34,7 @@ import { managedMobileGameToMetadata } from '../utils/mobileGameAdmin';
 import { isCatalogEntryVisible } from '../utils/catalogVisibility';
 import { filterVisibleBaseWebGames } from '../utils/webCatalogVisibility';
 import { mergeOfficialPcGamesForAdmin } from '../utils/pcGameCatalog';
+import { optionalControlsToBindings, readOptionalGameDetails } from '../utils/gameDetails';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
@@ -60,8 +61,12 @@ function isMissingAdminScopesColumn(error: { code?: string; message?: string }):
 }
 
 function mergeExternalManagedGame(row: ManagedGameRecord): ExternalGame {
-  const payload = (row.payload ?? {}) as Partial<ExternalGame>;
+  const payload = (row.payload ?? {}) as Partial<ExternalGame> & Record<string, unknown>;
   const allowIframe = row.allow_iframe ?? payload.allow_iframe ?? payload.embeddable ?? false;
+  const details = readOptionalGameDetails(payload);
+  const hasManagedControls = Array.isArray(payload.controls);
+  const hasManagedDuration = Object.prototype.hasOwnProperty.call(payload, 'estimated_duration');
+  const hasManagedDifficulty = Object.prototype.hasOwnProperty.call(payload, 'difficulty');
   return {
     ...payload,
     id: row.id,
@@ -74,13 +79,20 @@ function mergeExternalManagedGame(row: ManagedGameRecord): ExternalGame {
     guide_ar: payload.guide_ar ?? '',
     tips_en: payload.tips_en ?? [],
     tips_ar: payload.tips_ar ?? [],
-    controls_json: payload.controls_json ?? [],
+    controls_json: hasManagedControls ? optionalControlsToBindings(details.controls) : payload.controls_json ?? [],
+    controls: details.controls,
     external_url: row.play_url,
     platform: payload.platform ?? 'Web',
     genre: row.genre,
     genres: payload.genres ?? [row.genre],
-    difficulty: payload.difficulty ?? 'Medium',
-    playtime_label: payload.playtime_label ?? '10-20 min',
+    ...(hasManagedDifficulty ? { difficulty: details.difficulty } : details.difficulty ? { difficulty: details.difficulty } : {}),
+    ...(hasManagedDuration
+      ? { estimated_duration: details.estimated_duration, playtime_label: details.estimated_duration }
+      : details.estimated_duration
+        ? { estimated_duration: details.estimated_duration, playtime_label: details.estimated_duration }
+        : typeof payload.playtime_label === 'string' && payload.playtime_label.trim()
+          ? { playtime_label: payload.playtime_label }
+          : {}),
     cover_url: row.cover_url,
     screenshots: row.screenshots ?? payload.screenshots ?? [],
     tags: row.tags,
@@ -139,9 +151,18 @@ function mergeWebCatalog(
     .map((game) => {
       const managed = managedBySlug.get(game.slug);
       if (!managed) return game;
+      const managedPayload = managed.payload ?? {};
+      const hasManagedControls = Object.prototype.hasOwnProperty.call(managedPayload, 'controls')
+        || Object.prototype.hasOwnProperty.call(managedPayload, 'controls_json');
+      const hasManagedDifficulty = Object.prototype.hasOwnProperty.call(managedPayload, 'difficulty');
+      const hasManagedDuration = Object.prototype.hasOwnProperty.call(managedPayload, 'estimated_duration')
+        || Object.prototype.hasOwnProperty.call(managedPayload, 'playtime_label');
       return {
         ...game,
         ...mergeExternalManagedGame(managed),
+        ...(!hasManagedControls ? { controls: game.controls, controls_json: game.controls_json } : {}),
+        ...(!hasManagedDifficulty ? { difficulty: game.difficulty } : {}),
+        ...(!hasManagedDuration ? { estimated_duration: game.estimated_duration, playtime_label: game.playtime_label } : {}),
         hidden: managed.hidden,
         id: game.id,
         slug: game.slug,
