@@ -113,7 +113,7 @@ export const Footer: React.FC = () => {
             aria-modal="true"
             aria-labelledby="footer-dialog-title"
             dir={isArabic ? 'rtl' : 'ltr'}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 shadow-2xl max-sm:max-h-[85dvh]"
           >
             <header className="mb-4 flex items-start justify-between gap-4">
               <h2 id="footer-dialog-title" className="font-display text-xl font-bold">
@@ -150,7 +150,7 @@ export const Footer: React.FC = () => {
                 </label>
                 <label className="block text-sm font-medium">
                   {txt('نوع الرسالة', 'Message type')}
-                  <select value={ticket.type} onChange={(event) => setTicket({ ...ticket, type: event.target.value as SupportTicketType })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm">
+                  <select value={ticket.type} onChange={(event) => setTicket({ ...ticket, type: event.target.value as SupportTicketType })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm max-sm:pe-10">
                     <option value="complaint">{txt('شكوى', 'Complaint')}</option>
                     <option value="game_issue">{txt('مشكلة في لعبة', 'Game issue')}</option>
                     <option value="maintenance">{txt('طلب صيانة أو اقتراح', 'Maintenance request or suggestion')}</option>
@@ -158,7 +158,7 @@ export const Footer: React.FC = () => {
                 </label>
                 <label className="block text-sm font-medium">
                   {txt('تفاصيل الشكوى أو الطلب', 'Complaint or request details')}
-                  <textarea required minLength={1} maxLength={5000} rows={5} value={ticket.details} onChange={(event) => setTicket({ ...ticket, details: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" />
+                  <textarea required minLength={1} maxLength={5000} rows={3} value={ticket.details} onChange={(event) => setTicket({ ...ticket, details: event.target.value })} className="mt-1 min-h-20 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm sm:min-h-[7.5rem]" />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   <button type="submit" disabled={sending} className="min-h-11 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] disabled:opacity-60">

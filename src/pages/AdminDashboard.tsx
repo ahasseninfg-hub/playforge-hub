@@ -896,15 +896,15 @@ export const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6" dir={isArabic ? 'rtl' : 'ltr'}>
-      <header className="flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pt-8 pb-8 sm:px-6 max-sm:max-w-full max-sm:overflow-x-hidden max-sm:pb-24" dir={isArabic ? 'rtl' : 'ltr'}>
+      <header className="flex min-w-0 items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
           <Shield className="h-5 w-5" />
         </span>
-        <div>
-          <h1 className="font-display text-2xl font-bold">{pageTitle}</h1>
+        <div className="min-w-0">
+          <h1 className="break-words font-display text-2xl font-bold">{pageTitle}</h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--text-secondary)]">
-            <span>{currentEmail}</span>
+            <span className="break-all">{currentEmail}</span>
             {isOwner && (
               <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-500">
                 {txt('المالك الرئيسي (Owner)', 'Primary Owner')}
@@ -930,7 +930,7 @@ export const AdminDashboard: React.FC = () => {
         </p>
       )}
 
-      <div className="relative min-w-0">
+      <div className="relative min-w-0 max-w-full">
         {tabStripOverflow.left && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('left')} aria-label={getAdminTabLogicalAction('left', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute left-0 top-0 z-20 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronLeft className="h-4 w-4" /></button></>}
         {tabStripOverflow.right && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('right')} aria-label={getAdminTabLogicalAction('right', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute right-0 top-0 z-20 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronRight className="h-4 w-4" /></button></>}
       <nav ref={tabStripRef} onPointerDown={handleTabPointerDown} onWheel={(event) => {
@@ -944,7 +944,7 @@ export const AdminDashboard: React.FC = () => {
         if (!consumeAdminTabClickSuppression(tabStripDragStateRef.current)) return;
         event.preventDefault();
         event.stopPropagation();
-      }} className={`scrollbar-none flex snap-x gap-2 overflow-x-auto touch-pan-x border-b border-[var(--border-hairline)] pb-3 ${tabStripOverflow.left || tabStripOverflow.right ? 'px-12' : ''} ${tabStripDragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`} aria-label={pageTitle}>
+      }} className={`scrollbar-none flex min-w-0 max-w-full snap-x gap-2 overflow-x-auto touch-pan-x border-b border-[var(--border-hairline)] pb-3 ${tabStripOverflow.left || tabStripOverflow.right ? 'px-12' : ''} ${tabStripDragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`} aria-label={pageTitle}>
         {tabs.map((item) => (
           <button
             key={item.id}
@@ -969,13 +969,13 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {(tab === 'games' || tab === 'pc-games') && canViewGames && (
-        <div className="grid min-h-0 items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold">
+        <div className="grid min-h-0 min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
+          <section className="min-w-0 space-y-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <h2 className="min-w-0 break-words font-display text-lg font-bold">
                 {tab === 'pc-games' ? txt('كتالوج ألعاب PC الرسمية', 'Official PC Games catalog') : txt('صالة المتصفح', 'Web Arcade catalog')}
               </h2>
-              <span className="text-xs text-[var(--text-secondary)]">{filteredGames.length} / {gamesForTab.length}</span>
+              <span className="shrink-0 whitespace-nowrap text-xs text-[var(--text-secondary)]">{filteredGames.length} / {gamesForTab.length}</span>
             </div>
             <p className="text-xs text-[var(--text-secondary)]">
               {tab === 'games'
@@ -985,7 +985,7 @@ export const AdminDashboard: React.FC = () => {
               )
               : txt(`${hiddenGameCount} لعبة مخفية ضمن الإجمالي الإداري ولا تظهر للعامة.`, `${hiddenGameCount} hidden games are included in the admin total and excluded from public pages.`)}
             </p>
-            <label className="relative block">
+            <label className="relative block min-w-0 max-w-full">
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
               <input
                 type="search"
@@ -993,7 +993,7 @@ export const AdminDashboard: React.FC = () => {
                 onChange={(event) => setGameSearch(event.target.value)}
                 placeholder={txt('ابحث بالاسم أو الرابط أو النوع...', 'Search title, slug, or genre...')}
                 aria-label={txt('البحث في جميع الألعاب', 'Search all games')}
-                className="min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] py-2.5 pe-3 ps-10 text-base sm:text-sm"
+                className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] py-2.5 pe-3 ps-10 text-base sm:text-sm"
               />
             </label>
             <div className="flex flex-wrap gap-2" aria-label={txt('تصفية حسب الحالة', 'Filter by status')}>
@@ -1041,7 +1041,7 @@ export const AdminDashboard: React.FC = () => {
             {visibleManagedGames.map((entry) => {
               const { game } = entry;
               return (
-                <article key={`${game.catalog}:${game.slug}`} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
+                <article key={`${game.catalog}:${game.slug}`} className="min-w-0 max-w-full space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
                   <AdminCatalogIdentity game={game} />
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
                     <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">
@@ -1054,7 +1054,7 @@ export const AdminDashboard: React.FC = () => {
                     {game.hidden && <span className="rounded-full bg-rose-500/15 px-2 py-1 text-rose-500">{txt('مخفية', 'Hidden')}</span>}
                     {!entry.isBuiltin && <span className="rounded-full bg-sky-500/15 px-2 py-1 text-sky-500">{txt('مخصصة', 'Custom')}</span>}
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex min-w-0 flex-wrap gap-2">
                     {canEditGames && (
                       <>
                         <button type="button" onClick={() => editGame(entry)} className="rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold">{txt('تعديل', 'Edit')}</button>
@@ -1084,7 +1084,7 @@ export const AdminDashboard: React.FC = () => {
           </section>
 
           {(canAddGames || (editingEntry && canEditGames)) && (
-          <form ref={editorRef} onSubmit={saveGame} onPaste={formImagePaste.handleFormPaste} className="min-h-0 scroll-mt-[calc(5rem+env(safe-area-inset-top))] self-start space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 lg:sticky lg:top-[calc(5rem+env(safe-area-inset-top))] lg:max-h-[calc(100dvh-6.5rem-env(safe-area-inset-top))] lg:overflow-y-auto lg:overscroll-contain lg:pe-5 lg:pb-6 admin-form-scrollbar">
+          <form ref={editorRef} onSubmit={saveGame} onPaste={formImagePaste.handleFormPaste} className="min-h-0 min-w-0 max-w-full scroll-mt-[calc(5rem+env(safe-area-inset-top))] self-start space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 lg:sticky lg:top-[calc(5rem+env(safe-area-inset-top))] lg:max-h-[calc(100dvh-6.5rem-env(safe-area-inset-top))] lg:overflow-y-auto lg:overscroll-contain lg:pe-5 lg:pb-6 admin-form-scrollbar">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">
                 {editingEntry ? txt('تعديل اللعبة', 'Edit game') : txt('إضافة لعبة', 'Add a game')}
