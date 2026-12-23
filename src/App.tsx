@@ -17,6 +17,7 @@ const Interactive3DBackground = lazy(() =>
   import('./components/Interactive3DBackground').then((m) => ({ default: m.Interactive3DBackground }))
 );
 const AuthCallback = lazy(() => import('./pages/AuthCallback').then((m) => ({ default: m.AuthCallback })));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 const DeveloperGamesPage = lazy(() =>
   import('./pages/DeveloperGamesPage').then((m) => ({ default: m.DeveloperGamesPage }))
 );
@@ -176,6 +177,7 @@ const AppShell: React.FC = () => {
               <Route path="/daily-guess" element={<Navigate to="/daily-trivia" replace />} />
               <Route path="/developer-games" element={<DeveloperGamesPage />} />
               <Route path="/submit-game" element={<SubmitGamePage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/pc-game/:slug" element={<PcGameDetailPage />} />
               <Route path="/pc-games" element={<PcGamesPage />} />
               <Route path="/mobile-games" element={<MobileGamesPage />} />

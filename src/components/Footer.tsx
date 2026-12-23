@@ -12,7 +12,7 @@ export const Footer: React.FC = () => {
   const { showToast } = useToast();
   const isArabic = lang === 'ar';
   const txt = (ar: string, en: string) => (isArabic ? ar : en);
-  const [dialog, setDialog] = useState<'privacy' | 'support' | null>(null);
+  const [dialog, setDialog] = useState<'support' | null>(null);
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [ticket, setTicket] = useState({
@@ -76,9 +76,9 @@ export const Footer: React.FC = () => {
           <Link to="/submit-game" className="transition-colors hover:text-[var(--accent)]">
             {t.nav.submitGame}
           </Link>
-          <button type="button" onClick={() => { setSubmitted(false); setDialog('privacy'); }} className="min-h-11 transition-colors hover:text-[var(--accent)]">
+          <Link to="/privacy" className="inline-flex min-h-11 items-center transition-colors hover:text-[var(--accent)]">
             {txt('سياسة الخصوصية', 'Privacy Policy')}
-          </button>
+          </Link>
           <button type="button" onClick={() => { setSubmitted(false); setDialog('support'); }} className="min-h-11 transition-colors hover:text-[var(--accent)]">
             {txt('التواصل مع فريق الصيانة / إرسال شكوى', 'Contact Maintenance / Submit a Complaint')}
           </button>
@@ -117,35 +117,14 @@ export const Footer: React.FC = () => {
           >
             <header className="mb-4 flex items-start justify-between gap-4">
               <h2 id="footer-dialog-title" className="font-display text-xl font-bold">
-                {dialog === 'privacy'
-                  ? txt('سياسة الخصوصية', 'Privacy Policy')
-                  : txt('التواصل مع فريق الصيانة / إرسال شكوى', 'Contact Maintenance / Submit a Complaint')}
+                {txt('التواصل مع فريق الصيانة / إرسال شكوى', 'Contact Maintenance / Submit a Complaint')}
               </h2>
               <button type="button" onClick={() => setDialog(null)} aria-label={txt('إغلاق', 'Close')} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1 hover:bg-[var(--surface-container-high)]">
                 <X className="h-5 w-5" />
               </button>
             </header>
 
-            {dialog === 'privacy' ? (
-              <div className="space-y-4 text-sm leading-relaxed text-[var(--text-secondary)]">
-                <section>
-                  <h3 className="font-semibold text-[var(--text-primary)]">{txt('التخزين وملفات تعريف الارتباط', 'Browser storage and cookies')}</h3>
-                  <p>{txt('يستخدم الموقع التخزين المحلي لحفظ تفضيلات مثل اللغة والمظهر والمفضلة وبعض بيانات الجلسة. قد يستخدم Supabase التخزين المحلي لإدارة جلسة تسجيل الدخول. لا نستخدم ملفات تعريف ارتباط إعلانية في PlayForge Hub.', 'The site uses local browser storage for preferences such as language, theme, favorites, and some session data. Supabase may use local storage to maintain sign-in sessions. PlayForge Hub does not use advertising cookies.')}</p>
-                </section>
-                <section>
-                  <h3 className="font-semibold text-[var(--text-primary)]">{txt('الألعاب المضمنة', 'Embedded games')}</h3>
-                  <p>{txt('تعمل الألعاب القابلة للعب داخل PlayForge في بيئة معزولة، بينما تفتح ألعاب المتصفح والكمبيوتر والهاتف الخارجية على مواقعها الرسمية في علامة تبويب جديدة. قد يجمع مضيف اللعبة بياناته الخاصة؛ راجع سياسة ذلك المضيف عند فتح اللعبة.', 'Games playable inside PlayForge use an isolated environment, while external Web, PC, and mobile games open on official websites in a new tab. Game hosts may collect their own data; review their policies when opening a game.')}</p>
-                </section>
-                <section>
-                  <h3 className="font-semibold text-[var(--text-primary)]">{txt('التحليلات', 'Analytics')}</h3>
-                  <p>{txt('لا تتضمن نسخة PlayForge الحالية أدوات تحليلات إعلانية تابعة لجهات خارجية. قد تُسجل خدمة الاستضافة معلومات تشغيلية أساسية لتقديم الموقع وحمايته.', 'The current PlayForge build does not include third-party advertising analytics. The hosting provider may record basic operational information to deliver and protect the site.')}</p>
-                </section>
-                <section>
-                  <h3 className="font-semibold text-[var(--text-primary)]">{txt('رسائل الدعم', 'Support submissions')}</h3>
-                  <p>{txt('عند إرسال شكوى، نحفظ الاسم الاختياري والبريد الإلكتروني ونوع الرسالة وتفاصيلها في Supabase. لا تُعرض الرسائل إلا للمالك الرئيسي وبريد الدعم المحدد في إعدادات الموقع. لا تُرسل الرسائل تلقائيًا إلى خدمات بريد خارجية؛ يمكنك استخدام رابط البريد المباشر إذا رغبت.', 'When you submit a request, its optional name, email, type, and details are stored in Supabase. Tickets are restricted to the primary owner and the support email configured in site settings. Submissions are not automatically forwarded to external email services; use the direct email link if you choose.')}</p>
-                </section>
-              </div>
-            ) : submitted ? (
+            {submitted ? (
               <div className="space-y-4">
                 <p role="status" className="rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] p-4 text-sm text-[var(--accent)]">
                   {txt('تم حفظ رسالتك بنجاح. شكرًا لتواصلك معنا.', 'Your message was saved successfully. Thank you for contacting us.')}

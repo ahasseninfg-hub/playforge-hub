@@ -28,6 +28,11 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
         : { title: `${game[1]} — Daily Arcade | PlayForge Hub`, description: game[3] };
     }
   }
+  if (pathname === '/privacy') {
+    return lang === 'ar'
+      ? { title: 'سياسة الخصوصية — PlayForge Hub', description: 'سياسة خصوصية PlayForge Hub، بما في ذلك تسجيل الدخول عبر Google واستخدام البيانات والاحتفاظ بها وحذف الحساب.' }
+      : { title: 'Privacy Policy — PlayForge Hub', description: 'PlayForge Hub privacy policy covering Google Sign-In, user data use, retention, and account deletion.' };
+  }
   const aliases: Record<string, 'news' | 'offers' | 'student-pack'> = {
     '/ai-news': 'news',
     '/ai-offers': 'offers',
