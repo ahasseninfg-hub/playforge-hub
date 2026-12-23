@@ -90,6 +90,7 @@ const scopes = {
   manage_web_games: true,
   manage_pc_games: true,
   manage_mobile_games: true,
+  manage_game_submissions: true,
   manage_ai_content: true,
   manage_radar_bot: true,
   manage_complaints: true,
@@ -187,6 +188,13 @@ describe('AdminDashboard mounted render regression', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Game Submissions' }));
     expect(await screen.findByRole('heading', { name: 'Game Submission Review' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the all-game-submissions visibility scope in moderator settings', async () => {
+    renderDashboard('ownership');
+
+    expect(await screen.findByLabelText('View all game submissions')).toBeTruthy();
+    expect(screen.getByText('Shows submissions from every platform; editing, review, and publishing still require the matching platform scope.')).toBeTruthy();
   });
 
   it('mounts the guest Submit Game page without a runtime error', async () => {

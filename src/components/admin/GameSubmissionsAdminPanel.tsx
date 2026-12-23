@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, RefreshCw, Save, X } from 'lucide-react';
+import { Check, RefreshCw, Save, ShieldCheck, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { AdminScopes, GameSubmission, GameSubmissionPlatform, GameSubmissionStatus, ManagedGame, OfficialStorePlatform } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
@@ -337,6 +337,11 @@ export const GameSubmissionsAdminPanel: React.FC<{
       <div className="min-w-0"><h2 className="font-display text-xl font-bold">{text('طلبات إضافة الألعاب', 'Game Submission Review')}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{text('راجع الطلب وعدّل البيانات قبل نشرها في كتالوج المنصة المناسبة.', 'Review and edit submissions before publishing them into the matching platform catalog.')}</p></div>
       <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-60" aria-label={text('تحديث الطلبات والعداد', 'Refresh submissions and pending count')}><RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />{text('تحديث', 'Refresh')}</button>
     </header>
+
+    {scopes.manage_game_submissions && !isOwner && <aside className="flex items-start gap-3 rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] p-3 text-sm leading-6 text-[var(--accent)]">
+      <ShieldCheck aria-hidden="true" className="mt-1 h-4 w-4 shrink-0" />
+      <p>{text('صلاحية عرض موسعة: تظهر الطلبات من جميع المنصات، وتظل إجراءات التعديل والمراجعة والنشر متاحة فقط للمنصات المعيّنة لحسابك.', 'Expanded viewing access: submissions from all platforms are visible, while editing, review, and publishing remain limited to platforms assigned to your account.')}</p>
+    </aside>}
 
     <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1" role="group" aria-label={text('تصفية المنصة', 'Filter by platform')}>
       {(['all', 'pc', 'mobile', 'web'] as const).map((value) => <button key={value} type="button" aria-pressed={platform === value} onClick={() => setPlatform(value)} className={`min-h-11 shrink-0 rounded-lg border px-3 text-xs font-bold ${platform === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}>

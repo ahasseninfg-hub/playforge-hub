@@ -33,7 +33,7 @@ import { dataProvider } from '../services/dataProvider';
 import { isMissingGameCover } from '../utils/gameCover';
 import { isSafeAdminCoverUrl } from '../utils/adminCoverUpload';
 import { getAdminCatalogCounts } from '../utils/adminCatalogDisplay';
-import { DEFAULT_MODERATOR_PERMISSIONS } from '../utils/adminAccess';
+import { canViewGameSubmissions, DEFAULT_MODERATOR_PERMISSIONS } from '../utils/adminAccess';
 import type {
   AdminCatalogGame,
   AdminAccess,
@@ -93,6 +93,7 @@ const EMPTY_SCOPES: AdminScopes = {
   manage_web_games: false,
   manage_pc_games: false,
   manage_mobile_games: false,
+  manage_game_submissions: false,
   manage_ai_content: false,
   manage_radar_bot: false,
   manage_complaints: false,
@@ -111,6 +112,7 @@ const SCOPE_LABELS: Array<[AdminScopeKey, string, string]> = [
   ['manage_web_games', 'ألعاب المتصفح (Web)', 'Web Arcade'],
   ['manage_pc_games', 'ألعاب PC الرسمية', 'Official PC Games'],
   ['manage_mobile_games', 'ألعاب الهاتف (Mobile)', 'Mobile Games'],
+  ['manage_game_submissions', 'عرض جميع طلبات إضافة الألعاب', 'View all game submissions'],
   ['manage_ai_content', 'عروض وأخبار AI', 'AI Offers & News'],
   ['manage_radar_bot', 'رادار البوت (تيليجرام/ديسكورد)', 'Radar Bot'],
   ['manage_complaints', 'إدارة الشكاوى', 'Complaints'],
@@ -308,7 +310,7 @@ export const AdminDashboard: React.FC = () => {
         const requestedAllowed = result.isOwner || (requestedTab === 'games' && result.scopes.manage_web_games)
           || (requestedTab === 'pc-games' && result.scopes.manage_pc_games)
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
-          || (requestedTab === 'submissions' && (result.isOwner || result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games))
+          || (requestedTab === 'submissions' && canViewGameSubmissions(result))
           || (requestedTab === 'ai-hub' && (result.scopes.manage_ai_content || result.scopes.manage_radar_bot))
           || (requestedTab === 'radar' && result.scopes.manage_radar_bot)
           || (requestedTab === 'settings' && (result.scopes.manage_settings || result.scopes.manage_announcements))
@@ -319,7 +321,7 @@ export const AdminDashboard: React.FC = () => {
           const firstTab: AdminTab = result.scopes.manage_web_games ? 'games'
             : result.scopes.manage_pc_games ? 'pc-games'
               : result.scopes.manage_mobile_games ? 'mobile-games'
-                    : result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games ? 'submissions'
+                    : result.scopes.manage_game_submissions ? 'submissions'
                       : result.scopes.manage_ai_content || result.scopes.manage_radar_bot ? 'ai-hub'
                   : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
                     : result.scopes.manage_announcements || result.scopes.manage_settings ? 'settings' : 'guide';
@@ -418,7 +420,7 @@ export const AdminDashboard: React.FC = () => {
   const catalogCounts = useMemo(() => getAdminCatalogCounts(gamesForTab), [gamesForTab]);
   const hiddenGameCount = catalogCounts.hidden;
 
-  const canLoadSubmissions = Boolean(access?.isOwner || access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
+  const canLoadSubmissions = canViewGameSubmissions(access);
   useEffect(() => {
     let active = true;
     if (!canLoadSubmissions) {
@@ -463,7 +465,7 @@ export const AdminDashboard: React.FC = () => {
   const canViewAuditLog = isAdminAuditOwner({ isOwner });
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
   const canViewGames = hasActiveGameScope;
-  const canReviewSubmissions = isOwner || Boolean(access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
+  const canReviewSubmissions = canViewGameSubmissions(access);
 
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -1403,17 +1405,20 @@ export const AdminDashboard: React.FC = () => {
               <option value="all">{txt('مشرف شامل', 'Full Moderator')}</option>
             </select></label>
             <div className="grid gap-4 md:grid-cols-2">
-              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_ai_content'], ['manage_radar_bot', 'manage_complaints', 'manage_announcements', 'manage_settings']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
+              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_game_submissions', 'manage_ai_content'], ['manage_radar_bot', 'manage_complaints', 'manage_announcements', 'manage_settings']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
                 <legend className="px-2 text-xs font-bold">{groupIndex === 0 ? txt('صلاحيات المحتوى', 'Content scopes') : txt('صلاحيات التشغيل', 'Operations scopes')}</legend>
                 {group.map((scope) => {
                   const label = SCOPE_LABELS.find(([key]) => key === scope);
                   if (!label) return null;
-                  return <label key={scope} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-[var(--surface-container-high)]"><input type="checkbox" checked={moderatorScopes[scope]} onChange={(event) => {
-                    setScopePreset('custom');
-                    const nextScopes = { ...moderatorScopes, [scope]: event.target.checked };
-                    setModeratorScopes(nextScopes);
-                    setModeratorPermissions({ ...permissionsForScopes(nextScopes), can_delete_games: moderatorPermissions.can_delete_games && (nextScopes.manage_web_games || nextScopes.manage_pc_games || nextScopes.manage_mobile_games) });
-                  }} className="h-4 w-4 accent-[var(--accent)]" />{txt(label[1], label[2])}</label>;
+                  return <div key={scope}>
+                    <label className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-[var(--surface-container-high)]"><input type="checkbox" checked={moderatorScopes[scope]} onChange={(event) => {
+                      setScopePreset('custom');
+                      const nextScopes = { ...moderatorScopes, [scope]: event.target.checked };
+                      setModeratorScopes(nextScopes);
+                      setModeratorPermissions({ ...permissionsForScopes(nextScopes), can_delete_games: moderatorPermissions.can_delete_games && (nextScopes.manage_web_games || nextScopes.manage_pc_games || nextScopes.manage_mobile_games) });
+                    }} className="h-4 w-4 accent-[var(--accent)]" />{txt(label[1], label[2])}</label>
+                    {scope === 'manage_game_submissions' && <p className="px-2 pb-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('يتيح عرض الطلبات من جميع المنصات؛ تبقى إجراءات التعديل والمراجعة والنشر مرتبطة بصلاحية المنصة.', 'Shows submissions from every platform; editing, review, and publishing still require the matching platform scope.')}</p>}
+                  </div>;
                 })}
               </fieldset>)}
             </div>

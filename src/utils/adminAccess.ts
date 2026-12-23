@@ -47,6 +47,7 @@ export function legacyAdminScopes(permissions: AdminPermissions): AdminScopes {
     manage_web_games: canManageGames,
     manage_pc_games: canManageGames,
     manage_mobile_games: canManageGames,
+    manage_game_submissions: false,
     manage_ai_content: false,
     manage_radar_bot: permissions.can_edit_games,
     manage_complaints: permissions.can_manage_tickets,
@@ -66,6 +67,16 @@ export function normalizeAdminScopes(value: unknown, legacyPermissions: AdminPer
 
 export function hasAdminScope(scopes: AdminScopes | undefined, scope: AdminScopeKey): boolean {
   return scopes?.[scope] === true;
+}
+
+export function canViewGameSubmissions(access: Pick<AdminAccess, 'isOwner' | 'scopes'> | null | undefined): boolean {
+  return Boolean(access && (
+    access.isOwner
+    || access.scopes.manage_game_submissions
+    || access.scopes.manage_web_games
+    || access.scopes.manage_pc_games
+    || access.scopes.manage_mobile_games
+  ));
 }
 
 export function resolveAdminAccess(input: {

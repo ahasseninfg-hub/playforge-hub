@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODERATOR_PERMISSIONS, hasAdminScope, normalizeAdminScopes, resolveAdminAccess } from './adminAccess';
+import { canViewGameSubmissions, DEFAULT_MODERATOR_PERMISSIONS, hasAdminScope, normalizeAdminScopes, resolveAdminAccess } from './adminAccess';
 import { isAdminAuditOwner } from '../services/adminAuditService';
 
 const fullPermissions = {
@@ -103,7 +103,35 @@ describe('resolveAdminAccess', () => {
     const explicit = normalizeAdminScopes({ manage_pc_games: true }, fullPermissions);
     expect(explicit.manage_pc_games).toBe(true);
     expect(explicit.manage_web_games).toBe(false);
+    expect(explicit.manage_game_submissions).toBe(false);
     expect(explicit.manage_ai_content).toBe(false);
+  });
+
+  it('allows the dedicated submission scope to open the inbox without granting platform review scopes', () => {
+    const submissionViewer = resolveAdminAccess({
+      email: 'reviewer@example.com',
+      adminRow: { role: 'moderator', permissions: {} },
+      adminScopes: { manage_game_submissions: true },
+    });
+    expect(canViewGameSubmissions(submissionViewer)).toBe(true);
+    expect(submissionViewer.scopes.manage_web_games).toBe(false);
+    expect(submissionViewer.scopes.manage_pc_games).toBe(false);
+    expect(submissionViewer.scopes.manage_mobile_games).toBe(false);
+  });
+
+  it('preserves inbox access for platform moderators and denies it to unrelated scopes', () => {
+    const platformModerator = resolveAdminAccess({
+      email: 'pc@example.com',
+      adminRow: { role: 'moderator', permissions: {} },
+      adminScopes: { manage_pc_games: true },
+    });
+    const unrelatedModerator = resolveAdminAccess({
+      email: 'ai@example.com',
+      adminRow: { role: 'moderator', permissions: {} },
+      adminScopes: { manage_ai_content: true },
+    });
+    expect(canViewGameSubmissions(platformModerator)).toBe(true);
+    expect(canViewGameSubmissions(unrelatedModerator)).toBe(false);
   });
 
   it('keeps Audit Log access owner-only regardless of moderator scope flags', () => {
