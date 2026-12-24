@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminActivityLog } from '../services/adminAuditService';
-import { filterAdminActivityLogs, serializeAdminActivityCsv, serializeAdminActivityJson, summarizeAdminActivity } from './adminAudit';
+import { filterAdminActivityLogs, formatAdminActivityDetails, getAdminActivityActors, serializeAdminActivityCsv, serializeAdminActivityJson, summarizeAdminActivity } from './adminAudit';
 
 const now = Date.parse('2026-12-21T12:00:00.000Z');
 const rows: AdminActivityLog[] = [
@@ -14,6 +14,23 @@ describe('admin audit log presentation helpers', () => {
     expect(filterAdminActivityLogs(rows, { query: 'space', actor: 'all', section: 'all', action: 'all', range: '24h', now })).toHaveLength(1);
     expect(filterAdminActivityLogs(rows, { query: '', actor: 'pc@example.test', section: 'pc_games', action: 'update', range: 'all', now })).toEqual([rows[0]]);
     expect(filterAdminActivityLogs(rows, { query: '', actor: 'all', section: 'all', action: 'all', range: '7d', now })).toEqual([rows[0], rows[1]]);
+    expect(filterAdminActivityLogs(rows, { query: '', actor: 'PC@EXAMPLE.TEST', section: 'all', action: 'all', range: 'all', now })).toEqual([rows[0], rows[2]]);
+  });
+
+  it('includes current admins in actor choices while preserving actors found in historical logs', () => {
+    expect(getAdminActivityActors(rows, ['new@example.test', 'OWNER@example.test'])).toEqual([
+      'new@example.test', 'owner@example.test', 'pc@example.test',
+    ]);
+  });
+
+  it('formats structured details as readable bilingual labels instead of JSON', () => {
+    expect(formatAdminActivityDetails({ catalog: 'web_arcade', cover: true, screenshots: 0 }, true)).toEqual([
+      'الكتالوج: ألعاب المتصفح', 'الغلاف: متوفر', 'لقطات الشاشة: 0',
+    ]);
+    expect(formatAdminActivityDetails({ hidden: true, scopes: { manage_web_games: true } }, false)).toEqual([
+      'Visibility: Hidden', 'Permissions: Web games: Granted',
+    ]);
+    expect(formatAdminActivityDetails({}, true)).toEqual(['لا توجد تفاصيل إضافية.']);
   });
 
   it('computes 24-hour and weekly KPIs without counting owner as moderator', () => {
