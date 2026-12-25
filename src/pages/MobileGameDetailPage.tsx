@@ -15,6 +15,7 @@ import {
   DeveloperGameLikeButton,
   useDeveloperPublishedGame,
 } from '../components/DeveloperGameInteractions';
+import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
 
 const genreName: Record<MobileGame['genre'], { ar: string; en: string }> = {
   action: { ar: 'أكشن', en: 'Action' }, battle_royale: { ar: 'باتل رويال', en: 'Battle Royale' },
@@ -109,6 +110,7 @@ export const MobileGameDetailPage: React.FC = () => {
     {(game.controls?.length || game.difficulty || game.estimated_duration) && <div className="mt-8 max-w-2xl">
       <GameDetailsCard controls={game.controls} difficulty={game.difficulty} estimatedDuration={game.estimated_duration} isArabic={isArabic} />
     </div>}
+    <DeveloperRightsNotice title={game.title} submissionId={developerGame?.id} />
     {developerGame && <DeveloperGameCommentsSection game={developerGame} />}
     {related.length > 0 && <section className="mt-10"><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-bold">{isArabic ? 'ألعاب هاتف مشابهة' : 'Similar Mobile Games'}</h2><Link to="/mobile-games" className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)]">{isArabic ? 'عرض الكل' : 'View all'}<ArrowRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" /></Link></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{related.map((item) => <Link key={item.slug} to={`/mobile-games/${item.slug}`} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 transition hover:border-[var(--accent-soft)]"><p className="line-clamp-1 text-sm font-bold">{item.title}</p><p className="mt-1 text-xs text-[var(--text-secondary)]">{isArabic ? genreName[item.genre].ar : genreName[item.genre].en} · {item.developer}</p></Link>)}</div></section>}
   </main>;

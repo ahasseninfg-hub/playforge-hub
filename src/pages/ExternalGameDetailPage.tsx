@@ -29,6 +29,7 @@ import {
   DeveloperGameLikeButton,
   useDeveloperPublishedGame,
 } from '../components/DeveloperGameInteractions';
+import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
 
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -416,6 +417,7 @@ export const ExternalGameDetailPage: React.FC = () => {
           </aside> : null}
         </div>
 
+        <DeveloperRightsNotice title={title} submissionId={developerGame?.id} />
         {developerGame && <DeveloperGameCommentsSection game={developerGame} />}
 
         {similarGames.length > 0 && (

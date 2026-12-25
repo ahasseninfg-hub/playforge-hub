@@ -20,6 +20,7 @@ import {
   DeveloperGameLikeButton,
   useDeveloperPublishedGame,
 } from '../components/DeveloperGameInteractions';
+import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
 import {
   createStorefrontLink,
   STOREFRONT_DEFINITIONS,
@@ -408,6 +409,7 @@ export const PcGameDetailPage: React.FC = () => {
           </aside>
         </div>
 
+        <DeveloperRightsNotice title={title} submissionId={developerGame?.id} />
         {developerGame && <DeveloperGameCommentsSection game={developerGame} />}
 
         {relatedGames.length > 0 && (

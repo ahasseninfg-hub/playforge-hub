@@ -79,6 +79,9 @@ export const Footer: React.FC = () => {
           <Link to="/privacy" className="inline-flex min-h-11 items-center transition-colors hover:text-[var(--accent)]">
             {txt('سياسة الخصوصية', 'Privacy Policy')}
           </Link>
+          <Link to="/developer-rights" className="inline-flex min-h-11 items-center transition-colors hover:text-[var(--accent)]">
+            {txt('حقوق المطورين (المطالبة بملكية أو إزالة لعبة)', 'Developer Rights (Claim / Remove Game)')}
+          </Link>
           <button type="button" onClick={() => { setSubmitted(false); setDialog('support'); }} className="min-h-11 transition-colors hover:text-[var(--accent)]">
             {txt('التواصل مع فريق الصيانة / إرسال شكوى', 'Contact Maintenance / Submit a Complaint')}
           </button>

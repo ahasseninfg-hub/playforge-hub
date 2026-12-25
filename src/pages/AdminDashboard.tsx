@@ -1495,6 +1495,7 @@ export const AdminDashboard: React.FC = () => {
                 game_issue: ['مشكلة في لعبة', 'Game issue'],
                 maintenance: ['طلب صيانة أو اقتراح', 'Maintenance or suggestion'],
               };
+              const developerRightsPrefix = /^\[(?:Developer Rights - (?:Claim|Removal)|حقوق المطورين - (?:نقل ملكية|طلب إزالة))\]/.exec(ticket.details)?.[0];
               const subject = txt(`رسالة PlayForge: ${typeLabel[ticket.type][0]}`, `PlayForge: ${typeLabel[ticket.type][1]}`);
               const body = `${ticket.name ?? ''}\n${ticket.details}`;
               const replyHref = `mailto:${encodeURIComponent(ticket.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -1502,7 +1503,7 @@ export const AdminDashboard: React.FC = () => {
                 <article key={ticket.id} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold">{txt(...typeLabel[ticket.type])}</p>
+                      <p className="font-semibold">{txt(...typeLabel[ticket.type])}{developerRightsPrefix && <span className="ms-2 inline-flex max-w-full rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">{developerRightsPrefix}</span>}</p>
                       <p className="mt-1 break-all text-xs text-[var(--text-secondary)]">
                         {ticket.name || txt('بدون اسم', 'No name')} · {ticket.email} · {new Date(ticket.created_at).toLocaleString(isArabic ? 'ar' : 'en')}
                       </p>
