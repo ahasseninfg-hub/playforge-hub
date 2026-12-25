@@ -1255,22 +1255,38 @@ export const dataProvider = {
 
   async listSupportTickets(): Promise<SupportTicket[]> {
     const access = await this.getAdminAccess();
-    if (!supabase || (!access.isOwner && !access.isSupportInbox && !hasAdminScope(access.scopes, 'manage_complaints'))) {
+    const client = supabase;
+    if (!client || (!access.isOwner && !access.isSupportInbox && !hasAdminScope(access.scopes, 'manage_complaints'))) {
       throw new Error('Support inbox access is restricted to the owner and configured support email.');
     }
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('support_tickets')
-      .select('id, name, email, ticket_type, details, status, created_at')
+      .select('id, name, email, ticket_type, details, status, created_at, proof_image_path')
       .order('created_at', { ascending: false });
     if (error) throw error;
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      type: row.ticket_type as SupportTicketType,
-      details: row.details,
-      status: row.status as SupportTicketStatus,
-      created_at: row.created_at,
+    return Promise.all((data ?? []).map(async (row) => {
+      let proofImageUrl: string | null = null;
+      if (row.proof_image_path) {
+        try {
+          const { data: signedUrl, error: signedUrlError } = await client.storage
+            .from('developer-rights-proofs')
+            .createSignedUrl(row.proof_image_path, 300);
+          if (!signedUrlError) proofImageUrl = signedUrl.signedUrl;
+        } catch {
+          proofImageUrl = null;
+        }
+      }
+      return {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        type: row.ticket_type as SupportTicketType,
+        details: row.details,
+        status: row.status as SupportTicketStatus,
+        created_at: row.created_at,
+        proof_image_path: row.proof_image_path,
+        proof_image_url: proofImageUrl,
+      };
     }));
   },
 
@@ -1281,6 +1297,53 @@ export const dataProvider = {
     }
     const { error } = await supabase.from('support_tickets').update({ status }).eq('id', id);
     if (error) throw error;
+  },
+
+  async deleteSupportTicketProof(id: string): Promise<void> {
+    const access = await this.getAdminAccess();
+    if (!supabase || (!access.isOwner && !access.isSupportInbox && !hasAdminScope(access.scopes, 'manage_complaints'))) {
+      throw new Error('Support inbox access is restricted to the owner and configured support email.');
+    }
+    const { data, error } = await supabase
+      .from('support_tickets')
+      .select('proof_image_path')
+      .eq('id', id)
+      .single();
+    if (error) throw error;
+    const proofPath = data.proof_image_path as string | null;
+    if (!proofPath) return;
+
+    const { error: storageError } = await supabase.storage
+      .from('developer-rights-proofs')
+      .remove([proofPath]);
+    if (storageError) throw storageError;
+    const { error: updateError } = await supabase
+      .from('support_tickets')
+      .update({ proof_image_path: null })
+      .eq('id', id);
+    if (updateError) throw updateError;
+  },
+
+  async deleteSupportTicket(id: string): Promise<void> {
+    const access = await this.getAdminAccess();
+    if (!supabase || (!access.isOwner && !access.isSupportInbox && !hasAdminScope(access.scopes, 'manage_complaints'))) {
+      throw new Error('Support inbox access is restricted to the owner and configured support email.');
+    }
+    const { data, error } = await supabase
+      .from('support_tickets')
+      .select('proof_image_path')
+      .eq('id', id)
+      .single();
+    if (error) throw error;
+    const proofPath = data.proof_image_path as string | null;
+    if (proofPath) {
+      const { error: storageError } = await supabase.storage
+        .from('developer-rights-proofs')
+        .remove([proofPath]);
+      if (storageError) throw storageError;
+    }
+    const { error: deleteError } = await supabase.from('support_tickets').delete().eq('id', id);
+    if (deleteError) throw deleteError;
   },
 
   async uploadAdminGameAsset(

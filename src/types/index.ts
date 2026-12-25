@@ -165,6 +165,8 @@ export interface SupportTicket {
   details: string;
   status: SupportTicketStatus;
   created_at: string;
+  proof_image_path?: string | null;
+  proof_image_url?: string | null;
 }
 
 export interface Profile {

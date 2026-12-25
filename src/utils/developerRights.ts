@@ -1,6 +1,10 @@
 export type DeveloperRightsAction = 'claim' | 'remove';
 export type DeveloperRightsLanguage = 'ar' | 'en';
 
+export const DEVELOPER_RIGHTS_PROOF_MAX_BYTES = 5 * 1024 * 1024;
+export const DEVELOPER_RIGHTS_PROOF_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export type DeveloperRightsProofFileError = 'required' | 'type' | 'size';
+
 export interface DeveloperRightsPrefill {
   gameNameOrUrl: string;
   gamePageUrl: string;
@@ -24,6 +28,7 @@ export interface DeveloperRightsValidationErrors {
   username?: string;
   contactEmail?: string;
   ownershipProof?: string;
+  proofImage?: DeveloperRightsProofFileError;
   additionalNotes?: string;
   honeypot?: string;
 }
@@ -36,6 +41,7 @@ export interface DeveloperRightsRpcPayload {
   p_playforge_username: string;
   p_contact_email: string;
   p_ownership_proof: string;
+  p_proof_image_path: string;
   p_additional_notes: string;
   p_honeypot: string;
   p_language: DeveloperRightsLanguage;
@@ -63,7 +69,17 @@ export function createDeveloperRightsHref(input: {
   return `/developer-rights${query ? `?${query}` : ''}`;
 }
 
-export function validateDeveloperRightsRequest(values: DeveloperRightsFormValues): DeveloperRightsValidationErrors {
+export function validateDeveloperRightsProofFile(file: File | null): DeveloperRightsProofFileError | null {
+  if (!file) return 'required';
+  if (!(DEVELOPER_RIGHTS_PROOF_MIME_TYPES as readonly string[]).includes(file.type)) return 'type';
+  if (file.size <= 0 || file.size > DEVELOPER_RIGHTS_PROOF_MAX_BYTES) return 'size';
+  return null;
+}
+
+export function validateDeveloperRightsRequest(
+  values: DeveloperRightsFormValues,
+  proofImage: File | null = null,
+): DeveloperRightsValidationErrors {
   const errors: DeveloperRightsValidationErrors = {};
   const gameNameOrUrl = values.gameNameOrUrl.trim();
   const gamePageUrl = values.gamePageUrl.trim();
@@ -77,7 +93,9 @@ export function validateDeveloperRightsRequest(values: DeveloperRightsFormValues
   if (values.action !== 'claim' && values.action !== 'remove') errors.action = 'required';
   if (values.action === 'claim' && values.username.trim().length > 80) errors.username = 'length';
   if (!email || email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.contactEmail = 'invalid';
-  if (proof.length < 5 || proof.length > 1000) errors.ownershipProof = 'length';
+  if (proof.length > 500) errors.ownershipProof = 'length';
+  const proofImageError = validateDeveloperRightsProofFile(proofImage);
+  if (proofImageError) errors.proofImage = proofImageError;
   if (values.additionalNotes.trim().length > 500) errors.additionalNotes = 'length';
   if (values.honeypot.trim()) errors.honeypot = 'invalid';
 
@@ -87,6 +105,7 @@ export function validateDeveloperRightsRequest(values: DeveloperRightsFormValues
 export function toDeveloperRightsRpcPayload(
   values: DeveloperRightsFormValues,
   language: DeveloperRightsLanguage,
+  proofImagePath: string,
 ): DeveloperRightsRpcPayload {
   return {
     p_game_name_or_url: values.gameNameOrUrl.trim(),
@@ -96,6 +115,7 @@ export function toDeveloperRightsRpcPayload(
     p_playforge_username: values.action === 'claim' ? values.username.trim() : '',
     p_contact_email: values.contactEmail.trim().toLowerCase(),
     p_ownership_proof: values.ownershipProof.trim(),
+    p_proof_image_path: proofImagePath,
     p_additional_notes: values.additionalNotes.trim(),
     p_honeypot: values.honeypot.trim(),
     p_language: language,

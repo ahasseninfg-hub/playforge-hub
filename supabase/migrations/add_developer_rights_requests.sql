@@ -46,7 +46,7 @@ begin
     raise exception 'Invalid request.';
   end if;
   if char_length(game_name) not between 1 and 500 then
-    raise exception 'Enter a game name or PlayForge game URL.';
+    raise exception 'Enter a game name or PlayForge Hub game URL.';
   end if;
   if requested_action not in ('claim', 'remove') then
     raise exception 'Choose a valid requested action.';
@@ -68,7 +68,7 @@ begin
     raise exception 'PlayForge username must be 80 characters or fewer.';
   end if;
   if game_page_url is not null and (char_length(game_page_url) > 1000 or game_page_url !~* '^https?://[^[:space:]]+$') then
-    raise exception 'The PlayForge page URL is invalid.';
+    raise exception 'The PlayForge Hub page URL is invalid.';
   end if;
   if submission_id is not null and submission_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
     raise exception 'The submission ID is invalid.';
@@ -103,10 +103,10 @@ begin
 
   ticket_details := request_prefix || E'\n'
     || case when v_language = 'ar' then 'اسم اللعبة أو رابطها: ' else 'Game Name/URL: ' end || game_name || E'\n'
-    || case when game_page_url is null then '' else (case when v_language = 'ar' then 'رابط صفحة PlayForge: ' else 'PlayForge Page URL: ' end || game_page_url || E'\n') end
+    || case when game_page_url is null then '' else (case when v_language = 'ar' then 'رابط صفحة PlayForge Hub: ' else 'PlayForge Hub Page URL: ' end || game_page_url || E'\n') end
     || case when submission_id is null then '' else (case when v_language = 'ar' then 'معرّف الإرسال: ' else 'Submission ID: ' end || submission_id || E'\n') end
     || case when v_language = 'ar' then 'الإجراء المطلوب: ' else 'Requested Action: ' end || action_label || E'\n'
-    || case when requested_action <> 'claim' or playforge_username is null then '' else (case when v_language = 'ar' then 'اسم مستخدم PlayForge: ' else 'PlayForge Username: ' end || playforge_username || E'\n') end
+    || case when requested_action <> 'claim' or playforge_username is null then '' else (case when v_language = 'ar' then 'اسم مستخدم PlayForge Hub: ' else 'PlayForge Hub Username: ' end || playforge_username || E'\n') end
     || case when v_language = 'ar' then 'البريد الرسمي للتواصل: ' else 'Official Contact Email: ' end || contact_email || E'\n'
     || case when v_language = 'ar' then 'إثبات الملكية: ' else 'Ownership Proof: ' end || ownership_proof
     || case when additional_notes = '' then '' else E'\n' || case when v_language = 'ar' then 'ملاحظات إضافية: ' else 'Additional Notes: ' end || additional_notes end;

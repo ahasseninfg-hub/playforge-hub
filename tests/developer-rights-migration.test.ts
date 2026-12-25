@@ -10,7 +10,7 @@ describe('Developer Rights inbox migration', () => {
     expect(migration).toMatch(/ownership_proof\) not between 5 and 1000/i);
     expect(migration).toMatch(/ticket\.created_at > now\(\) - interval '10 minutes'/i);
     expect(migration).toMatch(/insert into public\.support_tickets \(name, email, ticket_type, details\)[\s\S]*?'complaint'/i);
-    expect(migration).toMatch(/\[Developer Rights - Claim\][\s\S]*?Game Name\/URL:[\s\S]*?PlayForge Page URL:[\s\S]*?Submission ID:[\s\S]*?Requested Action:[\s\S]*?Official Contact Email:[\s\S]*?Ownership Proof:/i);
+    expect(migration).toMatch(/\[Developer Rights - Claim\][\s\S]*?Game Name\/URL:[\s\S]*?PlayForge Hub Page URL:[\s\S]*?Submission ID:[\s\S]*?Requested Action:[\s\S]*?Official Contact Email:[\s\S]*?Ownership Proof:/i);
   });
 
   it('routes Developer Rights inserts through the validated RPC while preserving inbox read/update/delete rules', () => {

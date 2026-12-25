@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => {
       listSiteSettings: resolvedArray(),
       getCurrentAdminEmail: vi.fn().mockResolvedValue('owner@example.com'),
       listSupportTickets: resolvedArray(),
+      deleteSupportTicketProof: vi.fn().mockResolvedValue(undefined),
+      deleteSupportTicket: vi.fn().mockResolvedValue(undefined),
       listMobileGamesForAdmin: resolvedArray(),
       uploadAdminGameAsset: vi.fn(),
     },
@@ -170,6 +172,7 @@ describe('AdminDashboard mounted render regression', () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
   });
 
@@ -195,6 +198,44 @@ describe('AdminDashboard mounted render regression', () => {
 
     expect(await screen.findByLabelText('View all game submissions')).toBeTruthy();
     expect(screen.getByText('Shows submissions from every platform; editing, review, and publishing still require the matching platform scope.')).toBeTruthy();
+  });
+
+  it('previews private Developer Rights proof images and exposes attachment and ticket cleanup actions', async () => {
+    const ticket = {
+      id: 'ticket-1',
+      name: '[Developer Rights - Claim]',
+      email: 'dev@studio.example',
+      type: 'complaint' as const,
+      details: '[Developer Rights - Claim]\nGame Name: Neon Sprint',
+      status: 'new' as const,
+      created_at: '2026-12-25T00:00:00.000Z',
+      proof_image_path: 'proofs/4a9ad7e7-9be7-48d0-9080-3d4c37eaed22.png',
+      proof_image_url: 'https://storage.example/signed-proof',
+    };
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([ticket]);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderDashboard('tickets');
+
+    expect(await screen.findByRole('img', { name: 'Ownership proof screenshot preview' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open full-size proof image' }).getAttribute('href')).toBe(ticket.proof_image_url);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete proof image' }));
+    await waitFor(() => expect(mocks.dataProvider.deleteSupportTicketProof).toHaveBeenCalledWith(ticket.id));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete ticket' }));
+    await waitFor(() => expect(mocks.dataProvider.deleteSupportTicket).toHaveBeenCalledWith(ticket.id));
+    expect(confirmSpy).toHaveBeenCalled();
+  });
+
+  it('keeps proof deletion available when a signed preview URL cannot be created', async () => {
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([{
+      id: 'ticket-2', name: '[Developer Rights - Removal]', email: 'dev@studio.example',
+      type: 'complaint', details: 'Developer Rights', status: 'new', created_at: '2026-12-25T00:00:00.000Z',
+      proof_image_path: 'proofs/4a9ad7e7-9be7-48d0-9080-3d4c37eaed22.png', proof_image_url: null,
+    }]);
+    renderDashboard('tickets');
+
+    expect(await screen.findByText('A secure preview link could not be created.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete proof image' })).toBeTruthy();
   });
 
   it('mounts the guest Submit Game page without a runtime error', async () => {

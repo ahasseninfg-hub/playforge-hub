@@ -211,6 +211,7 @@ export const AdminDashboard: React.FC = () => {
   const [transferComplete, setTransferComplete] = useState(false);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [ticketLoading, setTicketLoading] = useState(false);
+  const [ticketActionId, setTicketActionId] = useState<string | null>(null);
   const [settings, setSettings] = useState({
     hero_announcement: '',
     maintenance_banner: '',
@@ -841,6 +842,35 @@ export const AdminDashboard: React.FC = () => {
       showToast(txt('تم تحديث حالة الرسالة.', 'Ticket status updated.'), 'success');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not update ticket.', 'error');
+    }
+  };
+
+  const deleteTicketProof = async (ticket: SupportTicket) => {
+    if (!ticket.proof_image_path) return;
+    setTicketActionId(ticket.id);
+    try {
+      await dataProvider.deleteSupportTicketProof(ticket.id);
+      await refreshTickets();
+      showToast(txt('تم حذف صورة الإثبات الخاصة بالطلب.', 'The request proof image was deleted.'), 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not delete the proof image.', 'error');
+    } finally {
+      setTicketActionId(null);
+    }
+  };
+
+  const deleteTicket = async (ticket: SupportTicket) => {
+    if (!window.confirm(txt('هل تريد حذف هذه الرسالة وصورة الإثبات المرفقة نهائياً؟', 'Permanently delete this ticket and its attached proof image?'))) return;
+    setTicketActionId(ticket.id);
+    try {
+      await dataProvider.deleteSupportTicket(ticket.id);
+      void logAdminActivity({ section: 'complaints', action: 'delete', targetId: ticket.id, targetTitle: `${ticket.type} · ${ticket.id}` });
+      await refreshTickets();
+      showToast(txt('تم حذف الرسالة وصورة الإثبات إن وُجدت.', 'The ticket and any attached proof image were deleted.'), 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not delete this ticket.', 'error');
+    } finally {
+      setTicketActionId(null);
     }
   };
 
@@ -1496,7 +1526,7 @@ export const AdminDashboard: React.FC = () => {
                 maintenance: ['طلب صيانة أو اقتراح', 'Maintenance or suggestion'],
               };
               const developerRightsPrefix = /^\[(?:Developer Rights - (?:Claim|Removal)|حقوق المطورين - (?:نقل ملكية|طلب إزالة))\]/.exec(ticket.details)?.[0];
-              const subject = txt(`رسالة PlayForge: ${typeLabel[ticket.type][0]}`, `PlayForge: ${typeLabel[ticket.type][1]}`);
+              const subject = txt(`رسالة PlayForge Hub: ${typeLabel[ticket.type][0]}`, `PlayForge Hub: ${typeLabel[ticket.type][1]}`);
               const body = `${ticket.name ?? ''}\n${ticket.details}`;
               const replyHref = `mailto:${encodeURIComponent(ticket.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
               return (
@@ -1513,14 +1543,30 @@ export const AdminDashboard: React.FC = () => {
                     </span>
                   </div>
                   <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{ticket.details}</p>
+                  {ticket.proof_image_path && <div className="min-w-0 space-y-3 rounded-xl border border-[var(--accent-soft)] bg-white/[0.02] p-3">
+                    <p className="text-xs font-bold text-[var(--text-secondary)]">{txt('صورة إثبات الملكية الخاصة', 'Private ownership proof screenshot')}</p>
+                    {ticket.proof_image_url ? <>
+                      <img src={ticket.proof_image_url} alt={txt('معاينة صورة إثبات الملكية', 'Ownership proof screenshot preview')} className="max-h-56 w-full rounded-lg border border-white/10 bg-black/20 object-contain" />
+                      <a href={ticket.proof_image_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold">
+                        {txt('فتح بالحجم الكامل', 'Open full-size proof image')}
+                      </a>
+                    </> : <p role="status" className="text-xs text-[var(--text-tertiary)]">{txt('تعذر إنشاء رابط آمن للصورة.', 'A secure preview link could not be created.')}</p>}
+                    <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void deleteTicketProof(ticket)} className="min-h-10 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-300 disabled:opacity-50">
+                      {ticketActionId === ticket.id ? txt('جارٍ الحذف...', 'Deleting...') : txt('حذف صورة الإثبات', 'Delete proof image')}
+                    </button>
+                  </div>}
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => void toggleTicketStatus(ticket)} className="rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold">
+                    <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void toggleTicketStatus(ticket)} className="rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-50">
                       {ticket.status === 'new' ? txt('تمت المعالجة', 'Mark processed') : txt('إعادة فتح', 'Reopen')}
                     </button>
                     <a href={replyHref} className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--on-accent)]">
                       <Mail className="h-3.5 w-3.5" />
                       {txt('رد عبر البريد', 'Reply by email')}
                     </a>
+                    <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void deleteTicket(ticket)} className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/30 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">
+                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      {txt('حذف الرسالة', 'Delete ticket')}
+                    </button>
                   </div>
                 </article>
               );
