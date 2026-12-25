@@ -155,7 +155,7 @@ export interface AdminAccess {
 }
 
 export type SupportTicketType = 'complaint' | 'game_issue' | 'maintenance';
-export type SupportTicketStatus = 'new' | 'processed';
+export type SupportTicketStatus = 'new' | 'processed' | 'resolved' | 'rejected';
 
 export interface SupportTicket {
   id: string;
@@ -167,6 +167,14 @@ export interface SupportTicket {
   created_at: string;
   proof_image_path?: string | null;
   proof_image_url?: string | null;
+  resolution_action?: 'claim' | 'remove' | 'reject' | null;
+  resolution_game_title?: string | null;
+  resolution_game_url?: string | null;
+  resolution_target_username?: string | null;
+  resolution_note?: string | null;
+  resolution_language?: 'ar' | 'en' | null;
+  resolution_email_status?: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped_not_configured' | null;
+  resolved_at?: string | null;
 }
 
 export interface Profile {

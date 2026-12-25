@@ -1261,7 +1261,7 @@ export const dataProvider = {
     }
     const { data, error } = await client
       .from('support_tickets')
-      .select('id, name, email, ticket_type, details, status, created_at, proof_image_path')
+      .select('id, name, email, ticket_type, details, status, created_at, proof_image_path, resolution_action, resolution_game_title, resolution_game_url, resolution_target_username, resolution_note, resolution_language, resolution_email_status, resolved_at')
       .order('created_at', { ascending: false });
     if (error) throw error;
     return Promise.all((data ?? []).map(async (row) => {
@@ -1286,6 +1286,14 @@ export const dataProvider = {
         created_at: row.created_at,
         proof_image_path: row.proof_image_path,
         proof_image_url: proofImageUrl,
+        resolution_action: row.resolution_action,
+        resolution_game_title: row.resolution_game_title,
+        resolution_game_url: row.resolution_game_url,
+        resolution_target_username: row.resolution_target_username,
+        resolution_note: row.resolution_note,
+        resolution_language: row.resolution_language,
+        resolution_email_status: row.resolution_email_status,
+        resolved_at: row.resolved_at,
       };
     }));
   },
@@ -1297,6 +1305,40 @@ export const dataProvider = {
     }
     const { error } = await supabase.from('support_tickets').update({ status }).eq('id', id);
     if (error) throw error;
+  },
+
+  async runDeveloperRightsDecisionRpc(
+    functionName: 'approve_developer_rights_claim' | 'approve_developer_rights_removal' | 'reject_developer_rights_request',
+    args: Record<string, string>,
+  ): Promise<void> {
+    const access = await this.getAdminAccess();
+    if (!supabase || (!access.isOwner && !access.isSupportInbox && !hasAdminScope(access.scopes, 'manage_complaints'))) {
+      throw new Error('Authorized complaints inbox access is required.');
+    }
+    const { error } = await supabase.rpc(functionName, args);
+    if (error) throw error;
+  },
+
+  async approveDeveloperRightsClaim(ticketId: string, username: string, note: string): Promise<void> {
+    return this.runDeveloperRightsDecisionRpc('approve_developer_rights_claim', {
+      p_ticket_id: ticketId,
+      p_target_username: username.trim().replace(/^@/, ''),
+      p_admin_note: note.trim(),
+    });
+  },
+
+  async approveDeveloperRightsRemoval(ticketId: string, note: string): Promise<void> {
+    return this.runDeveloperRightsDecisionRpc('approve_developer_rights_removal', {
+      p_ticket_id: ticketId,
+      p_admin_note: note.trim(),
+    });
+  },
+
+  async rejectDeveloperRightsRequest(ticketId: string, reason: string): Promise<void> {
+    return this.runDeveloperRightsDecisionRpc('reject_developer_rights_request', {
+      p_ticket_id: ticketId,
+      p_rejection_reason: reason.trim(),
+    });
   },
 
   async deleteSupportTicketProof(id: string): Promise<void> {

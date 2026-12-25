@@ -62,16 +62,19 @@ import { AiContentAdminPanel } from '../components/AiContentAdminPanel';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
 import { GameSubmissionsAdminPanel } from '../components/admin/GameSubmissionsAdminPanel';
+import { DeveloperRightsDecisionModal, type DeveloperRightsDecisionInput } from '../components/admin/DeveloperRightsDecisionModal';
 import { PendingSubmissionsBadge } from '../components/admin/GameSubmissionStatus';
 import { PasteImageZone, ImagePasteTargetSwitcher } from '../components/PasteImageZone';
 import { countPendingGameSubmissions } from '../services/gameSubmissionService';
 import { supabase } from '../services/supabaseClient';
 import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditService';
+import { sendDeveloperRightsDecisionEmail, type DeveloperRightsDecision } from '../services/developerRightsAdminService';
 import { beginAdminTabStripDrag, consumeAdminTabClickSuppression, createAdminTabStripDragState, getAdminTabLogicalAction, getAdminTabScrollDelta, stripUnauthorizedAuditTab, type AdminTabStripSide } from '../utils/adminTabStrip';
 import { appendScreenshotUrls, formatCompressionStats, MAX_GAME_SCREENSHOTS } from '../utils/clipboardImage';
 import { useFormImagePaste } from '../hooks/useFormImagePaste';
 import { OptionalGameDetailsFields } from '../components/admin/OptionalGameDetailsFields';
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../utils/gameDetails';
+import { isSafeDeveloperRightsGamePageUrl, parseDeveloperRightsTicket } from '../utils/developerRightsTicket';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'ai-hub' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
 const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'ai-hub', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
@@ -211,7 +214,9 @@ export const AdminDashboard: React.FC = () => {
   const [transferComplete, setTransferComplete] = useState(false);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [ticketLoading, setTicketLoading] = useState(false);
+  const [ticketCountError, setTicketCountError] = useState(false);
   const [ticketActionId, setTicketActionId] = useState<string | null>(null);
+  const [decisionModal, setDecisionModal] = useState<{ ticket: SupportTicket; decision: DeveloperRightsDecision } | null>(null);
   const [settings, setSettings] = useState({
     hero_announcement: '',
     maintenance_banner: '',
@@ -356,23 +361,19 @@ export const AdminDashboard: React.FC = () => {
     const canViewWebGames = access.isOwner || access.scopes.manage_web_games;
     const canViewPcGames = access.isOwner || access.scopes.manage_pc_games;
     const canViewSettings = access.isOwner || access.scopes.manage_settings || access.scopes.manage_announcements;
-    const canViewTickets = access.isOwner || access.isSupportInbox || access.scopes.manage_complaints;
-    setTicketLoading(canViewTickets);
     Promise.all([
       canViewWebGames ? dataProvider.listCatalogGamesForAdmin() : Promise.resolve([]),
       canViewPcGames ? dataProvider.listOfficialPcGamesForAdmin() : Promise.resolve([]),
       access.isOwner ? dataProvider.listAdminUsers() : Promise.resolve([]),
       canViewSettings ? dataProvider.listSiteSettings() : Promise.resolve([]),
       dataProvider.getCurrentAdminEmail(),
-      canViewTickets ? dataProvider.listSupportTickets() : Promise.resolve([]),
     ])
-      .then(([managed, pcManaged, adminUsers, rows, email, supportTickets]) => {
+      .then(([managed, pcManaged, adminUsers, rows, email]) => {
         if (!active) return;
         setGames(managed);
         setPcGames(pcManaged);
         setAdmins(adminUsers);
         setCurrentEmail(email ?? '');
-        setTickets(supportTickets);
         const editableSettings = rows.filter(({ key }) =>
           ['hero_announcement', 'maintenance_banner', 'hero_autoplay_ms', 'support_email'].includes(key)
         );
@@ -383,14 +384,58 @@ export const AdminDashboard: React.FC = () => {
       })
       .catch((error: unknown) => {
         showToast(error instanceof Error ? error.message : 'Could not load admin data.', 'error');
-      })
-      .finally(() => {
-        if (active) setTicketLoading(false);
       });
     return () => {
       active = false;
     };
   }, [access, authorized, showToast]);
+
+  const refreshTickets = useCallback(async (showLoading = false) => {
+    if (showLoading) setTicketLoading(true);
+    try {
+      const currentTickets = await dataProvider.listSupportTickets();
+      setTickets(currentTickets);
+      setTicketCountError(false);
+    } catch (error) {
+      setTicketCountError(true);
+      throw error;
+    } finally {
+      if (showLoading) setTicketLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const canViewTicketInbox = Boolean(authorized && access
+      && (access.isOwner || access.isSupportInbox || access.scopes.manage_complaints));
+    if (!canViewTicketInbox) {
+      setTickets([]);
+      setTicketCountError(false);
+      return;
+    }
+    let active = true;
+    const refresh = () => {
+      void refreshTickets(true).catch(() => undefined);
+    };
+    const refreshQuietly = () => {
+      void dataProvider.listSupportTickets().then((currentTickets) => {
+        if (!active) return;
+        setTickets(currentTickets);
+        setTicketCountError(false);
+      }).catch(() => {
+        if (active) setTicketCountError(true);
+      });
+    };
+    refresh();
+    window.addEventListener('focus', refreshQuietly);
+    const channel = supabase?.channel(`admin-support-tickets-${user?.id ?? 'session'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, refreshQuietly)
+      .subscribe();
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshQuietly);
+      if (channel) void supabase?.removeChannel(channel);
+    };
+  }, [access, authorized, refreshTickets, user?.id]);
 
   const pageTitle = useMemo(
     () => txt('لوحة إدارة PlayForge', 'PlayForge Administration'),
@@ -468,8 +513,10 @@ export const AdminDashboard: React.FC = () => {
   const canAccessAiHub = canManageAiContent || canManageRadar;
   const canViewAuditLog = isAdminAuditOwner({ isOwner });
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
+  const canResolveDeveloperRights = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
   const canViewGames = hasActiveGameScope;
   const canReviewSubmissions = canViewGameSubmissions(access);
+  const newTicketCount = tickets.filter((ticket) => ticket.status === 'new').length;
 
   const updateForm = <K extends keyof ManagedGame>(key: K, value: ManagedGame[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -486,9 +533,6 @@ export const AdminDashboard: React.FC = () => {
     ]);
     setGames(webGames);
     setPcGames(officialPcGames);
-  };
-  const refreshTickets = async () => {
-    setTickets(await dataProvider.listSupportTickets());
   };
 
   const editGame = (entry: AdminCatalogGame) => {
@@ -845,6 +889,51 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const completeDeveloperRightsDecision = async (input: DeveloperRightsDecisionInput) => {
+    if (!decisionModal) return;
+    const { ticket, decision } = decisionModal;
+    setTicketActionId(ticket.id);
+    try {
+      if (decision === 'claim') {
+        await dataProvider.approveDeveloperRightsClaim(ticket.id, input.targetUsername, input.note);
+      } else if (decision === 'remove') {
+        await dataProvider.approveDeveloperRightsRemoval(ticket.id, input.note);
+      } else {
+        await dataProvider.rejectDeveloperRightsRequest(ticket.id, input.note);
+      }
+
+      let proofCleanupFailed = false;
+      if (input.deleteProof && ticket.proof_image_path) {
+        try {
+          await dataProvider.deleteSupportTicketProof(ticket.id);
+        } catch {
+          proofCleanupFailed = true;
+        }
+      }
+
+      void logAdminActivity({
+        section: 'complaints',
+        action: 'update',
+        targetId: ticket.id,
+        targetTitle: parseDeveloperRightsTicket(ticket.details)?.gameName || ticket.name || ticket.id,
+        details: { decision, targetUsername: decision === 'claim' ? input.targetUsername.trim() : null },
+      });
+      const emailResult = await sendDeveloperRightsDecisionEmail(ticket.id, decision);
+      setDecisionModal(null);
+      await refreshTickets().catch(() => undefined);
+
+      const emailMessage = emailResult.sent
+        ? txt(`تم تنفيذ الإجراء وإرسال البريد الإلكتروني إلى ${ticket.email}.`, `Action completed and email sent to ${ticket.email}.`)
+        : txt(`تم تنفيذ الإجراء، لكن تعذر إرسال البريد الإلكتروني إلى ${ticket.email}.`, `Action completed, but the email to ${ticket.email} could not be sent.`);
+      const proofMessage = proofCleanupFailed
+        ? txt(' تعذر حذف صورة الإثبات؛ يمكنك حذفها يدوياً من البطاقة.', ' The proof screenshot could not be deleted; remove it from the ticket card manually.')
+        : '';
+      showToast(emailMessage + proofMessage, emailResult.sent && !proofCleanupFailed ? 'success' : 'error');
+    } finally {
+      setTicketActionId(null);
+    }
+  };
+
   const deleteTicketProof = async (ticket: SupportTicket) => {
     if (!ticket.proof_image_path) return;
     setTicketActionId(ticket.id);
@@ -883,7 +972,7 @@ export const AdminDashboard: React.FC = () => {
     ...(canManageRadar ? [{ id: 'radar' as const, label: txt('رادار البوت', 'Radar Bot'), icon: <Radio className="h-4 w-4" /> }] : []),
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
-    ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" /> }] : []),
+    ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" />, count: newTicketCount, countError: ticketCountError }] : []),
     ...(canViewAuditLog ? [{ id: 'audit' as const, label: txt('سجل نشاط المشرفين', 'Moderator Activity Log'), icon: <span className="text-amber-500"><ShieldCheck className="h-4 w-4" /></span> }] : []),
     { id: 'guide', label: txt('دليل المشرفين', 'Admin Guide'), icon: <BookOpen className="h-4 w-4" /> },
   ];
@@ -993,6 +1082,15 @@ export const AdminDashboard: React.FC = () => {
             }`}
           >
             {item.icon}{item.label}{item.id === 'submissions' && <PendingSubmissionsBadge count={item.count ?? null} countError={Boolean(item.countError)} isArabic={isArabic} />}
+            {item.id === 'tickets' && ((item.count ?? null) !== 0 || item.countError) && <span
+              aria-label={item.countError || item.count === null
+                ? txt('تعذر تحميل عدد الرسائل الجديدة', 'New ticket count unavailable')
+                : txt(`${item.count} تذاكر جديدة`, `${item.count} ${item.count === 1 ? 'new ticket' : 'new tickets'}`)}
+              title={item.countError || item.count === null
+                ? txt('تعذر تحميل عدد الرسائل الجديدة', 'New ticket count unavailable')
+                : txt(`${item.count} تذاكر جديدة`, `${item.count} ${item.count === 1 ? 'new ticket' : 'new tickets'}`)}
+              className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-slate-950"
+            >{item.countError || item.count === null ? '!' : (item.count ?? 0) > 99 ? '99+' : item.count}</span>}
           </button>
         ))}
       </nav>
@@ -1525,24 +1623,80 @@ export const AdminDashboard: React.FC = () => {
                 game_issue: ['مشكلة في لعبة', 'Game issue'],
                 maintenance: ['طلب صيانة أو اقتراح', 'Maintenance or suggestion'],
               };
-              const developerRightsPrefix = /^\[(?:Developer Rights - (?:Claim|Removal)|حقوق المطورين - (?:نقل ملكية|طلب إزالة))\]/.exec(ticket.details)?.[0];
+              const developerRights = parseDeveloperRightsTicket(ticket.details);
               const subject = txt(`رسالة PlayForge Hub: ${typeLabel[ticket.type][0]}`, `PlayForge Hub: ${typeLabel[ticket.type][1]}`);
               const body = `${ticket.name ?? ''}\n${ticket.details}`;
               const replyHref = `mailto:${encodeURIComponent(ticket.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+              const statusLabel = ticket.status === 'new'
+                ? txt('جديد', 'New')
+                : ticket.status === 'processed'
+                  ? txt('تمت المعالجة', 'Processed')
+                  : ticket.status === 'resolved'
+                    ? txt('تمت الموافقة', 'Resolved')
+                    : txt('مرفوض', 'Rejected');
+              const statusClass = ticket.status === 'new'
+                ? 'bg-amber-500/15 text-amber-500'
+                : ticket.status === 'rejected'
+                  ? 'bg-rose-500/15 text-rose-400'
+                  : ticket.status === 'resolved'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-[var(--accent-soft)] text-[var(--accent)]';
+              const canDecide = Boolean(developerRights && canResolveDeveloperRights
+                && (ticket.status === 'new' || ticket.status === 'processed'));
               return (
-                <article key={ticket.id} className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
+                <article key={ticket.id} className="min-w-0 space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold">{txt(...typeLabel[ticket.type])}{developerRightsPrefix && <span className="ms-2 inline-flex max-w-full rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">{developerRightsPrefix}</span>}</p>
+                      <p className="break-words font-semibold">{txt(...typeLabel[ticket.type])}{developerRights && <span className="ms-2 inline-flex max-w-full rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">{developerRights.action === 'claim' ? txt('حقوق المطورين · نقل ملكية', 'Developer Rights · Claim') : txt('حقوق المطورين · طلب إزالة', 'Developer Rights · Removal')}</span>}</p>
                       <p className="mt-1 break-all text-xs text-[var(--text-secondary)]">
                         {ticket.name || txt('بدون اسم', 'No name')} · {ticket.email} · {new Date(ticket.created_at).toLocaleString(isArabic ? 'ar' : 'en')}
                       </p>
                     </div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ticket.status === 'new' ? 'bg-amber-500/15 text-amber-500' : 'bg-[var(--accent-soft)] text-[var(--accent)]'}`}>
-                      {ticket.status === 'new' ? txt('جديد', 'New') : txt('تمت المعالجة', 'Processed')}
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}`}>
+                      {statusLabel}
                     </span>
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{ticket.details}</p>
+                  {developerRights ? (
+                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                      <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('نوع الإجراء', 'Action type')}</p>
+                        <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${developerRights.action === 'claim' ? 'bg-violet-500/15 text-violet-300' : 'bg-rose-500/15 text-rose-300'}`}>
+                          {developerRights.action === 'claim' ? txt('نقل ملكية', 'Claim ownership') : txt('طلب إزالة', 'Removal request')}
+                        </span>
+                      </div>
+                      <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('اسم اللعبة', 'Game name')}</p>
+                        <p className="mt-1 break-words text-sm font-semibold">{developerRights.gameName || txt('غير محدد', 'Not provided')}</p>
+                        {isSafeDeveloperRightsGamePageUrl(developerRights.gamePageUrl) && <a href={developerRights.gamePageUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-8 items-center text-xs font-semibold text-[var(--accent)] hover:underline">{txt('فتح صفحة اللعبة', 'Open Game Page')}</a>}
+                      </div>
+                      {developerRights.action === 'claim' && developerRights.username && <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('اسم مستخدم PlayForge Hub المستهدف', 'Target PlayForge Hub username')}</p>
+                        <bdi dir="ltr" className="mt-1 block break-all text-sm font-semibold">{developerRights.username}</bdi>
+                      </div>}
+                      <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('البريد الرسمي للتواصل', 'Official contact email')}</p>
+                        <a dir="ltr" href={`mailto:${developerRights.contactEmail || ticket.email}`} className="mt-1 block break-all text-left text-sm text-[var(--accent)] hover:underline">{developerRights.contactEmail || ticket.email}</a>
+                      </div>
+                      {developerRights.submissionId && <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('معرّف الإرسال', 'Submission ID')}</p>
+                        <code dir="ltr" className="mt-1 block break-all rounded-md bg-black/20 px-2 py-1 text-xs text-[var(--text-secondary)]">{developerRights.submissionId}</code>
+                      </div>}
+                      {developerRights.extraLinkNote && <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('رابط أو ملاحظة إضافية', 'Extra link or note')}</p>
+                        <p dir={/^https?:\/\//i.test(developerRights.extraLinkNote) ? 'ltr' : undefined} className="mt-1 break-words text-sm">{developerRights.extraLinkNote}</p>
+                      </div>}
+                      {developerRights.additionalNotes && <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3 sm:col-span-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('ملاحظات إضافية', 'Additional notes')}</p>
+                        <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed">{developerRights.additionalNotes}</p>
+                      </div>}
+                    </div>
+                  ) : <p className="whitespace-pre-line break-words text-sm leading-relaxed">{ticket.details}</p>}
+                  {developerRights && (ticket.status === 'resolved' || ticket.status === 'rejected') && <div className="min-w-0 rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)]/30 p-3 text-sm">
+                    <p className="font-semibold">{ticket.status === 'rejected' ? txt('تم رفض الطلب', 'Request rejected') : developerRights.action === 'claim' ? txt('تمت الموافقة ونقل الملكية', 'Ownership transfer approved') : txt('تمت الموافقة على إزالة اللعبة', 'Game removal approved')}</p>
+                    {ticket.resolution_target_username && <p className="mt-1 text-xs" dir="ltr">@{ticket.resolution_target_username}</p>}
+                    {ticket.resolution_note && <p className="mt-1 whitespace-pre-line break-words text-xs text-[var(--text-secondary)]">{ticket.resolution_note}</p>}
+                    {ticket.resolution_email_status && ticket.resolution_email_status !== 'sent' && <p className="mt-1 text-xs text-amber-400">{txt('حالة البريد الإلكتروني:', 'Email status:')} {ticket.resolution_email_status}</p>}
+                  </div>}
                   {ticket.proof_image_path && <div className="min-w-0 space-y-3 rounded-xl border border-[var(--accent-soft)] bg-white/[0.02] p-3">
                     <p className="text-xs font-bold text-[var(--text-secondary)]">{txt('صورة إثبات الملكية الخاصة', 'Private ownership proof screenshot')}</p>
                     {ticket.proof_image_url ? <>
@@ -1556,9 +1710,15 @@ export const AdminDashboard: React.FC = () => {
                     </button>
                   </div>}
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void toggleTicketStatus(ticket)} className="rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-50">
+                    {canDecide && <>
+                      <button type="button" disabled={ticketActionId === ticket.id} onClick={() => setDecisionModal({ ticket, decision: developerRights!.action })} className="inline-flex min-h-10 items-center rounded-md bg-violet-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                        {developerRights?.action === 'claim' ? txt('موافقة ونقل الملكية', 'Approve & Transfer Ownership') : txt('موافقة وحذف اللعبة', 'Approve & Remove Game')}
+                      </button>
+                      <button type="button" disabled={ticketActionId === ticket.id} onClick={() => setDecisionModal({ ticket, decision: 'reject' })} className="min-h-10 rounded-md border border-rose-500/30 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">{txt('رفض الطلب', 'Reject Request')}</button>
+                    </>}
+                    {!developerRights && <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void toggleTicketStatus(ticket)} className="rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-50">
                       {ticket.status === 'new' ? txt('تمت المعالجة', 'Mark processed') : txt('إعادة فتح', 'Reopen')}
-                    </button>
+                    </button>}
                     <a href={replyHref} className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--on-accent)]">
                       <Mail className="h-3.5 w-3.5" />
                       {txt('رد عبر البريد', 'Reply by email')}
@@ -1574,6 +1734,14 @@ export const AdminDashboard: React.FC = () => {
           )}
         </section>
       )}
+      {decisionModal && <DeveloperRightsDecisionModal
+        key={`${decisionModal.ticket.id}:${decisionModal.decision}`}
+        ticket={decisionModal.ticket}
+        decision={decisionModal.decision}
+        isArabic={isArabic}
+        onClose={() => setDecisionModal(null)}
+        onConfirm={completeDeveloperRightsDecision}
+      />}
     </div>
   );
 };

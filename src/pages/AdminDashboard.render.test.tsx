@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, cleanup, within, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../contexts/LanguageContext';
@@ -13,10 +13,19 @@ import { SubmitGamePage } from './SubmitGamePage';
 
 const mocks = vi.hoisted(() => {
   const resolvedArray = () => vi.fn().mockResolvedValue([]);
+  const realtimeHandlers: Array<{ table: string; callback: () => void }> = [];
+  const channel = {
+    on(_event: string, filter: { table?: string }, callback: () => void) {
+      if (filter.table) realtimeHandlers.push({ table: filter.table, callback });
+      return channel;
+    },
+    subscribe() { return channel; },
+  };
   return {
     useAuth: vi.fn(),
     useSiteSettings: vi.fn(),
     useToast: vi.fn(),
+    showToast: vi.fn(),
     dataProvider: {
       getAdminAccess: vi.fn(),
       listExternalGames: resolvedArray(),
@@ -28,17 +37,20 @@ const mocks = vi.hoisted(() => {
       listSupportTickets: resolvedArray(),
       deleteSupportTicketProof: vi.fn().mockResolvedValue(undefined),
       deleteSupportTicket: vi.fn().mockResolvedValue(undefined),
+      approveDeveloperRightsClaim: vi.fn().mockResolvedValue(undefined),
+      approveDeveloperRightsRemoval: vi.fn().mockResolvedValue(undefined),
+      rejectDeveloperRightsRequest: vi.fn().mockResolvedValue(undefined),
       listMobileGamesForAdmin: resolvedArray(),
       uploadAdminGameAsset: vi.fn(),
     },
     countPendingGameSubmissions: vi.fn().mockResolvedValue(0),
     listGameSubmissionsForReview: vi.fn().mockResolvedValue([]),
     getBuiltInMobileGameCatalog: vi.fn().mockResolvedValue([]),
+    sendDeveloperRightsDecisionEmail: vi.fn().mockResolvedValue({ sent: true, emailStatus: 'sent' }),
+    realtimeHandlers,
+    channel,
     supabase: {
-      channel: vi.fn(() => ({
-        on() { return this; },
-        subscribe() { return this; },
-      })),
+      channel: vi.fn(() => channel),
       removeChannel: vi.fn(),
     },
   };
@@ -52,6 +64,9 @@ vi.mock('../services/supabaseClient', () => ({ supabase: mocks.supabase }));
 vi.mock('../services/adminAuditService', () => ({
   isAdminAuditOwner: ({ isOwner }: { isOwner: boolean }) => isOwner,
   logAdminActivity: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../services/developerRightsAdminService', () => ({
+  sendDeveloperRightsDecisionEmail: mocks.sendDeveloperRightsDecisionEmail,
 }));
 vi.mock('../services/gameSubmissionService', () => ({
   countPendingGameSubmissions: mocks.countPendingGameSubmissions,
@@ -161,13 +176,16 @@ describe('AdminDashboard mounted render regression', () => {
       settingsLoaded: true,
       updateSettings: vi.fn(),
     });
-    mocks.useToast.mockReturnValue({ showToast: vi.fn() });
+    mocks.showToast.mockClear();
+    mocks.useToast.mockReturnValue({ showToast: mocks.showToast });
     mocks.dataProvider.getAdminAccess.mockResolvedValue(access);
     for (const method of [
       'listCatalogGamesForAdmin', 'listOfficialPcGamesForAdmin', 'listAdminUsers',
       'listSiteSettings', 'listSupportTickets', 'listMobileGamesForAdmin',
     ] as const) mocks.dataProvider[method].mockResolvedValue([]);
     mocks.dataProvider.getCurrentAdminEmail.mockResolvedValue('owner@example.com');
+    mocks.realtimeHandlers.length = 0;
+    mocks.sendDeveloperRightsDecisionEmail.mockResolvedValue({ sent: true, emailStatus: 'sent' });
   });
 
   afterEach(() => {
@@ -206,7 +224,7 @@ describe('AdminDashboard mounted render regression', () => {
       name: '[Developer Rights - Claim]',
       email: 'dev@studio.example',
       type: 'complaint' as const,
-      details: '[Developer Rights - Claim]\nGame Name: Neon Sprint',
+      details: '[Developer Rights - Claim]\nGame Name/PlayForge Hub URL: Neon Sprint\nPlayForge Hub Page URL: https://www.playforgehub.me/game/neon-sprint\nSubmission ID: 4a9ad7e7-9be7-48d0-9080-3d4c37eaed22\nPlayForge Hub Username: @neondev\nOfficial Contact Email: dev@studio.example',
       status: 'new' as const,
       created_at: '2026-12-25T00:00:00.000Z',
       proof_image_path: 'proofs/4a9ad7e7-9be7-48d0-9080-3d4c37eaed22.png',
@@ -217,6 +235,10 @@ describe('AdminDashboard mounted render regression', () => {
     renderDashboard('tickets');
 
     expect(await screen.findByRole('img', { name: 'Ownership proof screenshot preview' })).toBeTruthy();
+    expect(screen.getByText('Neon Sprint')).toBeTruthy();
+    expect(screen.getByText('4a9ad7e7-9be7-48d0-9080-3d4c37eaed22')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open Game Page' }).getAttribute('href')).toBe('https://www.playforgehub.me/game/neon-sprint');
+    expect(screen.queryByText(ticket.details)).toBeNull();
     expect(screen.getByRole('link', { name: 'Open full-size proof image' }).getAttribute('href')).toBe(ticket.proof_image_url);
     fireEvent.click(screen.getByRole('button', { name: 'Delete proof image' }));
     await waitFor(() => expect(mocks.dataProvider.deleteSupportTicketProof).toHaveBeenCalledWith(ticket.id));
@@ -236,6 +258,109 @@ describe('AdminDashboard mounted render regression', () => {
 
     expect(await screen.findByText('A secure preview link could not be created.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete proof image' })).toBeTruthy();
+  });
+
+  it('loads the new-ticket tab badge immediately and refreshes it from support-ticket realtime events', async () => {
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([
+      {
+        id: 'ticket-new', name: null, email: 'dev@studio.example', type: 'complaint',
+        details: 'Regular ticket details', status: 'new', created_at: '2026-12-25T00:00:00.000Z',
+      },
+      {
+        id: 'ticket-processed', name: null, email: 'other@example.com', type: 'complaint',
+        details: 'Already processed', status: 'processed', created_at: '2026-12-24T00:00:00.000Z',
+      },
+    ]);
+    renderDashboard('games');
+
+    expect(await screen.findByLabelText('1 new ticket')).toBeTruthy();
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([{
+      id: 'ticket-processed', name: null, email: 'other@example.com', type: 'complaint',
+      details: 'Already processed', status: 'processed', created_at: '2026-12-24T00:00:00.000Z',
+    }]);
+    const supportTicketsHandler = mocks.realtimeHandlers.find((handler) => handler.table === 'support_tickets')?.callback;
+    expect(supportTicketsHandler).toBeTruthy();
+    await act(async () => { supportTicketsHandler?.(); });
+    await waitFor(() => expect(screen.queryByLabelText('1 new ticket')).toBeNull());
+  });
+
+  it('approves a Developer Rights claim transactionally, deletes the proof, and sends the existing email notification', async () => {
+    const ticket = {
+      id: 'ticket-claim', name: '[Developer Rights - Claim]', email: 'dev@studio.example', type: 'complaint' as const,
+      details: '[Developer Rights - Claim]\nGame Name/URL: Neon Sprint\nSubmission ID: 4a9ad7e7-9be7-48d0-9080-3d4c37eaed22\nPlayForge Hub Username: @neondev',
+      status: 'new' as const, created_at: '2026-12-25T00:00:00.000Z',
+      proof_image_path: 'proofs/4a9ad7e7-9be7-48d0-9080-3d4c37eaed22.png',
+    };
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([ticket]);
+    renderDashboard('tickets');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve & Transfer Ownership' }));
+    const dialog = await screen.findByRole('dialog');
+    expect((within(dialog).getByPlaceholderText('@username') as HTMLInputElement).value).toBe('@neondev');
+    fireEvent.change(within(dialog).getByPlaceholderText('@username'), { target: { value: '@newowner' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve & Transfer Ownership' }));
+
+    await waitFor(() => expect(mocks.dataProvider.approveDeveloperRightsClaim).toHaveBeenCalledWith('ticket-claim', '@newowner', ''));
+    expect(mocks.dataProvider.deleteSupportTicketProof).toHaveBeenCalledWith('ticket-claim');
+    expect(mocks.sendDeveloperRightsDecisionEmail).toHaveBeenCalledWith('ticket-claim', 'claim');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('wires removal approval and reject-with-reason to their RPCs and the existing email sender', async () => {
+    const removalTicket = {
+      id: 'ticket-remove', name: '[Developer Rights - Removal]', email: 'dev@studio.example', type: 'complaint' as const,
+      details: '[Developer Rights - Removal]\nGame Name/URL: Orbit Racer\nSubmission ID: 4a9ad7e7-9be7-48d0-9080-3d4c37eaed22',
+      status: 'new' as const, created_at: '2026-12-25T00:00:00.000Z',
+    };
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([removalTicket]);
+    const view = renderDashboard('tickets');
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve & Remove Game' }));
+    const removalDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(removalDialog).getByRole('button', { name: 'Approve & Remove Game' }));
+    await waitFor(() => expect(mocks.dataProvider.approveDeveloperRightsRemoval).toHaveBeenCalledWith('ticket-remove', ''));
+    expect(mocks.sendDeveloperRightsDecisionEmail).toHaveBeenCalledWith('ticket-remove', 'remove');
+
+    view.unmount();
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([{ ...removalTicket, id: 'ticket-reject', name: '[Developer Rights - Claim]', details: '[Developer Rights - Claim]\nGame Name/URL: Orbit Racer' }]);
+    renderDashboard('tickets');
+    fireEvent.click(await screen.findByRole('button', { name: 'Reject Request' }));
+    const rejectDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(rejectDialog).getByRole('button', { name: 'The screenshot is unclear; please send a clearer image.' }));
+    fireEvent.click(within(rejectDialog).getByRole('button', { name: 'Confirm rejection' }));
+    await waitFor(() => expect(mocks.dataProvider.rejectDeveloperRightsRequest).toHaveBeenCalledWith('ticket-reject', 'The screenshot is unclear; please send a clearer image.'));
+    expect(mocks.sendDeveloperRightsDecisionEmail).toHaveBeenCalledWith('ticket-reject', 'reject');
+  });
+
+  it('shows a clear warning after the database decision succeeds but email delivery fails', async () => {
+    const ticket = {
+      id: 'ticket-mail-warning', name: '[Developer Rights - Removal]', email: 'dev@studio.example', type: 'complaint' as const,
+      details: '[Developer Rights - Removal]\nGame Name/URL: Orbit Racer',
+      status: 'new' as const, created_at: '2026-12-25T00:00:00.000Z',
+    };
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([ticket]);
+    mocks.sendDeveloperRightsDecisionEmail.mockResolvedValue({ sent: false, emailStatus: 'failed', errorCode: 'provider_temporarily_unavailable' });
+    renderDashboard('tickets');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve & Remove Game' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve & Remove Game' }));
+
+    await waitFor(() => expect(mocks.dataProvider.approveDeveloperRightsRemoval).toHaveBeenCalledWith('ticket-mail-warning', ''));
+    expect(mocks.sendDeveloperRightsDecisionEmail).toHaveBeenCalledWith('ticket-mail-warning', 'remove');
+    expect(mocks.showToast).toHaveBeenCalledWith(expect.stringContaining('Action completed, but the email to dev@studio.example could not be sent.'), 'error');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('preserves newlines in standard complaint details', async () => {
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([{
+      id: 'ticket-standard', name: null, email: 'user@example.com', type: 'complaint',
+      details: 'First detail line\nSecond detail line', status: 'new', created_at: '2026-12-25T00:00:00.000Z',
+    }]);
+    renderDashboard('tickets');
+
+    const details = await screen.findByText(/First detail line/);
+    expect(details.textContent).toBe('First detail line\nSecond detail line');
+    expect(details.className).toContain('whitespace-pre-line');
   });
 
   it('mounts the guest Submit Game page without a runtime error', async () => {
