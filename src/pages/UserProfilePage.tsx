@@ -10,6 +10,7 @@ import {
   Play,
   UserCheck,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
@@ -18,7 +19,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
-import { listDeveloperPublishedGames, listMyGameSubmissions } from '../services/gameSubmissionService';
+import { getDeveloperTotalGameLikes, listDeveloperPublishedGames, listMyGameSubmissions } from '../services/gameSubmissionService';
 import type { DeveloperPublishedGame, ExternalGame, GameSubmission, Profile } from '../types';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
@@ -36,6 +37,7 @@ export const UserProfilePage: React.FC = () => {
   const [bookmarks, setBookmarks] = useState<ExternalGame[]>([]);
   const [viewerBookmarkIds, setViewerBookmarkIds] = useState<string[]>([]);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
+  const [totalGameLikes, setTotalGameLikes] = useState(0);
   const [following, setFollowing] = useState(false);
   const [activeTab, setActiveTab] = useState<'developer-games' | 'submissions' | 'bookmarks'>('developer-games');
   const [loading, setLoading] = useState(true);
@@ -69,13 +71,15 @@ export const UserProfilePage: React.FC = () => {
         setProfile(prof);
         if (!prof) return;
 
-        const [savedGuides, counts, developed] = await Promise.all([
+        const [savedGuides, counts, developed, gameLikes] = await Promise.all([
           dataProvider.getBookmarkedExternalGames(prof.id),
           dataProvider.getFollowCounts(prof.id),
           listDeveloperPublishedGames(prof.id).catch(() => []),
+          getDeveloperTotalGameLikes(prof.id).catch(() => 0),
         ]);
         if (!active) return;
         setDeveloperGames(developed);
+        setTotalGameLikes(gameLikes);
         setBookmarks(savedGuides);
         setFollowCounts(counts);
 
@@ -265,8 +269,8 @@ export const UserProfilePage: React.FC = () => {
               <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
                 {profile.display_name}
               </h1>
-              <p className="text-sm font-semibold text-violet-600 dark:text-violet-400">
-                @{profile.username}
+              <p dir="ltr" className="text-start text-sm font-semibold text-violet-600 dark:text-violet-400">
+                <bdi dir="ltr">@{profile.username}</bdi>
               </p>
               {developerGames.length > 0 && <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]"><BadgeCheck className="h-3.5 w-3.5" />{lang === 'ar' ? 'مطوّر ألعاب' : 'Game Developer'}</span>}
               {profile.bio && (
@@ -315,7 +319,7 @@ export const UserProfilePage: React.FC = () => {
         </div>
 
         {/* Tabular-Nums Stats Bar */}
-        <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 border-t border-slate-200/80 pt-6 dark:border-white/10 sm:grid-cols-4">
+        <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 border-t border-slate-200/80 pt-6 dark:border-white/10 sm:grid-cols-3 lg:grid-cols-5">
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <Gamepad2 className="h-3.5 w-3.5 text-violet-500" />
@@ -323,6 +327,15 @@ export const UserProfilePage: React.FC = () => {
             </p>
             <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
               {developerGames.length}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <Heart className="h-3.5 w-3.5 text-rose-400" />
+              {lang === 'ar' ? 'إعجابات الألعاب' : 'Game Likes'}
+            </p>
+            <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+              {totalGameLikes}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
@@ -336,7 +349,7 @@ export const UserProfilePage: React.FC = () => {
           </div>
           <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-              <Heart className="h-3.5 w-3.5 text-rose-500" />
+              <Users className="h-3.5 w-3.5 text-violet-500" />
               {lang === 'ar' ? 'يتابع' : 'Following'}
             </p>
             <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-slate-900 dark:text-white">

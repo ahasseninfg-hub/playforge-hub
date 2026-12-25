@@ -23,6 +23,12 @@ import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 import { getSimilarGamesForExternal } from '../utils/recommendations';
 import { getSafeExternalGameUrl } from '../utils/externalGameUrl';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
+import {
+  DeveloperGameAttribution,
+  DeveloperGameCommentsSection,
+  DeveloperGameLikeButton,
+  useDeveloperPublishedGame,
+} from '../components/DeveloperGameInteractions';
 
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -30,6 +36,7 @@ export const ExternalGameDetailPage: React.FC = () => {
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { isFavorite, toggleFavorite } = useFavorites();
+  const developerGame = useDeveloperPublishedGame(slug ? `/game/${encodeURIComponent(slug)}` : '');
 
   const [externalGame, setExternalGame] = useState<ExternalGame | null>(null);
   const [similarGames, setSimilarGames] = useState<ExternalGame[]>([]);
@@ -255,6 +262,8 @@ export const ExternalGameDetailPage: React.FC = () => {
                 <bdi dir="ltr">{title}</bdi>
               </h1>
 
+              {developerGame && <DeveloperGameAttribution game={developerGame} />}
+
               <div className="flex flex-wrap gap-2">
                 {externalGame.tags.map((tag) => (
                   <span
@@ -281,19 +290,19 @@ export const ExternalGameDetailPage: React.FC = () => {
                 )}
 
 
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(externalGame.id)}
-                  aria-pressed={favorited}
-                  aria-label={favorited ? t.explore.removeFavorite : t.explore.addToFavorite}
-                  className={`inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                    favorited
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Heart className={`h-4 w-4 ${favorited ? 'fill-current' : ''}`} />
-                </button>
+                {developerGame ? <DeveloperGameLikeButton game={developerGame} /> : <button
+                    type="button"
+                    onClick={() => toggleFavorite(externalGame.id)}
+                    aria-pressed={favorited}
+                    aria-label={favorited ? t.explore.removeFavorite : t.explore.addToFavorite}
+                    className={`inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                      favorited
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Heart className={`h-4 w-4 ${favorited ? 'fill-current' : ''}`} />
+                  </button>}
 
                 <button
                   type="button"
@@ -406,6 +415,8 @@ export const ExternalGameDetailPage: React.FC = () => {
             />
           </aside> : null}
         </div>
+
+        {developerGame && <DeveloperGameCommentsSection game={developerGame} />}
 
         {similarGames.length > 0 && (
           <section className="mt-14 space-y-5 border-t border-[var(--border-hairline)] pt-10">

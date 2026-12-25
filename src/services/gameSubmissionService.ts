@@ -112,6 +112,28 @@ export async function listDeveloperPublishedGames(userId?: string): Promise<Deve
   return (data ?? []) as DeveloperPublishedGame[];
 }
 
+export async function getDeveloperPublishedGameByRoute(route: string): Promise<DeveloperPublishedGame | null> {
+  if (!route) return null;
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('developer_published_games')
+    .select('*')
+    .eq('published_route', route)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as DeveloperPublishedGame | null) ?? null;
+}
+
+export async function getDeveloperTotalGameLikes(userId: string): Promise<number> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_developer_total_game_likes', {
+    target_user_id: userId,
+  });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
 export async function listGameSubmissionsForReview(): Promise<GameSubmission[]> {
   const client = requireSupabase();
   const { data, error } = await client.from('game_submissions').select('*').order('created_at', { ascending: false });

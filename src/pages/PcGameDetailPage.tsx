@@ -15,6 +15,12 @@ import type { PcGameDetail } from '../types/pcGame';
 import { mapFreeToGamePcDetails, mapManagedPcGame, mergeVisiblePcGameCatalog } from '../utils/pcGameCatalog';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
 import {
+  DeveloperGameAttribution,
+  DeveloperGameCommentsSection,
+  DeveloperGameLikeButton,
+  useDeveloperPublishedGame,
+} from '../components/DeveloperGameInteractions';
+import {
   createStorefrontLink,
   STOREFRONT_DEFINITIONS,
   sortStorefrontLinks,
@@ -139,6 +145,7 @@ export const PcGameDetailPage: React.FC = () => {
   const { slug = '' } = useParams<{ slug: string }>();
   const { lang } = useLanguage();
   const { user } = useAuth();
+  const developerGame = useDeveloperPublishedGame(slug ? `/pc-game/${encodeURIComponent(slug)}` : '');
   const isArabic = lang === 'ar';
   const [game, setGame] = useState<PcGameDetail | null>(null);
   const [relatedGames, setRelatedGames] = useState<PcGameDetail[]>([]);
@@ -307,6 +314,7 @@ export const PcGameDetailPage: React.FC = () => {
                 {game.releaseDate && <span>· {game.releaseDate}</span>}
               </div>
               <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] md:text-[42px]"><bdi dir="auto">{title}</bdi></h1>
+              {developerGame && <DeveloperGameAttribution game={developerGame} />}
               {canEditPcGames && <Link to="/forge-admin?tab=pc-games" className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}
               <div className="flex flex-wrap gap-2">
                 {game.tags.map((tag) => <span key={tag} className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">#{tag}</span>)}
@@ -335,6 +343,7 @@ export const PcGameDetailPage: React.FC = () => {
               <p className="break-words text-xs leading-relaxed text-[var(--text-secondary)]">
                 {isArabic ? 'روابط المتاجر الرسمية فقط — تفتح في نافذة جديدة.' : 'Official storefront links only — each opens in a new tab.'}
               </p>
+              {developerGame && <DeveloperGameLikeButton game={developerGame} />}
             </div>
           </div>
         </section>
@@ -398,6 +407,8 @@ export const PcGameDetailPage: React.FC = () => {
             {steamAppId && <SteamUpdatesWidget appId={steamAppId} gameTitle={game.titleEn} />}
           </aside>
         </div>
+
+        {developerGame && <DeveloperGameCommentsSection game={developerGame} />}
 
         {relatedGames.length > 0 && (
           <section className="mt-12">
