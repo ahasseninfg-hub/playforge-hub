@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ExternalLink, Gamepad2, Search, Send, UserRound } from 'lucide-react';
+import { ArrowUpRight, Code2, ExternalLink, Gamepad2, Globe2, Monitor, Search, Smartphone, UserRound } from 'lucide-react';
 import type { DeveloperPublishedGame, GameSubmissionPlatform } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { listDeveloperPublishedGames } from '../services/gameSubmissionService';
@@ -74,18 +74,36 @@ export const DeveloperGamesPage: React.FC = () => {
   };
 
   return <main className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8">
-    <header className="relative overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6 sm:p-9">
-      <div aria-hidden="true" className="pointer-events-none absolute -end-10 -top-20 h-60 w-60 rounded-full bg-violet-500/15 blur-3xl" />
-      <div className="relative flex flex-wrap items-end justify-between gap-5">
-        <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--accent)]">{text('مساحة المطورين', 'Developer Showcase')}</p><h1 className="mt-2 font-display text-3xl font-extrabold">{text('ألعاب المطورين', 'Developer Games')}</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">{text('اكتشف ألعاباً وروابط رسمية أرسلها مطوروها واعتمدها فريق PlayForge.', 'Discover developer-submitted games and direct official links reviewed by PlayForge.')}</p></div>
-        <Link to="/submit-game" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[var(--accent)] px-5 font-bold text-[var(--on-accent)]"><Send className="h-4 w-4" />{text('أضف لعبتك الآن', 'Submit Your Game')}</Link>
+    <header className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[var(--surface-container-high)] via-[var(--surface-container)] to-[var(--bg-canvas)] p-5 shadow-xl shadow-black/20 sm:p-8 lg:p-9">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04] [background-image:radial-gradient(circle_at_1px_1px,rgba(196,181,253,0.8)_1px,transparent_0)] [background-size:18px_18px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -start-16 -top-24 h-64 w-64 rounded-full bg-violet-500/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -end-12 -bottom-28 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-violet-300/40 to-transparent" />
+      <div className="relative flex min-w-0 flex-col justify-between gap-6 lg:flex-row lg:items-center lg:gap-8">
+        <div className="min-w-0 flex-1">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-bold text-violet-200"><Code2 aria-hidden="true" className="h-4 w-4 text-violet-300" />{text('مساحة المطورين', 'Developer Showcase')}</p>
+          <h1 className="mt-3 font-display text-3xl font-extrabold text-[var(--text-primary)] sm:text-4xl">{text('ألعاب المطورين', 'Developer Games')}</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--text-secondary)]">{text('اكتشف ألعاباً وروابط رسمية أرسلها مطوروها واعتمدها فريق PlayForge.', 'Discover developer-submitted games and direct official links reviewed by PlayForge.')}</p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-3 lg:w-full lg:max-w-[24rem] lg:shrink-0">
+          <div role="group" aria-label={text('إحصاءات ألعاب المطورين', 'Developer games statistics')} className="grid grid-cols-3 gap-2">
+            {(['web', 'mobile', 'pc'] as const).map((key) => {
+              const Icon = key === 'web' ? Globe2 : key === 'mobile' ? Smartphone : Monitor;
+              return <div key={key} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 transition duration-200 hover:border-violet-400/30 hover:bg-white/[0.05] sm:p-3">
+                <span className="mb-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-violet-400/15 bg-violet-400/10 text-violet-300"><Icon aria-hidden="true" className="h-3.5 w-3.5" /></span>
+                <p className="font-display text-lg font-extrabold leading-5 tabular-nums text-[var(--text-primary)]">{counts[key]}</p>
+                <p className="mt-1 truncate text-[10px] font-medium text-[var(--text-secondary)]">{text(...PLATFORM_LABELS[key])}</p>
+              </div>;
+            })}
+          </div>
+          <Link to="/submit-game" className="group inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-xl bg-gradient-to-r from-violet-500 to-indigo-500 px-5 font-bold text-white shadow-lg shadow-violet-950/30 transition duration-200 hover:-translate-y-0.5 hover:shadow-violet-500/20 lg:self-end"><span>{text('أضف لعبتك الآن', 'Submit Your Game')}</span><ArrowUpRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" /></Link>
+        </div>
       </div>
-      <div className="relative mt-6 grid grid-cols-3 gap-2 sm:max-w-xl sm:gap-3">{(['web', 'mobile', 'pc'] as const).map((key) => <div key={key} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-3"><p className="text-xs text-[var(--text-secondary)]">{text(...PLATFORM_LABELS[key])}</p><p className="mt-1 font-display text-xl font-extrabold text-[var(--accent)]">{counts[key]}</p></div>)}</div>
     </header>
 
     <section className="space-y-4">
-      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={text('تصفية المنصة', 'Platform filters')}>
-        {(['all', 'web', 'mobile', 'pc'] as const).map((key) => <button key={key} type="button" role="tab" aria-selected={platform === key} onClick={() => setPlatform(key)} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-4 text-sm font-bold ${platform === key ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}><span>{text(...PLATFORM_LABELS[key])}</span><span className="font-mono text-xs">{counts[key]}</span></button>)}
+      <div className="scrollbar-none flex min-w-0 snap-x gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[var(--surface-container)] p-2" role="tablist" aria-label={text('تصفية المنصة', 'Platform filters')}>
+        {(['all', 'web', 'mobile', 'pc'] as const).map((key) => <button key={key} type="button" role="tab" aria-selected={platform === key} onClick={() => setPlatform(key)} className={`inline-flex min-h-11 min-w-max shrink-0 snap-start items-center gap-2 rounded-xl border px-4 text-sm font-bold transition duration-200 ${platform === key ? 'border-violet-300/30 bg-gradient-to-r from-violet-500/20 to-indigo-500/15 text-violet-100 shadow-sm shadow-violet-500/10' : 'border-transparent text-[var(--text-secondary)] hover:bg-white/[0.04] hover:text-[var(--text-primary)]'}`}><span>{text(...PLATFORM_LABELS[key])}</span><span className={`rounded-full px-2 py-0.5 font-mono text-xs tabular-nums ${platform === key ? 'bg-violet-400/15 text-violet-100' : 'bg-white/[0.04] text-[var(--text-tertiary)]'}`}>{counts[key]}</span></button>)}
       </div>
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
         <label className="relative block"><Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text('ابحث باسم اللعبة أو المطور أو التصنيف', 'Search game, developer, or genre')} className="min-h-12 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] ps-10 pe-3 text-base sm:text-sm" /></label>

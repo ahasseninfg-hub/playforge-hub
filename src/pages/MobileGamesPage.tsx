@@ -137,17 +137,30 @@ export const MobileGamesPage: React.FC = () => {
 
   return <main dir={isArabic ? 'rtl' : 'ltr'} className="relative isolate mx-auto min-h-[70vh] w-full max-w-7xl overflow-hidden px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute -top-20 start-1/4 h-72 w-72 rounded-full bg-[var(--accent-soft)] blur-[110px]" /><div className="absolute end-0 top-64 h-72 w-72 rounded-full bg-[var(--accent-soft)] blur-[100px]" /></div>
-    <header className="relative mb-7 overflow-hidden rounded-3xl border border-[var(--accent-soft)] bg-gradient-to-br from-[var(--surface-container-high)] via-[var(--surface-container)] to-[var(--surface-elevated)] px-5 py-7 shadow-xl sm:px-8 sm:py-9">
-      <div aria-hidden="true" className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/70 to-transparent" />
-      <div className="relative max-w-3xl">
-        <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)]"><Smartphone aria-hidden="true" className="h-4 w-4" />{isArabic ? 'مركز ألعاب الهاتف' : 'Mobile Games Hub'}</p>
-        <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[var(--text-primary)] sm:text-5xl">{isArabic ? 'ألعاب الهاتف' : 'Mobile Games'}</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--text-secondary)]">{isArabic ? 'اكتشف ألعاباً موثقة من المتاجر الرسمية وألعاب لمس تعمل مباشرة في متصفح الهاتف.' : 'Discover verified games from official stores and touch-friendly games that run directly in your mobile browser.'}</p>
-        <p className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 py-2 text-xs font-semibold text-[var(--accent)]"><ExternalLink aria-hidden="true" className="h-4 w-4" />{isArabic ? 'روابط رسمية مباشرة 100% — بدون إطارات مزعجة' : '100% official direct links — no external game frames'}</p>
-      </div>
-      <div className="relative mt-5 flex flex-wrap gap-2 sm:absolute sm:bottom-5 sm:end-6 sm:mt-0">
-        <div className="min-w-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 py-2 text-center"><b className="block font-mono-tabular text-lg text-[var(--accent)]">{loading ? '—' : storeCount}</b><span className="text-[10px] text-[var(--text-secondary)]">{isArabic ? 'ألعاب المتاجر' : 'Store games'}</span></div>
-        <div className="min-w-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 py-2 text-center"><b className="block font-mono-tabular text-lg text-[var(--accent)]">{loading ? '—' : webCount}</b><span className="text-[10px] text-[var(--text-secondary)]">{isArabic ? 'ألعاب المتصفح' : 'Browser games'}</span></div>
+    <header className="relative isolate mb-7 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[var(--surface-container-high)] via-[var(--surface-container)] to-[var(--bg-canvas)] px-5 py-7 shadow-xl shadow-black/20 sm:px-8 sm:py-9">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04] [background-image:radial-gradient(circle_at_1px_1px,rgba(196,181,253,0.8)_1px,transparent_0)] [background-size:18px_18px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -start-16 -top-20 h-60 w-60 rounded-full bg-violet-500/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -end-12 -bottom-24 h-60 w-60 rounded-full bg-indigo-500/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-violet-300/40 to-transparent" />
+      <div className="relative flex min-w-0 flex-col justify-between gap-6 lg:flex-row lg:items-center lg:gap-8">
+        <div className="min-w-0 flex-1">
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-violet-200"><Smartphone aria-hidden="true" className="h-4 w-4 text-violet-300" />{isArabic ? 'مركز ألعاب الهاتف' : 'Mobile Games Hub'}</p>
+          <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[var(--text-primary)] sm:text-5xl">{isArabic ? 'ألعاب الهاتف' : 'Mobile Games'}</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--text-secondary)]">{isArabic ? 'اكتشف ألعاباً موثقة من المتاجر الرسمية وألعاب لمس تعمل مباشرة في متصفح الهاتف.' : 'Discover verified games from official stores and touch-friendly games that run directly in your mobile browser.'}</p>
+          <p className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-violet-200"><ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0 text-violet-300" /><span>{isArabic ? 'روابط رسمية مباشرة 100% — بدون إطارات مزعجة' : '100% official direct links — no external game frames'}</span></p>
+        </div>
+        <div role="group" aria-label={isArabic ? 'إحصاءات ألعاب الهاتف' : 'Mobile games statistics'} className="relative grid w-full grid-cols-2 gap-2 sm:max-w-sm lg:w-[17rem] lg:shrink-0">
+          <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3 transition duration-200 hover:border-violet-400/30 hover:bg-white/[0.05]">
+            <span className="mb-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-violet-400/15 bg-violet-400/10 text-violet-300"><Store aria-hidden="true" className="h-3.5 w-3.5" /></span>
+            <b className="block font-mono-tabular text-lg leading-5 tabular-nums text-[var(--text-primary)]">{loading ? '—' : storeCount}</b>
+            <span className="mt-1 block text-[10px] text-[var(--text-secondary)]">{isArabic ? 'ألعاب المتاجر' : 'Store games'}</span>
+          </div>
+          <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-3 transition duration-200 hover:border-violet-400/30 hover:bg-white/[0.05]">
+            <span className="mb-2 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-violet-400/15 bg-violet-400/10 text-violet-300"><Globe2 aria-hidden="true" className="h-3.5 w-3.5" /></span>
+            <b className="block font-mono-tabular text-lg leading-5 tabular-nums text-[var(--text-primary)]">{loading ? '—' : webCount}</b>
+            <span className="mt-1 block text-[10px] text-[var(--text-secondary)]">{isArabic ? 'ألعاب المتصفح' : 'Browser games'}</span>
+          </div>
+        </div>
       </div>
     </header>
 

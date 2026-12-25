@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Gamepad2, Search, Star } from 'lucide-react';
+import { ExternalLink, Gamepad2, Monitor, Search, Star } from 'lucide-react';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { useLanguage } from '../contexts/LanguageContext';
 import { dataProvider } from '../services/dataProvider';
@@ -96,11 +96,22 @@ export const PcGamesPage: React.FC = () => {
   }, [page]);
 
   return <main dir={isArabic ? 'rtl' : 'ltr'} className="mx-auto min-h-[70vh] w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-    <header className="mb-7 rounded-3xl border border-[var(--accent-soft)] bg-gradient-to-br from-[var(--surface-container-high)] via-[var(--surface-container)] to-[var(--surface-elevated)] p-6 sm:p-9">
-      <p className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-[var(--accent)]"><Gamepad2 aria-hidden="true" className="h-4 w-4" />{isArabic ? 'روابط مباشرة من Steam' : 'Direct Steam storefront links'}</p>
-      <h1 className="mt-3 font-display text-3xl font-extrabold sm:text-5xl">{isArabic ? 'ألعاب PC الرسمية' : 'Official PC Games'}</h1>
-      <p className="mt-3 max-w-3xl text-sm leading-7 text-[var(--text-secondary)]">{isArabic ? 'كتالوج ألعاب PC بروابط مباشرة إلى صفحات Steam الرسمية، دون مشغلات مضمّنة.' : 'Browse PC titles with direct links to official Steam listings—no embedded game players.'}</p>
-      <p className="mt-3 text-xs font-semibold text-[var(--accent)]">{loading ? '—' : isArabic ? `${games.length.toLocaleString('ar')} لعبة موثقة` : `${games.length.toLocaleString()} catalog entries`}</p>
+    <header className="relative isolate mb-7 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[var(--surface-container-high)] via-[var(--surface-container)] to-[var(--bg-canvas)] p-5 shadow-xl shadow-black/20 sm:p-8 lg:p-9">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04] [background-image:radial-gradient(circle_at_1px_1px,rgba(196,181,253,0.8)_1px,transparent_0)] [background-size:18px_18px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -start-16 -top-20 h-64 w-64 rounded-full bg-violet-500/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -end-12 -bottom-28 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-violet-300/40 to-transparent" />
+      <div className="relative flex min-w-0 flex-col justify-between gap-6 lg:flex-row lg:items-center lg:gap-8">
+        <div className="min-w-0 flex-1">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-bold text-violet-200"><Gamepad2 aria-hidden="true" className="h-4 w-4 text-violet-300" />{isArabic ? 'روابط مباشرة من Steam' : 'Direct Steam storefront links'}</p>
+          <h1 className="mt-3 font-display text-3xl font-extrabold text-[var(--text-primary)] sm:text-5xl">{isArabic ? 'ألعاب PC الرسمية' : 'Official PC Games'}</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--text-secondary)]">{isArabic ? 'كتالوج ألعاب PC بروابط مباشرة إلى صفحات Steam الرسمية، دون مشغلات مضمّنة.' : 'Browse PC titles with direct links to official Steam listings—no embedded game players.'}</p>
+        </div>
+        <div role="group" aria-label={isArabic ? 'إحصاءات كتالوج ألعاب PC' : 'PC game catalog statistics'} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] p-4 transition duration-200 hover:border-violet-400/30 hover:bg-white/[0.05] lg:w-full lg:max-w-[18rem] lg:shrink-0">
+          <span className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-violet-400/15 bg-violet-400/10 text-violet-300"><Monitor aria-hidden="true" className="h-4 w-4" /></span>
+          <p className="text-sm font-bold leading-6 tabular-nums text-[var(--text-primary)]">{loading ? '—' : isArabic ? `${games.length.toLocaleString('ar')} لعبة موثقة` : `${games.length.toLocaleString()} catalog entries`}</p>
+        </div>
+      </div>
     </header>
     <section className="mb-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
       <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3"><Search aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={isArabic ? 'ابحث عن لعبة أو مطور...' : 'Search games or developers...'} className="min-w-0 w-full bg-transparent text-base outline-none sm:text-sm" /></label>

@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Bot,
   Check,
+  Clock,
   Cloud,
   Code2,
   Copy,
@@ -193,11 +194,15 @@ export const AiRadarPage: React.FC = () => {
         <div className="absolute end-0 top-56 h-64 w-64 rounded-full bg-indigo-500 opacity-[0.06] blur-[100px]" />
       </div>
 
-      <header className="mb-7 overflow-hidden rounded-3xl border border-[var(--accent-soft)] bg-[var(--surface-container)] p-5 shadow-xl shadow-black/5 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-bold text-[var(--accent)]">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
+      <header className="relative isolate mb-7 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[var(--surface-container-high)] via-[var(--surface-container)] to-[var(--bg-canvas)] p-5 shadow-xl shadow-black/20 sm:p-8">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04] [background-image:radial-gradient(circle_at_1px_1px,rgba(196,181,253,0.8)_1px,transparent_0)] [background-size:18px_18px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -start-16 -top-20 h-64 w-64 rounded-full bg-violet-500/10 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -end-12 -bottom-28 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-violet-300/40 to-transparent" />
+        <div className="relative flex min-w-0 flex-col justify-between gap-7 lg:flex-row lg:items-center lg:gap-8">
+          <div className="min-w-0 max-w-3xl flex-1">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-bold text-violet-200">
+              <Sparkles aria-hidden="true" className="h-4 w-4 text-violet-300" />
               {txt('رادار الذكاء الاصطناعي والمطوّرين', 'AI & Dev Radar')}
             </span>
             <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-4xl">
@@ -206,18 +211,27 @@ export const AiRadarPage: React.FC = () => {
             <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--text-secondary)]">
               {txt('تابع أخبار الذكاء الاصطناعي، واكتشف موارد مجانية، وطوّر مهاراتك كمطوّر ألعاب.', 'Follow AI news, find free creator resources, and level up your game development skills.')}
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Link to="/developer-games" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
-                <Sparkles className="h-4 w-4" />{txt('اكتشف ألعاب المطورين', 'Explore Developer Games')}
-                <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" />
+            <div className="mt-5 flex min-w-0 flex-wrap items-center gap-3">
+              <Link to="/developer-games" className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-indigo-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-950/30 transition duration-200 hover:-translate-y-0.5 hover:shadow-violet-500/20">
+                <Sparkles aria-hidden="true" className="h-4 w-4" /><span>{txt('اكتشف ألعاب المطورين', 'Explore Developer Games')}</span>
+                <ArrowUpRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
               </Link>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                {data ? txt(`آخر تحديث ${readDate(data.fetchedAt, lang)}`, `Updated ${readDate(data.fetchedAt, lang)}`) : txt('مصادر رسمية دون مفاتيح API', 'Official feeds · no API keys')}
+              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-2 text-xs tabular-nums text-[var(--text-tertiary)]">
+                <Clock aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-violet-300" />
+                <span>{data ? txt(`آخر تحديث ${readDate(data.fetchedAt, lang)}`, `Updated ${readDate(data.fetchedAt, lang)}`) : txt('مصادر رسمية دون مفاتيح API', 'Official feeds · no API keys')}</span>
               </span>
             </div>
           </div>
-          <div className="hidden h-28 w-28 shrink-0 items-center justify-center rounded-3xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] text-[var(--accent)] md:flex">
-            <Bot className="h-14 w-14" strokeWidth={1.4} />
+          <div aria-hidden="true" className="relative flex h-36 w-36 shrink-0 self-center items-center justify-center lg:h-40 lg:w-40 lg:self-auto">
+            <div className="absolute inset-0 rounded-full bg-violet-500/20 blur-2xl animate-[pulse_7s_ease-in-out_infinite] motion-reduce:animate-none" />
+            <span className="absolute inset-0 rounded-full border border-violet-300/15" />
+            <span className="absolute inset-3 rounded-full border border-violet-300/10" />
+            <span className="absolute inset-7 rounded-full border border-dashed border-violet-200/10" />
+            <Sparkles className="absolute end-5 top-4 h-4 w-4 text-violet-200/60" />
+            <Sparkles className="absolute bottom-5 start-4 h-3 w-3 text-indigo-200/50" />
+            <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl border border-violet-300/20 bg-gradient-to-br from-violet-400/20 to-indigo-500/10 text-violet-100 shadow-[0_0_40px_rgba(139,92,246,0.16)] backdrop-blur-md lg:h-24 lg:w-24">
+              <Bot className="h-11 w-11" strokeWidth={1.4} />
+            </div>
           </div>
         </div>
       </header>
