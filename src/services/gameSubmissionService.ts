@@ -103,10 +103,10 @@ export async function listMyGameSubmissions(userId: string): Promise<GameSubmiss
   return (data ?? []) as GameSubmission[];
 }
 
-export async function listDeveloperPublishedGames(userId?: string): Promise<DeveloperPublishedGame[]> {
+export async function listDeveloperPublishedGames(profileUsername?: string): Promise<DeveloperPublishedGame[]> {
   const client = requireSupabase();
-  let query = client.from('developer_published_games').select('*').order('created_at', { ascending: false });
-  if (userId) query = query.eq('user_id', userId);
+  let query = client.from('developer_published_game_cards').select('*').order('created_at', { ascending: false });
+  if (profileUsername) query = query.eq('profile_username', profileUsername);
   const { data, error } = await query;
   if (error) throw error;
   return (data ?? []) as DeveloperPublishedGame[];
@@ -116,7 +116,7 @@ export async function getDeveloperPublishedGameByRoute(route: string): Promise<D
   if (!route) return null;
   const client = requireSupabase();
   const { data, error } = await client
-    .from('developer_published_games')
+    .from('developer_published_game_cards')
     .select('*')
     .eq('published_route', route)
     .limit(1)
@@ -162,9 +162,9 @@ export async function updateGameSubmission(
   return data as GameSubmission;
 }
 
-export async function countPublishedDeveloperGames(userId: string): Promise<number> {
+export async function countPublishedDeveloperGames(profileUsername: string): Promise<number> {
   const client = requireSupabase();
-  const { count, error } = await client.from('developer_published_games').select('id', { count: 'exact', head: true }).eq('user_id', userId);
+  const { count, error } = await client.from('developer_published_game_cards').select('id', { count: 'exact', head: true }).eq('profile_username', profileUsername);
   if (error) throw error;
   return count ?? 0;
 }

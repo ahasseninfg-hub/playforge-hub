@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { en } from '../i18n/en';
 import { FeaturedDeveloperGamesSection } from './FeaturedDeveloperGamesSection';
 
-const serviceMocks = vi.hoisted(() => ({ listActiveFeaturedDeveloperGames: vi.fn() }));
+const serviceMocks = vi.hoisted(() => ({ listActiveFeaturedDeveloperGames: vi.fn(), lang: 'en' as 'ar' | 'en' }));
 
 vi.mock('../services/featuredDeveloperGamesService', () => serviceMocks);
-vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en', t: en }) }));
+vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: serviceMocks.lang, t: en }) }));
 
 function makeGame(slotNumber: number, title: string, expiresAt: string | null = null) {
   const now = Date.now();
@@ -32,6 +32,7 @@ describe('FeaturedDeveloperGamesSection', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    serviceMocks.lang = 'en';
   });
 
   it('renders up to five active, non-expired developer games on the homepage', async () => {
@@ -58,5 +59,41 @@ describe('FeaturedDeveloperGamesSection', () => {
 
     expect(await screen.findByText('No featured games are live right now.')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Submit your game/ }).getAttribute('href')).toBe('/submit-game');
+  });
+
+  it('uses automatic bidi direction for titles, descriptions, and developer names in Arabic layouts', async () => {
+    serviceMocks.lang = 'ar';
+    serviceMocks.listActiveFeaturedDeveloperGames.mockResolvedValue([{
+      ...makeGame(1, 'Valinor'),
+      description: 'Explore a luminous world and discover its hidden paths.',
+      developer_name: '@godisagirl',
+    }]);
+    render(<MemoryRouter><FeaturedDeveloperGamesSection /></MemoryRouter>);
+
+    expect((await screen.findByRole('heading', { name: 'Valinor' })).getAttribute('dir')).toBe('auto');
+    expect(screen.getByText('Explore a luminous world and discover its hidden paths.').getAttribute('dir')).toBe('auto');
+    const developer = screen.getByText('@godisagirl');
+    expect(developer.tagName.toLowerCase()).toBe('bdi');
+    expect(developer.getAttribute('dir')).toBe('auto');
+  });
+
+  it('refreshes featured card metadata and cover when the homepage regains focus', async () => {
+    serviceMocks.listActiveFeaturedDeveloperGames
+      .mockResolvedValueOnce([makeGame(1, 'Original Title')])
+      .mockResolvedValueOnce([{
+        ...makeGame(1, 'Latest Live Title'),
+        description: 'Latest live description.',
+        developer_name: 'Latest Studio',
+        cover_image_url: 'https://images.example.com/latest.webp?pfh=updated',
+      }]);
+    const { container } = render(<MemoryRouter><FeaturedDeveloperGamesSection /></MemoryRouter>);
+
+    expect(await screen.findByRole('heading', { name: 'Original Title' })).toBeTruthy();
+    act(() => window.dispatchEvent(new Event('focus')));
+
+    expect(await screen.findByRole('heading', { name: 'Latest Live Title' })).toBeTruthy();
+    expect(screen.getByText('Latest live description.')).toBeTruthy();
+    expect(screen.getByText('Latest Studio')).toBeTruthy();
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('latest.webp?pfh=updated');
   });
 });

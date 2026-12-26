@@ -17,6 +17,7 @@ export interface DeveloperGameComment {
   updated_at: string;
   likes_count: number;
   liked_by_viewer: boolean;
+  is_game_developer: boolean;
   user: Pick<Profile, 'id' | 'username' | 'display_name' | 'avatar_url'>;
   replies: DeveloperGameComment[];
 }
@@ -67,7 +68,7 @@ export async function listDeveloperGameComments(
   sort: 'newest' | 'top',
 ): Promise<DeveloperGameCommentPage> {
   const client = requireSupabase();
-  const { data, error } = await client.rpc('get_developer_game_comments', {
+  const { data, error } = await client.rpc('get_developer_game_comments_public', {
     target_submission_id: submissionId,
     target_offset: offset,
     target_limit: 10,
@@ -143,5 +144,5 @@ export async function reportDeveloperGameComment(
 
 export type DeveloperGameIdentity = Pick<
   DeveloperPublishedGame,
-  'id' | 'user_id' | 'profile_username' | 'profile_display_name' | 'platform'
+  'id' | 'profile_username' | 'profile_display_name' | 'platform'
 >;

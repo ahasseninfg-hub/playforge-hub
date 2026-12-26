@@ -212,7 +212,7 @@ export interface GameSubmission {
   updated_at: string;
 }
 
-export interface DeveloperPublishedGame extends Omit<GameSubmission, 'contact_email' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'email_notification_status' | 'status'> {
+export interface DeveloperPublishedGame extends Omit<GameSubmission, 'user_id' | 'contact_email' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'email_notification_status' | 'status'> {
   profile_username: string;
   profile_display_name: string;
 }

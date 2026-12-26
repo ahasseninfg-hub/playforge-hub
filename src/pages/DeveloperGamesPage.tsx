@@ -46,11 +46,30 @@ export const DeveloperGamesPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    listDeveloperPublishedGames()
-      .then((items) => { if (active) setGames(items); })
-      .catch(() => { if (active) setLoadError(true); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    let requestVersion = 0;
+    const refresh = () => {
+      const version = ++requestVersion;
+      void listDeveloperPublishedGames()
+        .then((items) => {
+          if (active && version === requestVersion) {
+            setGames(items);
+            setLoadError(false);
+          }
+        })
+        .catch(() => { if (active && version === requestVersion) setLoadError(true); })
+        .finally(() => { if (active && version === requestVersion) setLoading(false); });
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, []);
 
   const filtered = useMemo(() => filterDeveloperGames(games, platform, query, genre), [games, platform, query, genre]);
@@ -126,14 +145,18 @@ function DeveloperGameCard({ game, isArabic, text }: { game: DeveloperPublishedG
   const platformName = text(...PLATFORM_LABELS[game.platform]);
   const publishedRoute = game.published_route;
   const validGameUrl = parseSafeSubmissionUrl(game.game_url)?.href;
-  const validCover = parseSafeSubmissionUrl(game.cover_image_url)?.href;
+  const coverUrl = parseSafeSubmissionUrl(game.cover_image_url);
+  if (coverUrl) {
+    if (game.updated_at) coverUrl.searchParams.set('pfh', game.updated_at);
+  }
+  const validCover = coverUrl?.href;
   return <article className="min-w-0 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:border-violet-500/40">
     <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">{validCover && !imageFailed ? <img src={validCover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-violet-300"><Gamepad2 className="h-10 w-10" /></div>}</div>
     <div className="space-y-3 p-4">
       <div className="flex flex-wrap gap-2"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]">{platformName}</span><span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{game.genre}</span>{typeof game.platform_meta.store === 'string' && <span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{game.platform_meta.store}</span>}</div>
-      <h2 className="font-display text-lg font-bold">{title}</h2>
-      <p className="line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-[var(--text-secondary)]">{description}</p>
-      <div className="flex min-w-0 items-center gap-2 text-xs"><UserRound className="h-4 w-4 shrink-0 text-[var(--accent)]" />{game.profile_username ? <Link to={`/u/${encodeURIComponent(game.profile_username)}`} className="truncate font-semibold text-[var(--accent)] hover:underline">{game.profile_display_name}</Link> : <span className="truncate font-semibold">{game.developer_name}</span>}</div>
+      <h2 dir="auto" className="font-display text-lg font-bold">{title}</h2>
+      <p dir="auto" className="line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-[var(--text-secondary)]">{description}</p>
+      <div className="flex min-w-0 items-center gap-2 text-xs"><UserRound className="h-4 w-4 shrink-0 text-[var(--accent)]" />{game.profile_username ? <Link to={`/u/${encodeURIComponent(game.profile_username)}`} className="truncate font-semibold text-[var(--accent)] hover:underline"><bdi dir="auto">{game.profile_display_name}</bdi></Link> : <bdi dir="auto" className="truncate font-semibold">{game.developer_name}</bdi>}</div>
       {publishedRoute ? <Link to={publishedRoute} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]">{text('تفاصيل اللعبة', 'Game details')}</Link> : validGameUrl && <a href={validGameUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]">{text('الموقع الرسمي', 'Official site')}<ExternalLink className="h-4 w-4" /></a>}
     </div>
   </article>;

@@ -10,6 +10,10 @@ const FeaturedGameCard: React.FC<{ game: FeaturedDeveloperGameSlot; lang: 'ar' |
   const title = game.title;
   const linkLabel = lang === 'ar' ? `فتح صفحة ${title}` : `Open ${title}`;
 
+  useEffect(() => {
+    setCoverLoaded(Boolean(game.cover_image_url));
+  }, [game.cover_image_url]);
+
   return (
     <Link to={game.published_route} aria-label={linkLabel} className="group min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition duration-200 hover:-translate-y-1 hover:border-violet-400/40 hover:shadow-xl">
       <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-violet-950/70 via-slate-950 to-slate-900">
@@ -17,10 +21,10 @@ const FeaturedGameCard: React.FC<{ game: FeaturedDeveloperGameSlot; lang: 'ar' |
         {!coverLoaded && <div className="flex h-full items-center justify-center text-violet-300/70"><Gamepad2 className="h-9 w-9" /></div>}
       </div>
       <div className="min-w-0 p-3">
-        <h3 className="line-clamp-1 font-display text-sm font-extrabold text-[var(--text-primary)]">{title}</h3>
-        <p className="mt-1 line-clamp-2 min-h-8 text-xs leading-4 text-[var(--text-secondary)]">{game.description}</p>
+        <h3 dir="auto" className="line-clamp-1 font-display text-sm font-extrabold text-[var(--text-primary)]">{title}</h3>
+        <p dir="auto" className="mt-1 line-clamp-2 min-h-8 text-xs leading-4 text-[var(--text-secondary)]">{game.description}</p>
         <div className="mt-3 flex min-w-0 items-center justify-between gap-2 text-[10px]">
-          <span className="min-w-0 truncate font-semibold text-[var(--text-secondary)]">{game.developer_name}</span>
+          <bdi dir="auto" className="min-w-0 truncate font-semibold text-[var(--text-secondary)]">{game.developer_name}</bdi>
           <span className="shrink-0 rounded-full border border-violet-400/15 bg-violet-500/10 px-2 py-1 font-bold text-violet-200">{game.genre || game.platform}</span>
         </div>
       </div>
@@ -34,10 +38,26 @@ export const FeaturedDeveloperGamesSection: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    listActiveFeaturedDeveloperGames()
-      .then((slots) => { if (active) setGames(getActiveFeaturedGames(slots).slice(0, 5)); })
-      .catch(() => { if (active) setGames([]); });
-    return () => { active = false; };
+    let requestVersion = 0;
+    const refresh = () => {
+      const version = ++requestVersion;
+      void listActiveFeaturedDeveloperGames()
+        .then((slots) => {
+          if (active && version === requestVersion) setGames(getActiveFeaturedGames(slots).slice(0, 5));
+        })
+        .catch(() => { if (active && version === requestVersion) setGames([]); });
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, []);
 
   const copy = t.home.featuredDeveloperGames;

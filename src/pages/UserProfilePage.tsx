@@ -74,7 +74,7 @@ export const UserProfilePage: React.FC = () => {
         const [savedGuides, counts, developed, gameLikes] = await Promise.all([
           dataProvider.getBookmarkedExternalGames(prof.id),
           dataProvider.getFollowCounts(prof.id),
-          listDeveloperPublishedGames(prof.id).catch(() => []),
+          listDeveloperPublishedGames(prof.username).catch(() => []),
           getDeveloperTotalGameLikes(prof.id).catch(() => 0),
         ]);
         if (!active) return;

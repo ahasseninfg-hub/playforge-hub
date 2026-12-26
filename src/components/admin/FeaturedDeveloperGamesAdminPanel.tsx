@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Clock3, ImagePlus, Search, Sparkles, Star, Trash2, WandSparkles, X } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -108,29 +108,34 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const [previewNote, setPreviewNote] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     const [slotRows, gameRows] = await Promise.all([
       listFeaturedDeveloperGameSlotsForAdmin(),
       listApprovedFeaturedDeveloperGameCandidates(),
     ]);
     setSlots(allFiveSlots(slotRows));
     setCandidates(gameRows);
-  };
+  }, []);
 
   useEffect(() => {
     let active = true;
-    Promise.all([listFeaturedDeveloperGameSlotsForAdmin(), listApprovedFeaturedDeveloperGameCandidates()])
-      .then(([slotRows, gameRows]) => {
-        if (!active) return;
-        setSlots(allFiveSlots(slotRows));
-        setCandidates(gameRows);
-      })
-      .catch(() => {
-        if (active) showToast(copy.saveFailed, 'error');
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [copy.saveFailed, showToast]);
+    const refreshData = () => {
+      void refresh()
+        .catch(() => { if (active) showToast(copy.saveFailed, 'error'); })
+        .finally(() => { if (active) setLoading(false); });
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refreshData();
+    };
+    refreshData();
+    window.addEventListener('focus', refreshData);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshData);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [copy.saveFailed, refresh, showToast]);
 
   const filteredCandidates = useMemo(() => filterFeaturedGameCandidates(candidates, search), [candidates, search]);
   const activeCount = slots.filter((slot) => slot.submission_id && slot.title && slot.starts_at && isFeaturedSlotActive(slot as { starts_at: string; expires_at: string | null })).length;

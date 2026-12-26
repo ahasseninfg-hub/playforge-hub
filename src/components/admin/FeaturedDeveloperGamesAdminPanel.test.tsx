@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../../i18n/en';
 import { FeaturedDeveloperGamesAdminPanel } from './FeaturedDeveloperGamesAdminPanel';
@@ -88,6 +88,27 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
       userId: 'admin-1',
     }));
     expect(toastMocks.showToast).toHaveBeenCalledWith('Featured game slot saved.', 'success');
+  });
+
+  it('refreshes featured slot cards and picker data when the admin returns to the tab', async () => {
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+    expect(await screen.findByText('Star Trail')).toBeTruthy();
+
+    serviceMocks.listFeaturedDeveloperGameSlotsForAdmin.mockResolvedValue([{
+      ...slotA,
+      title: 'Updated Live Title',
+      cover_image_url: 'https://images.example.com/updated-cover.jpg',
+    }]);
+    serviceMocks.listApprovedFeaturedDeveloperGameCandidates.mockResolvedValue([{
+      ...gameA,
+      title: 'Updated Live Title',
+      cover_image_url: 'https://images.example.com/updated-cover.jpg',
+    }]);
+    act(() => window.dispatchEvent(new Event('focus')));
+
+    expect(await screen.findByText('Updated Live Title')).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole('button', { name: /Add Game/ }))[0]);
+    expect(await within(screen.getByRole('dialog')).findByText('Updated Live Title')).toBeTruthy();
   });
 
   it('previews and sends the selected language email after the slot save succeeds', async () => {

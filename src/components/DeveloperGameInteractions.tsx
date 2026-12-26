@@ -34,7 +34,6 @@ export function useDeveloperPublishedGame(route: string): DeveloperGameIdentity 
         if (active && published) {
           setGame({
             id: published.id,
-            user_id: published.user_id,
             profile_username: published.profile_username,
             profile_display_name: published.profile_display_name,
             platform: published.platform,
@@ -55,7 +54,7 @@ export const DeveloperGameAttribution: React.FC<{ game: DeveloperGameIdentity }>
   const isArabic = lang === 'ar';
   const name = game.profile_display_name || game.profile_username;
 
-  if (!game.user_id || !game.profile_username || !name) return null;
+  if (!game.profile_username || !name) return null;
 
   return (
     <Link
@@ -352,7 +351,7 @@ export const DeveloperGameCommentsSection: React.FC<{ game: DeveloperGameIdentit
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <span className="max-w-full truncate text-sm font-bold text-[var(--text-primary)]">{authorName}</span>
-              {comment.user_id === game.user_id && <span className="rounded-full border border-violet-400/20 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-300">{isArabic ? 'المطور' : 'Developer'}</span>}
+              {comment.is_game_developer && <span className="rounded-full border border-violet-400/20 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-300">{isArabic ? 'المطور' : 'Developer'}</span>}
               <time className="text-[11px] text-[var(--text-tertiary)]" dateTime={comment.created_at}>{relativeTime(comment.created_at, lang)}</time>
             </div>
             {editing === comment.id ? (

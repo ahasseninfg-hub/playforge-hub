@@ -37,7 +37,6 @@ vi.mock('../services/developerGameEngagementService', () => ({
 
 const developerGame = {
   id: 'submission-id',
-  user_id: 'developer-id',
   profile_username: 'hail',
   profile_display_name: 'Hail Studio',
   platform: 'web' as const,
