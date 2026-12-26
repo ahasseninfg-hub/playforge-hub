@@ -66,6 +66,19 @@ describe('featured developer email service', () => {
     expect(result).toEqual({ emailSent: true, emailStatus: 'sent', aiPolished: false });
   });
 
+  it('preserves a safe delivery failure code from the API response', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({
+      emailSent: false, emailStatus: 'skipped_not_configured', emailError: 'resend_not_configured', aiPolished: false,
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await sendFeaturedDeveloperGameEmail({ submissionId: 'submission-id', slotNumber: 1, language: 'en' });
+
+    expect(result).toEqual({
+      emailSent: false, emailStatus: 'skipped_not_configured', emailError: 'resend_not_configured', aiPolished: false,
+    });
+  });
+
   it('refuses to call the email endpoint without an active session', async () => {
     authMocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
     const fetchMock = vi.fn();

@@ -192,6 +192,34 @@ describe('game-submission-notify handler', () => {
     expect(payload.text).toContain('one week (7 days)');
   });
 
+  it('reports missing Resend configuration as an actionable featured-email status', async () => {
+    const { calls } = configureFetch();
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_added'), writer.response);
+
+    expect(writer.getBody()).toEqual({
+      ok: true, emailSent: false, emailStatus: 'skipped_not_configured', emailError: 'resend_not_configured', aiPolished: false,
+    });
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+  });
+
+  it('returns an explicit safe code when the developer contact email is invalid', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    configureFetch({ featuredSubmission: {
+      ...approvedSubmission,
+      contact_email: 'not-an-email',
+      developer_name: 'Indie House',
+      published_route: '/game/star-trail',
+    } });
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_added'), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toEqual({
+      ok: true, emailSent: false, emailStatus: 'failed', emailError: 'contact_email_invalid', aiPolished: false,
+    });
+  });
+
   it('describes a custom-date slot by its chosen calendar duration and exact expiry date', async () => {
     vi.stubEnv('RESEND_API_KEY', 'resend-secret');
     const { calls } = configureFetch({ featuredSlot: {

@@ -304,7 +304,7 @@ async function handleFeaturedGameNotification(
   }
 
   if (action === 'send' && (typeof game.contact_email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(game.contact_email))) {
-    respond(response, 422, { ok: true, emailSent: false, emailStatus: 'failed', error: 'CONTACT_EMAIL_INVALID', aiPolished: false });
+    respond(response, 200, { ok: true, emailSent: false, emailStatus: 'failed', emailError: 'contact_email_invalid', aiPolished: false });
     return;
   }
 

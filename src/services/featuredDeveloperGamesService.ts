@@ -65,7 +65,9 @@ export async function sendFeaturedDeveloperGameEmail(input: {
   return {
     emailSent: result.emailSent === true,
     emailStatus: typeof result.emailStatus === 'string' ? result.emailStatus : 'failed',
-    ...(typeof result.emailError === 'string' ? { emailError: result.emailError } : {}),
+    ...(typeof result.emailError === 'string'
+      ? { emailError: result.emailError }
+      : typeof result.error === 'string' ? { emailError: result.error } : {}),
     aiPolished: result.aiPolished === true,
   };
 }

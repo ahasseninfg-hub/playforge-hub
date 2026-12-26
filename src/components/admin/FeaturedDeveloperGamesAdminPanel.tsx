@@ -47,6 +47,29 @@ function allFiveSlots(rows: FeaturedDeveloperGameAdminSlot[]): FeaturedDeveloper
   return SLOT_NUMBERS.map((slotNumber) => rows.find((row) => row.slot_number === slotNumber) ?? emptySlot(slotNumber));
 }
 
+function getEmailFailureMessage(copy: {
+  emailErrorNotConfigured: string;
+  emailErrorSenderUnverified: string;
+  emailErrorInvalidContact: string;
+  emailErrorRejected: string;
+  emailErrorRateLimited: string;
+  emailErrorTemporary: string;
+  emailErrorTimeout: string;
+  emailErrorNetwork: string;
+  emailErrorGeneric: string;
+}, code?: string, status?: string): string {
+  const normalizedCode = code?.split(';')[0].toLowerCase();
+  if (status === 'skipped_not_configured' || normalizedCode === 'resend_not_configured') return copy.emailErrorNotConfigured;
+  if (normalizedCode === 'sender_domain_or_address_not_verified') return copy.emailErrorSenderUnverified;
+  if (normalizedCode === 'contact_email_invalid') return copy.emailErrorInvalidContact;
+  if (normalizedCode === 'sender_or_message_rejected') return copy.emailErrorRejected;
+  if (normalizedCode === 'provider_rate_limited') return copy.emailErrorRateLimited;
+  if (normalizedCode === 'provider_temporarily_unavailable') return copy.emailErrorTemporary;
+  if (normalizedCode === 'provider_timeout') return copy.emailErrorTimeout;
+  if (normalizedCode === 'provider_network_error') return copy.emailErrorNetwork;
+  return copy.emailErrorGeneric;
+}
+
 export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null }> = ({ userId }) => {
   const { lang, t } = useLanguage();
   const { showToast } = useToast();
@@ -173,6 +196,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
         userId,
       });
       let emailResult: Awaited<ReturnType<typeof sendFeaturedDeveloperGameEmail>> | null = null;
+      let emailRequestError: string | undefined;
       if (sendNotification) {
         try {
           emailResult = await sendFeaturedDeveloperGameEmail({
@@ -183,15 +207,16 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
               ? { preparedNote: previewNote, noteAiPolished: emailPreview.aiPolished && previewNote === emailPreview.editableNote }
               : { customNote }),
           });
-        } catch {
+        } catch (error) {
           emailResult = null;
+          emailRequestError = error instanceof Error ? error.message : undefined;
         }
       }
       await refresh();
       if (!sendNotification) showToast(copy.saveSuccess, 'success');
       else if (emailResult?.emailSent && emailResult.aiPolished) showToast(copy.emailSavedAi, 'success');
       else if (emailResult?.emailSent) showToast(copy.emailSavedDefault, 'success');
-      else showToast(copy.emailWarning, 'error');
+      else showToast(`${copy.emailWarning} ${getEmailFailureMessage(copy, emailResult?.emailError ?? emailRequestError, emailResult?.emailStatus)}`, 'error');
       setModal(null);
     } catch (error) {
       showToast(`${copy.saveFailed}${error instanceof Error ? ` ${error.message}` : ''}`, 'error');

@@ -141,7 +141,9 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
       aiPolished: false,
       fallbackUsed: true,
     });
-    serviceMocks.sendFeaturedDeveloperGameEmail.mockResolvedValue({ emailSent: false, emailStatus: 'failed', aiPolished: false });
+    serviceMocks.sendFeaturedDeveloperGameEmail.mockResolvedValue({
+      emailSent: false, emailStatus: 'skipped_not_configured', emailError: 'resend_not_configured', aiPolished: false,
+    });
     render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
     fireEvent.click((await screen.findAllByRole('button', { name: /Add Game/ }))[0]);
     fireEvent.click((await screen.findByText('Pocket Racer')).closest('button')!);
@@ -151,7 +153,10 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.save }));
 
     await waitFor(() => expect(serviceMocks.saveFeaturedDeveloperGameSlot).toHaveBeenCalled());
-    await waitFor(() => expect(toastMocks.showToast).toHaveBeenCalledWith(en.adminFeaturedGames.emailWarning, 'error'));
+    await waitFor(() => expect(toastMocks.showToast).toHaveBeenCalledWith(
+      `${en.adminFeaturedGames.emailWarning} ${en.adminFeaturedGames.emailErrorNotConfigured}`,
+      'error',
+    ));
     expect(serviceMocks.sendFeaturedDeveloperGameEmail).toHaveBeenCalled();
   });
 
