@@ -9,7 +9,7 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
   '/og-playforge.png',
 ];
-const READ_ONLY_FEEDS = new Set(['/api/free-games', '/api/pc-pulse', '/api/ai-radar']);
+const READ_ONLY_FEEDS = new Set(['/api/free-games', '/api/pc-pulse']);
 const CATALOG_FILES = new Set(['/data/pc-games.json', '/data/web-games.json', '/data/mobile-games.json']);
 const NEVER_CACHE_API = new Set(['/api/broadcast-radar', '/api/daily-trivia']);
 const CACHE_PREFIX = 'playforge-';

@@ -6,10 +6,11 @@ const root = process.cwd();
 const read = (file: string) => readFileSync(resolve(root, file), 'utf8');
 
 describe('retired challenge surfaces and serverless budget', () => {
-  it('removes the Daily Guess handler and keeps nine deployable API functions', () => {
+  it('removes AI Radar and Daily Guess handlers while keeping eight deployable API functions', () => {
     const apiFiles = readdirSync(resolve(root, 'api'))
       .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.endsWith('.spec.ts') && !name.startsWith('_'));
-    expect(apiFiles).toHaveLength(9);
+    expect(apiFiles).toHaveLength(8);
+    expect(apiFiles).not.toContain('ai-radar.ts');
     expect(apiFiles).not.toContain('daily-guess.ts');
     expect(apiFiles).not.toContain('studio-generate.ts');
   });

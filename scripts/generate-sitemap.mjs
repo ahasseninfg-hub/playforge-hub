@@ -30,7 +30,6 @@ async function generateSitemap() {
     '/pc-games',
     '/free-games',
     '/mobile-games',
-    '/ai-radar',
     '/developer-games',
     '/submit-game',
     '/daily-trivia',

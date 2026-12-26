@@ -91,7 +91,6 @@ describe('resolveAdminAccess', () => {
     expect(Object.values(owner.scopes).every(Boolean)).toBe(true);
     expect(hasAdminScope(pcOnly.scopes, 'manage_pc_games')).toBe(true);
     expect(hasAdminScope(pcOnly.scopes, 'manage_web_games')).toBe(false);
-    expect(hasAdminScope(pcOnly.scopes, 'manage_ai_content')).toBe(false);
   });
 
   it('maps legacy broad permissions to compatible section scopes only when granular scopes are absent', () => {
@@ -104,7 +103,16 @@ describe('resolveAdminAccess', () => {
     expect(explicit.manage_pc_games).toBe(true);
     expect(explicit.manage_web_games).toBe(false);
     expect(explicit.manage_game_submissions).toBe(false);
-    expect(explicit.manage_ai_content).toBe(false);
+  });
+
+  it('ignores retired Radar scopes without falling back to broad legacy permissions', () => {
+    const retiredOnly = normalizeAdminScopes(
+      { manage_ai_content: true, manage_radar_bot: true },
+      { ...fullPermissions, can_manage_tickets: false },
+    );
+    expect(Object.values(retiredOnly).every(Boolean)).toBe(false);
+    expect(retiredOnly.manage_web_games).toBe(false);
+    expect(retiredOnly.manage_complaints).toBe(false);
   });
 
   it('allows the dedicated submission scope to open the inbox without granting platform review scopes', () => {
@@ -142,7 +150,7 @@ describe('resolveAdminAccess', () => {
     });
     expect(moderator.isOwner).toBe(false);
     expect(isAdminAuditOwner(moderator)).toBe(false);
-    expect(moderator.scopes.manage_ai_content).toBe(true);
+    expect(moderator.scopes.manage_web_games).toBe(false);
     expect(moderator.scopes.manage_settings).toBe(true);
   });
 

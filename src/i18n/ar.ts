@@ -12,7 +12,6 @@ export const ar: TranslationDict = {
     freeGames: 'أخبار المجانيات',
     mobileGames: 'ألعاب الهاتف',
     pcGames: 'ألعاب PC الرسمية',
-    aiRadar: 'رادار AI',
     dailyTriviaLink: 'الأسئلة اليومية',
     developerGames: 'ألعاب المطورين',
     submitGame: 'أضف لعبتك',

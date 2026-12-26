@@ -11,6 +11,7 @@ import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { SiteSettingsProvider } from './contexts/SiteSettingsContext';
 import { getDefaultSeoMetadata, updatePageMetadata } from './utils/seo';
+import { RETIRED_AI_RADAR_ROUTES } from './utils/retiredAiRadarRoutes';
 
 const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 const Interactive3DBackground = lazy(() =>
@@ -33,9 +34,6 @@ const ExternalGameDetailPage = lazy(() =>
 );
 const FreeGamesPage = lazy(() =>
   import('./pages/FreeGamesPage').then((m) => ({ default: m.FreeGamesPage }))
-);
-const AiRadarPage = lazy(() =>
-  import('./pages/AiRadarPage').then((m) => ({ default: m.AiRadarPage }))
 );
 const PcGameDetailPage = lazy(() =>
   import('./pages/PcGameDetailPage').then((m) => ({ default: m.PcGameDetailPage }))
@@ -161,6 +159,7 @@ const AppShell: React.FC = () => {
         <main className="min-w-0 flex-1 pb-[calc(4.5rem_+_env(safe-area-inset-bottom))] md:pb-0">
           <Suspense fallback={<RouteFallback />}>
             <Routes>
+              {RETIRED_AI_RADAR_ROUTES}
               <Route path="/" element={<ExplorePage showHero />} />
               <Route path="/explore" element={<ExplorePage showHero={false} />} />
               <Route path="/web-arcade" element={<ExplorePage showHero={false} />} />
@@ -168,11 +167,6 @@ const AppShell: React.FC = () => {
               <Route path="/free-games" element={<FreeGamesPage />} />
               <Route path="/pc-deals" element={<Navigate to="/free-games?tab=deals" replace />} />
               <Route path="/steam-updates" element={<Navigate to="/free-games?tab=updates" replace />} />
-              <Route path="/ai-radar" element={<AiRadarPage />} />
-              <Route path="/ai-news" element={<Navigate to="/ai-radar?tab=news" replace />} />
-              <Route path="/ai-offers" element={<Navigate to="/ai-radar?tab=offers" replace />} />
-              <Route path="/github-student-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
-              <Route path="/github-student-developer-pack" element={<Navigate to="/ai-radar?tab=student-pack" replace />} />
               <Route path="/weekly-jam" element={<Navigate to="/web-arcade" replace />} />
               <Route path="/weekly-jam/*" element={<Navigate to="/web-arcade" replace />} />
               <Route path="/daily-guess" element={<Navigate to="/daily-trivia" replace />} />

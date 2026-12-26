@@ -10,7 +10,6 @@ export const en = {
     freeGames: 'Free Games',
     mobileGames: 'Mobile Games',
     pcGames: 'Official PC Games',
-    aiRadar: 'AI Radar',
     dailyTriviaLink: 'Daily Trivia',
     developerGames: 'Developer Games',
     submitGame: 'Submit Game',

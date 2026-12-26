@@ -27,18 +27,17 @@ const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
 const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
-  '/', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/ai-radar', '/developer-games', '/submit-game',
+  '/', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/developer-games', '/submit-game',
   '/pc-deals', '/steam-updates',
-  '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
 ]);
 const DEFAULT_EN: PageMeta = {
   title: 'PlayForge Hub — Web Arcade, Official Games & Developer Showcase',
-  description: 'Bilingual Arabic and English gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and AI resources.',
+  description: 'Bilingual Arabic and English gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and creator resources.',
   image: FALLBACK_IMAGE,
 };
 const DEFAULT_AR: PageMeta = {
   title: 'PlayForge Hub — ألعاب متصفح فورية وألعاب رسمية وألعاب المطورين',
-  description: 'منصة ألعاب عربية وإنجليزية تضم ألعاب متصفح فورية وألعاب PC وهاتف رسمية وألعاباً من المطورين وموارد للذكاء الاصطناعي.',
+  description: 'منصة ألعاب عربية وإنجليزية تضم ألعاب متصفح فورية وألعاب PC وهاتف رسمية وألعاباً من المطورين وموارد لصنّاع الألعاب.',
   image: FALLBACK_IMAGE,
 };
 
@@ -361,29 +360,6 @@ function freeGamesMeta(view: FreeGamesView, lang: 'ar' | 'en'): PageMeta {
   return pages[view];
 }
 
-type AiRadarTab = 'news' | 'offers' | 'student-pack';
-
-function aiRadarTab(route: string, requestedTab: string): AiRadarTab | null {
-  if (route === '/ai-news') return 'news';
-  if (route === '/ai-offers') return 'offers';
-  if (route === '/github-student-pack' || route === '/github-student-developer-pack') return 'student-pack';
-  if (route !== '/ai-radar') return null;
-  return requestedTab === 'offers' || requestedTab === 'student-pack' ? requestedTab : 'news';
-}
-
-function aiRadarMeta(tab: AiRadarTab, lang: 'ar' | 'en'): PageMeta {
-  const pages: Record<AiRadarTab, PageMeta> = lang === 'ar' ? {
-    news: { title: 'أخبار الذكاء الاصطناعي — رادار AI & Dev | PlayForge Hub', description: 'تابع أخبار الذكاء الاصطناعي الرسمية وأدوات المطورين وصنّاع الألعاب.', image: FALLBACK_IMAGE },
-    offers: { title: 'عروض وأدوات AI المجانية — رادار المطورين | PlayForge Hub', description: 'اكتشف الخطط المجانية وأدوات الذكاء الاصطناعي للمبرمجين وصنّاع الألعاب مع روابط رسمية مباشرة.', image: FALLBACK_IMAGE },
-    'student-pack': { title: 'باقة GitHub Student Developer Pack — PlayForge Hub', description: 'دليل عربي لمزايا GitHub Student Pack وأدوات البرمجة والسحابة وتطوير الألعاب للطلاب.', image: FALLBACK_IMAGE },
-  } : {
-    news: { title: 'Live AI News — AI & Dev Radar | PlayForge Hub', description: 'Follow official AI research, developer tools, and game-creator updates.', image: FALLBACK_IMAGE },
-    offers: { title: 'Free AI Offers & Creator Tools — PlayForge Hub', description: 'Explore free AI plans and creator tools for developers and game makers with direct official links.', image: FALLBACK_IMAGE },
-    'student-pack': { title: 'GitHub Student Developer Pack — PlayForge Hub', description: 'A practical guide to GitHub Student Pack perks for coding, cloud, game development, and design.', image: FALLBACK_IMAGE },
-  };
-  return pages[tab];
-}
-
 function renderHtml(meta: PageMeta, canonical: string, lang: 'ar' | 'en'): string {
   const title = escapeHtml(cleanText(meta.title, 180));
   const description = escapeHtml(cleanText(meta.description, 400));
@@ -424,7 +400,6 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
   const beat = /^\d{1,10}$/.test(beatRaw) ? Number(beatRaw) : null;
   const validBeat = beat !== null && Number.isSafeInteger(beat) && beat > 0 && beat <= 1_000_000_000 ? beat : null;
   const from = cleanText(first(query.from).replace(/[<>]/g, ''), 24).replace(/[^\p{L}\p{N}\s._-]/gu, '').trim();
-  const radarTab = aiRadarTab(route, first(query.tab));
   const freeView = freeGamesView(route, first(query.tab));
   let meta: PageMeta;
 
@@ -454,17 +429,14 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
     }
   } else if (mobileGameMatch && safeSlug(mobileGameMatch[1])) {
     meta = await mobileGameMeta(safeSlug(mobileGameMatch[1]), lang);
-  } else if (radarTab) {
-    meta = aiRadarMeta(radarTab, lang);
   } else if (freeView) {
     meta = freeGamesMeta(freeView, lang);
   } else {
     meta = staticMeta(route, lang);
   }
 
-  const canonicalRoute = radarTab ? '/ai-radar' : freeView ? '/free-games' : route;
+  const canonicalRoute = freeView ? '/free-games' : route;
   const url = new URL(canonicalRoute, ORIGIN);
-  if (radarTab) url.searchParams.set('tab', radarTab);
   if (freeView === 'deals' || freeView === 'updates') url.searchParams.set('tab', freeView);
   if (validBeat !== null && playMatch) url.searchParams.set('beat', String(validBeat));
   if (from && validBeat !== null && playMatch) url.searchParams.set('from', from);

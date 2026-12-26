@@ -79,6 +79,41 @@
       "source": "/community/:path*",
       "destination": "/developer-games",
       "statusCode": 301
+    },
+    {
+      "source": "/ai-radar",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/ai-radar/:path*",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/ai-news",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/ai-offers",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/github-student-pack",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/github-student-developer-pack",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/api/ai-radar",
+      "destination": "/",
+      "statusCode": 301
     }
   ],
   "rewrites": [
@@ -160,11 +195,6 @@
       "destination": "/api/og-meta?route=/free-games"
     },
     {
-      "source": "/ai-radar",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/ai-radar"
-    },
-    {
       "source": "/developer-games",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/developer-games"
@@ -173,26 +203,6 @@
       "source": "/submit-game",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/submit-game"
-    },
-    {
-      "source": "/ai-news",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/ai-news"
-    },
-    {
-      "source": "/ai-offers",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/ai-offers"
-    },
-    {
-      "source": "/github-student-pack",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/github-student-pack"
-    },
-    {
-      "source": "/github-student-developer-pack",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/github-student-developer-pack"
     },
     {
       "source": "/:path((?!api/|robots\\.txt$|sitemap\\.xml$).*)",

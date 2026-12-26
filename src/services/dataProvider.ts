@@ -1391,7 +1391,7 @@ export const dataProvider = {
   async uploadAdminGameAsset(
     file: File,
     kind: 'cover' | 'screenshot' = 'cover',
-    scope: 'manage_web_games' | 'manage_pc_games' | 'manage_mobile_games' | 'manage_ai_content' | 'manage_radar_bot' = 'manage_web_games'
+    scope: 'manage_web_games' | 'manage_pc_games' | 'manage_mobile_games' = 'manage_web_games'
   ): Promise<{ url: string; compression: Omit<Awaited<ReturnType<typeof compressImageToWebP>>, 'file'> }> {
     const access = await this.getAdminAccess();
     const canUpload = access.isOwner || access.scopes[scope];
@@ -1402,7 +1402,7 @@ export const dataProvider = {
     const extension = compressed.file.type === 'image/webp' ? 'webp' : 'jpg';
     const folder = scope === 'manage_web_games' ? 'web_arcade'
       : scope === 'manage_pc_games' ? 'pc_official'
-        : scope === 'manage_mobile_games' ? 'mobile_official' : 'ai_content';
+        : 'mobile_official';
     const filePath = `${folder}/${crypto.randomUUID()}.${extension}`;
     const { error } = await supabase.storage
       .from('game-assets')

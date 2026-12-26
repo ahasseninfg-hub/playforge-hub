@@ -9,10 +9,9 @@ it('marks the correct core hub active in mobile navigation and exposes current-p
   expect(getMobileNavActiveKey('/pc-game/elden-ring')).toBe('games');
   expect(getMobileNavActiveKey('/developer-games')).toBe('games');
   expect(getMobileNavActiveKey('/free-games?tab=deals')).toBe('free');
-  expect(getMobileNavActiveKey('/ai-radar')).toBe('radar');
+  expect(getMobileNavActiveKey('/ai-radar')).toBeNull();
   expect(getMobileNavActiveKey('/forge-admin')).toBeNull();
   expect(getMobileNavActiveKey('/')).toBe('home');
-  expect(getMobileNavItemState('/ai-radar', 'radar')).toEqual({ active: true, ariaCurrent: 'page' });
   expect(getMobileNavItemState('/ai-radar', 'mobile')).toEqual({ active: false, ariaCurrent: undefined });
 });
 

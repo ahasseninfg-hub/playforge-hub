@@ -20,7 +20,10 @@ describe('dynamic sitemap paths', () => {
     expect(paths).toContain('/');
     expect(paths).toContain('/free-games');
     expect(paths).toContain('/mobile-games');
-    expect(paths).toContain('/ai-radar');
+    expect(paths).not.toContain('/ai-radar');
+    expect(paths).not.toContain('/ai-news');
+    expect(paths).not.toContain('/ai-offers');
+    expect(paths).not.toContain('/github-student-pack');
     expect(paths).toContain('/developer-games');
     expect(paths).toContain('/submit-game');
     expect(paths).not.toContain('/studio');

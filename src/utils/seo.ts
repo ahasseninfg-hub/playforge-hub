@@ -3,10 +3,10 @@ import type { Language } from '../types';
 export const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
 export const DEFAULT_SEO_TITLE = 'PlayForge Hub — Web Arcade, Official Games & Developer Showcase';
 export const DEFAULT_SEO_DESCRIPTION =
-  'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and AI and developer resources.';
+  'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and creator resources.';
 export const DEFAULT_SEO_TITLE_AR = 'PlayForge Hub — ألعاب متصفح فورية وألعاب رسمية وألعاب المطورين';
 export const DEFAULT_SEO_DESCRIPTION_AR =
-  'منصة ألعاب ثنائية اللغة بالعربية (من اليمين إلى اليسار) والإنجليزية (من اليسار إلى اليمين)، تضم ألعاب متصفح فورية، وألعاب PC وهاتف رسمية، وألعاباً من المطورين، وموارد للذكاء الاصطناعي والمطورين.';
+  'منصة ألعاب ثنائية اللغة بالعربية (من اليمين إلى اليسار) والإنجليزية (من اليسار إلى اليمين)، تضم ألعاب متصفح فورية، وألعاب PC وهاتف رسمية، وألعاباً من المطورين، وموارد لصنّاع الألعاب.';
 export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/logo.png?v=20261210`;
 
 export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: string; description: string } {
@@ -33,12 +33,6 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
       ? { title: 'سياسة الخصوصية — PlayForge Hub', description: 'سياسة خصوصية PlayForge Hub، بما في ذلك تسجيل الدخول عبر Google واستخدام البيانات والاحتفاظ بها وحذف الحساب.' }
       : { title: 'Privacy Policy — PlayForge Hub', description: 'PlayForge Hub privacy policy covering Google Sign-In, user data use, retention, and account deletion.' };
   }
-  const aliases: Record<string, 'news' | 'offers' | 'student-pack'> = {
-    '/ai-news': 'news',
-    '/ai-offers': 'offers',
-    '/github-student-pack': 'student-pack',
-    '/github-student-developer-pack': 'student-pack',
-  };
   const freeHubTab: 'deals' | 'updates' | null = pathname === '/pc-deals' ? 'deals'
     : pathname === '/steam-updates' ? 'updates'
       : pathname === '/free-games' && params.get('tab') === 'deals' ? 'deals'
@@ -71,22 +65,6 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
     return lang === 'ar'
       ? { title: 'أضف لعبتك — PlayForge Hub', description: 'أرسل لعبتك الرسمية للمراجعة واعرضها على مجتمع PlayForge Hub.' }
       : { title: 'Submit Your Game — PlayForge Hub', description: 'Submit your game for review and showcase it to the PlayForge Hub community.' };
-  }
-  const requestedTab = params.get('tab');
-  const selectedTab = pathname === '/ai-radar'
-    ? requestedTab === 'offers' || requestedTab === 'student-pack' ? requestedTab : 'news'
-    : aliases[pathname];
-  if (selectedTab === 'news' || selectedTab === 'offers' || selectedTab === 'student-pack') {
-    const metadata = lang === 'ar' ? {
-      news: { title: 'أخبار الذكاء الاصطناعي — رادار AI & Dev | PlayForge Hub', description: 'تابع أخبار الذكاء الاصطناعي الرسمية وأدوات المطورين وصنّاع الألعاب.' },
-      offers: { title: 'عروض وأدوات AI المجانية — رادار المطورين | PlayForge Hub', description: 'اكتشف الخطط المجانية وأدوات الذكاء الاصطناعي للمبرمجين وصنّاع الألعاب مع روابط رسمية مباشرة.' },
-      'student-pack': { title: 'باقة GitHub Student Developer Pack — PlayForge Hub', description: 'دليل عربي لمزايا GitHub Student Pack وأدوات البرمجة والسحابة وتطوير الألعاب للطلاب.' },
-    } : {
-      news: { title: 'Live AI News — AI & Dev Radar | PlayForge Hub', description: 'Follow official AI research, developer tools, and game-creator updates.' },
-      offers: { title: 'Free AI Offers & Creator Tools — PlayForge Hub', description: 'Explore free AI plans and creator tools for developers and game makers with direct official links.' },
-      'student-pack': { title: 'GitHub Student Developer Pack — PlayForge Hub', description: 'A practical guide to GitHub Student Pack perks for coding, cloud, game development, and design.' },
-    };
-    return metadata[selectedTab];
   }
   return lang === 'ar'
     ? { title: DEFAULT_SEO_TITLE_AR, description: DEFAULT_SEO_DESCRIPTION_AR }

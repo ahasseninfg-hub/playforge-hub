@@ -1,5 +1,4 @@
 const handlers = [
-  '../api/ai-radar.ts',
   '../api/broadcast-radar.ts',
   '../api/daily-trivia.ts',
   '../api/free-games.ts',

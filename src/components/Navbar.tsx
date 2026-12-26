@@ -235,7 +235,6 @@ export const Navbar: React.FC = () => {
     },
     { to: '/free-games', label: t.nav.freeGames, matchPaths: ['/free-games'], live: true },
     { to: '/mobile-games', label: t.nav.mobileGames, matchPaths: ['/mobile-games'] },
-    { to: '/ai-radar', label: t.nav.aiRadar, matchPaths: ['/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack'] },
     { to: '/daily-trivia', label: t.nav.dailyTriviaLink, matchPaths: ['/daily-trivia'] },
     { to: '/developer-games', label: t.nav.developerGames, matchPaths: ['/developer-games'], submenu: [{ to: '/submit-game', label: t.nav.submitGame }] },
   ];

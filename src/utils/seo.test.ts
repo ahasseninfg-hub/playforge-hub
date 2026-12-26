@@ -18,7 +18,7 @@ describe('canonical URLs', () => {
 
     expect(english.title).toBe('PlayForge Hub — Web Arcade, Official Games & Developer Showcase');
     expect(english.description).toBe(
-      'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and AI and developer resources.'
+      'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and creator resources.'
     );
     expect(arabic.title).toContain('ألعاب المطورين');
     expect(arabic.description).toContain('ألعاب PC وهاتف رسمية');
@@ -26,11 +26,9 @@ describe('canonical URLs', () => {
     expect(arabic.description).not.toMatch(/خزينة الحاسوب|vault/i);
   });
 
-  it('uses the active AI Radar tab and maps legacy aliases to matching metadata', () => {
-    expect(getDefaultSeoMetadata('en', '/ai-radar?tab=offers').title).toContain('Free AI Offers');
-    expect(getDefaultSeoMetadata('ar', '/ai-radar?tab=student-pack').title).toContain('GitHub Student Developer Pack');
-    expect(getDefaultSeoMetadata('en', '/ai-news').title).toContain('Live AI News');
-    expect(getDefaultSeoMetadata('en', '/github-student-developer-pack').title).toContain('GitHub Student Developer Pack');
+  it('does not expose retired Radar metadata through the default SEO helper', () => {
+    expect(getDefaultSeoMetadata('en', '/ai-radar').title).toBe('PlayForge Hub — Web Arcade, Official Games & Developer Showcase');
+    expect(getDefaultSeoMetadata('en', '/github-student-pack').description).not.toMatch(/student pack|AI Radar/i);
   });
 
   it('uses deal and Steam update titles for the URL-synced Free Games tabs and aliases', () => {

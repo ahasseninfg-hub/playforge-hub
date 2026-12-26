@@ -7,8 +7,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../contexts/LanguageContext';
 import { ThemeProvider } from '../contexts/ThemeContext';
 import { Navbar } from '../components/Navbar';
+import { Footer } from '../components/Footer';
+import { MobileBottomNav } from '../components/MobileBottomNav';
 import { AdminDashboard } from './AdminDashboard';
 import { ExplorePage } from './ExplorePage';
+import { FreeGamesPage } from './FreeGamesPage';
 import { SubmitGamePage } from './SubmitGamePage';
 
 const mocks = vi.hoisted(() => {
@@ -37,6 +40,7 @@ const mocks = vi.hoisted(() => {
       listSupportTickets: resolvedArray(),
       deleteSupportTicketProof: vi.fn().mockResolvedValue(undefined),
       deleteSupportTicket: vi.fn().mockResolvedValue(undefined),
+      listVisibleOfficialPcGames: resolvedArray(),
       approveDeveloperRightsClaim: vi.fn().mockResolvedValue(undefined),
       approveDeveloperRightsRemoval: vi.fn().mockResolvedValue(undefined),
       rejectDeveloperRightsRequest: vi.fn().mockResolvedValue(undefined),
@@ -108,8 +112,6 @@ const scopes = {
   manage_pc_games: true,
   manage_mobile_games: true,
   manage_game_submissions: true,
-  manage_ai_content: true,
-  manage_radar_bot: true,
   manage_complaints: true,
   manage_announcements: true,
   manage_settings: true,
@@ -209,6 +211,20 @@ describe('AdminDashboard mounted render regression', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Game Submissions' }));
     expect(await screen.findByRole('heading', { name: 'Game Submission Review' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('omits retired Radar admin tabs and help copy and falls back from an old tab to Web Arcade', async () => {
+    const oldTabView = renderDashboard('ai-hub');
+
+    expect(await screen.findByRole('heading', { name: 'Web Arcade catalog' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'AI Hub' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Radar Bot' })).toBeNull();
+    expect(screen.queryByText(/AI Offers & News|Radar Bot|GitHub Student Pack|عروض وأخبار AI|رادار البوت|حزمة الطلاب/i)).toBeNull();
+
+    oldTabView.unmount();
+    renderDashboard('guide');
+    expect(await screen.findByRole('heading', { name: 'PlayForge Administration' })).toBeTruthy();
+    expect(screen.queryByText(/AI Offers & News|Radar Bot|GitHub Student Pack|عروض وأخبار AI|رادار البوت|حزمة الطلاب/i)).toBeNull();
   });
 
   it('shows the all-game-submissions visibility scope in moderator settings', async () => {
@@ -373,10 +389,67 @@ describe('AdminDashboard mounted render regression', () => {
 
   it('mounts Explore and Navbar together without a runtime error', async () => {
     mocks.useAuth.mockReturnValue({ user: null, loading: false, openAuthModal: vi.fn(), signOut: vi.fn() });
-    renderSmokePage(<><Navbar /><ExplorePage showHero={false} /></>, '/');
+    const publicView = renderSmokePage(<><Navbar /><ExplorePage showHero={false} /></>, '/');
 
     expect(await screen.findByRole('main')).toBeTruthy();
     expect(screen.getByRole('link', { name: /PlayForge/i })).toBeTruthy();
+    expect(publicView.container.querySelector('a[href="/ai-radar"]')).toBeNull();
+    expect(screen.queryByText(/AI Radar|GitHub Student Pack/i)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Free Games' })).toBeTruthy();
+
+    const hamburger = publicView.container.querySelector('button[aria-controls="mobile-navigation-drawer"]');
+    expect(hamburger).toBeTruthy();
+    fireEvent.click(hamburger!);
+    const mobileDrawer = screen.getByRole('navigation', { name: 'Mobile navigation' });
+    expect(within(mobileDrawer).queryByText(/AI Radar|GitHub Student Pack/i)).toBeNull();
+    expect(within(mobileDrawer).getByRole('link', { name: 'Free Games' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search games, guides, creators...' }));
+    const searchPalette = await screen.findByRole('dialog', { name: 'Search games, guides, creators...' });
+    expect(searchPalette.querySelector('a[href^="/ai"]')).toBeNull();
+    expect(within(searchPalette).queryByText(/AI Radar|GitHub Student Pack/i)).toBeNull();
+
+    publicView.unmount();
+    const bottomNav = renderSmokePage(<MobileBottomNav pathname="/" lang="en" />);
+    const quickNavigation = screen.getByRole('navigation', { name: 'Quick navigation' });
+    expect(within(quickNavigation).getAllByRole('link')).toHaveLength(4);
+    expect(within(quickNavigation).getByRole('link', { name: 'Free / Deals' })).toBeTruthy();
+    expect(within(quickNavigation).queryByText(/AI Radar/i)).toBeNull();
+
+    bottomNav.unmount();
+    const footer = renderSmokePage(<Footer />);
+    expect(screen.getByRole('link', { name: 'Free Games' })).toBeTruthy();
+    expect(screen.queryByText(/AI Radar|GitHub Student Pack/i)).toBeNull();
+    footer.unmount();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the Free Games page and its existing giveaway entry intact', async () => {
+    renderSmokePage(<FreeGamesPage />, '/free-games');
+
+    expect(await screen.findByRole('heading', { name: 'Free Games, Giveaways & Upcoming Drops' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Free Giveaways' })).toBeTruthy();
+    expect(screen.queryByText(/AI Radar|GitHub Student Pack/i)).toBeNull();
+  });
+
+  it('omits retired Radar entries from Arabic desktop/mobile navigation and the mobile bottom bar', () => {
+    localStorage.setItem('playforge_lang', 'ar');
+    mocks.useAuth.mockReturnValue({ user: null, loading: false, openAuthModal: vi.fn(), signOut: vi.fn() });
+    const navbar = renderSmokePage(<Navbar />, '/');
+
+    expect(navbar.container.querySelector('a[href="/ai-radar"]')).toBeNull();
+    expect(navbar.container.querySelector('a[href="/free-games"]')).toBeTruthy();
+    expect(screen.queryByText(/رادار AI|عروض وأخبار AI|عروض AI وحزمة الطلاب/)).toBeNull();
+
+    fireEvent.click(navbar.container.querySelector('button[aria-controls="mobile-navigation-drawer"]')!);
+    const drawer = screen.getByRole('navigation', { name: 'قائمة التنقل' });
+    expect(within(drawer).queryByText(/رادار AI|عروض وأخبار AI|عروض AI وحزمة الطلاب/)).toBeNull();
+    expect(within(drawer).getByRole('link', { name: 'أخبار المجانيات' })).toBeTruthy();
+
+    navbar.unmount();
+    renderSmokePage(<MobileBottomNav pathname="/" lang="ar" />);
+    const bottomNavigation = screen.getByRole('navigation', { name: 'تنقل سريع' });
+    expect(within(bottomNavigation).getAllByRole('link')).toHaveLength(4);
+    expect(within(bottomNavigation).queryByText(/رادار AI/)).toBeNull();
   });
 });

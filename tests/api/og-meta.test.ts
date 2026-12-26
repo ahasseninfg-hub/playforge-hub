@@ -78,12 +78,14 @@ describe('dynamic social metadata handler', () => {
     expect(vercelConfig.redirects).toContainEqual({ source: '/daily-guess', destination: '/daily-trivia', statusCode: 301 });
     expect(vercelConfig.redirects).toContainEqual({ source: '/weekly-jam', destination: '/web-arcade', statusCode: 301 });
     expect(vercelConfig.redirects).toContainEqual({ source: '/weekly-jam/:path*', destination: '/web-arcade', statusCode: 301 });
+    for (const source of ['/ai-radar', '/ai-radar/:path*', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack', '/api/ai-radar']) {
+      expect(vercelConfig.redirects).toContainEqual({ source, destination: '/', statusCode: 301 });
+    }
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(18);
+    expect(crawlerRules).toHaveLength(13);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
       '/play/:slug', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug', '/daily-trivia',
-      '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games',
-      '/ai-radar', '/developer-games', '/submit-game', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack',
+      '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games', '/developer-games', '/submit-game',
     ]);
     for (const rule of crawlerRules) {
       const userAgent = rule.has?.find((condition) => condition.type === 'header' && condition.key === 'user-agent')?.value;
@@ -164,20 +166,10 @@ describe('dynamic social metadata handler', () => {
     expect(response.body).toContain(`<link rel="canonical" href="${canonical}">`);
   });
 
-  it.each([
-    ['/ai-radar', 'news', 'Live AI News', 'https://www.playforgehub.me/ai-radar?tab=news'],
-    ['/ai-radar', 'offers', 'Free AI Offers', 'https://www.playforgehub.me/ai-radar?tab=offers'],
-    ['/ai-radar', 'student-pack', 'GitHub Student Developer Pack', 'https://www.playforgehub.me/ai-radar?tab=student-pack'],
-    ['/ai-news', undefined, 'Live AI News', 'https://www.playforgehub.me/ai-radar?tab=news'],
-    ['/ai-offers', undefined, 'Free AI Offers', 'https://www.playforgehub.me/ai-radar?tab=offers'],
-    ['/github-student-pack', undefined, 'GitHub Student Developer Pack', 'https://www.playforgehub.me/ai-radar?tab=student-pack'],
-    ['/github-student-developer-pack', undefined, 'GitHub Student Developer Pack', 'https://www.playforgehub.me/ai-radar?tab=student-pack'],
-  ])('returns tab-specific canonical OG metadata for %s (%s)', async (route, tab, title, canonical) => {
-    const response = await invoke({ route, ...(tab ? { tab } : {}), lang: 'en' });
-    expect(response.statusCode).toBe(200);
-    expect(response.headers.vary).toBe('User-Agent');
-    expect(response.body).toContain(title);
-    expect(response.body).toContain(`<link rel="canonical" href="${canonical}">`);
+  it.each(['/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack'])('rejects retired social metadata route %s', async (route) => {
+    const response = await invoke({ route, lang: 'en' });
+    expect(response.statusCode).toBe(404);
+    expect(response.body).toBe('Not Found');
   });
 
   it('rejects unknown metadata routes', async () => {

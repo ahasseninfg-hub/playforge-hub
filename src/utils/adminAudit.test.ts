@@ -33,6 +33,13 @@ describe('admin audit log presentation helpers', () => {
     expect(formatAdminActivityDetails({}, true)).toEqual(['لا توجد تفاصيل إضافية.']);
   });
 
+  it('continues formatting historical AI and Radar scope details', () => {
+    expect(formatAdminActivityDetails({ scopes: { manage_ai_content: true, manage_radar_bot: true } }, false)).toEqual([
+      'Permissions: AI content: Granted، Radar bot: Granted',
+    ]);
+    expect(filterAdminActivityLogs(rows, { query: '', actor: 'all', section: 'ai_news', action: 'all', range: 'all', now })).toEqual([rows[1]]);
+  });
+
   it('computes 24-hour and weekly KPIs without counting owner as moderator', () => {
     expect(summarizeAdminActivity(rows, now)).toEqual({
       total24h: 1,

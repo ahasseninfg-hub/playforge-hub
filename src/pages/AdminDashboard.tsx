@@ -12,8 +12,6 @@ import {
   MessageSquare,
   Monitor,
   Pencil,
-  Radio,
-  Newspaper,
   BookOpen,
   Save,
   Search,
@@ -52,13 +50,11 @@ import type {
 } from '../types';
 import { normalizeOfficialStoreLinks, OFFICIAL_STORE_PLATFORMS } from '../utils/pcGameCatalog';
 import { detectAdminStorePlatform, sortAdminStoreLinks } from '../utils/pcStorefronts';
-import { RadarBroadcastAdminPanel } from '../components/RadarBroadcastAdminPanel';
 import { MobileGamesAdminPanel } from '../components/MobileGamesAdminPanel';
 import { AdminCoverImageField } from '../components/AdminCoverImageField';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { AdminCatalogIdentity } from '../components/admin/AdminCatalogIdentity';
 import { ResponsivePagination } from '../components/ResponsivePagination';
-import { AiContentAdminPanel } from '../components/AiContentAdminPanel';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
 import { GameSubmissionsAdminPanel } from '../components/admin/GameSubmissionsAdminPanel';
@@ -76,8 +72,8 @@ import { OptionalGameDetailsFields } from '../components/admin/OptionalGameDetai
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../utils/gameDetails';
 import { isSafeDeveloperRightsGamePageUrl, parseDeveloperRightsTicket } from '../utils/developerRightsTicket';
 
-type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'ai-hub' | 'radar' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
-const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'ai-hub', 'radar', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
+type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
+const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
 
 function isAdminTab(value: string | null): value is AdminTab {
   return value !== null && ADMIN_TAB_IDS.includes(value as AdminTab);
@@ -99,8 +95,6 @@ const EMPTY_SCOPES: AdminScopes = {
   manage_pc_games: false,
   manage_mobile_games: false,
   manage_game_submissions: false,
-  manage_ai_content: false,
-  manage_radar_bot: false,
   manage_complaints: false,
   manage_announcements: false,
   manage_settings: false,
@@ -118,19 +112,16 @@ const SCOPE_LABELS: Array<[AdminScopeKey, string, string]> = [
   ['manage_pc_games', 'ألعاب PC الرسمية', 'Official PC Games'],
   ['manage_mobile_games', 'ألعاب الهاتف (Mobile)', 'Mobile Games'],
   ['manage_game_submissions', 'عرض جميع طلبات إضافة الألعاب', 'View all game submissions'],
-  ['manage_ai_content', 'عروض وأخبار AI', 'AI Offers & News'],
-  ['manage_radar_bot', 'رادار البوت (تيليجرام/ديسكورد)', 'Radar Bot'],
   ['manage_complaints', 'إدارة الشكاوى', 'Complaints'],
   ['manage_announcements', 'نشر الإعلانات', 'Announcements'],
   ['manage_settings', 'إعدادات الموقع', 'Site Settings'],
 ];
 
-type AdminScopePreset = 'web' | 'pc' | 'mobile' | 'ai' | 'complaints' | 'all' | 'custom';
+type AdminScopePreset = 'web' | 'pc' | 'mobile' | 'complaints' | 'all' | 'custom';
 const ADMIN_SCOPE_PRESETS: Record<Exclude<AdminScopePreset, 'custom'>, AdminScopes> = {
   web: { ...EMPTY_SCOPES, manage_web_games: true },
   pc: { ...EMPTY_SCOPES, manage_pc_games: true },
   mobile: { ...EMPTY_SCOPES, manage_mobile_games: true },
-  ai: { ...EMPTY_SCOPES, manage_ai_content: true },
   complaints: { ...EMPTY_SCOPES, manage_complaints: true },
   all: Object.fromEntries(Object.keys(EMPTY_SCOPES).map((key) => [key, true])) as AdminScopes,
 };
@@ -140,7 +131,7 @@ function permissionsForScopes(scopes: AdminScopes): AdminPermissions {
   const canDeleteGames = scopes.manage_web_games && scopes.manage_pc_games && scopes.manage_mobile_games;
   return {
     can_add_games: canManageGames,
-    can_edit_games: canManageGames || scopes.manage_radar_bot,
+    can_edit_games: canManageGames,
     can_delete_games: canDeleteGames,
     can_manage_settings: scopes.manage_settings || scopes.manage_announcements,
     can_manage_tickets: scopes.manage_complaints,
@@ -320,8 +311,6 @@ export const AdminDashboard: React.FC = () => {
           || (requestedTab === 'pc-games' && result.scopes.manage_pc_games)
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
           || (requestedTab === 'submissions' && canViewGameSubmissions(result))
-          || (requestedTab === 'ai-hub' && (result.scopes.manage_ai_content || result.scopes.manage_radar_bot))
-          || (requestedTab === 'radar' && result.scopes.manage_radar_bot)
           || (requestedTab === 'settings' && (result.scopes.manage_settings || result.scopes.manage_announcements))
           || (requestedTab === 'tickets' && (result.scopes.manage_complaints || result.isSupportInbox))
           || requestedTab === 'guide';
@@ -331,9 +320,8 @@ export const AdminDashboard: React.FC = () => {
             : result.scopes.manage_pc_games ? 'pc-games'
               : result.scopes.manage_mobile_games ? 'mobile-games'
                     : result.scopes.manage_game_submissions ? 'submissions'
-                      : result.scopes.manage_ai_content || result.scopes.manage_radar_bot ? 'ai-hub'
-                  : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
-                    : result.scopes.manage_announcements || result.scopes.manage_settings ? 'settings' : 'guide';
+                      : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
+                        : result.scopes.manage_announcements || result.scopes.manage_settings ? 'settings' : 'guide';
           setTab(firstTab);
         }
       })
@@ -508,9 +496,6 @@ export const AdminDashboard: React.FC = () => {
   const canDeleteGames = isOwner || Boolean(activeGameScope && access?.scopes[activeGameScope] && access.permissions.can_delete_games);
   const canManageSettings = isOwner || Boolean(access?.scopes.manage_settings);
   const canManageAnnouncements = isOwner || Boolean(access?.scopes.manage_announcements);
-  const canManageRadar = isOwner || Boolean(access?.scopes.manage_radar_bot);
-  const canManageAiContent = isOwner || Boolean(access?.scopes.manage_ai_content);
-  const canAccessAiHub = canManageAiContent || canManageRadar;
   const canViewAuditLog = isAdminAuditOwner({ isOwner });
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
   const canResolveDeveloperRights = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
@@ -968,8 +953,6 @@ export const AdminDashboard: React.FC = () => {
     ...(isOwner || access?.scopes.manage_pc_games ? [{ id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
     ...(canReviewSubmissions ? [{ id: 'submissions' as const, label: txt('طلبات إضافة الألعاب', 'Game Submissions'), icon: <Inbox className="h-4 w-4" />, count: submissionPendingCount, countError: submissionPendingCountError }] : []),
-    ...(canAccessAiHub ? [{ id: 'ai-hub' as const, label: txt('عروض وأخبار AI', 'AI Hub'), icon: <Newspaper className="h-4 w-4" /> }] : []),
-    ...(canManageRadar ? [{ id: 'radar' as const, label: txt('رادار البوت', 'Radar Bot'), icon: <Radio className="h-4 w-4" /> }] : []),
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
     ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" />, count: newTicketCount, countError: ticketCountError }] : []),
@@ -1430,10 +1413,6 @@ export const AdminDashboard: React.FC = () => {
       />}
 
 
-      {tab === 'radar' && canManageRadar && <RadarBroadcastAdminPanel />}
-
-      {tab === 'ai-hub' && canAccessAiHub && <AiContentAdminPanel isArabic={isArabic} showToast={showToast} canManageContent={canManageAiContent} canManageRadar={canManageRadar} />}
-
       {tab === 'audit' && canViewAuditLog && <AdminActivityLogPanel isArabic={isArabic} />}
 
       {tab === 'guide' && access && <AdminHelpGuidePanel isArabic={isArabic} isOwner={isOwner} scopes={access.scopes} onNavigate={(target) => {
@@ -1535,12 +1514,11 @@ export const AdminDashboard: React.FC = () => {
               <option value="pc">{txt('مشرف ألعاب PC', 'PC Games Moderator')}</option>
               <option value="mobile">{txt('مشرف ألعاب الهاتف', 'Mobile Games Moderator')}</option>
               <option value="web">{txt('مشرف ألعاب المتصفح', 'Web Arcade Moderator')}</option>
-              <option value="ai">{txt('مشرف عروض وأخبار AI', 'AI Content Moderator')}</option>
               <option value="complaints">{txt('مشرف شكاوى', 'Complaints Moderator')}</option>
               <option value="all">{txt('مشرف شامل', 'Full Moderator')}</option>
             </select></label>
             <div className="grid gap-4 md:grid-cols-2">
-              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_game_submissions', 'manage_ai_content'], ['manage_radar_bot', 'manage_complaints', 'manage_announcements', 'manage_settings']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
+              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_game_submissions'], ['manage_complaints', 'manage_announcements', 'manage_settings']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
                 <legend className="px-2 text-xs font-bold">{groupIndex === 0 ? txt('صلاحيات المحتوى', 'Content scopes') : txt('صلاحيات التشغيل', 'Operations scopes')}</legend>
                 {group.map((scope) => {
                   const label = SCOPE_LABELS.find(([key]) => key === scope);

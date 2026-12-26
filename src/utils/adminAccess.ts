@@ -48,8 +48,6 @@ export function legacyAdminScopes(permissions: AdminPermissions): AdminScopes {
     manage_pc_games: canManageGames,
     manage_mobile_games: canManageGames,
     manage_game_submissions: false,
-    manage_ai_content: false,
-    manage_radar_bot: permissions.can_edit_games,
     manage_complaints: permissions.can_manage_tickets,
     manage_announcements: permissions.can_manage_settings,
     manage_settings: permissions.can_manage_settings,
@@ -58,9 +56,10 @@ export function legacyAdminScopes(permissions: AdminPermissions): AdminScopes {
 
 export function normalizeAdminScopes(value: unknown, legacyPermissions: AdminPermissions): AdminScopes {
   const candidate = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Partial<AdminScopes>
+    ? value as Record<string, unknown>
     : {};
-  const hasSavedScopes = ADMIN_SCOPE_KEYS.some((key) => typeof candidate[key] === 'boolean');
+  const hasSavedScopes = ADMIN_SCOPE_KEYS.some((key) => typeof candidate[key] === 'boolean')
+    || ['manage_ai_content', 'manage_radar_bot'].some((key) => typeof candidate[key] === 'boolean');
   if (!hasSavedScopes) return legacyAdminScopes(legacyPermissions);
   return Object.fromEntries(ADMIN_SCOPE_KEYS.map((key) => [key, candidate[key] === true])) as AdminScopes;
 }
