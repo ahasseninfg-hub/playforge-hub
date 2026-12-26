@@ -3,10 +3,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { BRAND_FALLBACK_IMAGE, versionBrandFallbackImage } from './brandAssets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputPath = path.join(root, 'public', 'data', 'web-games.json');
-const BRAND_COVER = 'https://www.playforgehub.me/og-playforge.png';
+const BRAND_COVER = BRAND_FALLBACK_IMAGE;
 const NON_OFFICIAL_HOSTS = ['freetogame.com', 'broevo.com'];
 const TRACKING_PARAMETERS = /^(?:utm_.+|ref|referrer|aff_click|pid|sub\d+|custom\d+|offer_id|nx_source|cid)$/i;
 
@@ -44,6 +45,11 @@ function verifiedDirectUrl(value) {
   return url.href;
 }
 
+function verifiedCoverUrl(value) {
+  const url = verifiedDirectUrl(value);
+  return url ? versionBrandFallbackImage(url) : BRAND_COVER;
+}
+
 function slugify(value) {
   return String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
@@ -72,7 +78,7 @@ async function loadVerifiedFreeToGameBrowserGames(existingSlugs) {
         if (!officialUrl) continue;
         const slug = slugify(game.title);
         if (!slug || existingSlugs.has(slug)) continue;
-        const coverUrl = verifiedDirectUrl(game.thumbnail) ?? BRAND_COVER;
+        const coverUrl = verifiedCoverUrl(game.thumbnail);
         const genre = typeof game.genre === 'string' && game.genre.trim() ? game.genre.trim() : 'Arcade';
         const developer = typeof game.developer === 'string' && game.developer.trim() ? game.developer.trim() : 'Official publisher';
         results[index] = {
@@ -105,7 +111,7 @@ async function main() {
     const externalUrl = verifiedDirectUrl(game.external_url);
     if (!externalUrl && String(game.id).startsWith('web-freetogame-')) continue;
     assert.ok(externalUrl, `${game.slug}: external launch must be a direct, non-aggregator HTTPS URL.`);
-    const coverUrl = verifiedDirectUrl(game.cover_url) ?? BRAND_COVER;
+    const coverUrl = verifiedCoverUrl(game.cover_url);
     if (!bySlug.has(game.slug)) bySlug.set(game.slug, { ...game, external_url: externalUrl, cover_url: coverUrl });
   }
   try {
@@ -116,8 +122,13 @@ async function main() {
     console.warn(`FreeToGame browser sync skipped: ${error instanceof Error ? error.message : 'unavailable'}`);
   }
   const games = [...bySlug.values()].map((game) => {
-    const coverUrl = verifiedDirectUrl(game.cover_url) ?? BRAND_COVER;
-    const screenshots = Array.isArray(game.screenshots) ? game.screenshots.map(verifiedDirectUrl).filter(Boolean) : [];
+    const coverUrl = verifiedCoverUrl(game.cover_url);
+    const screenshots = Array.isArray(game.screenshots)
+      ? game.screenshots.map((url) => {
+        const verified = verifiedDirectUrl(url);
+        return verified ? versionBrandFallbackImage(verified) : null;
+      }).filter(Boolean)
+      : [];
     const hasCuratedGameplayDetails = !String(game.id).startsWith('web-freetogame-');
     return ({
     id: game.id,

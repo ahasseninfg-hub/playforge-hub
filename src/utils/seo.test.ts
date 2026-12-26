@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCanonicalUrl, getDefaultSeoMetadata } from './seo';
+import { DEFAULT_SEO_IMAGE, DEFAULT_SEO_TITLE, getCanonicalUrl, getDefaultSeoMetadata } from './seo';
 
 describe('canonical URLs', () => {
   it('uses the canonical homepage URL', () => {
@@ -16,18 +16,22 @@ describe('canonical URLs', () => {
     const english = getDefaultSeoMetadata('en');
     const arabic = getDefaultSeoMetadata('ar');
 
-    expect(english.title).toBe('PlayForge Hub — Web Arcade, Official Games & Developer Showcase');
+    expect(english.title).toBe('PlayForge Hub — Indie Developer Games, Web Arcade & Official Games');
     expect(english.description).toBe(
-      'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and creator resources.'
+      'Discover indie developer games, play instant web arcade titles, browse free official games & mobile picks, or submit your own game on PlayForge Hub.'
     );
     expect(arabic.title).toContain('ألعاب المطورين');
-    expect(arabic.description).toContain('ألعاب PC وهاتف رسمية');
+    expect(arabic.description).toContain('المجانيات الرسمية وألعاب الهاتف');
     expect(arabic.title).not.toMatch(/خزينة الحاسوب|vault/i);
     expect(arabic.description).not.toMatch(/خزينة الحاسوب|vault/i);
   });
 
+  it('uses the cache-busted social image as the shared default fallback', () => {
+    expect(DEFAULT_SEO_IMAGE).toBe('https://www.playforgehub.me/og-playforge.png?v=2');
+  });
+
   it('does not expose retired Radar metadata through the default SEO helper', () => {
-    expect(getDefaultSeoMetadata('en', '/ai-radar').title).toBe('PlayForge Hub — Web Arcade, Official Games & Developer Showcase');
+    expect(getDefaultSeoMetadata('en', '/ai-radar').title).toBe(DEFAULT_SEO_TITLE);
     expect(getDefaultSeoMetadata('en', '/github-student-pack').description).not.toMatch(/student pack|AI Radar/i);
   });
 

@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BRAND_FALLBACK_IMAGE } from './brandAssets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const catalogPath = path.join(root, 'public', 'data', 'mobile-games.json');
 const args = new Set(process.argv.slice(2));
 const enrich = args.has('--enrich');
 const checkLinks = args.has('--check-links');
-const BRAND_COVER = 'https://www.playforgehub.me/og-playforge.png';
+const BRAND_COVER = BRAND_FALLBACK_IMAGE;
 const bannedHosts = ['apkpure.com', 'apkmirror.com', 'uptodown.com', 'tap.io', 'moddroid.com', 'third-party'];
 const officialMobileWebHosts = new Set([
   'lichess.org', 'slither.io', 'agar.io', 'skribbl.io', 'garticphone.com',

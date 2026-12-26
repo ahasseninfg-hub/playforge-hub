@@ -1,7 +1,7 @@
 {
   "name": "PlayForge Hub",
   "short_name": "PlayForge",
-  "description": "Bilingual hub for browser games, official PC and mobile games, and developer submissions.",
+  "description": "Discover indie developer games, instant web arcade titles, free official PC games, and mobile picks on PlayForge Hub.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

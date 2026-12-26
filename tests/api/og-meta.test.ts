@@ -67,10 +67,26 @@ describe('dynamic social metadata handler', () => {
 
     const response = await invoke({ route: '/play/safe-game' });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('https://www.playforgehub.me/og-playforge.png');
+    expect(response.body).toContain('https://www.playforgehub.me/og-playforge.png?v=2');
+    expect(response.body).toContain('property="og:image:type" content="image/png"');
+    expect(response.body).toContain('property="og:image:alt" content="PlayForge Hub — Indie Developer Games · Web Arcade"');
+    expect(response.body).toContain('property="og:image:width" content="1200"');
+    expect(response.body).toContain('property="og:image:height" content="630"');
+    expect(response.body).toContain('name="twitter:card" content="summary_large_image"');
     expect(response.body).not.toContain('cover.svg');
     expect(response.body).not.toContain('cover.png');
     expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ apikey: 'public-key', Authorization: 'Bearer public-key' });
+  });
+
+  it('keeps the active Daily Trivia page metadata and uses current bilingual brand copy', async () => {
+    const english = await invoke({ route: '/', lang: 'en' });
+    const arabic = await invoke({ route: '/', lang: 'ar' });
+    const trivia = await invoke({ route: '/daily-trivia', lang: 'en' });
+
+    expect(english.body).toContain('Discover indie developer games, play instant web arcade titles');
+    expect(arabic.body).toContain('اكتشف ألعاب المطورين المستقلين');
+    expect(trivia.body).toContain('Daily Gaming Trivia — PlayForge Hub');
+    expect(trivia.body).toContain('Five daily gaming questions');
   });
 
   it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {

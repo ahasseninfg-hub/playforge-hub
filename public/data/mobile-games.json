@@ -1563,7 +1563,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "العب الشطرنج مجاناً وتدرّب على الألغاز وواجه لاعبين عبر الإنترنت.",
     "summary_en": "Play chess for free, solve puzzles, and challenge players online.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://lichess.org"
     }
@@ -1585,7 +1585,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "تحرك بخلية صغيرة وكبُر بالتقاط الكتل ومنافسة اللاعبين.",
     "summary_en": "Move a small cell, grow by collecting dots, and compete against players.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://agar.io"
     }
@@ -1629,7 +1629,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "ارسم عبارات أصدقائك وشاهد كيف تتحول التخمينات إلى مواقف مضحكة.",
     "summary_en": "Draw friends' prompts and watch guesses turn into funny party moments.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://garticphone.com"
     }
@@ -1783,7 +1783,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "قد بهدوء عبر طرق مولّدة وإطلالات مفتوحة مباشرة في المتصفح.",
     "summary_en": "Drive at your own pace along generated roads and open scenery in-browser.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://slowroads.io"
     }
@@ -1827,7 +1827,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "العب ألغاز ترتيب الكتل بسرعة وتحدى لاعبين في الوقت الحقيقي.",
     "summary_en": "Stack falling blocks quickly and challenge players in real time.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://jstris.jezevec10.com"
     }
@@ -1849,7 +1849,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "العب الشطرنج على الهاتف مع مباريات سريعة وألغاز وتدريب.",
     "summary_en": "Play chess on mobile with quick games, puzzles, and practice tools.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://www.chess.com/play"
     }
@@ -1937,7 +1937,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "ارسم وخمّن مع أصدقاء أو لاعبين في جولات جماعية مباشرة.",
     "summary_en": "Draw and guess with friends or online players in live party rounds.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://gartic.io"
     }
@@ -2003,7 +2003,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "اجمع ملفات تعريف الارتباط وافتح ترقيات في لعبة نقر تدريجية.",
     "summary_en": "Collect cookies and unlock upgrades in an incremental clicking game.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://orteil.dashnet.org/cookieclicker"
     }
@@ -2091,7 +2091,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "تطور ككائن بحري وتنافس للبقاء في نظام بيئي واسع.",
     "summary_en": "Evolve as a sea creature and compete for survival in a broad ecosystem.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://deeeep.io"
     }
@@ -2476,7 +2476,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "اخلط عناصر الطبيعة لصناعة وصفات واكتشافات جديدة في لعبة الألغاز الرسمية من Neal.fun.",
     "summary_en": "Combine natural elements to discover new recipes in Neal Agarwal’s original browser crafting game.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://neal.fun/infinite-craft/"
     }
@@ -2498,7 +2498,7 @@
     "sizeLabel": "Instant Web",
     "summary_ar": "أنشئ كلمة مرور تلبي شروطاً تتغير وتتعارض تدريجياً في تحدي ألغاز تفاعلي من Neal.fun.",
     "summary_en": "Build a password around increasingly unusual and conflicting rules in this original Neal.fun puzzle.",
-    "coverUrl": "https://www.playforgehub.me/og-playforge.png",
+    "coverUrl": "https://www.playforgehub.me/og-playforge.png?v=2",
     "officialLinks": {
       "webPlay": "https://neal.fun/password-game/"
     }

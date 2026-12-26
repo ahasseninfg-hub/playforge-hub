@@ -2,7 +2,7 @@ export const en = {
   brand: {
     name: 'PlayForge Hub',
     tagline: 'Discover Browser Games, Official Stores, and Developer Creations.',
-    footerNote: 'Official Game Catalogs, Developer Games, and Daily Challenges.',
+    footerNote: 'Official Game Catalogs, Developer Games, and Mobile & PC Picks.',
   },
   nav: {
     home: 'Home',

@@ -4,11 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { shouldRetryHeadWithGet } from './reachability.mjs';
+import { BRAND_FALLBACK_IMAGE, versionBrandFallbackImage } from './brandAssets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const checkLinks = process.argv.includes('--check-links');
 const repairArtwork = process.argv.includes('--repair-artwork');
-const BRAND_COVER = 'https://www.playforgehub.me/og-playforge.png';
+const refreshBrandFallbacks = process.argv.includes('--refresh-brand-fallbacks');
+const BRAND_COVER = BRAND_FALLBACK_IMAGE;
 const paths = {
   pc: path.join(root, 'public', 'data', 'pc-games.json'),
   web: path.join(root, 'public', 'data', 'web-games.json'),
@@ -166,6 +168,27 @@ async function main() {
   const [pc, web, mobile] = await Promise.all(Object.entries(paths).map(async ([name, file]) => [name, JSON.parse(await fs.readFile(file, 'utf8'))]));
   const { WEB_ARCADE_GAMES: staticWeb } = await loadTsModule('src/data/catalog/webGames.ts');
   const catalogs = Object.fromEntries([pc, web, mobile]);
+  if (refreshBrandFallbacks) {
+    let updatedReferences = 0;
+    const updateReference = (value) => {
+      const updated = versionBrandFallbackImage(value);
+      if (updated !== value) updatedReferences += 1;
+      return updated;
+    };
+    catalogs.pc = catalogs.pc.map((game) => ({ ...game, coverUrl: updateReference(game.coverUrl) }));
+    catalogs.web = catalogs.web.map((game) => ({
+      ...game,
+      cover_url: updateReference(game.cover_url),
+      screenshots: Array.isArray(game.screenshots) ? game.screenshots.map(updateReference) : [],
+    }));
+    catalogs.mobile = catalogs.mobile.map((game) => ({ ...game, coverUrl: updateReference(game.coverUrl) }));
+    await Promise.all([
+      fs.writeFile(paths.pc, `${JSON.stringify(catalogs.pc, null, 2)}\n`, 'utf8'),
+      fs.writeFile(paths.web, `${JSON.stringify(catalogs.web, null, 2)}\n`, 'utf8'),
+      fs.writeFile(paths.mobile, `${JSON.stringify(catalogs.mobile, null, 2)}\n`, 'utf8'),
+    ]);
+    console.log(`Updated ${updatedReferences} legacy brand fallback image references to the cache-busted URL.`);
+  }
   validatePc(catalogs.pc);
   validateWeb(catalogs.web);
   validateMobile(catalogs.mobile);

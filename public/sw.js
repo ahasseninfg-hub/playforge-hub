@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'playforge-static-v3';
-const RUNTIME_CACHE = 'playforge-runtime-v3';
+const STATIC_CACHE = 'playforge-static-v4';
+const RUNTIME_CACHE = 'playforge-runtime-v4';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -7,7 +7,7 @@ const PRECACHE_URLS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
-  '/og-playforge.png',
+  '/og-playforge.png?v=2',
 ];
 const READ_ONLY_FEEDS = new Set(['/api/free-games', '/api/pc-pulse']);
 const CATALOG_FILES = new Set(['/data/pc-games.json', '/data/web-games.json', '/data/mobile-games.json']);

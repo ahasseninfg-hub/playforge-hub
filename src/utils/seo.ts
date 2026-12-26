@@ -1,13 +1,14 @@
 import type { Language } from '../types';
 
 export const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
-export const DEFAULT_SEO_TITLE = 'PlayForge Hub — Web Arcade, Official Games & Developer Showcase';
+export const DEFAULT_SEO_TITLE = 'PlayForge Hub — Indie Developer Games, Web Arcade & Official Games';
 export const DEFAULT_SEO_DESCRIPTION =
-  'Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and creator resources.';
-export const DEFAULT_SEO_TITLE_AR = 'PlayForge Hub — ألعاب متصفح فورية وألعاب رسمية وألعاب المطورين';
+  'Discover indie developer games, play instant web arcade titles, browse free official games & mobile picks, or submit your own game on PlayForge Hub.';
+export const DEFAULT_SEO_TITLE_AR = 'PlayForge Hub — ألعاب المطورين المستقلين وصالة المتصفح والألعاب الرسمية';
 export const DEFAULT_SEO_DESCRIPTION_AR =
-  'منصة ألعاب ثنائية اللغة بالعربية (من اليمين إلى اليسار) والإنجليزية (من اليسار إلى اليمين)، تضم ألعاب متصفح فورية، وألعاب PC وهاتف رسمية، وألعاباً من المطورين، وموارد لصنّاع الألعاب.';
-export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/logo.png?v=20261210`;
+  'اكتشف ألعاب المطورين المستقلين، والعب ألعاب المتصفح الفورية، وتابع المجانيات الرسمية وألعاب الهاتف، أو أضف لعبتك على PlayForge Hub.';
+export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/og-playforge.png?v=2`;
+const DEFAULT_SEO_IMAGE_ALT = 'PlayForge Hub — Indie Developer Games · Web Arcade';
 
 export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: string; description: string } {
   const [pathname, query = ''] = path.split('?', 2);
@@ -83,6 +84,19 @@ function setMeta(attribute: 'name' | 'property', key: string, content: string): 
   element.content = content;
 }
 
+function removeMeta(attribute: 'name' | 'property', key: string): void {
+  document.head.querySelector(`meta[${attribute}="${key}"]`)?.remove();
+}
+
+function getImageContentType(imageUrl: string): string | null {
+  const path = new URL(imageUrl).pathname.toLowerCase();
+  if (path.endsWith('.png')) return 'image/png';
+  if (path.endsWith('.jpg') || path.endsWith('.jpeg')) return 'image/jpeg';
+  if (path.endsWith('.webp')) return 'image/webp';
+  if (path.endsWith('.avif')) return 'image/avif';
+  return null;
+}
+
 export function updatePageMetadata({ path, lang, title, description, image }: PageMetadata): void {
   const canonicalUrl = getCanonicalUrl(path);
   const imageUrl = new URL(image || DEFAULT_SEO_IMAGE, `${CANONICAL_ORIGIN}/`).href;
@@ -103,8 +117,21 @@ export function updatePageMetadata({ path, lang, title, description, image }: Pa
   setMeta('property', 'og:title', title);
   setMeta('property', 'og:description', description);
   setMeta('property', 'og:image', imageUrl);
+  const imageType = getImageContentType(imageUrl);
+  if (imageType) setMeta('property', 'og:image:type', imageType);
+  else removeMeta('property', 'og:image:type');
+  if (imageUrl === DEFAULT_SEO_IMAGE) {
+    setMeta('property', 'og:image:width', '1200');
+    setMeta('property', 'og:image:height', '630');
+  } else {
+    removeMeta('property', 'og:image:width');
+    removeMeta('property', 'og:image:height');
+  }
+  const imageAlt = imageUrl === DEFAULT_SEO_IMAGE ? DEFAULT_SEO_IMAGE_ALT : title;
+  setMeta('property', 'og:image:alt', imageAlt);
   setMeta('property', 'og:url', canonicalUrl);
   setMeta('name', 'twitter:title', title);
   setMeta('name', 'twitter:description', description);
   setMeta('name', 'twitter:image', imageUrl);
+  setMeta('name', 'twitter:image:alt', imageAlt);
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { versionBrandFallbackImage } from './brandAssets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputPath = path.join(root, 'public', 'data', 'pc-games.json');
@@ -235,13 +236,14 @@ async function enrichExistingSteamGames(games) {
 }
 
 function cleanExistingMetadata(game) {
-  if (game.source !== 'steam') return game;
+  const current = { ...game, coverUrl: versionBrandFallbackImage(game.coverUrl) };
+  if (game.source !== 'steam') return current;
   const hasUnknownGenre = !game.genre || /^unclassified$/i.test(game.genre);
   const hasGenericSummary = /unclassified|verified official steam page/i.test(`${game.summary_en} ${game.summary_ar}`);
-  if (!hasUnknownGenre && !hasGenericSummary) return game;
+  if (!hasUnknownGenre && !hasGenericSummary) return current;
   const fallback = sourceSummary(game.title_en, 'PC Game', game.pricing);
   return {
-    ...game,
+    ...current,
     genre: hasUnknownGenre ? 'PC Game' : game.genre,
     tags: hasUnknownGenre ? ['PC'] : (game.tags ?? []).filter((tag) => !/^unclassified$/i.test(tag)),
     ...(hasGenericSummary ? { summary_en: fallback.summary_en, summary_ar: fallback.summary_ar } : {}),

@@ -23,7 +23,8 @@ interface PageMeta {
 }
 
 const ORIGIN = 'https://www.playforgehub.me';
-const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png`;
+const FALLBACK_IMAGE = `${ORIGIN}/og-playforge.png?v=2`;
+const FALLBACK_IMAGE_ALT = 'PlayForge Hub — Indie Developer Games · Web Arcade';
 const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
@@ -31,13 +32,13 @@ const SUPPORTED_STATIC_ROUTES = new Set([
   '/pc-deals', '/steam-updates',
 ]);
 const DEFAULT_EN: PageMeta = {
-  title: 'PlayForge Hub — Web Arcade, Official Games & Developer Showcase',
-  description: 'Bilingual Arabic and English gaming platform featuring instant browser games, official PC and mobile games, developer-submitted games, and creator resources.',
+  title: 'PlayForge Hub — Indie Developer Games, Web Arcade & Official Games',
+  description: 'Discover indie developer games, play instant web arcade titles, browse free official games & mobile picks, or submit your own game on PlayForge Hub.',
   image: FALLBACK_IMAGE,
 };
 const DEFAULT_AR: PageMeta = {
-  title: 'PlayForge Hub — ألعاب متصفح فورية وألعاب رسمية وألعاب المطورين',
-  description: 'منصة ألعاب عربية وإنجليزية تضم ألعاب متصفح فورية وألعاب PC وهاتف رسمية وألعاباً من المطورين وموارد لصنّاع الألعاب.',
+  title: 'PlayForge Hub — ألعاب المطورين المستقلين وصالة المتصفح والألعاب الرسمية',
+  description: 'اكتشف ألعاب المطورين المستقلين، والعب ألعاب المتصفح الفورية، وتابع المجانيات الرسمية وألعاب الهاتف، أو أضف لعبتك على PlayForge Hub.',
   image: FALLBACK_IMAGE,
 };
 
@@ -79,6 +80,15 @@ function safeImage(value: unknown): string {
   } catch {
     return FALLBACK_IMAGE;
   }
+}
+
+function imageContentType(image: string): string | null {
+  const path = new URL(image).pathname.toLowerCase();
+  if (path.endsWith('.png')) return 'image/png';
+  if (path.endsWith('.jpg') || path.endsWith('.jpeg')) return 'image/jpeg';
+  if (path.endsWith('.webp')) return 'image/webp';
+  if (path.endsWith('.avif')) return 'image/avif';
+  return null;
 }
 
 function safeSlug(value: string): string {
@@ -352,7 +362,15 @@ function renderHtml(meta: PageMeta, canonical: string, lang: 'ar' | 'en'): strin
   const title = escapeHtml(cleanText(meta.title, 180));
   const description = escapeHtml(cleanText(meta.description, 400));
   const url = escapeHtml(canonical);
-  const image = escapeHtml(safeImage(meta.image));
+  const safeImageUrl = safeImage(meta.image);
+  const image = escapeHtml(safeImageUrl);
+  const imageType = imageContentType(safeImageUrl);
+  const isFallbackImage = safeImageUrl === FALLBACK_IMAGE;
+  const imageAlt = escapeHtml(isFallbackImage ? FALLBACK_IMAGE_ALT : title);
+  const imageDimensions = isFallbackImage
+    ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+    : '';
+  const imageTypeMeta = imageType ? `<meta property="og:image:type" content="${imageType}">` : '';
   const locale = lang === 'ar' ? 'ar_AR' : 'en_US';
   return `<!doctype html>
 <html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">
@@ -363,9 +381,9 @@ function renderHtml(meta: PageMeta, canonical: string, lang: 'ar' | 'en'): strin
 <meta property="og:type" content="website"><meta property="og:site_name" content="PlayForge Hub">
 <meta property="og:locale" content="${locale}"><meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}"><meta property="og:url" content="${url}">
-<meta property="og:image" content="${image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image" content="${image}">${imageTypeMeta}${imageDimensions}<meta property="og:image:alt" content="${imageAlt}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}">
-<meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}">
+<meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}"><meta name="twitter:image:alt" content="${imageAlt}">
 </head><body><main><h1>${title}</h1><p>${description}</p><a href="${url}">PlayForge Hub</a></main></body></html>`;
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "PlayForge Hub",
   "short_name": "PlayForge",
-  "description": "Bilingual Arabic (RTL) and English (LTR) gaming platform featuring instant browser Web Arcade games, legal official PC free games & giveaways, and an AI-powered HTML5 game studio.",
+  "description": "Discover indie developer games, instant web arcade titles, free official PC games, and mobile picks on PlayForge Hub.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0F111A",

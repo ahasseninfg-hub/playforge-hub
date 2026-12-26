@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { versionBrandFallbackImage } from './brandAssets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputPath = path.join(root, 'public', 'data', 'mobile-games.json');
@@ -111,7 +112,10 @@ async function main() {
       console.warn(`iTunes lookup skipped for ${title}: ${error instanceof Error ? error.message : 'unavailable'}`);
     }
   }
-  const games = [...bySlug.values()];
+  const games = [...bySlug.values()].map((game) => ({
+    ...game,
+    coverUrl: versionBrandFallbackImage(game.coverUrl),
+  }));
   assert.ok(games.length >= 100, `Verified mobile game sources produced ${games.length}; refusing to pad the catalog with unverified links.`);
   await fs.writeFile(outputPath, `${JSON.stringify(games, null, 2)}\n`, 'utf8');
   console.log(`Preserved ${current.length} existing mobile games; added ${additions} exact-title App Store matches; total ${games.length}.`);
