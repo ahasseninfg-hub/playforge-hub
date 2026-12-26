@@ -1,0 +1,67 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowUpLeft, ArrowUpRight, Gamepad2, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useLanguage } from '../contexts/LanguageContext';
+import { listActiveFeaturedDeveloperGames } from '../services/featuredDeveloperGamesService';
+import { getActiveFeaturedGames, type FeaturedDeveloperGameSlot } from '../utils/featuredDeveloperGames';
+
+const FeaturedGameCard: React.FC<{ game: FeaturedDeveloperGameSlot; lang: 'ar' | 'en' }> = ({ game, lang }) => {
+  const [coverLoaded, setCoverLoaded] = useState(Boolean(game.cover_image_url));
+  const title = game.title;
+  const linkLabel = lang === 'ar' ? `فتح صفحة ${title}` : `Open ${title}`;
+
+  return (
+    <Link to={game.published_route} aria-label={linkLabel} className="group min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition duration-200 hover:-translate-y-1 hover:border-violet-400/40 hover:shadow-xl">
+      <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-violet-950/70 via-slate-950 to-slate-900">
+        {coverLoaded && <img src={game.cover_image_url} alt="" loading="lazy" decoding="async" onError={() => setCoverLoaded(false)} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
+        {!coverLoaded && <div className="flex h-full items-center justify-center text-violet-300/70"><Gamepad2 className="h-9 w-9" /></div>}
+      </div>
+      <div className="min-w-0 p-3">
+        <h3 className="line-clamp-1 font-display text-sm font-extrabold text-[var(--text-primary)]">{title}</h3>
+        <p className="mt-1 line-clamp-2 min-h-8 text-xs leading-4 text-[var(--text-secondary)]">{game.description}</p>
+        <div className="mt-3 flex min-w-0 items-center justify-between gap-2 text-[10px]">
+          <span className="min-w-0 truncate font-semibold text-[var(--text-secondary)]">{game.developer_name}</span>
+          <span className="shrink-0 rounded-full border border-violet-400/15 bg-violet-500/10 px-2 py-1 font-bold text-violet-200">{game.genre || game.platform}</span>
+        </div>
+      </div>
+    </Link>
+  );
+};
+
+export const FeaturedDeveloperGamesSection: React.FC = () => {
+  const { lang, t } = useLanguage();
+  const [games, setGames] = useState<FeaturedDeveloperGameSlot[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    listActiveFeaturedDeveloperGames()
+      .then((slots) => { if (active) setGames(getActiveFeaturedGames(slots).slice(0, 5)); })
+      .catch(() => { if (active) setGames([]); });
+    return () => { active = false; };
+  }, []);
+
+  const copy = t.home.featuredDeveloperGames;
+  return (
+    <section aria-labelledby="featured-developer-games-title" className="min-w-0 space-y-4 rounded-2xl border border-white/10 bg-gradient-to-br from-slate-950 via-[#100d20] to-slate-950 p-4 shadow-xl sm:p-5">
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/20 bg-violet-500/10 px-3 py-1 text-[10px] font-bold text-violet-200"><Sparkles className="h-3.5 w-3.5" />{copy.badge}</span>
+          <h2 id="featured-developer-games-title" className="mt-2 font-display text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">{copy.title}</h2>
+          <p className="mt-1 max-w-2xl text-xs leading-5 text-[var(--text-secondary)]">{copy.subtitle}</p>
+        </div>
+        <Link to="/developer-games" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-xs font-bold text-[var(--accent)] hover:underline">
+          {copy.explore}{lang === 'ar' ? <ArrowUpLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
+        </Link>
+      </div>
+      {games.length > 0 ? (
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {games.map((game) => <FeaturedGameCard key={game.slot_number} game={game} lang={lang} />)}
+        </div>
+      ) : (
+        <Link to="/submit-game" className="block rounded-xl border border-dashed border-violet-400/25 bg-white/[0.02] px-4 py-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-violet-400/50 hover:text-[var(--text-primary)]">
+          {copy.empty} <span className="font-bold text-[var(--accent)]">{copy.submit}</span>
+        </Link>
+      )}
+    </section>
+  );
+};

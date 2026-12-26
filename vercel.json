@@ -114,6 +114,31 @@
       "source": "/api/ai-radar",
       "destination": "/",
       "statusCode": 301
+    },
+    {
+      "source": "/play/forge-prism",
+      "destination": "/web-arcade",
+      "statusCode": 301
+    },
+    {
+      "source": "/play/hexa-forge",
+      "destination": "/web-arcade",
+      "statusCode": 301
+    },
+    {
+      "source": "/play/neon-cipher",
+      "destination": "/web-arcade",
+      "statusCode": 301
+    },
+    {
+      "source": "/play/orbit-stack",
+      "destination": "/web-arcade",
+      "statusCode": 301
+    },
+    {
+      "source": "/play/circuit-pulse",
+      "destination": "/web-arcade",
+      "statusCode": 301
     }
   ],
   "rewrites": [

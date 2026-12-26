@@ -31,11 +31,11 @@ describe('dynamic sitemap paths', () => {
     expect(paths).toContain('/daily-trivia');
     expect(paths).not.toContain('/weekly-jam');
     expect(paths).not.toContain('/daily-guess');
-    expect(paths).toContain('/play/forge-prism');
-    expect(paths).toContain('/play/hexa-forge');
-    expect(paths).toContain('/play/neon-cipher');
-    expect(paths).toContain('/play/orbit-stack');
-    expect(paths).toContain('/play/circuit-pulse');
+    expect(paths).not.toContain('/play/forge-prism');
+    expect(paths).not.toContain('/play/hexa-forge');
+    expect(paths).not.toContain('/play/neon-cipher');
+    expect(paths).not.toContain('/play/orbit-stack');
+    expect(paths).not.toContain('/play/circuit-pulse');
     expect(paths).toContain('/game/visible-web');
     expect(paths).toContain('/game/custom-game');
     expect(paths).toContain('/pc-game/seed-pc-game');

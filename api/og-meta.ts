@@ -134,37 +134,25 @@ function valueFrom(row: RecordValue, ...keys: string[]): string {
 
 async function gameMeta(slug: string, lang: 'ar' | 'en', isChallenge: boolean, beat: number | null, challenger: string): Promise<PageMeta> {
   const fallback = lang === 'ar' ? DEFAULT_AR : DEFAULT_EN;
-  const builtInGames: Record<string, [string, string, string, string]> = {
-    'forge-prism': ['منشور النيون', 'Forge Prism', 'اكسر منشورات النيون في تحدي أركيد يومي من PlayForge Hub.', 'Break neon prisms in this original daily arcade game on PlayForge Hub.'],
-    'hexa-forge': ['سداسية فورج', 'Hexa Forge', 'رتب القطع وامسح الصفوف والأعمدة في لغز يومي.', 'Place polyominoes and clear rows and columns in this daily puzzle.'],
-    'neon-cipher': ['شفرة النيون', 'Neon Cipher', 'استنتج الشفرة السرية في لعبة المنطق اليومية.', 'Deduce the hidden code in this daily logic game.'],
-    'orbit-stack': ['برج المدار', 'Orbit Stack', 'أسقط الألواح بدقة وابنِ برج المدار اليومي.', 'Drop slabs with precision in the daily Orbit Stack challenge.'],
-    'circuit-pulse': ['نبض الدائرة', 'Circuit Pulse', 'أوصل النواة بجميع محطات دائرة فورج.', 'Route power from the Forge Core to every circuit terminal.'],
-  };
-  const builtIn = builtInGames[slug];
-  let title = builtIn ? (lang === 'ar' ? builtIn[0] : builtIn[1]) : slug.replace(/-/g, ' ');
-  let description = builtIn
-    ? (lang === 'ar' ? builtIn[2] : builtIn[3])
-    : lang === 'ar' ? 'اكتشف اللعبة والعبها مباشرة على PlayForge Hub.' : 'Discover and play this community game on PlayForge Hub.';
+  let title = slug.replace(/-/g, ' ');
+  let description = lang === 'ar' ? 'اكتشف اللعبة والعبها مباشرة على PlayForge Hub.' : 'Discover and play this community game on PlayForge Hub.';
   let image = FALLBACK_IMAGE;
 
-  if (!builtIn) {
-    try {
-      const rows = await querySupabase('community_games', {
-        slug: `eq.${slug}`,
-        status: 'eq.published',
-        select: 'title,description,genre,player_mode,cover_image',
-        limit: '1',
-      });
-      const game = rows.find(isRecord);
-      if (game) {
-        title = valueFrom(game, 'title') || title;
-        description = valueFrom(game, 'description') || description;
-        image = safeImage(game.cover_image);
-      }
-    } catch {
-      // Community game metadata falls back if Supabase is unavailable.
+  try {
+    const rows = await querySupabase('community_games', {
+      slug: `eq.${slug}`,
+      status: 'eq.published',
+      select: 'title,description,genre,player_mode,cover_image',
+      limit: '1',
+    });
+    const game = rows.find(isRecord);
+    if (game) {
+      title = valueFrom(game, 'title') || title;
+      description = valueFrom(game, 'description') || description;
+      image = safeImage(game.cover_image);
     }
+  } catch {
+    // Community game metadata falls back if Supabase is unavailable.
   }
 
   if (isChallenge && beat !== null) {

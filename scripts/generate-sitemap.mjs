@@ -36,10 +36,9 @@ async function generateSitemap() {
     ...webCatalog.filter((game) => !game.hidden).map((game) => `/game/${encodeURIComponent(game.slug)}`),
     ...pcCatalog.map((game) => `/pc-game/${encodeURIComponent(game.slug)}`),
     ...mobileCatalog.map((game) => `/mobile-games/${encodeURIComponent(game.slug)}`),
-    ...['forge-prism', 'hexa-forge', 'neon-cipher', 'orbit-stack', 'circuit-pulse'].map((slug) => `/play/${slug}`),
   ]);
 
-  const gamePageCount = webCatalog.filter((game) => !game.hidden).length + pcCatalog.length + mobileCatalog.length + 5;
+  const gamePageCount = webCatalog.filter((game) => !game.hidden).length + pcCatalog.length + mobileCatalog.length;
   if (pcCatalog.length < 500 || webCatalog.length < 100 || mobileCatalog.length < 100) {
     throw new Error(`Catalogs must contain at least PC 500, Web 100, and Mobile 100 entries; got ${pcCatalog.length}, ${webCatalog.length}, ${mobileCatalog.length}.`);
   }

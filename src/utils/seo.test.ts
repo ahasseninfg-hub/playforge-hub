@@ -44,9 +44,9 @@ describe('canonical URLs', () => {
     expect(getDefaultSeoMetadata('en', '/mobile-games/rocket-league-sideswipe').title).toContain('rocket league sideswipe');
   });
 
-  it('uses localized metadata for built-in Daily Arcade games', () => {
-    expect(getDefaultSeoMetadata('en', '/play/forge-prism').title).toContain('Forge Prism');
-    expect(getDefaultSeoMetadata('ar', '/play/circuit-pulse').title).toContain('نبض الدائرة');
+  it('does not expose dedicated metadata for retired Daily Arcade routes', () => {
+    expect(getDefaultSeoMetadata('en', '/play/retired-title').title).not.toContain('Daily Arcade');
+    expect(getDefaultSeoMetadata('ar', '/play/legacy-title').title).toContain('PlayForge Hub');
   });
 
   it('provides metadata for Developer Games and Submit Game', () => {

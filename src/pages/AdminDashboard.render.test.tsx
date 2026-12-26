@@ -112,6 +112,7 @@ const scopes = {
   manage_pc_games: true,
   manage_mobile_games: true,
   manage_game_submissions: true,
+  manage_featured_games: true,
   manage_complaints: true,
   manage_announcements: true,
   manage_settings: true,
@@ -201,6 +202,7 @@ describe('AdminDashboard mounted render regression', () => {
     ['pc-games', 'Official PC Games catalog'],
     ['mobile-games', 'Mobile Games'],
     ['submissions', 'Game Submission Review'],
+    ['featured-games', 'Featured Developer Games (5 Homepage Slots)'],
   ])('renders the authenticated owner dashboard on the %s tab without an ErrorBoundary fallback', async (tab, heading) => {
     renderDashboard(tab);
 

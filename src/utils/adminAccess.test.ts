@@ -127,6 +127,22 @@ describe('resolveAdminAccess', () => {
     expect(submissionViewer.scopes.manage_mobile_games).toBe(false);
   });
 
+  it('grants featured slot management only through its dedicated scope', () => {
+    const featuredManager = resolveAdminAccess({
+      email: 'featured@example.com',
+      adminRow: { role: 'moderator', permissions: {} },
+      adminScopes: { manage_featured_games: true },
+    });
+    const legacyModerator = resolveAdminAccess({
+      email: 'legacy-featured@example.com',
+      adminRow: { role: 'moderator', permissions: fullPermissions },
+    });
+
+    expect(featuredManager.scopes.manage_featured_games).toBe(true);
+    expect(featuredManager.scopes.manage_web_games).toBe(false);
+    expect(legacyModerator.scopes.manage_featured_games).toBe(false);
+  });
+
   it('preserves inbox access for platform moderators and denies it to unrelated scopes', () => {
     const platformModerator = resolveAdminAccess({
       email: 'pc@example.com',

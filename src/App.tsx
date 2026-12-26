@@ -12,6 +12,7 @@ import { ToastProvider } from './contexts/ToastContext';
 import { SiteSettingsProvider } from './contexts/SiteSettingsContext';
 import { getDefaultSeoMetadata, updatePageMetadata } from './utils/seo';
 import { RETIRED_AI_RADAR_ROUTES } from './utils/retiredAiRadarRoutes';
+import { RETIRED_DAILY_ARCADE_ROUTES } from './utils/retiredDailyArcadeRoutes';
 
 const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 const Interactive3DBackground = lazy(() =>
@@ -160,6 +161,7 @@ const AppShell: React.FC = () => {
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               {RETIRED_AI_RADAR_ROUTES}
+              {RETIRED_DAILY_ARCADE_ROUTES}
               <Route path="/" element={<ExplorePage showHero />} />
               <Route path="/explore" element={<ExplorePage showHero={false} />} />
               <Route path="/web-arcade" element={<ExplorePage showHero={false} />} />

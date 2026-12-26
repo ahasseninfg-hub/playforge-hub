@@ -29,14 +29,16 @@ describe('retired challenge surfaces and serverless budget', () => {
     expect(read('api/og-meta.ts')).not.toMatch(/daily-guess|weekly-jam|\/studio/i);
   });
 
-  it('removes retired page bundles and keeps the safe player for daily games and legacy direct links', () => {
+  it('removes retired page bundles and preserves the safe community player and homepage spotlight', () => {
     expect(() => read('src/pages/CreateGamePage.tsx')).toThrow();
     expect(() => read('src/pages/CommunityArcadePage.tsx')).toThrow();
     expect(() => read('api/studio-generate.ts')).toThrow();
     expect(read('src/App.tsx')).toContain('path="/community" element={<Navigate to="/developer-games"');
     expect(read('src/App.tsx')).toContain('path="/studio" element={<Navigate to="/submit-game"');
+    expect(read('src/App.tsx')).toContain('RETIRED_DAILY_ARCADE_ROUTES');
     expect(read('src/components/SandboxedGamePlayer.tsx')).toContain('sandbox="allow-scripts"');
-    expect(read('src/pages/ExplorePage.tsx')).toContain("location.pathname === '/web-arcade'");
+    expect(read('src/pages/ExplorePage.tsx')).toContain('<FeaturedDeveloperGamesSection />');
+    expect(read('src/pages/ExplorePage.tsx')).not.toContain('DailyArcadeShowcase');
   });
 
   it('removes retired challenge navigation, translations, and sitemap entries while preserving Trivia', () => {

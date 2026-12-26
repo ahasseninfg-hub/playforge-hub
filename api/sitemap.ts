@@ -17,7 +17,6 @@ interface RuntimeEnvironment {
 const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
 const SITEMAP_CACHE_CONTROL = 'no-store, max-age=0';
 const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-games', '/free-games', '/mobile-games', '/developer-games', '/submit-game', '/daily-trivia'];
-const DAILY_ARCADE_SLUGS = ['forge-prism', 'hexa-forge', 'neon-cipher', 'orbit-stack', 'circuit-pulse'];
 
 interface ManagedGameSitemapEntry {
   catalog: 'web_arcade' | 'pc_official' | 'mobile_official';
@@ -80,7 +79,7 @@ function buildSitemapPaths(
   visible: ManagedGameSitemapEntry[],
   hidden: ManagedGameSitemapEntry[],
 ): string[] {
-  const result = new Set([...STATIC_PATHS, ...DAILY_ARCADE_SLUGS.map((slug) => `/play/${slug}`)]);
+  const result = new Set(STATIC_PATHS);
   const routeFor = (catalog: ManagedGameSitemapEntry['catalog'], slug: string) => {
     if (catalog === 'pc_official') return `/pc-game/${encodeURIComponent(slug)}`;
     if (catalog === 'mobile_official') return `/mobile-games/${encodeURIComponent(slug)}`;

@@ -179,11 +179,11 @@ describe('dynamic social metadata handler', () => {
     expect(response.headers.vary).toBe('User-Agent');
   });
 
-  it('uses the local bilingual metadata for each built-in daily arcade game', async () => {
-    const response = await invoke({ route: '/play/forge-prism', slug: 'forge-prism', lang: 'en' });
+  it('uses generic community metadata for an unrecognized play slug', async () => {
+    const response = await invoke({ route: '/play/removed-arcade-title', slug: 'removed-arcade-title', lang: 'en' });
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('Forge Prism');
-    expect(response.body).toContain('Break neon prisms');
+    expect(response.body).toContain('removed arcade title');
+    expect(response.body).not.toContain('Break neon prisms');
   });
 
   it('rejects non-GET methods without returning an upstream error', async () => {
