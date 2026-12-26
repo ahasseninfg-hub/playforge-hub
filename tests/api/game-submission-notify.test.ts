@@ -41,11 +41,15 @@ const developerRightsTicket = {
 
 function configureFetch(options: {
   scope?: boolean;
+  featuredScope?: boolean;
   supportAccess?: boolean;
   reviewedBy?: string;
   resendStatus?: number;
   resendThrow?: boolean;
   supportTicket?: Record<string, unknown>;
+  featuredSubmission?: Record<string, unknown>;
+  featuredSlot?: Record<string, unknown>;
+  geminiNote?: string;
 } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const rows = [{ ...approvedSubmission, reviewed_by: options.reviewedBy ?? 'moderator-id' }];
@@ -54,8 +58,25 @@ function configureFetch(options: {
     calls.push({ url, init });
     if (url.endsWith('/auth/v1/user')) return Response.json({ id: 'moderator-id', email: 'mod@example.com' });
     if (url.includes('/rest/v1/game_submissions?') && init?.method === 'PATCH') return Response.json({});
+    if (url.includes('&select=id,contact_email,title,developer_name,published_route,status')) {
+      return Response.json([options.featuredSubmission ?? {
+        ...approvedSubmission,
+        developer_name: 'Indie House',
+        published_route: '/game/star-trail',
+      }]);
+    }
     if (url.includes('/rest/v1/game_submissions?')) return Response.json(rows);
-    if (url.endsWith('/rest/v1/rpc/has_admin_scope')) return Response.json(options.scope ?? true);
+    if (url.endsWith('/rest/v1/rpc/has_admin_scope')) {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { required_scope?: string };
+      return Response.json(body.required_scope === 'manage_featured_games' ? options.featuredScope ?? true : options.scope ?? true);
+    }
+    if (url.includes('/rest/v1/featured_developer_games?')) return Response.json([options.featuredSlot ?? {
+      starts_at: '2026-12-26T12:00:00.000Z',
+      expires_at: '2027-01-02T12:00:00.000Z',
+    }]);
+    if (url.includes('generativelanguage.googleapis.com')) {
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ note: options.geminiNote ?? 'We appreciate your work and are glad to feature your game.' }) }] } }] });
+    }
     if (url.endsWith('/rest/v1/rpc/can_access_support_tickets')) return Response.json(options.supportAccess ?? true);
     if (url.includes('/rest/v1/support_tickets?') && init?.method === 'PATCH') {
       const headers = init.headers as Record<string, string> | undefined;
@@ -82,6 +103,20 @@ const developerRightsRequest = (decision: 'claim' | 'remove' | 'reject') => ({
   method: 'POST',
   headers: { authorization: 'Bearer user-session-token' },
   body: { supportTicketId: developerRightsTicket.id, decision },
+});
+
+const featuredGameRequest = (action: 'featured_game_added' | 'featured_game_preview', overrides: Record<string, unknown> = {}) => ({
+  method: 'POST',
+  headers: { authorization: 'Bearer user-session-token' },
+  body: {
+    action,
+    ...(action === 'featured_game_preview' ? { send: false } : { send: true }),
+    submissionId: approvedSubmission.id,
+    slotNumber: 1,
+    language: 'en',
+    expiresAt: '2027-01-02T12:00:00.000Z',
+    ...overrides,
+  },
 });
 
 describe('game-submission-notify handler', () => {
@@ -119,6 +154,108 @@ describe('game-submission-notify handler', () => {
     expect(writer.getStatus()).toBe(403);
     const permissionRequest = calls.find((call) => call.url.endsWith('/rest/v1/rpc/has_admin_scope'));
     expect(permissionRequest?.init?.body).toBe(JSON.stringify({ required_scope: 'manage_web_games' }));
+  });
+
+  it('requires featured-game scope before looking up the private game record', async () => {
+    const { calls } = configureFetch({ featuredScope: false });
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_preview'), writer.response);
+
+    expect(writer.getStatus()).toBe(403);
+    expect(writer.getBody()).toEqual({ error: 'FEATURED_GAMES_SCOPE_REQUIRED' });
+    const scopeCall = calls.find((call) => call.url.endsWith('/rest/v1/rpc/has_admin_scope'));
+    expect(scopeCall?.init?.body).toBe(JSON.stringify({ required_scope: 'manage_featured_games' }));
+    expect(calls.some((call) => call.url.includes('/rest/v1/game_submissions?'))).toBe(false);
+  });
+
+  it('sends an English timed featured-game email with exact duration, date, and safe links', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch({
+      featuredSubmission: { ...approvedSubmission, title: '<script>Star Trail</script>', developer_name: 'Indie House', published_route: '/game/star-trail' },
+    });
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_added'), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toEqual({ ok: true, emailSent: true, emailStatus: 'sent', emailError: null, aiPolished: false });
+    expect(JSON.stringify(writer.getBody())).not.toContain('dev@example.com');
+    expect(calls.some((call) => call.url.includes('/rest/v1/featured_developer_games?slot_number=eq.1'))).toBe(true);
+    const email = calls.find((call) => call.url === 'https://api.resend.com/emails');
+    const payload = JSON.parse(String(email?.init?.body)) as { to: string[]; subject: string; html: string; text: string };
+    expect(payload.to).toEqual(['dev@example.com']);
+    expect(payload.subject).toContain('Star Trail');
+    expect(payload.html).toContain('one week (7 days) (until January 2, 2027)');
+    expect(payload.html).toContain('https://www.playforgehub.me/game/star-trail');
+    expect(payload.html).toContain('https://www.playforgehub.me');
+    expect(payload.html).toContain('&lt;script&gt;Star Trail&lt;/script&gt;');
+    expect(payload.html).not.toContain('<script>Star Trail');
+    expect(payload.text).toContain('one week (7 days)');
+  });
+
+  it('describes a custom-date slot by its chosen calendar duration and exact expiry date', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch({ featuredSlot: {
+      starts_at: '2026-12-26T12:00:00.000Z',
+      expires_at: '2027-01-25T23:59:59.999Z',
+    } });
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_added'), writer.response);
+
+    const payload = JSON.parse(String(calls.find((call) => call.url === 'https://api.resend.com/emails')?.init?.body)) as { text: string };
+    expect(payload.text).toContain('for 30 days (until January 25, 2027)');
+    expect(payload.text).not.toContain('for 31 days');
+  });
+
+  it('previews the Arabic permanent template without exposing the recipient or calling AI for an empty note', async () => {
+    const { calls } = configureFetch();
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_preview', { language: 'ar', expiresAt: null, customNote: '' }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({ ok: true, preview: true, aiPolished: false, fallbackUsed: false });
+    const preview = writer.getBody() as Record<string, unknown>;
+    expect(preview.body).toContain('دون تاريخ انتهاء محدد');
+    expect(preview.body).toContain('https://www.playforgehub.me/game/star-trail');
+    expect(JSON.stringify(preview)).not.toContain('dev@example.com');
+    expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(false);
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+  });
+
+  it('uses the connected Gemini model for custom-note previews and escapes its output in HTML on send', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-secret');
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch({ geminiNote: '<b>Thank you</b> for building this game.' });
+    const previewWriter = responseWriter();
+    await handler(featuredGameRequest('featured_game_preview', { customNote: 'thank the developer' }), previewWriter.response);
+
+    expect(previewWriter.getBody()).toMatchObject({ aiPolished: true, editableNote: '<b>Thank you</b> for building this game.' });
+    expect(JSON.stringify(previewWriter.getBody())).not.toContain('dev@example.com');
+    expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(true);
+
+    const sendWriter = responseWriter();
+    await handler(featuredGameRequest('featured_game_added', {
+      preparedNote: '<b>Thank you</b> for building this game.',
+      noteAiPolished: true,
+      customNote: '',
+    }), sendWriter.response);
+    expect(sendWriter.getBody()).toMatchObject({ emailSent: true, aiPolished: true });
+    const email = JSON.parse(String(calls.find((call) => call.url === 'https://api.resend.com/emails')?.init?.body)) as { html: string; text: string };
+    expect(email.html).toContain('&lt;b&gt;Thank you&lt;/b&gt;');
+    expect(email.html).not.toContain('<b>Thank you</b>');
+    expect(email.text).toContain('<b>Thank you</b>');
+  });
+
+  it('falls back to the default email when Gemini is unavailable and still completes delivery', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch();
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_added', { customNote: 'a rough private note' }), writer.response);
+
+    expect(writer.getBody()).toMatchObject({ emailSent: true, aiPolished: false });
+    expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(false);
+    const email = JSON.parse(String(calls.find((call) => call.url === 'https://api.resend.com/emails')?.init?.body)) as { html: string };
+    expect(email.html).toContain('Featured Developer Games spotlight');
+    expect(email.html).not.toContain('a rough private note');
   });
 
   it('sends an escaped approval email and reports provider status without exposing secrets', async () => {

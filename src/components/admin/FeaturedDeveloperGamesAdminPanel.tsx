@@ -1,20 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Clock3, ImagePlus, Search, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { CalendarClock, Clock3, ImagePlus, Search, Sparkles, Star, Trash2, WandSparkles, X } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useToast } from '../../contexts/ToastContext';
 import {
   listApprovedFeaturedDeveloperGameCandidates,
   listFeaturedDeveloperGameSlotsForAdmin,
+  previewFeaturedDeveloperGameEmail,
   removeFeaturedDeveloperGameSlot,
+  sendFeaturedDeveloperGameEmail,
   saveFeaturedDeveloperGameSlot,
 } from '../../services/featuredDeveloperGamesService';
 import {
   calculateFeaturedExpiry,
   filterFeaturedGameCandidates,
   getFeaturedDurationLabel,
+  getFeaturedEmailLanguage,
   isFeaturedSlotActive,
+  type FeaturedDeveloperEmailPreview,
   type FeaturedDeveloperGameAdminSlot,
   type FeaturedDeveloperGameCandidate,
+  type FeaturedEmailLanguage,
   type FeaturedDurationChoice,
 } from '../../utils/featuredDeveloperGames';
 
@@ -57,6 +62,12 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const [durationChoice, setDurationChoice] = useState<FeaturedDurationChoice>('7-days');
   const [customDays, setCustomDays] = useState('7');
   const [customDate, setCustomDate] = useState('');
+  const [sendNotification, setSendNotification] = useState(false);
+  const [emailLanguage, setEmailLanguage] = useState<FeaturedEmailLanguage>('en');
+  const [customNote, setCustomNote] = useState('');
+  const [emailPreview, setEmailPreview] = useState<FeaturedDeveloperEmailPreview | null>(null);
+  const [previewNote, setPreviewNote] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const refresh = async () => {
     const [slotRows, gameRows] = await Promise.all([
@@ -87,15 +98,21 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const expiry = calculateFeaturedExpiry(durationChoice, new Date(), customDays, customDate);
   const currentSlot = modal ? slots.find((slot) => slot.slot_number === modal.slotNumber) ?? emptySlot(modal.slotNumber) : null;
   const selectedCandidate = candidates.find((candidate) => candidate.submission_id === selectedSubmissionId) ?? null;
-  const previewDate = expiry.expiresAt
-    ? new Intl.DateTimeFormat(isArabic ? 'ar' : 'en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(expiry.expiresAt))
-    : null;
+  const previewDate = expiry.expiresAt?.slice(0, 10) ?? null;
+  const previewBody = emailPreview
+    ? `${emailPreview.bodyBeforeNote}${previewNote ? `${previewNote}\n` : ''}${emailPreview.bodyAfterNote}`
+    : '';
 
   const interpolateSlot = (message: string, slotNumber: number) => message.replace('{slot}', new Intl.NumberFormat(isArabic ? 'ar' : 'en-US').format(slotNumber));
 
   const openModal = (slot: FeaturedDeveloperGameAdminSlot, mode: SlotModalState['mode']) => {
     setSearch('');
     setSelectedSubmissionId(slot.submission_id ?? '');
+    setSendNotification(mode === 'pick');
+    setEmailLanguage(getFeaturedEmailLanguage(slot.title ?? '', slot.description ?? ''));
+    setCustomNote('');
+    setEmailPreview(null);
+    setPreviewNote('');
     if (mode === 'duration' && slot.expires_at) {
       setDurationChoice('custom-date');
       setCustomDate(slot.expires_at.slice(0, 10));
@@ -110,6 +127,39 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
     setModal({ slotNumber: slot.slot_number, mode });
   };
 
+  const chooseCandidate = (candidate: FeaturedDeveloperGameCandidate) => {
+    setSelectedSubmissionId(candidate.submission_id);
+    setEmailLanguage(getFeaturedEmailLanguage(candidate.title, candidate.description));
+    setEmailPreview(null);
+    setPreviewNote('');
+  };
+
+  const chooseDuration = (choice: FeaturedDurationChoice) => {
+    setDurationChoice(choice);
+    setEmailPreview(null);
+    setPreviewNote('');
+  };
+
+  const handleEmailPreview = async () => {
+    if (!modal || !selectedSubmissionId || !expiry.valid) return;
+    setPreviewLoading(true);
+    try {
+      const preview = await previewFeaturedDeveloperGameEmail({
+        submissionId: selectedSubmissionId,
+        slotNumber: modal.slotNumber,
+        language: emailLanguage,
+        expiresAt: expiry.expiresAt,
+        customNote,
+      });
+      setEmailPreview(preview);
+      setPreviewNote(preview.editableNote);
+    } catch (error) {
+      showToast(`${copy.previewFailed}${error instanceof Error ? ` ${error.message}` : ''}`, 'error');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!modal || !userId || !expiry.valid) return;
     const submissionId = modal.mode === 'duration' ? currentSlot?.submission_id : selectedSubmissionId;
@@ -122,8 +172,26 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
         expiresAt: expiry.expiresAt,
         userId,
       });
+      let emailResult: Awaited<ReturnType<typeof sendFeaturedDeveloperGameEmail>> | null = null;
+      if (sendNotification) {
+        try {
+          emailResult = await sendFeaturedDeveloperGameEmail({
+            submissionId,
+            slotNumber: modal.slotNumber,
+            language: emailLanguage,
+            ...(emailPreview
+              ? { preparedNote: previewNote, noteAiPolished: emailPreview.aiPolished && previewNote === emailPreview.editableNote }
+              : { customNote }),
+          });
+        } catch {
+          emailResult = null;
+        }
+      }
       await refresh();
-      showToast(copy.saveSuccess, 'success');
+      if (!sendNotification) showToast(copy.saveSuccess, 'success');
+      else if (emailResult?.emailSent && emailResult.aiPolished) showToast(copy.emailSavedAi, 'success');
+      else if (emailResult?.emailSent) showToast(copy.emailSavedDefault, 'success');
+      else showToast(copy.emailWarning, 'error');
       setModal(null);
     } catch (error) {
       showToast(`${copy.saveFailed}${error instanceof Error ? ` ${error.message}` : ''}`, 'error');
@@ -185,7 +253,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                     </div>
                     <div className="min-w-0">
                       <p className="line-clamp-2 text-sm font-bold text-[var(--text-primary)]">{slot.title || copy.unavailable}</p>
-                      {slot.developer_name && <p className="mt-1 line-clamp-1 text-xs text-[var(--text-secondary)]">{slot.developer_name}</p>}
+                      {slot.developer_name && <p className="mt-1 line-clamp-1 text-xs text-[var(--text-secondary)]"><bdi>{slot.developer_name}</bdi></p>}
                     </div>
                   </div>
                   <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 text-[10px]">
@@ -214,9 +282,9 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
       </div>
 
       {modal && currentSlot && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget && savingSlot === null) setModal(null); }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="featured-games-modal-title" className="my-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#11101b] p-4 shadow-2xl sm:p-6">
-            <header className="flex items-start justify-between gap-3">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/75 p-4 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && savingSlot === null) setModal(null); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="featured-games-modal-title" className="my-auto flex max-h-[90dvh] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#11101b] shadow-2xl">
+            <header className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-4 py-4 sm:px-6">
               <div className="min-w-0">
                 <h3 id="featured-games-modal-title" className="font-display text-lg font-extrabold text-white">{openModalTitle}</h3>
                 <p className="mt-1 text-xs text-slate-400">{copy.subtitle}</p>
@@ -224,72 +292,118 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
               <button type="button" disabled={savingSlot !== null} aria-label={isArabic ? 'إغلاق' : 'Close'} onClick={() => setModal(null)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 disabled:opacity-50"><X className="h-5 w-5" /></button>
             </header>
 
-            {modal.mode === 'pick' ? (
-              <div className="mt-4 space-y-3">
-                <label className="relative block">
-                  <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input autoFocus type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.search} className="min-h-11 w-full rounded-xl border border-white/10 bg-black/20 ps-10 pe-3 text-base text-white placeholder:text-slate-500 sm:text-sm" />
-                </label>
-                <div className="max-h-56 space-y-2 overflow-y-auto overscroll-contain">
-                  {filteredCandidates.map((candidate) => {
-                    const assignedSlot = slots.find((slot) => slot.submission_id === candidate.submission_id && slot.slot_number !== modal.slotNumber);
-                    const disabled = Boolean(assignedSlot);
-                    const selected = selectedSubmissionId === candidate.submission_id;
-                    return (
-                      <button key={candidate.submission_id} type="button" disabled={disabled} onClick={() => setSelectedSubmissionId(candidate.submission_id)} className={`flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border p-2.5 text-start transition ${disabled ? 'cursor-not-allowed border-white/5 bg-white/[0.02] opacity-60' : selected ? 'border-violet-400/50 bg-violet-500/10' : 'border-white/10 bg-white/[0.025] hover:border-violet-400/30'}`}>
-                        <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-900 text-violet-300">
-                          {candidate.cover_image_url ? <img src={candidate.cover_image_url} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-full w-full object-cover" /> : <ImagePlus className="h-4 w-4" />}
-                        </div>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-bold text-white">{candidate.title}</span>
-                          <span className="mt-1 block truncate text-xs text-slate-400">{candidate.developer_name} · {candidate.genre} · {copy.platform[candidate.platform as keyof typeof copy.platform] ?? candidate.platform}</span>
-                        </span>
-                        <span className="shrink-0 text-[10px] font-semibold text-violet-200">{disabled ? interpolateSlot(copy.alreadyAssigned, assignedSlot!.slot_number) : selected ? '✓' : ''}</span>
-                      </button>
-                    );
-                  })}
-                  {filteredCandidates.length === 0 && <p className="rounded-xl border border-dashed border-white/10 px-3 py-5 text-center text-sm text-slate-400">{copy.noResults}</p>}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-400/30 [&::-webkit-scrollbar-track]:bg-transparent">
+              {modal.mode === 'pick' ? (
+                <div className="space-y-3">
+                  <label className="relative block">
+                    <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input autoFocus type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.search} className="min-h-11 w-full rounded-xl border border-white/10 bg-black/20 ps-10 pe-3 text-base text-white placeholder:text-slate-500 sm:text-sm" />
+                  </label>
+                  <div className="space-y-2">
+                    {filteredCandidates.map((candidate) => {
+                      const assignedSlot = slots.find((slot) => slot.submission_id === candidate.submission_id && slot.slot_number !== modal.slotNumber);
+                      const disabled = Boolean(assignedSlot);
+                      const selected = selectedSubmissionId === candidate.submission_id;
+                      return (
+                        <button key={candidate.submission_id} type="button" disabled={disabled} onClick={() => chooseCandidate(candidate)} className={`flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border p-2.5 text-start transition ${disabled ? 'cursor-not-allowed border-white/5 bg-white/[0.02] opacity-60' : selected ? 'border-violet-400/50 bg-violet-500/10' : 'border-white/10 bg-white/[0.025] hover:border-violet-400/30'}`}>
+                          <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-900 text-violet-300">
+                            {candidate.cover_image_url ? <img src={candidate.cover_image_url} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-full w-full object-cover" /> : <ImagePlus className="h-4 w-4" />}
+                          </div>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-bold text-white">{candidate.title}</span>
+                            <span className="mt-1 block truncate text-xs text-slate-400"><bdi>{candidate.developer_name}</bdi> · {candidate.genre} · {copy.platform[candidate.platform as keyof typeof copy.platform] ?? candidate.platform}</span>
+                          </span>
+                          <span className="shrink-0 text-[10px] font-semibold text-violet-200">{disabled ? interpolateSlot(copy.alreadyAssigned, assignedSlot!.slot_number) : selected ? '✓' : ''}</span>
+                        </button>
+                      );
+                    })}
+                    {filteredCandidates.length === 0 && <p className="rounded-xl border border-dashed border-white/10 px-3 py-5 text-center text-sm text-slate-400">{copy.noResults}</p>}
+                  </div>
+                  {selectedCandidate && <p className="text-xs font-semibold text-violet-200"><bdi>{selectedCandidate.title}</bdi> · {copy.selectGame}</p>}
                 </div>
-                {selectedCandidate && <p className="text-xs font-semibold text-violet-200">{selectedCandidate.title} · {copy.selectGame}</p>}
-              </div>
-            ) : (
-              <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm text-slate-200">
-                {currentSlot.title || copy.unavailable}
-                {currentSlot.developer_name ? <span className="ms-2 text-xs text-slate-400">{currentSlot.developer_name}</span> : null}
-              </div>
-            )}
+              ) : (
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm text-slate-200">
+                  <bdi>{currentSlot.title || copy.unavailable}</bdi>
+                  {currentSlot.developer_name ? <span className="ms-2 text-xs text-slate-400"><bdi>{currentSlot.developer_name}</bdi></span> : null}
+                </div>
+              )}
 
-            <fieldset className="mt-5 space-y-3">
-              <legend className="mb-2 text-sm font-bold text-white">{copy.duration}</legend>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {([
-                  ['3-days', copy.presets.threeDays],
-                  ['7-days', copy.presets.oneWeek],
-                  ['14-days', copy.presets.twoWeeks],
-                  ['30-days', copy.presets.oneMonth],
-                  ['never', copy.presets.noExpiry],
-                ] as Array<[FeaturedDurationChoice, string]>).map(([choice, label]) => (
-                  <button key={choice} type="button" aria-pressed={durationChoice === choice} onClick={() => setDurationChoice(choice)} className={`min-h-11 rounded-lg border px-2 text-xs font-bold transition ${durationChoice === choice ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-violet-400/30'}`}>{label}</button>
-                ))}
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <label className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${durationChoice === 'custom-days' ? 'border-violet-400/40 bg-violet-500/10 text-white' : 'border-white/10 text-slate-300'}`}>
-                  <input type="radio" name="featured-duration" checked={durationChoice === 'custom-days'} onChange={() => setDurationChoice('custom-days')} />{copy.customDays}
-                  <input type="number" min="1" max="365" value={customDays} onChange={(event) => { setCustomDays(event.target.value); setDurationChoice('custom-days'); }} className="ms-auto w-20 rounded-md border border-white/10 bg-black/20 px-2 py-1 text-center text-base text-white sm:text-sm" aria-label={copy.customDaysHint} />
-                </label>
-                <label className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${durationChoice === 'custom-date' ? 'border-violet-400/40 bg-violet-500/10 text-white' : 'border-white/10 text-slate-300'}`}>
-                  <input type="radio" name="featured-duration" checked={durationChoice === 'custom-date'} onChange={() => setDurationChoice('custom-date')} />{copy.customDate}
-                  <input type="date" min={new Date().toISOString().slice(0, 10)} value={customDate} onChange={(event) => { setCustomDate(event.target.value); setDurationChoice('custom-date'); }} className="ms-auto min-w-0 max-w-[9rem] rounded-md border border-white/10 bg-black/20 px-2 py-1 text-base text-white sm:text-sm" aria-label={copy.customDate} />
-                </label>
-              </div>
-              <p aria-live="polite" className={`text-xs ${expiry.valid ? 'text-slate-300' : 'text-amber-200'}`}>
-                {expiry.valid && previewDate ? <>{copy.previewUntil}: <time dir="ltr" className="ms-1 inline-block tabular-nums">{previewDate}</time></> : expiry.valid ? copy.previewPermanent : copy.invalidDuration}
-              </p>
-            </fieldset>
+              <fieldset className="mt-5 space-y-3">
+                <legend className="mb-2 text-sm font-bold text-white">{copy.duration}</legend>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {([
+                    ['3-days', copy.presets.threeDays],
+                    ['7-days', copy.presets.oneWeek],
+                    ['14-days', copy.presets.twoWeeks],
+                    ['30-days', copy.presets.oneMonth],
+                    ['never', copy.presets.noExpiry],
+                  ] as Array<[FeaturedDurationChoice, string]>).map(([choice, label]) => (
+                    <button key={choice} type="button" aria-pressed={durationChoice === choice} onClick={() => chooseDuration(choice)} className={`min-h-11 rounded-lg border px-2 text-xs font-bold transition ${durationChoice === choice ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-violet-400/30'}`}>{label}</button>
+                  ))}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${durationChoice === 'custom-days' ? 'border-violet-400/40 bg-violet-500/10 text-white' : 'border-white/10 text-slate-300'}`}>
+                    <input type="radio" name="featured-duration" checked={durationChoice === 'custom-days'} onChange={() => chooseDuration('custom-days')} />{copy.customDays}
+                    <input type="number" min="1" max="365" value={customDays} disabled={durationChoice !== 'custom-days'} onChange={(event) => { setCustomDays(event.target.value); chooseDuration('custom-days'); }} className={`ms-auto w-20 rounded-md border border-white/10 bg-black/20 px-2 py-1 text-center text-base text-white transition-opacity sm:text-sm ${durationChoice === 'custom-days' ? '' : 'cursor-not-allowed opacity-40'}`} aria-label={copy.customDaysHint} />
+                  </label>
+                  <label className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${durationChoice === 'custom-date' ? 'border-violet-400/40 bg-violet-500/10 text-white' : 'border-white/10 text-slate-300'}`}>
+                    <input type="radio" name="featured-duration" checked={durationChoice === 'custom-date'} onChange={() => chooseDuration('custom-date')} />{copy.customDate}
+                    <input type="date" min={new Date().toISOString().slice(0, 10)} value={customDate} onChange={(event) => { setCustomDate(event.target.value); chooseDuration('custom-date'); }} className="ms-auto min-w-0 max-w-[9rem] rounded-md border border-white/10 bg-black/20 px-2 py-1 text-base text-white sm:text-sm" aria-label={copy.customDate} />
+                  </label>
+                </div>
+                <p aria-live="polite" className={`text-xs ${expiry.valid ? 'text-slate-300' : 'text-amber-200'}`}>
+                  {expiry.valid && previewDate ? <>{copy.previewUntil}: <span dir="ltr" className="ms-1 inline-block tabular-nums">{previewDate}</span></> : expiry.valid ? copy.previewPermanent : copy.invalidDuration}
+                </p>
+              </fieldset>
 
-            <footer className="mt-5 flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
+              <section className="mt-5 rounded-xl border border-white/10 bg-white/[0.025] p-3 sm:p-4">
+                <label className="flex min-w-0 cursor-pointer items-start gap-3 text-sm font-semibold text-slate-200">
+                  <input type="checkbox" checked={sendNotification} onChange={(event) => { setSendNotification(event.target.checked); setEmailPreview(null); setPreviewNote(''); }} className="mt-0.5 h-4 w-4 shrink-0 accent-violet-500" />
+                  <span>{copy.sendNotification}</span>
+                </label>
+                {sendNotification && selectedSubmissionId && (
+                  <div className="mt-4 space-y-4">
+                    <fieldset>
+                      <legend className="mb-2 text-xs font-bold text-slate-300">{copy.emailLanguage}</legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(['en', 'ar'] as const).map((language) => (
+                          <button key={language} type="button" aria-pressed={emailLanguage === language} onClick={() => { setEmailLanguage(language); setEmailPreview(null); setPreviewNote(''); }} className={`min-h-10 rounded-lg border px-2 text-xs font-bold transition ${emailLanguage === language ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-black/20 text-slate-300 hover:border-violet-400/30'}`} dir={language === 'ar' ? 'rtl' : 'ltr'}>{language === 'ar' ? copy.arabic : copy.english}</button>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <label className="block text-xs font-bold text-slate-300">
+                      {copy.customNote}
+                      <textarea value={customNote} maxLength={500} onChange={(event) => { setCustomNote(event.target.value); setEmailPreview(null); setPreviewNote(''); }} rows={3} placeholder={copy.customNotePlaceholder} className="mt-2 min-h-20 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-base font-normal leading-6 text-white placeholder:text-slate-500 sm:text-sm" />
+                      <span className="mt-1 block text-end text-[10px] font-medium text-slate-500" dir="ltr">{copy.characterCount.replace('{count}', String(customNote.length))}</span>
+                    </label>
+                    <button type="button" disabled={previewLoading || !expiry.valid} onClick={() => void handleEmailPreview()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-violet-400/30 bg-violet-500/10 px-3 text-xs font-bold text-violet-100 transition hover:bg-violet-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+                      <WandSparkles className="h-4 w-4" />{previewLoading ? copy.polishing : copy.polishPreview}
+                    </button>
+                    {emailPreview && (
+                      <div className="space-y-3 rounded-xl border border-violet-400/20 bg-violet-950/20 p-3 sm:p-4">
+                        {emailPreview.fallbackUsed && <p role="status" className="rounded-lg border border-amber-300/15 bg-amber-400/5 px-3 py-2 text-xs leading-5 text-amber-100">{copy.aiFallback}</p>}
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-violet-200">{copy.previewSubject}</p>
+                          <p dir={emailLanguage === 'ar' ? 'rtl' : 'ltr'} className="mt-1 break-words text-sm font-bold text-white">{emailPreview.subject}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-violet-200">{copy.previewBody}</p>
+                          <pre dir={emailLanguage === 'ar' ? 'rtl' : 'ltr'} className="mt-1 whitespace-pre-wrap break-words font-sans text-xs leading-6 text-slate-200">{previewBody}</pre>
+                        </div>
+                        <label className="block text-xs font-bold text-slate-300">
+                          {copy.editPreviewNote}
+                          <textarea value={previewNote} maxLength={1200} onChange={(event) => setPreviewNote(event.target.value)} rows={2} className="mt-2 min-h-16 w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-base font-normal leading-6 text-white sm:text-sm" />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <footer className="sticky bottom-0 flex shrink-0 flex-wrap justify-end gap-2 border-t border-white/10 bg-[#11101b] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
               <button type="button" disabled={savingSlot !== null} onClick={() => setModal(null)} className="min-h-11 rounded-lg border border-white/10 px-4 text-sm font-bold text-slate-300 hover:bg-white/5 disabled:opacity-50">{copy.cancel}</button>
-              <button type="button" disabled={savingSlot !== null || !expiry.valid || !userId || (modal.mode === 'pick' && !selectedSubmissionId)} onClick={() => void handleSave()} className="min-h-11 rounded-lg bg-violet-600 px-5 text-sm font-bold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50">{savingSlot === modal.slotNumber ? copy.saving : copy.save}</button>
+              <button type="button" disabled={savingSlot !== null || previewLoading || !expiry.valid || !userId || (modal.mode === 'pick' && !selectedSubmissionId) || (sendNotification && !selectedSubmissionId)} onClick={() => void handleSave()} className="min-h-11 rounded-lg bg-violet-600 px-5 text-sm font-bold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-70">{savingSlot === modal.slotNumber ? copy.saving : copy.save}</button>
             </footer>
           </div>
         </div>

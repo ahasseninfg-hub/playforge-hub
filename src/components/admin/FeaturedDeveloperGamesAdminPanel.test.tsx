@@ -10,6 +10,8 @@ const serviceMocks = vi.hoisted(() => ({
   listApprovedFeaturedDeveloperGameCandidates: vi.fn(),
   saveFeaturedDeveloperGameSlot: vi.fn(),
   removeFeaturedDeveloperGameSlot: vi.fn(),
+  previewFeaturedDeveloperGameEmail: vi.fn(),
+  sendFeaturedDeveloperGameEmail: vi.fn(),
 }));
 const toastMocks = vi.hoisted(() => ({ showToast: vi.fn() }));
 
@@ -42,6 +44,16 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     serviceMocks.listApprovedFeaturedDeveloperGameCandidates.mockResolvedValue([gameA, gameB]);
     serviceMocks.saveFeaturedDeveloperGameSlot.mockResolvedValue(undefined);
     serviceMocks.removeFeaturedDeveloperGameSlot.mockResolvedValue(undefined);
+    serviceMocks.previewFeaturedDeveloperGameEmail.mockResolvedValue({
+      subject: 'Star Trail featured on PlayForge Hub',
+      body: 'Hello developer. Thanks for your work.',
+      bodyBeforeNote: 'Hello developer.\n',
+      bodyAfterNote: '\nWarm regards.',
+      editableNote: 'Thanks for your work.',
+      aiPolished: true,
+      fallbackUsed: false,
+    });
+    serviceMocks.sendFeaturedDeveloperGameEmail.mockResolvedValue({ emailSent: true, emailStatus: 'sent', aiPolished: true });
   });
 
   afterEach(() => {
@@ -56,6 +68,7 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     expect(await screen.findByText('Star Trail')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /Add Game/ })[0]);
     expect(await screen.findByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: en.adminFeaturedGames.sendNotification }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Studio B' } });
     expect(await screen.findByText('Pocket Racer')).toBeTruthy();
     expect(within(screen.getByRole('dialog')).queryByText('Star Trail')).toBeNull();
@@ -75,6 +88,71 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
       userId: 'admin-1',
     }));
     expect(toastMocks.showToast).toHaveBeenCalledWith('Featured game slot saved.', 'success');
+  });
+
+  it('previews and sends the selected language email after the slot save succeeds', async () => {
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /Add Game/ }))[0]);
+    expect((screen.getByRole('checkbox', { name: en.adminFeaturedGames.sendNotification }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click((await screen.findByText('Pocket Racer')).closest('button')!);
+
+    const englishButton = screen.getByRole('button', { name: en.adminFeaturedGames.english });
+    expect(englishButton.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.arabic }));
+    expect(screen.getByRole('button', { name: en.adminFeaturedGames.arabic }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(screen.getByPlaceholderText(en.adminFeaturedGames.customNotePlaceholder), { target: { value: 'Thanks for building this.' } });
+    fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.polishPreview }));
+
+    expect(await screen.findByText('Star Trail featured on PlayForge Hub')).toBeTruthy();
+    expect(serviceMocks.previewFeaturedDeveloperGameEmail).toHaveBeenCalledWith(expect.objectContaining({
+      submissionId: 'submission-b',
+      slotNumber: 1,
+      language: 'ar',
+      customNote: 'Thanks for building this.',
+    }));
+    fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.save }));
+
+    await waitFor(() => expect(serviceMocks.saveFeaturedDeveloperGameSlot).toHaveBeenCalled());
+    await waitFor(() => expect(serviceMocks.sendFeaturedDeveloperGameEmail).toHaveBeenCalledWith({
+      submissionId: 'submission-b',
+      slotNumber: 1,
+      language: 'ar',
+      preparedNote: 'Thanks for your work.',
+      noteAiPolished: true,
+    }));
+    expect(toastMocks.showToast).toHaveBeenCalledWith(en.adminFeaturedGames.emailSavedAi, 'success');
+  });
+
+  it('leaves notification disabled when the modal only changes a slot duration', async () => {
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+    const gameCard = (await screen.findByText('Star Trail')).closest('article');
+    fireEvent.click(within(gameCard!).getByRole('button', { name: en.adminFeaturedGames.duration }));
+
+    expect((screen.getByRole('checkbox', { name: en.adminFeaturedGames.sendNotification }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('keeps the saved slot when email delivery fails and shows the preview fallback notice', async () => {
+    serviceMocks.previewFeaturedDeveloperGameEmail.mockResolvedValue({
+      subject: 'Star Trail featured on PlayForge Hub',
+      body: 'Hello developer.',
+      bodyBeforeNote: 'Hello developer.\n',
+      bodyAfterNote: '\nWarm regards.',
+      editableNote: '',
+      aiPolished: false,
+      fallbackUsed: true,
+    });
+    serviceMocks.sendFeaturedDeveloperGameEmail.mockResolvedValue({ emailSent: false, emailStatus: 'failed', aiPolished: false });
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /Add Game/ }))[0]);
+    fireEvent.click((await screen.findByText('Pocket Racer')).closest('button')!);
+    fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.polishPreview }));
+
+    expect(await screen.findByText(en.adminFeaturedGames.aiFallback)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.save }));
+
+    await waitFor(() => expect(serviceMocks.saveFeaturedDeveloperGameSlot).toHaveBeenCalled());
+    await waitFor(() => expect(toastMocks.showToast).toHaveBeenCalledWith(en.adminFeaturedGames.emailWarning, 'error'));
+    expect(serviceMocks.sendFeaturedDeveloperGameEmail).toHaveBeenCalled();
   });
 
   it('removes only the selected slot', async () => {

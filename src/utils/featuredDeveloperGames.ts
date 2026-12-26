@@ -37,6 +37,25 @@ export interface FeaturedDeveloperGameAdminSlot extends Omit<FeaturedDeveloperGa
   starts_at: string | null;
 }
 
+export type FeaturedEmailLanguage = 'ar' | 'en';
+
+export interface FeaturedDeveloperEmailPreview {
+  subject: string;
+  body: string;
+  bodyBeforeNote: string;
+  bodyAfterNote: string;
+  editableNote: string;
+  aiPolished: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface FeaturedDeveloperEmailResult {
+  emailSent: boolean;
+  emailStatus: string;
+  emailError?: string;
+  aiPolished: boolean;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PRESET_DAYS: Partial<Record<FeaturedDurationChoice, number>> = {
   '3-days': 3,
@@ -93,6 +112,10 @@ export function filterFeaturedGameCandidates<T extends Pick<FeaturedDeveloperGam
   if (!normalizedQuery) return [...games];
   return games.filter((game) => [game.title, game.developer_name, game.genre, game.platform]
     .some((value) => value.toLocaleLowerCase().includes(normalizedQuery)));
+}
+
+export function getFeaturedEmailLanguage(title: string, description = ''): FeaturedEmailLanguage {
+  return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(`${title} ${description}`) ? 'ar' : 'en';
 }
 
 export function getFeaturedDurationLabel(

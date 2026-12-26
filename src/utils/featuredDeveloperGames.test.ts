@@ -4,6 +4,7 @@ import {
   filterFeaturedGameCandidates,
   getActiveFeaturedGames,
   getFeaturedDurationLabel,
+  getFeaturedEmailLanguage,
   isSafeFeaturedGameRoute,
 } from './featuredDeveloperGames';
 
@@ -43,6 +44,11 @@ describe('featured developer games helpers', () => {
     ];
     expect(filterFeaturedGameCandidates(games, 'indie').map((game) => game.submission_id)).toEqual(['a']);
     expect(filterFeaturedGameCandidates(games, 'mobile').map((game) => game.submission_id)).toEqual(['b']);
+  });
+
+  it('chooses the notification language from Arabic game copy', () => {
+    expect(getFeaturedEmailLanguage('لعبة النجوم', 'A puzzle adventure')).toBe('ar');
+    expect(getFeaturedEmailLanguage('Star Trail', 'Explore a distant galaxy')).toBe('en');
   });
 
   it('formats active, permanent, and expired slot durations in both languages', () => {

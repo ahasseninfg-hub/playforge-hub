@@ -2,12 +2,72 @@ import { supabase } from './supabaseClient';
 import type {
   FeaturedDeveloperGameAdminSlot,
   FeaturedDeveloperGameCandidate,
+  FeaturedDeveloperEmailPreview,
+  FeaturedDeveloperEmailResult,
+  FeaturedEmailLanguage,
   FeaturedDeveloperGameSlot,
 } from '../utils/featuredDeveloperGames';
 
 function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured.');
   return supabase;
+}
+
+async function postFeaturedEmailAction(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const client = requireSupabase();
+  const { data, error } = await client.auth.getSession();
+  const token = data.session?.access_token;
+  if (error || !token) throw new Error('An active admin session is required.');
+
+  const response = await fetch('/api/game-submission-notify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json() as Record<string, unknown>;
+  if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Featured game email request failed.');
+  return result;
+}
+
+export async function previewFeaturedDeveloperGameEmail(input: {
+  submissionId: string;
+  slotNumber: number;
+  language: FeaturedEmailLanguage;
+  expiresAt: string | null;
+  customNote: string;
+}): Promise<FeaturedDeveloperEmailPreview> {
+  const result = await postFeaturedEmailAction({ action: 'featured_game_preview', send: false, ...input });
+  if (typeof result.subject !== 'string' || typeof result.body !== 'string'
+    || typeof result.bodyBeforeNote !== 'string' || typeof result.bodyAfterNote !== 'string'
+    || typeof result.editableNote !== 'string') {
+    throw new Error('The featured email preview response was invalid.');
+  }
+  return {
+    subject: result.subject,
+    body: result.body,
+    bodyBeforeNote: result.bodyBeforeNote,
+    bodyAfterNote: result.bodyAfterNote,
+    editableNote: result.editableNote,
+    aiPolished: result.aiPolished === true,
+    fallbackUsed: result.fallbackUsed === true,
+  };
+}
+
+export async function sendFeaturedDeveloperGameEmail(input: {
+  submissionId: string;
+  slotNumber: number;
+  language: FeaturedEmailLanguage;
+  customNote?: string;
+  preparedNote?: string;
+  noteAiPolished?: boolean;
+}): Promise<FeaturedDeveloperEmailResult> {
+  const result = await postFeaturedEmailAction({ action: 'featured_game_added', send: true, ...input });
+  return {
+    emailSent: result.emailSent === true,
+    emailStatus: typeof result.emailStatus === 'string' ? result.emailStatus : 'failed',
+    ...(typeof result.emailError === 'string' ? { emailError: result.emailError } : {}),
+    aiPolished: result.aiPolished === true,
+  };
 }
 
 export async function listActiveFeaturedDeveloperGames(): Promise<FeaturedDeveloperGameSlot[]> {
