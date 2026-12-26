@@ -92,6 +92,17 @@ function respond(response: NotifyResponse, status: number, body: unknown): void 
   response.status(status).json(body);
 }
 
+async function getSafeSupabaseErrorCode(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    if (!isRecord(body) || typeof body.code !== 'string') return undefined;
+    const code = body.code.trim();
+    return /^[A-Z0-9_]{2,80}$/.test(code) || /^\d{5}$/.test(code) ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function getRequiredScope(platform: string): string | null {
   if (platform === 'pc') return 'manage_pc_games';
   if (platform === 'mobile') return 'manage_mobile_games';
@@ -285,7 +296,15 @@ async function handleFeaturedGameNotification(
     const slotResponse = await fetchWithTimeout(`${base}/rest/v1/featured_developer_games?slot_number=eq.${slotNumber}&submission_id=eq.${encodeURIComponent(submissionId)}&select=starts_at,expires_at`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: 'application/json' },
     });
-    if (!slotResponse.ok) { respond(response, 503, { error: 'FEATURED_SLOT_LOOKUP_FAILED' }); return; }
+    if (!slotResponse.ok) {
+      const upstreamCode = await getSafeSupabaseErrorCode(slotResponse);
+      respond(response, 503, {
+        error: 'FEATURED_SLOT_LOOKUP_FAILED',
+        upstreamStatus: slotResponse.status,
+        ...(upstreamCode ? { upstreamCode } : {}),
+      });
+      return;
+    }
     const slotRows = await slotResponse.json() as unknown;
     const slot = Array.isArray(slotRows) && isRecord(slotRows[0]) ? slotRows[0] : null;
     if (!slot || typeof slot.starts_at !== 'string' || (slot.expires_at !== null && typeof slot.expires_at !== 'string')) {

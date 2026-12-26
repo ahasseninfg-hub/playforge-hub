@@ -21,6 +21,11 @@ describe('featured developer games migration', () => {
     expect(migration).toMatch(/status = 'approved'/i);
   });
 
+  it('grants only the notification API service role the read access it needs for saved-slot verification', () => {
+    expect(migration).toMatch(/grant select on table public\.featured_developer_games to service_role/i);
+    expect(migration).not.toMatch(/grant select on table public\.featured_developer_games to anon/i);
+  });
+
   it('exposes only approved active public showcase fields and never returns private submission fields', () => {
     const start = migration.indexOf('function public.get_active_featured_developer_games');
     const end = migration.indexOf('$$;', start);

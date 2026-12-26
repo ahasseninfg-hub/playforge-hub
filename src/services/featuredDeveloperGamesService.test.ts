@@ -81,13 +81,13 @@ describe('featured developer email service', () => {
 
   it('preserves a safe API error code and HTTP status for unexpected failures', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json(
-      { error: 'FEATURED_GAMES_SCOPE_REQUIRED' },
-      { status: 403 },
+      { error: 'FEATURED_SLOT_LOOKUP_FAILED', upstreamStatus: 403, upstreamCode: '42501' },
+      { status: 503 },
     ));
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(sendFeaturedDeveloperGameEmail({ submissionId: 'submission-id', slotNumber: 1, language: 'en' }))
-      .rejects.toMatchObject({ code: 'FEATURED_GAMES_SCOPE_REQUIRED', httpStatus: 403 });
+      .rejects.toMatchObject({ code: 'FEATURED_SLOT_LOOKUP_FAILED', httpStatus: 503, upstreamStatus: 403, upstreamCode: '42501' });
   });
 
   it('refuses to call the email endpoint without an active session', async () => {

@@ -58,8 +58,10 @@ function getEmailFailureMessage(copy: {
   emailErrorNetwork: string;
   emailErrorReason: string;
   emailErrorHttpStatus: string;
+  emailErrorUpstreamStatus: string;
+  emailErrorDatabaseCode: string;
   emailErrorGeneric: string;
-}, code?: string, status?: string, httpStatus?: number): string {
+}, code?: string, status?: string, httpStatus?: number, upstreamStatus?: number, upstreamCode?: string): string {
   const normalizedCode = code?.split(';')[0].toLowerCase();
   let message: string;
   if (status === 'skipped_not_configured' || normalizedCode === 'resend_not_configured') message = copy.emailErrorNotConfigured;
@@ -74,7 +76,14 @@ function getEmailFailureMessage(copy: {
     const safeCodes = code?.split(';').map((part) => part.trim()).filter((part) => /^[a-z0-9_]{2,80}$/i.test(part));
     message = safeCodes?.length ? `${copy.emailErrorReason} ${safeCodes.join(', ')}` : copy.emailErrorGeneric;
   }
-  return Number.isInteger(httpStatus) ? `${message} (${copy.emailErrorHttpStatus} ${httpStatus})` : message;
+  const upstreamDetails = [
+    Number.isInteger(upstreamStatus) ? `${copy.emailErrorUpstreamStatus} ${upstreamStatus}` : '',
+    upstreamCode && (/^[A-Z0-9_]{2,80}$/.test(upstreamCode) || /^\d{5}$/.test(upstreamCode))
+      ? `${copy.emailErrorDatabaseCode} ${upstreamCode}`
+      : '',
+  ].filter(Boolean).join(', ');
+  const withUpstreamDetails = upstreamDetails ? `${message} (${upstreamDetails})` : message;
+  return Number.isInteger(httpStatus) ? `${withUpstreamDetails} (${copy.emailErrorHttpStatus} ${httpStatus})` : withUpstreamDetails;
 }
 
 export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null }> = ({ userId }) => {
@@ -205,6 +214,8 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
       let emailResult: Awaited<ReturnType<typeof sendFeaturedDeveloperGameEmail>> | null = null;
       let emailRequestError: string | undefined;
       let emailRequestStatus: number | undefined;
+      let emailRequestUpstreamStatus: number | undefined;
+      let emailRequestUpstreamCode: string | undefined;
       if (sendNotification) {
         try {
           emailResult = await sendFeaturedDeveloperGameEmail({
@@ -217,12 +228,19 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
           });
         } catch (error) {
           emailResult = null;
-          const requestError = error as { code?: unknown; httpStatus?: unknown };
+          const requestError = error as { code?: unknown; httpStatus?: unknown; upstreamStatus?: unknown; upstreamCode?: unknown };
           emailRequestError = typeof requestError.code === 'string'
             ? requestError.code
             : 'notification_request_failed';
           emailRequestStatus = typeof requestError.httpStatus === 'number' && Number.isInteger(requestError.httpStatus)
             ? requestError.httpStatus
+            : undefined;
+          emailRequestUpstreamStatus = typeof requestError.upstreamStatus === 'number' && Number.isInteger(requestError.upstreamStatus)
+            ? requestError.upstreamStatus
+            : undefined;
+          emailRequestUpstreamCode = typeof requestError.upstreamCode === 'string'
+            && (/^[A-Z0-9_]{2,80}$/.test(requestError.upstreamCode) || /^\d{5}$/.test(requestError.upstreamCode))
+            ? requestError.upstreamCode
             : undefined;
         }
       }
@@ -235,6 +253,8 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
         emailResult?.emailError ?? emailRequestError,
         emailResult?.emailStatus,
         emailResult?.providerStatus ?? emailRequestStatus,
+        emailRequestUpstreamStatus,
+        emailRequestUpstreamCode,
       )}`, 'error');
       setModal(null);
     } catch (error) {

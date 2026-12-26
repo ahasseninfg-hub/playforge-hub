@@ -402,6 +402,8 @@ export const en = {
     emailErrorNetwork: 'The email provider could not be reached; check the server connection and retry.',
     emailErrorReason: 'Reason code:',
     emailErrorHttpStatus: 'HTTP',
+    emailErrorUpstreamStatus: 'Supabase HTTP',
+    emailErrorDatabaseCode: 'DB code',
     emailErrorGeneric: 'The email request failed for an unexpected reason.',
     previewFailed: 'Could not prepare the email preview.',
     platform: { web: 'Web', pc: 'PC', mobile: 'Mobile' },

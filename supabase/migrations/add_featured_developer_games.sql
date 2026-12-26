@@ -53,6 +53,7 @@ create index if not exists featured_developer_games_active_idx
 alter table public.featured_developer_games enable row level security;
 revoke all on public.featured_developer_games from public, anon, authenticated;
 grant select, insert, update, delete on public.featured_developer_games to authenticated;
+grant select on table public.featured_developer_games to service_role;
 
 create or replace function public.is_approved_featured_game_submission(target_submission_id uuid)
 returns boolean

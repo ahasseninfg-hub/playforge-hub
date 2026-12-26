@@ -404,6 +404,8 @@ export const ar: TranslationDict = {
     emailErrorNetwork: 'تعذر الوصول إلى خدمة البريد؛ تحقق من اتصال الخادم ثم أعد المحاولة.',
     emailErrorReason: 'رمز السبب:',
     emailErrorHttpStatus: 'HTTP',
+    emailErrorUpstreamStatus: 'حالة Supabase HTTP',
+    emailErrorDatabaseCode: 'رمز قاعدة البيانات',
     emailErrorGeneric: 'فشل طلب البريد لسبب غير متوقع.',
     previewFailed: 'تعذر إعداد معاينة البريد الإلكتروني.',
     platform: { web: 'ويب', pc: 'PC', mobile: 'هاتف' },

@@ -160,10 +160,12 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     expect(serviceMocks.sendFeaturedDeveloperGameEmail).toHaveBeenCalled();
   });
 
-  it('shows the safe API reason and HTTP status instead of blaming email configuration', async () => {
+  it('shows safe database diagnostics and both HTTP statuses instead of blaming email configuration', async () => {
     const failure = Object.assign(new Error('FEATURED_GAMES_SCOPE_REQUIRED'), {
-      code: 'FEATURED_GAMES_SCOPE_REQUIRED',
-      httpStatus: 403,
+      code: 'FEATURED_SLOT_LOOKUP_FAILED',
+      httpStatus: 503,
+      upstreamStatus: 403,
+      upstreamCode: '42501',
     });
     serviceMocks.sendFeaturedDeveloperGameEmail.mockRejectedValue(failure);
     render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
@@ -172,10 +174,12 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.save }));
 
     await waitFor(() => expect(toastMocks.showToast).toHaveBeenCalledWith(
-      expect.stringContaining('FEATURED_GAMES_SCOPE_REQUIRED'),
+      expect.stringContaining('FEATURED_SLOT_LOOKUP_FAILED'),
       'error',
     ));
-    expect(toastMocks.showToast).toHaveBeenCalledWith(expect.stringContaining('HTTP 403'), 'error');
+    expect(toastMocks.showToast).toHaveBeenCalledWith(expect.stringContaining('Supabase HTTP 403'), 'error');
+    expect(toastMocks.showToast).toHaveBeenCalledWith(expect.stringContaining('DB code 42501'), 'error');
+    expect(toastMocks.showToast).toHaveBeenCalledWith(expect.stringContaining('HTTP 503'), 'error');
     expect(toastMocks.showToast).not.toHaveBeenCalledWith(
       expect.stringContaining(en.adminFeaturedGames.emailErrorGeneric),
       'error',

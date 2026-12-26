@@ -14,7 +14,12 @@ function requireSupabase() {
 }
 
 export class FeaturedDeveloperEmailRequestError extends Error {
-  constructor(readonly code: string, readonly httpStatus: number) {
+  constructor(
+    readonly code: string,
+    readonly httpStatus: number,
+    readonly upstreamStatus?: number,
+    readonly upstreamCode?: string,
+  ) {
     super(code);
     this.name = 'FeaturedDeveloperEmailRequestError';
   }
@@ -44,7 +49,15 @@ async function postFeaturedEmailAction(body: Record<string, unknown>): Promise<R
     const responseCode = typeof result.error === 'string' && /^[A-Z0-9_]{2,80}$/.test(result.error)
       ? result.error
       : `notification_http_${response.status}`;
-    throw new FeaturedDeveloperEmailRequestError(responseCode, response.status);
+    const upstreamStatus = Number.isInteger(result.upstreamStatus)
+      && Number(result.upstreamStatus) >= 100 && Number(result.upstreamStatus) <= 599
+      ? Number(result.upstreamStatus)
+      : undefined;
+    const upstreamCode = typeof result.upstreamCode === 'string'
+      && (/^[A-Z0-9_]{2,80}$/.test(result.upstreamCode) || /^\d{5}$/.test(result.upstreamCode))
+      ? result.upstreamCode
+      : undefined;
+    throw new FeaturedDeveloperEmailRequestError(responseCode, response.status, upstreamStatus, upstreamCode);
   }
   return result;
 }

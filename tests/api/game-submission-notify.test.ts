@@ -49,6 +49,9 @@ function configureFetch(options: {
   supportTicket?: Record<string, unknown>;
   featuredSubmission?: Record<string, unknown>;
   featuredSlot?: Record<string, unknown>;
+  featuredSlotStatus?: number;
+  featuredSlotErrorCode?: string;
+  featuredSlotErrorMessage?: string;
   geminiNote?: string;
 } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
@@ -70,10 +73,16 @@ function configureFetch(options: {
       const body = JSON.parse(String(init?.body ?? '{}')) as { required_scope?: string };
       return Response.json(body.required_scope === 'manage_featured_games' ? options.featuredScope ?? true : options.scope ?? true);
     }
-    if (url.includes('/rest/v1/featured_developer_games?')) return Response.json([options.featuredSlot ?? {
-      starts_at: '2026-12-26T12:00:00.000Z',
-      expires_at: '2027-01-02T12:00:00.000Z',
-    }]);
+    if (url.includes('/rest/v1/featured_developer_games?')) {
+      if (options.featuredSlotStatus) return Response.json({
+        code: options.featuredSlotErrorCode ?? '42501',
+        message: options.featuredSlotErrorMessage ?? 'permission denied',
+      }, { status: options.featuredSlotStatus });
+      return Response.json([options.featuredSlot ?? {
+        starts_at: '2026-12-26T12:00:00.000Z',
+        expires_at: '2027-01-02T12:00:00.000Z',
+      }]);
+    }
     if (url.includes('generativelanguage.googleapis.com')) {
       return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ note: options.geminiNote ?? 'We appreciate your work and are glad to feature your game.' }) }] } }] });
     }
@@ -190,6 +199,28 @@ describe('game-submission-notify handler', () => {
     expect(payload.html).toContain('&lt;script&gt;Star Trail&lt;/script&gt;');
     expect(payload.html).not.toContain('<script>Star Trail');
     expect(payload.text).toContain('one week (7 days)');
+  });
+
+  it('returns sanitized upstream status and database code when saved-slot verification fails', async () => {
+    const { calls } = configureFetch({
+      featuredSlotStatus: 403,
+      featuredSlotErrorCode: '42501',
+      featuredSlotErrorMessage: 'permission denied; private diagnostic text',
+    });
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_added'), writer.response);
+
+    expect(writer.getStatus()).toBe(503);
+    expect(writer.getBody()).toEqual({
+      error: 'FEATURED_SLOT_LOOKUP_FAILED',
+      upstreamStatus: 403,
+      upstreamCode: '42501',
+    });
+    const slotCall = calls.find((call) => call.url.includes('/rest/v1/featured_developer_games?'));
+    expect(slotCall?.url).toBe(`https://project.supabase.co/rest/v1/featured_developer_games?slot_number=eq.1&submission_id=eq.${approvedSubmission.id}&select=starts_at,expires_at`);
+    expect(slotCall?.init?.headers).toEqual({ apikey: 'service-key', Authorization: 'Bearer service-key', Accept: 'application/json' });
+    expect(JSON.stringify(writer.getBody())).not.toContain('private diagnostic text');
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
   });
 
   it('reports missing Resend configuration as an actionable featured-email status', async () => {
