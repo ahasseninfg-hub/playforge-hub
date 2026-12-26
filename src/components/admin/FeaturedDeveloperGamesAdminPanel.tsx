@@ -56,18 +56,25 @@ function getEmailFailureMessage(copy: {
   emailErrorTemporary: string;
   emailErrorTimeout: string;
   emailErrorNetwork: string;
+  emailErrorReason: string;
+  emailErrorHttpStatus: string;
   emailErrorGeneric: string;
-}, code?: string, status?: string): string {
+}, code?: string, status?: string, httpStatus?: number): string {
   const normalizedCode = code?.split(';')[0].toLowerCase();
-  if (status === 'skipped_not_configured' || normalizedCode === 'resend_not_configured') return copy.emailErrorNotConfigured;
-  if (normalizedCode === 'sender_domain_or_address_not_verified') return copy.emailErrorSenderUnverified;
-  if (normalizedCode === 'contact_email_invalid') return copy.emailErrorInvalidContact;
-  if (normalizedCode === 'sender_or_message_rejected') return copy.emailErrorRejected;
-  if (normalizedCode === 'provider_rate_limited') return copy.emailErrorRateLimited;
-  if (normalizedCode === 'provider_temporarily_unavailable') return copy.emailErrorTemporary;
-  if (normalizedCode === 'provider_timeout') return copy.emailErrorTimeout;
-  if (normalizedCode === 'provider_network_error') return copy.emailErrorNetwork;
-  return copy.emailErrorGeneric;
+  let message: string;
+  if (status === 'skipped_not_configured' || normalizedCode === 'resend_not_configured') message = copy.emailErrorNotConfigured;
+  else if (normalizedCode === 'sender_domain_or_address_not_verified') message = copy.emailErrorSenderUnverified;
+  else if (normalizedCode === 'contact_email_invalid') message = copy.emailErrorInvalidContact;
+  else if (normalizedCode === 'sender_or_message_rejected') message = copy.emailErrorRejected;
+  else if (normalizedCode === 'provider_rate_limited') message = copy.emailErrorRateLimited;
+  else if (normalizedCode === 'provider_temporarily_unavailable') message = copy.emailErrorTemporary;
+  else if (normalizedCode === 'provider_timeout') message = copy.emailErrorTimeout;
+  else if (normalizedCode === 'provider_network_error') message = copy.emailErrorNetwork;
+  else {
+    const safeCodes = code?.split(';').map((part) => part.trim()).filter((part) => /^[a-z0-9_]{2,80}$/i.test(part));
+    message = safeCodes?.length ? `${copy.emailErrorReason} ${safeCodes.join(', ')}` : copy.emailErrorGeneric;
+  }
+  return Number.isInteger(httpStatus) ? `${message} (${copy.emailErrorHttpStatus} ${httpStatus})` : message;
 }
 
 export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null }> = ({ userId }) => {
@@ -197,6 +204,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
       });
       let emailResult: Awaited<ReturnType<typeof sendFeaturedDeveloperGameEmail>> | null = null;
       let emailRequestError: string | undefined;
+      let emailRequestStatus: number | undefined;
       if (sendNotification) {
         try {
           emailResult = await sendFeaturedDeveloperGameEmail({
@@ -209,14 +217,25 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
           });
         } catch (error) {
           emailResult = null;
-          emailRequestError = error instanceof Error ? error.message : undefined;
+          const requestError = error as { code?: unknown; httpStatus?: unknown };
+          emailRequestError = typeof requestError.code === 'string'
+            ? requestError.code
+            : 'notification_request_failed';
+          emailRequestStatus = typeof requestError.httpStatus === 'number' && Number.isInteger(requestError.httpStatus)
+            ? requestError.httpStatus
+            : undefined;
         }
       }
       await refresh();
       if (!sendNotification) showToast(copy.saveSuccess, 'success');
       else if (emailResult?.emailSent && emailResult.aiPolished) showToast(copy.emailSavedAi, 'success');
       else if (emailResult?.emailSent) showToast(copy.emailSavedDefault, 'success');
-      else showToast(`${copy.emailWarning} ${getEmailFailureMessage(copy, emailResult?.emailError ?? emailRequestError, emailResult?.emailStatus)}`, 'error');
+      else showToast(`${copy.emailWarning} ${getEmailFailureMessage(
+        copy,
+        emailResult?.emailError ?? emailRequestError,
+        emailResult?.emailStatus,
+        emailResult?.providerStatus ?? emailRequestStatus,
+      )}`, 'error');
       setModal(null);
     } catch (error) {
       showToast(`${copy.saveFailed}${error instanceof Error ? ` ${error.message}` : ''}`, 'error');

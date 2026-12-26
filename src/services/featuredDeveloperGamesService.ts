@@ -13,6 +13,13 @@ function requireSupabase() {
   return supabase;
 }
 
+export class FeaturedDeveloperEmailRequestError extends Error {
+  constructor(readonly code: string, readonly httpStatus: number) {
+    super(code);
+    this.name = 'FeaturedDeveloperEmailRequestError';
+  }
+}
+
 async function postFeaturedEmailAction(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const client = requireSupabase();
   const { data, error } = await client.auth.getSession();
@@ -24,8 +31,21 @@ async function postFeaturedEmailAction(body: Record<string, unknown>): Promise<R
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
-  const result = await response.json() as Record<string, unknown>;
-  if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Featured game email request failed.');
+  let result: Record<string, unknown> = {};
+  try {
+    const payload: unknown = await response.json();
+    if (typeof payload === 'object' && payload !== null && !Array.isArray(payload)) {
+      result = payload as Record<string, unknown>;
+    }
+  } catch {
+    // Keep an HTTP failure useful even if the server response is not JSON.
+  }
+  if (!response.ok) {
+    const responseCode = typeof result.error === 'string' && /^[A-Z0-9_]{2,80}$/.test(result.error)
+      ? result.error
+      : `notification_http_${response.status}`;
+    throw new FeaturedDeveloperEmailRequestError(responseCode, response.status);
+  }
   return result;
 }
 
@@ -68,6 +88,7 @@ export async function sendFeaturedDeveloperGameEmail(input: {
     ...(typeof result.emailError === 'string'
       ? { emailError: result.emailError }
       : typeof result.error === 'string' ? { emailError: result.error } : {}),
+    ...(Number.isInteger(result.providerStatus) ? { providerStatus: Number(result.providerStatus) } : {}),
     aiPolished: result.aiPolished === true,
   };
 }

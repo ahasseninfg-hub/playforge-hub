@@ -79,6 +79,17 @@ describe('featured developer email service', () => {
     });
   });
 
+  it('preserves a safe API error code and HTTP status for unexpected failures', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json(
+      { error: 'FEATURED_GAMES_SCOPE_REQUIRED' },
+      { status: 403 },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(sendFeaturedDeveloperGameEmail({ submissionId: 'submission-id', slotNumber: 1, language: 'en' }))
+      .rejects.toMatchObject({ code: 'FEATURED_GAMES_SCOPE_REQUIRED', httpStatus: 403 });
+  });
+
   it('refuses to call the email endpoint without an active session', async () => {
     authMocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
     const fetchMock = vi.fn();

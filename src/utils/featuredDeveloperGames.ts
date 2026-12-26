@@ -53,6 +53,7 @@ export interface FeaturedDeveloperEmailResult {
   emailSent: boolean;
   emailStatus: string;
   emailError?: string;
+  providerStatus?: number;
   aiPolished: boolean;
 }
 

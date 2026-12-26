@@ -365,7 +365,14 @@ async function handleFeaturedGameNotification(
       }),
     }, 8000);
     if (!emailResponse.ok) {
-      respond(response, 200, { ok: true, emailSent: false, emailStatus: 'failed', emailError: getResendErrorCode(emailResponse.status), aiPolished });
+      respond(response, 200, {
+        ok: true,
+        emailSent: false,
+        emailStatus: 'failed',
+        emailError: getResendErrorCode(emailResponse.status),
+        providerStatus: emailResponse.status,
+        aiPolished,
+      });
       return;
     }
     respond(response, 200, { ok: true, emailSent: true, emailStatus: 'sent', emailError: null, aiPolished });

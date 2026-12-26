@@ -160,6 +160,28 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     expect(serviceMocks.sendFeaturedDeveloperGameEmail).toHaveBeenCalled();
   });
 
+  it('shows the safe API reason and HTTP status instead of blaming email configuration', async () => {
+    const failure = Object.assign(new Error('FEATURED_GAMES_SCOPE_REQUIRED'), {
+      code: 'FEATURED_GAMES_SCOPE_REQUIRED',
+      httpStatus: 403,
+    });
+    serviceMocks.sendFeaturedDeveloperGameEmail.mockRejectedValue(failure);
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /Add Game/ }))[0]);
+    fireEvent.click((await screen.findByText('Pocket Racer')).closest('button')!);
+    fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.save }));
+
+    await waitFor(() => expect(toastMocks.showToast).toHaveBeenCalledWith(
+      expect.stringContaining('FEATURED_GAMES_SCOPE_REQUIRED'),
+      'error',
+    ));
+    expect(toastMocks.showToast).toHaveBeenCalledWith(expect.stringContaining('HTTP 403'), 'error');
+    expect(toastMocks.showToast).not.toHaveBeenCalledWith(
+      expect.stringContaining(en.adminFeaturedGames.emailErrorGeneric),
+      'error',
+    );
+  });
+
   it('removes only the selected slot', async () => {
     serviceMocks.listFeaturedDeveloperGameSlotsForAdmin.mockResolvedValue([slotA, slotB]);
     render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);

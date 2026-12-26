@@ -220,6 +220,20 @@ describe('game-submission-notify handler', () => {
     });
   });
 
+  it('includes the provider HTTP status with a featured-email delivery failure', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    configureFetch({ resendStatus: 403 });
+    const writer = responseWriter();
+    await handler(featuredGameRequest('featured_game_added'), writer.response);
+
+    expect(writer.getBody()).toMatchObject({
+      emailSent: false,
+      emailStatus: 'failed',
+      emailError: 'sender_domain_or_address_not_verified',
+      providerStatus: 403,
+    });
+  });
+
   it('describes a custom-date slot by its chosen calendar duration and exact expiry date', async () => {
     vi.stubEnv('RESEND_API_KEY', 'resend-secret');
     const { calls } = configureFetch({ featuredSlot: {
