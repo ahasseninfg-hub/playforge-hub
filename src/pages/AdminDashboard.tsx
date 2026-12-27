@@ -71,11 +71,17 @@ import { beginAdminTabStripDrag, consumeAdminTabClickSuppression, createAdminTab
 import { appendScreenshotUrls, formatCompressionStats, MAX_GAME_SCREENSHOTS } from '../utils/clipboardImage';
 import { useFormImagePaste } from '../hooks/useFormImagePaste';
 import { OptionalGameDetailsFields } from '../components/admin/OptionalGameDetailsFields';
+import { HeroPlacementControls } from '../components/admin/HeroPlacementControls';
+import { HeroPlacementBadges } from '../components/admin/HeroPlacementBadges';
+import { HeroPlacementsAdminPanel } from '../components/admin/HeroPlacementsAdminPanel';
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../utils/gameDetails';
 import { isSafeDeveloperRightsGamePageUrl, parseDeveloperRightsTicket } from '../utils/developerRightsTicket';
+import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
+import { getGameHeroPlacement, type HeroCatalogGame } from '../utils/gameHeroPlacements';
+import { setGameHeroPlacement } from '../services/gameHeroPlacementService';
 
-type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'featured-games' | 'developer-email' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
-const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'featured-games', 'developer-email', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
+type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'featured-games' | 'hero-placements' | 'developer-email' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
+const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'featured-games', 'hero-placements', 'developer-email', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
 
 function isAdminTab(value: string | null): value is AdminTab {
   return value !== null && ADMIN_TAB_IDS.includes(value as AdminTab);
@@ -222,6 +228,9 @@ export const AdminDashboard: React.FC = () => {
     support_email: '',
   });
   const [form, setForm] = useState<ManagedGame>(emptyGame());
+  const [homepageHeroEnabled, setHomepageHeroEnabled] = useState(false);
+  const [sectionHeroEnabled, setSectionHeroEnabled] = useState(false);
+  const { placements: heroPlacements } = useGameHeroPlacements();
   const [gameDetails, setGameDetails] = useState<OptionalGameDetails>(emptyOptionalGameDetails);
   const [editingEntry, setEditingEntry] = useState<AdminCatalogGame | null>(null);
   const [saving, setSaving] = useState(false);
@@ -319,6 +328,7 @@ export const AdminDashboard: React.FC = () => {
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
           || (requestedTab === 'submissions' && canViewGameSubmissions(result))
           || (requestedTab === 'featured-games' && result.scopes.manage_featured_games)
+          || (requestedTab === 'hero-placements' && (result.scopes.manage_featured_games || result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games))
           || (requestedTab === 'developer-email' && result.scopes.send_developer_emails)
           || (requestedTab === 'settings' && (result.scopes.manage_settings || result.scopes.manage_announcements))
           || (requestedTab === 'tickets' && (result.scopes.manage_complaints || result.isSupportInbox))
@@ -329,7 +339,8 @@ export const AdminDashboard: React.FC = () => {
             : result.scopes.manage_pc_games ? 'pc-games'
               : result.scopes.manage_mobile_games ? 'mobile-games'
                 : result.scopes.manage_featured_games ? 'featured-games'
-                  : result.scopes.send_developer_emails ? 'developer-email'
+                  : (result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games) ? 'hero-placements'
+                    : result.scopes.send_developer_emails ? 'developer-email'
                     : result.scopes.manage_game_submissions ? 'submissions'
                       : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
                         : result.scopes.manage_announcements || result.scopes.manage_settings ? 'settings' : 'guide';
@@ -508,6 +519,8 @@ export const AdminDashboard: React.FC = () => {
   const canManageSettings = isOwner || Boolean(access?.scopes.manage_settings);
   const canManageAnnouncements = isOwner || Boolean(access?.scopes.manage_announcements);
   const canManageFeaturedGames = isOwner || Boolean(access?.scopes.manage_featured_games);
+  const canManageHeroPlacements = isOwner || Boolean(access?.scopes.manage_featured_games || access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
+  const canManageSectionHero = isOwner || Boolean(access?.scopes[form.catalog === 'web_arcade' ? 'manage_web_games' : 'manage_pc_games']);
   const canSendDeveloperEmails = isOwner || Boolean(access?.scopes.send_developer_emails);
   const canViewAuditLog = isAdminAuditOwner({ isOwner });
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
@@ -541,6 +554,8 @@ export const AdminDashboard: React.FC = () => {
       allow_iframe: false,
       tags: [...entry.game.tags],
     });
+    setHomepageHeroEnabled(Boolean(getGameHeroPlacement(heroPlacements, entry.game.catalog, entry.game.slug, 'homepage')));
+    setSectionHeroEnabled(Boolean(getGameHeroPlacement(heroPlacements, entry.game.catalog, entry.game.slug, 'section')));
     setOfficialStoreLinks(normalizeOfficialStoreLinks(payload.officialStoreLinks));
     setRecommendedRequirements(
       typeof payload.recommendedRequirements === 'object' && payload.recommendedRequirements !== null
@@ -565,6 +580,8 @@ export const AdminDashboard: React.FC = () => {
 
   const resetForm = (catalog: ManagedGame['catalog'] = tab === 'pc-games' ? 'pc_official' : 'web_arcade') => {
     setForm(emptyGame(catalog));
+    setHomepageHeroEnabled(false);
+    setSectionHeroEnabled(false);
     setGameDetails(emptyOptionalGameDetails());
     setEditingEntry(null);
     setCompression(null);
@@ -580,6 +597,19 @@ export const AdminDashboard: React.FC = () => {
     if (uploading || uploadingScreenshots) return;
     if (!isSafeAdminCoverUrl(form.cover_url)) {
       setCoverUploadError(txt('يجب أن يكون رابط الغلاف HTTPS آمناً.', 'Cover image URLs must use safe HTTPS.'));
+      return;
+    }
+    const previousCatalog = editingEntry?.game.catalog ?? form.catalog;
+    const previousSlug = editingEntry?.game.slug ?? form.slug;
+    const slugChanged = Boolean(editingEntry && (previousSlug !== form.slug || previousCatalog !== form.catalog));
+    const previousHomepage = Boolean(editingEntry && getGameHeroPlacement(heroPlacements, previousCatalog, previousSlug, 'homepage'));
+    const previousSection = Boolean(editingEntry && getGameHeroPlacement(heroPlacements, previousCatalog, previousSlug, 'section'));
+    if (slugChanged && previousHomepage && !canManageFeaturedGames) {
+      showToast(txt('لا يمكن تغيير الرابط المختصر قبل نقل تعيين هيرو الصفحة الرئيسية بواسطة مسؤول مخوّل.', 'A manager with Homepage Hero access must move this assignment before the slug can change.'), 'error');
+      return;
+    }
+    if (slugChanged && previousSection && !canManageSectionHero) {
+      showToast(txt('لا يمكن تغيير الرابط المختصر قبل نقل تعيين هيرو القسم بواسطة مسؤول القسم.', 'A section manager must move this Section Hero assignment before the slug can change.'), 'error');
       return;
     }
     setSaving(true);
@@ -598,6 +628,22 @@ export const AdminDashboard: React.FC = () => {
         },
         editingEntry ? 'edit' : 'add'
       );
+      const placementsToSync: Array<{ placement: 'homepage' | 'section'; allowed: boolean; previous: boolean; next: boolean }> = [
+        { placement: 'homepage', allowed: canManageFeaturedGames, previous: previousHomepage, next: homepageHeroEnabled },
+        { placement: 'section', allowed: canManageSectionHero, previous: previousSection, next: sectionHeroEnabled },
+      ];
+      for (const item of placementsToSync) {
+        if (!item.allowed || (!slugChanged && item.previous === item.next)) continue;
+        if (slugChanged && item.previous) {
+          await setGameHeroPlacement({ catalog: previousCatalog, slug: previousSlug, placement: item.placement, enabled: false });
+        }
+        if (item.next) {
+          const previousPlacement = getGameHeroPlacement(heroPlacements, previousCatalog, previousSlug, item.placement);
+          await setGameHeroPlacement({ catalog: form.catalog, slug: form.slug, placement: item.placement, enabled: true, displayOrder: previousPlacement?.display_order });
+        } else if (item.previous && !slugChanged) {
+          await setGameHeroPlacement({ catalog: form.catalog, slug: form.slug, placement: item.placement, enabled: false });
+        }
+      }
       const auditSection = form.catalog === 'web_arcade' ? 'web_games' : 'pc_games';
       void logAdminActivity({ section: auditSection, action: editingEntry ? 'update' : 'create', targetId: editingEntry?.game.id ?? form.slug, targetTitle: form.title_en, details: { catalog: form.catalog, cover: Boolean(form.cover_url), screenshots: form.screenshots?.length ?? 0 } });
       await refreshGames();
@@ -961,12 +1007,32 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const openHeroGameEditor = (game: HeroCatalogGame) => {
+    if (game.catalog === 'mobile_official') {
+      setTab('mobile-games');
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('playforge:admin-edit-mobile-game', { detail: { slug: game.slug } })), 50);
+      return;
+    }
+    const targetTab = game.catalog === 'pc_official' ? 'pc-games' : 'games';
+    const sourceGames = game.catalog === 'pc_official' ? pcGames : games;
+    const entry = sourceGames.find((item) => item.game.slug === game.slug);
+    if (!entry) return;
+    setTab(targetTab);
+    window.setTimeout(() => editGame(entry), 0);
+  };
+
+  const canEditHeroCatalog = (catalog: ManagedGame['catalog']) => isOwner || Boolean(
+    access?.scopes[catalog === 'web_arcade' ? 'manage_web_games' : catalog === 'pc_official' ? 'manage_pc_games' : 'manage_mobile_games']
+      && access.permissions.can_edit_games
+  );
+
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode; count?: number | null; countError?: boolean }> = [
     ...(isOwner || access?.scopes.manage_web_games ? [{ id: 'games' as const, label: txt('صالة المتصفح', 'Web Arcade'), icon: <Gamepad2 className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_pc_games ? [{ id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
     ...(canReviewSubmissions ? [{ id: 'submissions' as const, label: txt('طلبات إضافة الألعاب', 'Game Submissions'), icon: <Inbox className="h-4 w-4" />, count: submissionPendingCount, countError: submissionPendingCountError }] : []),
     ...(canManageFeaturedGames ? [{ id: 'featured-games' as const, label: txt('أفضل ألعاب المطورين', 'Featured Games'), icon: <Star className="h-4 w-4" /> }] : []),
+    ...(canManageHeroPlacements ? [{ id: 'hero-placements' as const, label: txt('مواضع Hero', 'Hero Placements'), icon: <Star className="h-4 w-4" /> }] : []),
     ...(canSendDeveloperEmails ? [{ id: 'developer-email' as const, label: txt('مراسلة المطورين', 'Developer Email'), icon: <Mail className="h-4 w-4" /> }] : []),
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
@@ -1125,7 +1191,7 @@ export const AdminDashboard: React.FC = () => {
             <div className="flex flex-wrap gap-2" aria-label={txt('تصفية حسب الحالة', 'Filter by status')}>
               {([
                 ['all', txt('الكل', 'All')],
-                ['featured', txt('مميزة في Hero', 'Featured Hero')],
+                ['featured', txt('مميزة في ترتيب الكتالوج', 'Featured in catalog order')],
                 ['hidden', txt('مخفية', 'Hidden')],
                 ['custom-db', txt('ألعاب قاعدة البيانات', 'Custom DB')],
               ] as Array<[GameStatusFilter, string]>).map(([value, label]) => (
@@ -1176,10 +1242,11 @@ export const AdminDashboard: React.FC = () => {
                     <span className={`rounded-full px-2 py-1 ${entry.source === 'db' ? 'bg-violet-500/15 text-violet-500' : 'bg-slate-500/15 text-[var(--text-secondary)]'}`}>
                       {entry.source === 'db' ? 'DB' : txt('مدمجة', 'Built-in')}
                     </span>
-                    {game.featured_hero && <span className="rounded-full bg-amber-500/15 px-2 py-1 text-amber-500">{txt('Hero', 'Hero')}</span>}
+                    {game.featured_hero && <span className="rounded-full bg-amber-500/15 px-2 py-1 text-amber-500">{txt('مميزة في الكتالوج', 'Catalog featured')}</span>}
                     {game.hidden && <span className="rounded-full bg-rose-500/15 px-2 py-1 text-rose-500">{txt('مخفية', 'Hidden')}</span>}
                     {!entry.isBuiltin && <span className="rounded-full bg-sky-500/15 px-2 py-1 text-sky-500">{txt('مخصصة', 'Custom')}</span>}
                   </div>
+                  <HeroPlacementBadges isArabic={isArabic} catalog={game.catalog} slug={game.slug} hidden={game.hidden} placements={heroPlacements} />
                   <div className="flex min-w-0 flex-wrap gap-2">
                     {canEditGames && (
                       <>
@@ -1188,9 +1255,9 @@ export const AdminDashboard: React.FC = () => {
                           {game.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                           {game.hidden ? txt('إظهار', 'Show') : txt('إخفاء', 'Hide')}
                         </button>
-                        <button type="button" onClick={() => void toggleGameFeatured(entry)} aria-label={`${game.featured_hero ? txt('إزالة تمييز Hero', 'Unfeature') : txt('تمييز Hero', 'Feature in Hero')} ${game.title_en}`} className={`inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold ${game.featured_hero ? 'text-amber-500' : ''}`}>
+                        <button type="button" onClick={() => void toggleGameFeatured(entry)} aria-label={`${game.featured_hero ? txt('إزالة التمييز من ترتيب الكتالوج', 'Remove catalog boost') : txt('تمييز ترتيب الكتالوج', 'Boost catalog order')} ${game.title_en}`} className={`inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-semibold ${game.featured_hero ? 'text-amber-500' : ''}`}>
                           <Star className={`h-3.5 w-3.5 ${game.featured_hero ? 'fill-current' : ''}`} />
-                          {game.featured_hero ? txt('إزالة Hero', 'Unfeature') : txt('تمييز Hero', 'Feature')}
+                          {game.featured_hero ? txt('إزالة التمييز', 'Unfeature') : txt('تمييز الكتالوج', 'Feature')}
                         </button>
                       </>
                     )}
@@ -1397,8 +1464,20 @@ export const AdminDashboard: React.FC = () => {
                 ))}
               </div>
             )}
+            <HeroPlacementControls
+              isArabic={isArabic}
+              catalog={form.catalog}
+              homepageEnabled={homepageHeroEnabled}
+              sectionEnabled={sectionHeroEnabled}
+              canManageHomepage={canManageFeaturedGames}
+              canManageSection={canManageSectionHero}
+              hidden={form.hidden}
+              hasBanner={Boolean(form.cover_url)}
+              onHomepageChange={setHomepageHeroEnabled}
+              onSectionChange={setSectionHeroEnabled}
+            />
             <div className="flex flex-wrap gap-4 text-xs">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={form.featured_hero} onChange={(event) => updateForm('featured_hero', event.target.checked)} />{txt('تمييز في Hero', 'Feature in Hero')}</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={form.featured_hero} onChange={(event) => updateForm('featured_hero', event.target.checked)} />{txt('تمييز في ترتيب الكتالوج', 'Boost catalog order')}</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={form.hidden} onChange={(event) => updateForm('hidden', event.target.checked)} />{txt('إخفاء من الكتالوج', 'Hide from catalog')}</label>
             </div>
             <button type="submit" disabled={saving || uploading || uploadingScreenshots} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] disabled:opacity-60">
@@ -1415,6 +1494,8 @@ export const AdminDashboard: React.FC = () => {
           canAdd={canAddGames}
           canEdit={canEditGames}
           canDelete={canDeleteGames}
+          canManageHomepage={canManageFeaturedGames}
+          canManageSection={isOwner || Boolean(access?.scopes.manage_mobile_games)}
           showToast={showToast}
         />
       )}
@@ -1428,6 +1509,14 @@ export const AdminDashboard: React.FC = () => {
       />}
 
       {tab === 'featured-games' && canManageFeaturedGames && <FeaturedDeveloperGamesAdminPanel userId={user?.id ?? null} />}
+
+      {tab === 'hero-placements' && canManageHeroPlacements && access && <HeroPlacementsAdminPanel
+        isArabic={isArabic}
+        isOwner={isOwner}
+        scopes={access.scopes}
+        canEditGame={canEditHeroCatalog}
+        onEdit={openHeroGameEditor}
+      />}
 
       {tab === 'developer-email' && canSendDeveloperEmails && <DeveloperEmailAdminPanel isArabic={isArabic} showToast={showToast} />}
 

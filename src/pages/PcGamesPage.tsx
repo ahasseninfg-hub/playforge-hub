@@ -12,6 +12,11 @@ import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
 import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
 import { ResponsivePagination } from '../components/ResponsivePagination';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
+import { HeroShowcase } from '../components/HeroShowcase';
+import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
+import { CATALOG_UPDATED_EVENT } from '../services/catalogInvalidation';
+import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
+import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
 
 const PAGE_SIZE = 24;
 type PriceFilter = 'all' | 'free' | 'paid';
@@ -30,6 +35,8 @@ export const PcGamesPage: React.FC = () => {
   const [sort, setSort] = useState<CatalogSort>('featured');
   const [platform, setPlatform] = useState<'all' | 'steam'>('all');
   const [page, setPage] = useState(1);
+  const [heroCatalogGames, setHeroCatalogGames] = useState<HeroCatalogGame[]>([]);
+  const { placements: heroPlacements } = useGameHeroPlacements();
 
   useEffect(() => {
     let active = true;
@@ -52,6 +59,17 @@ export const PcGamesPage: React.FC = () => {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void listLiveHeroCatalogGames(true).then((catalog) => { if (active) setHeroCatalogGames(catalog); }).catch(() => { if (active) setHeroCatalogGames([]); });
+    };
+    refresh();
+    window.addEventListener(CATALOG_UPDATED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    return () => { active = false; window.removeEventListener(CATALOG_UPDATED_EVENT, refresh); window.removeEventListener('focus', refresh); };
   }, []);
 
   useEffect(() => {
@@ -90,12 +108,15 @@ export const PcGamesPage: React.FC = () => {
   })), [debouncedQuery, genre, games, lang, platform, pricing, sort]);
   const pageData = useMemo(() => paginateCatalogItems(filtered, page, PAGE_SIZE), [filtered, page]);
   const { pageCount, page: currentPage, items: visible } = pageData;
+  const pcHeroSelection = useMemo(() => selectHeroGames(heroCatalogGames, heroPlacements, 'section', 'pc_official'), [heroCatalogGames, heroPlacements]);
+  const pcHeroSlides = useMemo(() => heroGamesToSlides(pcHeroSelection.games, lang, isArabic ? 'ألعاب PC' : 'PC Games', isArabic ? 'العب الآن' : 'Play now', isArabic ? 'التفاصيل' : 'Details'), [isArabic, lang, pcHeroSelection.games]);
 
   useEffect(() => {
     if (page > 1) window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) });
   }, [page]);
 
   return <main dir={isArabic ? 'rtl' : 'ltr'} className="mx-auto min-h-[70vh] w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+    {!failed && pcHeroSlides.length > 0 && <HeroShowcase slides={pcHeroSlides} prevLabel={isArabic ? 'الشريحة السابقة' : 'Previous slide'} nextLabel={isArabic ? 'الشريحة التالية' : 'Next slide'} appendFreeGameSlides={false} showFreeGamesTicker={false} />}
     <header className="relative isolate mb-7 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[var(--surface-container-high)] via-[var(--surface-container)] to-[var(--bg-canvas)] p-5 shadow-xl shadow-black/20 sm:p-8 lg:p-9">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04] [background-image:radial-gradient(circle_at_1px_1px,rgba(196,181,253,0.8)_1px,transparent_0)] [background-size:18px_18px]" />
       <div aria-hidden="true" className="pointer-events-none absolute -start-16 -top-20 h-64 w-64 rounded-full bg-violet-500/10 blur-3xl" />

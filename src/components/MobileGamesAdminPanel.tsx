@@ -16,6 +16,11 @@ import { useFormImagePaste } from '../hooks/useFormImagePaste';
 import { ImagePasteTargetSwitcher, PasteImageZone } from './PasteImageZone';
 import { OptionalGameDetailsFields } from './admin/OptionalGameDetailsFields';
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../utils/gameDetails';
+import { HeroPlacementControls } from './admin/HeroPlacementControls';
+import { HeroPlacementBadges } from './admin/HeroPlacementBadges';
+import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
+import { getGameHeroPlacement } from '../utils/gameHeroPlacements';
+import { setGameHeroPlacement } from '../services/gameHeroPlacementService';
 
 const PAGE_SIZE = 24;
 type ListingFilter = 'all' | 'store' | 'web' | 'database' | 'hidden' | 'featured';
@@ -58,7 +63,7 @@ function linkValidationMessage(code: string | null, isArabic: boolean): string {
   return isArabic ? 'تُقبل روابط HTTPS الآمنة فقط، دون iframe أو embed.' : 'Only safe HTTPS links are accepted; iframe/embed URLs are blocked.';
 }
 
-export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolean; canEdit: boolean; canDelete: boolean; showToast: Toast }> = ({ isArabic, canAdd, canEdit, canDelete, showToast }) => {
+export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolean; canEdit: boolean; canDelete: boolean; canManageHomepage: boolean; canManageSection: boolean; showToast: Toast }> = ({ isArabic, canAdd, canEdit, canDelete, canManageHomepage, canManageSection, showToast }) => {
   const [entries, setEntries] = useState<MobileAdminEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -66,6 +71,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
   const [coverFilter, setCoverFilter] = useState<CoverFilter>('all');
   const [page, setPage] = useState(1);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
+  const [requestedEditSlug, setRequestedEditSlug] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
@@ -75,6 +81,9 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
   const [rating, setRating] = useState(4.5);
   const [featured, setFeatured] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [homepageHeroEnabled, setHomepageHeroEnabled] = useState(false);
+  const [sectionHeroEnabled, setSectionHeroEnabled] = useState(false);
+  const { placements: heroPlacements } = useGameHeroPlacements();
   const [form, setForm] = useState<MobileAdminForm>(EMPTY_FORM);
   const [gameDetails, setGameDetails] = useState<OptionalGameDetails>(emptyOptionalGameDetails);
   const [formError, setFormError] = useState('');
@@ -115,7 +124,21 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    void refresh();
+    const handleRefresh = () => { void refresh(); };
+    window.addEventListener('playforge:catalog-updated', handleRefresh);
+    window.addEventListener('focus', handleRefresh);
+    return () => { window.removeEventListener('playforge:catalog-updated', handleRefresh); window.removeEventListener('focus', handleRefresh); };
+  }, []);
+  useEffect(() => {
+    const handleEditRequest = (event: Event) => {
+      const slugValue = (event as CustomEvent<{ slug?: string }>).detail?.slug;
+      if (slugValue) setRequestedEditSlug(slugValue);
+    };
+    window.addEventListener('playforge:admin-edit-mobile-game', handleEditRequest);
+    return () => window.removeEventListener('playforge:admin-edit-mobile-game', handleEditRequest);
+  }, []);
   useEffect(() => { setPage(1); }, [search, filter, coverFilter]);
 
   const visibleEntries = useMemo(() => entries.filter(({ game, source }) => {
@@ -138,17 +161,27 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
 
   const resetForm = () => {
     setEditingSlug(null); setTitle(''); setSlug(''); setSlugTouched(false); setSummaryAr(''); setSummaryEn(''); setCoverUrl('');
-    setRating(4.5); setFeatured(false); setHidden(false); setForm(EMPTY_FORM); setFormError(''); setCoverCompression(null); setCoverUploadError(null); setScreenshots([]); setScreenshotCompression(null);
+    setRating(4.5); setFeatured(false); setHidden(false); setHomepageHeroEnabled(false); setSectionHeroEnabled(false); setForm(EMPTY_FORM); setFormError(''); setCoverCompression(null); setCoverUploadError(null); setScreenshots([]); setScreenshotCompression(null);
     setGameDetails(emptyOptionalGameDetails());
   };
   const editEntry = ({ game }: MobileAdminEntry) => {
     setEditingSlug(game.slug); setTitle(game.title); setSlug(game.slug); setSlugTouched(true); setSummaryAr(game.summary_ar); setSummaryEn(game.summary_en);
     setCoverUrl(game.coverUrl); setRating(game.rating ?? 4.5); setFeatured(game.featured === true); setHidden(game.hidden === true);
+    setHomepageHeroEnabled(Boolean(getGameHeroPlacement(heroPlacements, 'mobile_official', game.slug, 'homepage')));
+    setSectionHeroEnabled(Boolean(getGameHeroPlacement(heroPlacements, 'mobile_official', game.slug, 'section')));
     setGameDetails(readOptionalGameDetails(game));
     setScreenshots([...(entries.find((entry) => entry.game.slug === game.slug)?.managed?.screenshots ?? [])]);
     setForm({ ...EMPTY_FORM, developer: game.developer, mode: game.mode, platforms: [...game.platforms], genre: game.genre, orientation: game.orientation, pricing: game.pricing, offlinePlayable: game.offlinePlayable, multiplayer: game.multiplayer, sizeLabel: game.sizeLabel, googlePlay: game.officialLinks.googlePlay ?? '', appStore: game.officialLinks.appStore ?? '', webPlay: game.officialLinks.webPlay ?? '', officialSite: game.officialLinks.officialSite ?? '' });
     setFormError(''); setCoverCompression(null); setCoverUploadError(null); setScreenshotCompression(null); formRef.current?.scrollIntoView({ behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches), block: 'start' });
   };
+
+  useEffect(() => {
+    if (!requestedEditSlug) return;
+    const entry = entries.find((item) => item.game.slug === requestedEditSlug);
+    if (!entry) return;
+    editEntry(entry);
+    setRequestedEditSlug(null);
+  }, [entries, requestedEditSlug]);
 
   const uploadCover = async (file: File) => {
     setCoverUploading(true);
@@ -222,6 +255,17 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
     const linkError = validateMobileGameLinks({ googlePlay: form.googlePlay, appStore: form.appStore, webPlay: form.webPlay, officialSite: form.officialSite }, form.platforms, form.mode);
     if (linkError) { setFormError(linkValidationMessage(linkError, isArabic)); return; }
     const existing = entries.find((entry) => entry.game.slug === editingSlug)?.managed ?? undefined;
+    const previousHomepage = Boolean(editingSlug && getGameHeroPlacement(heroPlacements, 'mobile_official', editingSlug, 'homepage'));
+    const previousSection = Boolean(editingSlug && getGameHeroPlacement(heroPlacements, 'mobile_official', editingSlug, 'section'));
+    const slugChanged = Boolean(editingSlug && editingSlug !== cleanSlug);
+    if (slugChanged && previousHomepage && !canManageHomepage) {
+      setFormError(text('يلزم مسؤول هيرو الصفحة الرئيسية لنقل التعيين قبل تغيير الرابط المختصر.', 'Homepage Hero access is required to move this assignment before changing the slug.'));
+      return;
+    }
+    if (slugChanged && previousSection && !canManageSection) {
+      setFormError(text('يلزم مسؤول ألعاب الهاتف لنقل تعيين هيرو القسم قبل تغيير الرابط المختصر.', 'Mobile-section access is required to move this assignment before changing the slug.'));
+      return;
+    }
     const metadata = mobileFormToMetadata({ ...form }, {
       id: existing?.id ?? `mobile-admin-${cleanSlug}`, slug: cleanSlug, title: title.trim(), rating,
       summary_ar: summaryAr.trim(), summary_en: summaryEn.trim(), coverUrl: coverUrl.trim(),
@@ -239,6 +283,22 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
     setSaving(true); setFormError('');
     try {
       await dataProvider.saveManagedGame(managed, existing ? 'edit' : 'add');
+      const placementsToSync = [
+        { placement: 'homepage' as const, allowed: canManageHomepage, previous: previousHomepage, next: homepageHeroEnabled },
+        { placement: 'section' as const, allowed: canManageSection, previous: previousSection, next: sectionHeroEnabled },
+      ];
+      for (const item of placementsToSync) {
+        if (!item.allowed || (!slugChanged && item.previous === item.next)) continue;
+        if (slugChanged && item.previous && editingSlug) {
+          await setGameHeroPlacement({ catalog: 'mobile_official', slug: editingSlug, placement: item.placement, enabled: false });
+        }
+        if (item.next) {
+          const previousPlacement = editingSlug ? getGameHeroPlacement(heroPlacements, 'mobile_official', editingSlug, item.placement) : undefined;
+          await setGameHeroPlacement({ catalog: 'mobile_official', slug: cleanSlug, placement: item.placement, enabled: true, displayOrder: previousPlacement?.display_order });
+        } else if (item.previous && !slugChanged) {
+          await setGameHeroPlacement({ catalog: 'mobile_official', slug: cleanSlug, placement: item.placement, enabled: false });
+        }
+      }
       void logAdminActivity({ section: 'mobile_games', action: existing ? 'update' : 'create', targetId: existing?.id ?? managed.slug, targetTitle: managed.title_en, details: { cover: Boolean(coverUrl), mode: form.mode, platforms: form.platforms } });
       clearMobileGameCatalogCache();
       await refresh();
@@ -282,7 +342,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
   const formToggles = [
     { key: 'offlinePlayable' as const, checked: form.offlinePlayable, label: text('بدون إنترنت', 'Offline playable') },
     { key: 'multiplayer' as const, checked: form.multiplayer, label: text('جماعية', 'Multiplayer') },
-    { key: 'featured' as const, checked: featured, label: text('مميزة', 'Featured') },
+    { key: 'featured' as const, checked: featured, label: text('مميزة في ترتيب الكتالوج', 'Featured in catalog order') },
     { key: 'hidden' as const, checked: hidden, label: text('مخفية', 'Hidden') },
   ];
 
@@ -344,6 +404,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
           <button type="button" aria-label={text('إزالة لقطة الشاشة', 'Remove screenshot')} title={text('إزالة لقطة الشاشة', 'Remove screenshot')} onClick={() => setScreenshots((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="absolute right-1 top-1 z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full border border-white/80 bg-rose-600 text-xl font-bold leading-none text-white shadow-lg ring-2 ring-black/50 transition-colors hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">×</button>
         </div>)}
       </div>}
+      <HeroPlacementControls isArabic={isArabic} catalog="mobile_official" homepageEnabled={homepageHeroEnabled} sectionEnabled={sectionHeroEnabled} canManageHomepage={canManageHomepage} canManageSection={canManageSection} hidden={hidden} hasBanner={Boolean(coverUrl)} onHomepageChange={setHomepageHeroEnabled} onSectionChange={setSectionHeroEnabled} />
       <div className="grid gap-2 sm:grid-cols-2">{formToggles.map(({ key, checked, label }) => <label key={key} className="inline-flex min-h-11 min-w-0 items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs"><input type="checkbox" checked={checked} onChange={(event) => { const value = event.target.checked; if (key === 'featured') setFeatured(value); else if (key === 'hidden') setHidden(value); else setForm((current) => ({ ...current, [key]: value })); }} />{label}</label>)}</div>
       {formError && <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-xs text-rose-500">{formError}</p>}
       <div className="grid gap-2 sm:flex sm:flex-wrap"><button type="submit" disabled={saving || coverUploading || screenshotsUploading || (editingSlug ? !canModifyEntry(entries.find((entry) => entry.game.slug === editingSlug) ?? { game: {} as MobileGame, managed: null, source: 'builtin' }) : !canAdd)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] disabled:opacity-50"><Check aria-hidden="true" className="h-4 w-4" />{saving ? text('جارٍ الحفظ...', 'Saving...') : text('حفظ', 'Save')}</button>{editingSlug && <button type="button" onClick={resetForm} className="min-h-11 rounded-lg border border-[var(--border-hairline)] px-4 py-2.5 text-xs font-semibold">{text('إلغاء التعديل', 'Cancel edit')}</button>}</div>
@@ -378,9 +439,10 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
               <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
                 <span className={`rounded-full px-2 py-1 ${entry.source === 'database' ? 'bg-violet-500/15 text-violet-500' : 'bg-slate-500/15 text-[var(--text-secondary)]'}`}>{entry.source === 'database' ? text('قاعدة البيانات', 'Database') : text('مدمجة', 'Built-in')}</span>
                 <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">{platformsLabel}</span>
-                {game.featured && <span className="rounded-full bg-amber-500/15 px-2 py-1 text-amber-500">{text('مميزة', 'Hero')}</span>}
+                {game.featured && <span className="rounded-full bg-amber-500/15 px-2 py-1 text-amber-500">{text('مميزة في الكتالوج', 'Catalog featured')}</span>}
                 {game.hidden && <span className="rounded-full bg-rose-500/15 px-2 py-1 text-rose-500">{text('مخفية', 'Hidden')}</span>}
               </div>
+              <HeroPlacementBadges isArabic={isArabic} catalog="mobile_official" slug={game.slug} hidden={game.hidden === true} placements={heroPlacements} />
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">

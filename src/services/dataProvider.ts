@@ -35,6 +35,7 @@ import { isCatalogEntryVisible } from '../utils/catalogVisibility';
 import { filterVisibleBaseWebGames } from '../utils/webCatalogVisibility';
 import { mergeOfficialPcGamesForAdmin } from '../utils/pcGameCatalog';
 import { optionalControlsToBindings, readOptionalGameDetails } from '../utils/gameDetails';
+import { notifyCatalogUpdated } from './catalogInvalidation';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
@@ -512,15 +513,21 @@ export const dataProvider = {
           false;
         return {
           ...g,
-          external_url: fallback ? fallback.external_url : g.external_url,
-          platform: fallback ? fallback.platform : g.platform,
-          genres: fallback?.genres ?? g.genres ?? [g.genre],
+          title_en: g.title_en?.trim() ? g.title_en : fallback?.title_en ?? g.title_en,
+          title_ar: g.title_ar?.trim() ? g.title_ar : fallback?.title_ar ?? g.title_ar,
+          summary_en: g.summary_en?.trim() ? g.summary_en : fallback?.summary_en ?? g.summary_en,
+          summary_ar: g.summary_ar?.trim() ? g.summary_ar : fallback?.summary_ar ?? g.summary_ar,
+          external_url: g.external_url?.trim() ? g.external_url : fallback?.external_url ?? g.external_url,
+          platform: g.platform?.trim() ? g.platform : fallback?.platform ?? g.platform,
+          genre: g.genre?.trim() ? g.genre : fallback?.genre ?? g.genre,
+          tags: g.tags?.length ? g.tags : fallback?.tags ?? [],
+          genres: g.genres?.length ? g.genres : fallback?.genres ?? g.genres ?? [g.genre],
           allow_iframe: allowIframe,
           embeddable: allowIframe,
-          rating: fallback?.rating ?? g.rating ?? 4.7,
-          releaseYear: fallback?.releaseYear ?? g.releaseYear ?? '2025',
-          featured: fallback?.featured ?? g.featured ?? false,
-          cover_url: fallback?.cover_url || g.cover_url || generateTitleCover(g.title_en, g.genre),
+          rating: typeof g.rating === 'number' ? g.rating : fallback?.rating ?? 4.7,
+          releaseYear: g.releaseYear ?? fallback?.releaseYear ?? '2025',
+          featured: g.featured ?? fallback?.featured ?? false,
+          cover_url: g.cover_url?.trim() ? g.cover_url : fallback?.cover_url || generateTitleCover(g.title_en, g.genre),
           screenshots: g.screenshots?.length ? g.screenshots : fallback?.screenshots ?? [],
           playMode: 'external' as const,
           category: 'browser' as const,
@@ -1054,6 +1061,7 @@ export const dataProvider = {
     });
     if (error) throw error;
     if (!data) throw new Error('The saved game record was not returned.');
+    notifyCatalogUpdated();
     return data as ManagedGame;
   },
 
@@ -1074,6 +1082,7 @@ export const dataProvider = {
     if (fetchError) throw fetchError;
     const { error } = await supabase.from('managed_games').delete().eq('id', game.id);
     if (error) throw error;
+    notifyCatalogUpdated();
 
     const candidates = [
       removedGame.cover_url,

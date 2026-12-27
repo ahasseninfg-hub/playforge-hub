@@ -20,6 +20,11 @@ import { filterMobileGames, paginateMobileGames, type MobileGameModeFilter, type
 import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
 import { ResponsivePagination } from '../components/ResponsivePagination';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
+import { HeroShowcase } from '../components/HeroShowcase';
+import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
+import { CATALOG_UPDATED_EVENT } from '../services/catalogInvalidation';
+import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
+import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
 
 const PAGE_SIZE = 24;
 const GENRES: MobileGameGenre[] = ['action', 'battle_royale', 'racing', 'puzzle', 'sports', 'strategy', 'rpg', 'arcade_io'];
@@ -101,6 +106,8 @@ export const MobileGamesPage: React.FC = () => {
   const [multiplayerOnly, setMultiplayerOnly] = useState(false);
   const [sort, setSort] = useState<MobileGameSort>('featured');
   const [page, setPage] = useState(1);
+  const [heroCatalogGames, setHeroCatalogGames] = useState<HeroCatalogGame[]>([]);
+  const { placements: heroPlacements } = useGameHeroPlacements();
 
   const loadCatalog = async (refresh = false) => {
     setLoading(true);
@@ -109,7 +116,23 @@ export const MobileGamesPage: React.FC = () => {
     catch { setLoadError(true); }
     finally { setLoading(false); }
   };
-  useEffect(() => { void loadCatalog(); }, []);
+  useEffect(() => {
+    void loadCatalog();
+    const refresh = () => { void loadCatalog(true); };
+    window.addEventListener(CATALOG_UPDATED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    return () => { window.removeEventListener(CATALOG_UPDATED_EVENT, refresh); window.removeEventListener('focus', refresh); };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void listLiveHeroCatalogGames(true).then((catalog) => { if (active) setHeroCatalogGames(catalog); }).catch(() => { if (active) setHeroCatalogGames([]); });
+    };
+    refresh();
+    window.addEventListener(CATALOG_UPDATED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    return () => { active = false; window.removeEventListener(CATALOG_UPDATED_EVENT, refresh); window.removeEventListener('focus', refresh); };
+  }, []);
   useEffect(() => {
     if (requestedMode && !['all', 'store', 'web'].includes(requestedMode)) {
       setSearchParams((current) => { const next = new URLSearchParams(current); next.delete('mode'); return next; }, { replace: true });
@@ -119,6 +142,8 @@ export const MobileGamesPage: React.FC = () => {
   useEffect(() => { if (page > 1) window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) }); }, [page]);
 
   const filteredGames = useMemo(() => filterMobileGames(games, { mode, query, platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort }), [games, mode, query, platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort]);
+  const mobileHeroSelection = useMemo(() => selectHeroGames(heroCatalogGames, heroPlacements, 'section', 'mobile_official'), [heroCatalogGames, heroPlacements]);
+  const mobileHeroSlides = useMemo(() => heroGamesToSlides(mobileHeroSelection.games, lang, isArabic ? 'ألعاب الهاتف' : 'Mobile Games', isArabic ? 'العب الآن' : 'Play now', isArabic ? 'التفاصيل' : 'Details'), [isArabic, lang, mobileHeroSelection.games]);
   const pageData = useMemo(() => paginateMobileGames(filteredGames, page, PAGE_SIZE), [filteredGames, page]);
   const storeCount = games.filter((game) => game.platforms.some((value) => value === 'android' || value === 'ios')).length;
   const webCount = games.filter((game) => game.platforms.includes('mobile_web')).length;
@@ -137,6 +162,7 @@ export const MobileGamesPage: React.FC = () => {
 
   return <main dir={isArabic ? 'rtl' : 'ltr'} className="relative isolate mx-auto min-h-[70vh] w-full max-w-7xl overflow-hidden px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute -top-20 start-1/4 h-72 w-72 rounded-full bg-[var(--accent-soft)] blur-[110px]" /><div className="absolute end-0 top-64 h-72 w-72 rounded-full bg-[var(--accent-soft)] blur-[100px]" /></div>
+    {!loadError && mobileHeroSlides.length > 0 && <HeroShowcase slides={mobileHeroSlides} prevLabel={isArabic ? 'الشريحة السابقة' : 'Previous slide'} nextLabel={isArabic ? 'الشريحة التالية' : 'Next slide'} appendFreeGameSlides={false} showFreeGamesTicker={false} />}
     <header className="relative isolate mb-7 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[var(--surface-container-high)] via-[var(--surface-container)] to-[var(--bg-canvas)] px-5 py-7 shadow-xl shadow-black/20 sm:px-8 sm:py-9">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04] [background-image:radial-gradient(circle_at_1px_1px,rgba(196,181,253,0.8)_1px,transparent_0)] [background-size:18px_18px]" />
       <div aria-hidden="true" className="pointer-events-none absolute -start-16 -top-20 h-60 w-60 rounded-full bg-violet-500/10 blur-3xl" />

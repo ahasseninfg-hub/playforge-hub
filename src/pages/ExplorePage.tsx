@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Users } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
@@ -22,6 +22,10 @@ import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
 import { filterCatalogItems } from '../utils/catalogFiltering';
 import { ResponsivePagination } from '../components/ResponsivePagination';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
+import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
+import { CATALOG_UPDATED_EVENT, clearLiveCatalogCaches } from '../services/catalogInvalidation';
+import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
+import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
 
 interface ExplorePageProps {
   showHero?: boolean;
@@ -61,10 +65,10 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { favoriteIds } = useFavorites();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [externalGames, setExternalGames] = useState<ExternalGame[]>([]);
+  const [heroCatalogGames, setHeroCatalogGames] = useState<HeroCatalogGame[]>([]);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [freeGamesData, setFreeGamesData] = useState<FreeGamesData | null>(null);
@@ -82,18 +86,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [sortBy, setSortBy] = useState<'featured' | 'rating' | 'newest' | 'title' | 'difficulty'>('featured');
   const [gamePage, setGamePage] = useState(1);
   const [homeCategory, setHomeCategory] = useState<HomeCategoryTab>('all');
-
-
-  const heroRotationSeed = useMemo(() => {
-    try {
-      const previous = Number(localStorage.getItem('playforge_hero_rotation_seed') || 0);
-      const next = previous + 1 + Math.floor(Math.random() * 997);
-      localStorage.setItem('playforge_hero_rotation_seed', String(next));
-      return String(next);
-    } catch {
-      return String(Date.now());
-    }
-  }, []);
+  const { placements: heroPlacements } = useGameHeroPlacements();
 
   useEffect(() => {
     setSearch(urlQuery);
@@ -106,17 +99,37 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
 
   useEffect(() => {
     let active = true;
-    dataProvider.listExternalGames()
-      .then((games) => {
-        if (!active) return;
-        setExternalGames(games);
-      })
-      .catch(() => { if (active) setExternalGames([]); })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const refresh = () => {
+      clearLiveCatalogCaches();
+      dataProvider.listExternalGames()
+        .then((games) => { if (active) setExternalGames(games); })
+        .catch(() => { if (active) setExternalGames([]); })
+        .finally(() => { if (active) setLoading(false); });
+    };
+    refresh();
+    window.addEventListener(CATALOG_UPDATED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
     return () => {
       active = false;
+      window.removeEventListener(CATALOG_UPDATED_EVENT, refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void listLiveHeroCatalogGames(true)
+        .then((games) => { if (active) setHeroCatalogGames(games); })
+        .catch(() => { if (active) setHeroCatalogGames([]); });
+    };
+    refresh();
+    window.addEventListener(CATALOG_UPDATED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener(CATALOG_UPDATED_EVENT, refresh);
+      window.removeEventListener('focus', refresh);
     };
   }, []);
 
@@ -354,68 +367,22 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     if (gamePage > 1) window.scrollTo({ top: 0, behavior: getMobileScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches) });
   }, [gamePage]);
 
-  // Session-specific ranking keeps admin-featured picks first and varies the remaining pool.
+  // Hero lists use explicit placements; a capped deterministic fallback is used only when none are assigned.
+  const homepageHeroSelection = useMemo(
+    () => selectHeroGames(heroCatalogGames, heroPlacements, 'homepage'),
+    [heroCatalogGames, heroPlacements]
+  );
   const homeHeroSlides = useMemo<HeroSlide[]>(() => {
-    const rank = (value: string) => {
-      let hash = Number(heroRotationSeed) >>> 0;
-      for (let i = 0; i < value.length; i += 1) {
-        hash = Math.imul(hash ^ value.charCodeAt(i), 16777619) >>> 0;
-      }
-      return hash;
-    };
-    const topArcade = [...externalGames]
-      .filter((game) => game.cover_url?.length > 0)
-      .sort(
-        (a, b) =>
-          Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
-          (b.rating ?? 0) - (a.rating ?? 0) ||
-          rank(a.id) - rank(b.id)
-      )
-      .slice(0, 10);
-    return topArcade.map((a) => ({
-      id: `hero-web-${a.id}`,
-      title: a.title_en,
-      imageSrc: a.cover_url,
-      genre: a.genre,
-      tags: a.tags,
-      kicker: `${t.nav.explore} · ${t.genres[a.genre] ?? a.genre}`,
-      tagline: lang === 'ar' ? a.summary_ar : a.summary_en,
-      metaSegments: [
-        getPlatformLabel(a.platform, lang),
-        a.playtime_label,
-        typeof a.rating === 'number' ? `★ ${a.rating.toFixed(1)}` : '60 FPS',
-      ].filter((segment): segment is string => Boolean(segment)),
-      primaryLabel: t.home.playInstantly,
-      secondaryLabel: t.home.heroViewDetails,
-      onPrimaryAction: () => navigate(`/game/${a.slug}`),
-      onSecondaryAction: () => navigate('/web-arcade'),
-    }));
-  }, [externalGames, heroRotationSeed, lang, navigate, t]);
+    return heroGamesToSlides(homepageHeroSelection.games, lang, t.nav.explore, t.home.playInstantly, t.home.heroViewDetails);
+  }, [homepageHeroSelection.games, lang, t]);
 
-  // Dynamic Web Arcade spotlight pool
+  const arcadeHeroSelection = useMemo(
+    () => selectHeroGames(heroCatalogGames, heroPlacements, 'section', 'web_arcade'),
+    [heroCatalogGames, heroPlacements]
+  );
   const arcadeHeroSlides = useMemo<HeroSlide[]>(() => {
-    return [...sortedExternalCatalog]
-      .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
-      .slice(0, 20)
-      .map((g) => ({
-        id: `arcade-hero-${g.id}`,
-        title: g.title_en,
-        imageSrc: g.cover_url,
-        genre: g.genre,
-        tags: g.tags,
-        kicker: `${t.nav.explore} · ${getPlatformLabel(g.platform, lang)}`,
-        tagline: lang === 'ar' ? g.summary_ar : g.summary_en,
-        metaSegments: [
-          t.genres[g.genre] ?? g.genre,
-          g.playtime_label,
-          typeof g.rating === 'number' ? `★ ${g.rating.toFixed(1)}` : 'HTML5 / WebGL2',
-        ].filter((segment): segment is string => Boolean(segment)),
-        primaryLabel: t.home.playInstantly,
-        secondaryLabel: t.home.heroViewDetails,
-        onPrimaryAction: () => navigate(`/game/${g.slug}`),
-        onSecondaryAction: () => navigate(`/game/${g.slug}`),
-      }));
-  }, [sortedExternalCatalog, lang, navigate, t]);
+    return heroGamesToSlides(arcadeHeroSelection.games, lang, t.nav.explore, t.home.playInstantly, t.home.heroViewDetails);
+  }, [arcadeHeroSelection.games, lang, t]);
 
   const editorsPicksHome = useMemo(() => sortedExternalCatalog.slice(0, 12), [sortedExternalCatalog]);
 
@@ -454,6 +421,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               nextLabel={t.home.heroNextSlide}
               freeGamesData={freeGamesData}
               freeGamesLoading={freeGamesLoading}
+              appendFreeGameSlides={false}
             />
           )}
 
@@ -573,6 +541,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
               nextLabel={t.home.heroNextSlide}
               freeGamesData={freeGamesData}
               freeGamesLoading={freeGamesLoading}
+              appendFreeGameSlides={false}
             />
           )}
 

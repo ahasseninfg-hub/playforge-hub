@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminAccess, ManagedGame } from '../types';
+import type { AdminAccess, ExternalGame, ManagedGame } from '../types';
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   getPcGameCatalog: vi.fn(),
+  getWebArcadeCatalog: vi.fn(),
 }));
 
 vi.mock('./supabaseClient', () => ({
@@ -15,6 +16,7 @@ vi.mock('./supabaseClient', () => ({
 vi.mock('./catalogService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./catalogService')>()),
   getPcGameCatalog: mocks.getPcGameCatalog,
+  getWebArcadeCatalog: mocks.getWebArcadeCatalog,
 }));
 
 import { dataProvider } from './dataProvider';
@@ -63,12 +65,12 @@ const managedPcGame: ManagedGame = {
   payload: { officialStoreLinks: [{ platform: 'Steam', url: staticPcGame.officialUrl }] },
 };
 
-function mockManagedRows(rows: ManagedGame[]) {
-  const query = {
+function mockManagedRows(rows: ManagedGame[], externalRows: ExternalGame[] = []) {
+  mocks.from.mockImplementation((table: string) => ({
     select: vi.fn().mockReturnThis(),
-    order: vi.fn().mockResolvedValue({ data: rows, error: null }),
-  };
-  mocks.from.mockReturnValue(query);
+    eq: vi.fn().mockReturnThis(),
+    order: vi.fn().mockResolvedValue({ data: table === 'external_games' ? externalRows : table === 'managed_games' ? rows : [], error: null }),
+  }));
 }
 
 describe('Admin PC catalog data provider', () => {
@@ -78,6 +80,8 @@ describe('Admin PC catalog data provider', () => {
       resolveAdminAccess({ email: 'owner@example.test', configuredOwnerEmail: 'owner@example.test' }) as AdminAccess
     );
     vi.mocked(getPcGameCatalog).mockResolvedValue([staticPcGame]);
+    vi.mocked(mocks.getWebArcadeCatalog).mockResolvedValue([]);
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
     mockManagedRows([]);
   });
 
@@ -136,5 +140,36 @@ describe('Admin PC catalog data provider', () => {
     });
     const savedRecord = mocks.rpc.mock.calls[0][1].p_game as ManagedGame;
     expect(savedRecord).not.toHaveProperty('id');
+  });
+
+  it('uses live external-game database fields instead of matching static seed values', async () => {
+    const staticWebGame: ExternalGame = {
+      id: 'web-static-1', slug: 'live-override-game', title_ar: 'عنوان ثابت', title_en: 'Static title',
+      summary_ar: 'وصف ثابت', summary_en: 'Static description', guide_ar: '', guide_en: '', tips_ar: [], tips_en: [], controls_json: [],
+      external_url: 'https://static.example/game', platform: 'web', genre: 'Puzzle', genres: ['Puzzle'],
+      cover_url: 'https://static.example/cover.png', screenshots: [], tags: ['Static'], created_at: '2020-01-01T00:00:00Z', rating: 3.2,
+    };
+    const liveWebGame: ExternalGame = {
+      ...staticWebGame,
+      title_ar: 'عنوان حي', title_en: 'Live database title',
+      summary_ar: 'وصف حي', summary_en: 'Live database description',
+      external_url: 'https://live.example/game', genre: 'Action', genres: ['Action'], tags: ['Database'],
+      cover_url: 'https://live.example/cover.png', rating: 4.9,
+    };
+    vi.mocked(mocks.getWebArcadeCatalog).mockResolvedValue([staticWebGame]);
+    mockManagedRows([], [liveWebGame]);
+
+    const games = await dataProvider.listExternalGames();
+
+    expect(games).toHaveLength(1);
+    expect(games[0]).toMatchObject({
+      title_en: 'Live database title',
+      summary_en: 'Live database description',
+      external_url: 'https://live.example/game',
+      genre: 'Action',
+      tags: ['Database'],
+      cover_url: 'https://live.example/cover.png',
+      rating: 4.9,
+    });
   });
 });

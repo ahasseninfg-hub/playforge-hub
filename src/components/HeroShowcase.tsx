@@ -11,7 +11,6 @@ import { GameCoverImage } from './GameCoverImage';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { FreeGamesData } from '../services/freeGamesService';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
-import { formatCompactCounter } from '../utils/mobileLayout';
 
 type HeroSlideKind = 'free-now' | 'upcoming-free';
 
@@ -44,9 +43,25 @@ export interface HeroShowcaseProps {
   nextLabel?: string;
   freeGamesData?: FreeGamesData | null;
   freeGamesLoading?: boolean;
+  appendFreeGameSlides?: boolean;
+  showFreeGamesTicker?: boolean;
 }
 
 const DEFAULT_INTERVAL_MS = 4000;
+
+function safeExternalHref(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function formatHeroSlideCounter(current: number, total: number): string {
+  return `${String(current).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+}
 
 function formatOfferDate(value: string | null | undefined, lang: 'ar' | 'en'): string | null {
   if (!value) return null;
@@ -77,6 +92,8 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   nextLabel = 'Next featured game',
   freeGamesData = null,
   freeGamesLoading = false,
+  appendFreeGameSlides = true,
+  showFreeGamesTicker = true,
 }) => {
   const { lang } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -89,7 +106,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   const timerStartedAt = useRef<number | null>(null);
 
   const freeSlides = useMemo<HeroSlide[]>(() => {
-    if (!freeGamesData) return [];
+    if (!appendFreeGameSlides || !freeGamesData) return [];
     const liveSlides = freeGamesData.liveGiveaways.slice(0, 3).map((game) => ({
       id: `hero-free-now-${game.id}`,
       title: game.title,
@@ -118,13 +135,14 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
       primaryHref: '/free-games',
     }));
     return [...liveSlides, ...upcomingSlides];
-  }, [freeGamesData, lang]);
+  }, [appendFreeGameSlides, freeGamesData, lang]);
 
   const allSlides = useMemo(() => [...slides, ...freeSlides], [slides, freeSlides]);
 
   const count = allSlides.length;
   const safeIndex = count > 0 ? activeIndex % count : 0;
   const current = allSlides[safeIndex];
+  const externalPrimaryHref = current?.kind === 'free-now' ? null : safeExternalHref(current?.primaryHref ?? undefined);
   const newsItems = useMemo(() => {
     if (!freeGamesData) return [];
     return [
@@ -390,6 +408,16 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                   <Gift className="h-4 w-4" aria-hidden="true" />
                   <span>{current.primaryLabel}</span>
                 </a>
+              ) : externalPrimaryHref ? (
+                <a
+                  href={externalPrimaryHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-tactile inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)] sm:px-5 sm:text-sm"
+                >
+                  <Play className="h-4 w-4 fill-current rtl:rotate-180" aria-hidden="true" />
+                  <span>{current.primaryLabel}</span>
+                </a>
               ) : (
                 <Link
                   to={current.primaryHref}
@@ -472,11 +500,11 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
               })}
             </div>
 
-            <span className="font-mono-tabular hidden text-[11px] font-medium text-[#CBD5E1] sm:inline">
-              {formatCompactCounter(safeIndex + 1, count)}
+            <span dir="ltr" className="font-mono-tabular hidden text-[11px] font-medium tabular-nums text-[#CBD5E1] sm:inline">
+              {formatHeroSlideCounter(safeIndex + 1, count)}
             </span>
-            <span className="font-mono-tabular rounded-full border border-white/15 bg-[#090B0E]/75 px-3 py-2 text-[11px] font-bold text-white sm:hidden" aria-live="polite">
-              {String(safeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+            <span dir="ltr" className="font-mono-tabular rounded-full border border-white/15 bg-[#090B0E]/75 px-3 py-2 text-[11px] font-bold tabular-nums text-white sm:hidden" aria-live="polite">
+              {formatHeroSlideCounter(safeIndex + 1, count)}
             </span>
             <button type="button" onClick={goNext} aria-label={nextLabel} className="inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#090B0E]/75 text-white backdrop-blur-md transition hover:border-white/40 hover:bg-[#090B0E]/95">
               <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
@@ -485,7 +513,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
         )}
       </div>
 
-      <div
+      {showFreeGamesTicker && <div
         aria-label={lang === 'ar' ? 'آخر أخبار الألعاب المجانية' : 'Free games news'}
         className="mt-3 flex h-[76px] min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 sm:gap-3 sm:px-4"
       >
@@ -529,7 +557,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
             {lang === 'ar' ? 'اكتشف أحدث الألعاب المجانية والعروض القادمة' : 'Explore current giveaways and upcoming free games'}
           </Link>
         )}
-      </div>
+      </div>}
     </section>
   );
 };

@@ -91,6 +91,7 @@ vi.mock('../services/freeGamesService', () => ({
     sources: { gamerpower: { status: 'ok' }, epic: { status: 'ok' }, freetogame: { status: 'ok' } },
   }),
 }));
+vi.mock('../services/heroCatalogService', () => ({ listLiveHeroCatalogGames: vi.fn().mockResolvedValue([]) }));
 vi.mock('../services/developerEmailService', () => ({
   listDeveloperEmailRecipients: vi.fn().mockResolvedValue([]),
   listDeveloperEmailLogs: vi.fn().mockResolvedValue([]),
