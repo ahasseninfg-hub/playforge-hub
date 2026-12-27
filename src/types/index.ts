@@ -126,6 +126,7 @@ export const ADMIN_SCOPE_KEYS = [
   'manage_mobile_games',
   'manage_game_submissions',
   'manage_featured_games',
+  'send_developer_emails',
   'manage_complaints',
   'manage_announcements',
   'manage_settings',
@@ -210,6 +211,40 @@ export interface GameSubmission {
   email_notification_status: string;
   created_at: string;
   updated_at: string;
+}
+
+export type DeveloperEmailSourceType = 'submission' | 'promotion_request' | 'manual';
+export type DeveloperEmailTemplateKey = 'spotlight_invite' | 'promotion_followup' | 'developer_update' | 'custom';
+export type DeveloperEmailStatus = 'sent' | 'failed';
+export type DeveloperEmailLanguage = 'ar' | 'en';
+
+export interface DeveloperEmailRecipient {
+  source_type: Exclude<DeveloperEmailSourceType, 'manual'>;
+  source_id: string;
+  recipient_email: string;
+  recipient_name: string | null;
+  game_title: string | null;
+  source_url: string | null;
+  source_status: string;
+  language: DeveloperEmailLanguage;
+  source_created_at: string;
+}
+
+export interface DeveloperEmailLog {
+  id: string;
+  sender_user_id: string | null;
+  sender_email: string | null;
+  recipient_email: string;
+  recipient_name: string | null;
+  game_title: string | null;
+  template_key: DeveloperEmailTemplateKey;
+  language: DeveloperEmailLanguage;
+  subject: string;
+  body_text: string;
+  status: DeveloperEmailStatus;
+  provider_message_id: string | null;
+  error_summary: string | null;
+  created_at: string;
 }
 
 export interface DeveloperPublishedGame extends Omit<GameSubmission, 'user_id' | 'contact_email' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'email_notification_status' | 'status'> {

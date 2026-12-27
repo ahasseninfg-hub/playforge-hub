@@ -143,6 +143,23 @@ describe('resolveAdminAccess', () => {
     expect(legacyModerator.scopes.manage_featured_games).toBe(false);
   });
 
+  it('grants developer email access only through explicit scope or platform ownership', () => {
+    const explicitlyGranted = resolveAdminAccess({
+      email: 'outreach@example.com',
+      adminRow: { role: 'moderator', permissions: fullPermissions },
+      adminScopes: { send_developer_emails: true },
+    });
+    const legacyModerator = resolveAdminAccess({
+      email: 'legacy-outreach@example.com',
+      adminRow: { role: 'moderator', permissions: fullPermissions },
+    });
+    const owner = resolveAdminAccess({ email: 'owner@example.com', configuredOwnerEmail: 'owner@example.com' });
+
+    expect(hasAdminScope(explicitlyGranted.scopes, 'send_developer_emails')).toBe(true);
+    expect(hasAdminScope(legacyModerator.scopes, 'send_developer_emails')).toBe(false);
+    expect(hasAdminScope(owner.scopes, 'send_developer_emails')).toBe(true);
+  });
+
   it('preserves inbox access for platform moderators and denies it to unrelated scopes', () => {
     const platformModerator = resolveAdminAccess({
       email: 'pc@example.com',

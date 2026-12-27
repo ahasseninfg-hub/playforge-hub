@@ -72,7 +72,7 @@ function renderPanel(isArabic = false) {
   return render(<MemoryRouter><GameSubmissionsAdminPanel
     isArabic={isArabic}
     isOwner={false}
-    scopes={{ manage_web_games: true, manage_pc_games: true, manage_mobile_games: true, manage_game_submissions: false, manage_featured_games: false, manage_complaints: false, manage_announcements: false, manage_settings: false }}
+    scopes={{ manage_web_games: true, manage_pc_games: true, manage_mobile_games: true, manage_game_submissions: false, manage_featured_games: false, send_developer_emails: false, manage_complaints: false, manage_announcements: false, manage_settings: false }}
     onPendingCountChange={vi.fn()}
     showToast={vi.fn()}
   /></MemoryRouter>);
@@ -128,7 +128,7 @@ describe('Game Submissions email composer', () => {
   it('keeps rejection reason in the database, previews the email note, and does not roll back the saved decision on email failure', async () => {
     const showToast = vi.fn();
     render(<MemoryRouter><GameSubmissionsAdminPanel
-      isArabic={false} isOwner={false} scopes={{ manage_web_games: true, manage_pc_games: false, manage_mobile_games: false, manage_game_submissions: false, manage_featured_games: false, manage_complaints: false, manage_announcements: false, manage_settings: false }}
+      isArabic={false} isOwner={false} scopes={{ manage_web_games: true, manage_pc_games: false, manage_mobile_games: false, manage_game_submissions: false, manage_featured_games: false, send_developer_emails: false, manage_complaints: false, manage_announcements: false, manage_settings: false }}
       onPendingCountChange={vi.fn()} showToast={showToast}
     /></MemoryRouter>);
     await screen.findByText('Star Trail');

@@ -42,6 +42,11 @@ const developerRightsTicket = {
 function configureFetch(options: {
   scope?: boolean;
   featuredScope?: boolean;
+  developerEmailScope?: boolean;
+  owner?: boolean;
+  duplicateEmail?: boolean;
+  outreachLogs?: Array<{ created_at: string }>;
+  polishResult?: { subject: string; bodyText: string };
   supportAccess?: boolean;
   reviewedBy?: string;
   resendStatus?: number;
@@ -78,8 +83,18 @@ function configureFetch(options: {
     if (url.includes('/rest/v1/game_submissions?')) return Response.json(rows);
     if (url.endsWith('/rest/v1/rpc/has_admin_scope')) {
       const body = JSON.parse(String(init?.body ?? '{}')) as { required_scope?: string };
-      return Response.json(body.required_scope === 'manage_featured_games' ? options.featuredScope ?? true : options.scope ?? true);
+      if (body.required_scope === 'manage_featured_games') return Response.json(options.featuredScope ?? true);
+      if (body.required_scope === 'send_developer_emails') return Response.json(options.developerEmailScope ?? options.scope ?? true);
+      return Response.json(options.scope ?? true);
     }
+    if (url.endsWith('/rest/v1/rpc/is_platform_owner')) return Response.json(options.owner ?? false);
+    if (url.endsWith('/rest/v1/rpc/consume_developer_email_polish_rate_limit')) return Response.json(true);
+    if (url.includes('/rest/v1/developer_email_logs?')) {
+      const requestUrl = new URL(url);
+      if (requestUrl.searchParams.has('status')) return Response.json(options.duplicateEmail ? [{ id: 'existing-log' }] : []);
+      return Response.json(options.outreachLogs ?? []);
+    }
+    if (url.endsWith('/rest/v1/developer_email_logs') && init?.method === 'POST') return Response.json({});
     if (url.includes('/rest/v1/featured_developer_games?')) {
       if (options.featuredSlotStatus) return Response.json({
         code: options.featuredSlotErrorCode ?? '42501',
@@ -91,6 +106,7 @@ function configureFetch(options: {
       }]);
     }
     if (url.includes('generativelanguage.googleapis.com')) {
+      if (options.polishResult) return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(options.polishResult) }] } }] });
       return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ note: options.geminiNote ?? 'We appreciate your work and are glad to feature your game.' }) }] } }] });
     }
     if (url.endsWith('/rest/v1/rpc/can_access_support_tickets')) return Response.json(options.supportAccess ?? true);
@@ -150,6 +166,23 @@ const submissionEmailRequest = (
     decision,
     language: 'en',
     ...(action === 'submission_email_preview' && decision === 'approved' ? { publishedRoute: '/game/star-trail' } : {}),
+    ...overrides,
+  },
+});
+
+const developerOutreachRequest = (overrides: Record<string, unknown> = {}) => ({
+  method: 'POST',
+  headers: { authorization: 'Bearer user-session-token' },
+  body: {
+    mode: 'admin_outreach',
+    sourceType: 'manual',
+    templateKey: 'custom',
+    language: 'en',
+    recipientEmail: 'dev@example.com',
+    recipientName: '<Developer>',
+    gameTitle: 'Star Trail',
+    subject: 'An update for Star Trail',
+    bodyText: 'Hello <script>alert(1)</script>',
     ...overrides,
   },
 });
@@ -605,5 +638,91 @@ describe('game-submission-notify handler', () => {
     expect(writer.getBody()).toEqual({ error: 'SUPPORT_INBOX_ACCESS_REQUIRED' });
     expect(calls.some((call) => call.url.includes('/rest/v1/support_tickets?'))).toBe(false);
     expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+  });
+
+  it('requires the dedicated developer-email scope before any outreach lookup or delivery', async () => {
+    const { calls } = configureFetch({ developerEmailScope: false });
+    const writer = responseWriter();
+    await handler(developerOutreachRequest(), writer.response);
+
+    expect(writer.getStatus()).toBe(403);
+    expect(writer.getBody()).toEqual({ error: 'ADMIN_SCOPE_REQUIRED' });
+    expect(calls.some((call) => call.url.includes('/rest/v1/developer_email_logs'))).toBe(false);
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+  });
+
+  it.each([
+    ['multiple recipients', { recipientEmail: 'one@example.com,two@example.com' }],
+    ['CRLF header injection', { recipientEmail: 'one@example.com\r\nBcc: two@example.com' }],
+  ])('rejects %s in outreach addresses', async (_label, overrides) => {
+    configureFetch();
+    const writer = responseWriter();
+    await handler(developerOutreachRequest(overrides), writer.response);
+    expect(writer.getStatus()).toBe(400);
+    expect(writer.getBody()).toEqual({ error: 'INVALID_DEVELOPER_EMAIL' });
+  });
+
+  it('sends one escaped bilingual-ready message with fixed platform Reply-To and writes the audit record', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch();
+    const writer = responseWriter();
+    await handler(developerOutreachRequest({ language: 'ar', sourceType: 'submission', submissionId: approvedSubmission.id }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({ ok: true, emailSent: true, emailStatus: 'sent', logged: true });
+    const emailCall = calls.find((call) => call.url === 'https://api.resend.com/emails');
+    const email = JSON.parse(String(emailCall?.init?.body)) as { to: string[]; reply_to: string; html: string; text: string };
+    expect(email.to).toEqual(['dev@example.com']);
+    expect(email.reply_to).toBe('playforgehub@playforgehub.me');
+    expect(email.html).toContain('dir="rtl"');
+    expect(email.html).toContain('&lt;script&gt;');
+    expect(email.html).not.toContain('<script>');
+    expect(email.text).toContain('<script>alert(1)</script>');
+    const logCall = calls.find((call) => call.url.endsWith('/rest/v1/developer_email_logs') && call.init?.method === 'POST');
+    const log = JSON.parse(String(logCall?.init?.body)) as Record<string, unknown>;
+    expect(log).toMatchObject({ source_type: 'submission', submission_id: approvedSubmission.id, recipient_email: 'dev@example.com', status: 'sent', provider_message_id: 'email-id' });
+    expect(JSON.stringify(writer.getBody())).not.toContain('resend-secret');
+  });
+
+  it('blocks identical recently sent messages and applies the delegated hourly limit', async () => {
+    const duplicateWriter = responseWriter();
+    configureFetch({ duplicateEmail: true });
+    await handler(developerOutreachRequest(), duplicateWriter.response);
+    expect(duplicateWriter.getStatus()).toBe(409);
+    expect(duplicateWriter.getBody()).toEqual({ error: 'DUPLICATE_EMAIL_BLOCKED' });
+
+    const limitedWriter = responseWriter();
+    configureFetch({ outreachLogs: Array.from({ length: 20 }, () => ({ created_at: new Date().toISOString() })) });
+    await handler(developerOutreachRequest(), limitedWriter.response);
+    expect(limitedWriter.getStatus()).toBe(429);
+    expect(limitedWriter.getBody()).toMatchObject({ error: 'EMAIL_RATE_LIMITED', limit: 'hourly' });
+  });
+
+  it('records safe provider failure codes without exposing raw provider errors', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch({ resendStatus: 500 });
+    const writer = responseWriter();
+    await handler(developerOutreachRequest(), writer.response);
+    expect(writer.getBody()).toMatchObject({ emailSent: false, emailStatus: 'failed', error: 'provider_temporarily_unavailable', logged: true });
+    const logCall = calls.find((call) => call.url.endsWith('/rest/v1/developer_email_logs') && call.init?.method === 'POST');
+    expect(JSON.parse(String(logCall?.init?.body))).toMatchObject({ status: 'failed', error_summary: 'provider_temporarily_unavailable' });
+    expect(JSON.stringify(writer.getBody())).not.toContain('resend-secret');
+  });
+
+  it('polishes subject and body for review without sending an email', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-secret');
+    const { calls } = configureFetch({ polishResult: { subject: 'A polished Star Trail update', bodyText: 'We would like to discuss Star Trail with you.' } });
+    const writer = responseWriter();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer user-session-token' },
+      body: { mode: 'polish_email_draft', language: 'en', tone: 'collaboration_pitch', gameTitle: 'Star Trail', subject: 'update', bodyText: 'Please discuss Star Trail with us.' },
+    }, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({ subject: 'A polished Star Trail update', aiPolished: true, sent: false });
+    expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(true);
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+    expect(JSON.stringify(writer.getBody())).not.toContain('gemini-secret');
   });
 });

@@ -91,6 +91,12 @@ vi.mock('../services/freeGamesService', () => ({
     sources: { gamerpower: { status: 'ok' }, epic: { status: 'ok' }, freetogame: { status: 'ok' } },
   }),
 }));
+vi.mock('../services/developerEmailService', () => ({
+  listDeveloperEmailRecipients: vi.fn().mockResolvedValue([]),
+  listDeveloperEmailLogs: vi.fn().mockResolvedValue([]),
+  polishDeveloperEmailDraft: vi.fn(),
+  sendDeveloperOutreach: vi.fn(),
+}));
 
 class RenderErrorBoundary extends React.Component<React.PropsWithChildren, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
@@ -113,6 +119,7 @@ const scopes = {
   manage_mobile_games: true,
   manage_game_submissions: true,
   manage_featured_games: true,
+  send_developer_emails: true,
   manage_complaints: true,
   manage_announcements: true,
   manage_settings: true,
@@ -203,6 +210,7 @@ describe('AdminDashboard mounted render regression', () => {
     ['mobile-games', 'Mobile Games'],
     ['submissions', 'Game Submission Review'],
     ['featured-games', 'Featured Developer Games (5 Homepage Slots)'],
+    ['developer-email', 'Developer Email'],
   ])('renders the authenticated owner dashboard on the %s tab without an ErrorBoundary fallback', async (tab, heading) => {
     renderDashboard(tab);
 
@@ -210,9 +218,31 @@ describe('AdminDashboard mounted render regression', () => {
     expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     await waitFor(() => expect(mocks.dataProvider.getAdminAccess).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: 'Game Submissions' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Game Submissions' })[0]);
     expect(await screen.findByRole('heading', { name: 'Game Submission Review' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('hides the Developer Email tab from delegated moderators until its dedicated scope is granted', async () => {
+    mocks.dataProvider.getAdminAccess.mockResolvedValue({
+      ...access,
+      isOwner: false,
+      scopes: { ...scopes, send_developer_emails: false },
+      permissions: { can_add_games: false, can_edit_games: false, can_delete_games: false, can_manage_settings: false, can_manage_tickets: false },
+    });
+    renderDashboard('games');
+    await screen.findByRole('heading', { name: 'PlayForge Administration' });
+    expect(screen.queryByRole('button', { name: 'Developer Email' })).toBeNull();
+
+    cleanup();
+    mocks.dataProvider.getAdminAccess.mockResolvedValue({
+      ...access,
+      isOwner: false,
+      scopes: { ...scopes, send_developer_emails: true },
+    });
+    renderDashboard('developer-email');
+    expect(await screen.findByRole('heading', { name: 'Developer Email' })).toBeTruthy();
+    expect(await screen.findByText(/Developer replies arrive at playforgehub@playforgehub.me/)).toBeTruthy();
   });
 
   it('omits retired Radar admin tabs and help copy and falls back from an old tab to Web Arcade', async () => {
@@ -234,6 +264,13 @@ describe('AdminDashboard mounted render regression', () => {
 
     expect(await screen.findByLabelText('View all game submissions')).toBeTruthy();
     expect(screen.getByText('Shows submissions from every platform; editing, review, and publishing still require the matching platform scope.')).toBeTruthy();
+  });
+
+  it('shows the explicit send-only Developer Email permission in Ownership & Admins', async () => {
+    renderDashboard('ownership');
+
+    expect(await screen.findByLabelText('Developer Email (Send Outbox)')).toBeTruthy();
+    expect(screen.getByText('Allows accessing the Developer Email tab, sending emails from the platform, and viewing the sent log (no edit/delete access to games or logs).')).toBeTruthy();
   });
 
   it('previews private Developer Rights proof images and exposes attachment and ticket cleanup actions', async () => {

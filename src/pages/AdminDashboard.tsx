@@ -58,6 +58,7 @@ import { ResponsivePagination } from '../components/ResponsivePagination';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
 import { GameSubmissionsAdminPanel } from '../components/admin/GameSubmissionsAdminPanel';
+import { DeveloperEmailAdminPanel } from '../components/admin/DeveloperEmailAdminPanel';
 import { FeaturedDeveloperGamesAdminPanel } from '../components/admin/FeaturedDeveloperGamesAdminPanel';
 import { DeveloperRightsDecisionModal, type DeveloperRightsDecisionInput } from '../components/admin/DeveloperRightsDecisionModal';
 import { PendingSubmissionsBadge } from '../components/admin/GameSubmissionStatus';
@@ -73,8 +74,8 @@ import { OptionalGameDetailsFields } from '../components/admin/OptionalGameDetai
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../utils/gameDetails';
 import { isSafeDeveloperRightsGamePageUrl, parseDeveloperRightsTicket } from '../utils/developerRightsTicket';
 
-type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'featured-games' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
-const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'featured-games', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
+type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'featured-games' | 'developer-email' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
+const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'featured-games', 'developer-email', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
 
 function isAdminTab(value: string | null): value is AdminTab {
   return value !== null && ADMIN_TAB_IDS.includes(value as AdminTab);
@@ -97,6 +98,7 @@ const EMPTY_SCOPES: AdminScopes = {
   manage_mobile_games: false,
   manage_game_submissions: false,
   manage_featured_games: false,
+  send_developer_emails: false,
   manage_complaints: false,
   manage_announcements: false,
   manage_settings: false,
@@ -115,6 +117,7 @@ const SCOPE_LABELS: Array<[AdminScopeKey, string, string]> = [
   ['manage_mobile_games', 'ألعاب الهاتف (Mobile)', 'Mobile Games'],
   ['manage_game_submissions', 'عرض جميع طلبات إضافة الألعاب', 'View all game submissions'],
   ['manage_featured_games', 'إدارة أفضل ألعاب المطورين', 'Manage Featured Developer Games'],
+  ['send_developer_emails', 'مراسلة المطورين (إرسال بريد)', 'Developer Email (Send Outbox)'],
   ['manage_complaints', 'إدارة الشكاوى', 'Complaints'],
   ['manage_announcements', 'نشر الإعلانات', 'Announcements'],
   ['manage_settings', 'إعدادات الموقع', 'Site Settings'],
@@ -316,6 +319,7 @@ export const AdminDashboard: React.FC = () => {
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
           || (requestedTab === 'submissions' && canViewGameSubmissions(result))
           || (requestedTab === 'featured-games' && result.scopes.manage_featured_games)
+          || (requestedTab === 'developer-email' && result.scopes.send_developer_emails)
           || (requestedTab === 'settings' && (result.scopes.manage_settings || result.scopes.manage_announcements))
           || (requestedTab === 'tickets' && (result.scopes.manage_complaints || result.isSupportInbox))
           || requestedTab === 'guide';
@@ -325,9 +329,10 @@ export const AdminDashboard: React.FC = () => {
             : result.scopes.manage_pc_games ? 'pc-games'
               : result.scopes.manage_mobile_games ? 'mobile-games'
                 : result.scopes.manage_featured_games ? 'featured-games'
-                  : result.scopes.manage_game_submissions ? 'submissions'
-                    : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
-                      : result.scopes.manage_announcements || result.scopes.manage_settings ? 'settings' : 'guide';
+                  : result.scopes.send_developer_emails ? 'developer-email'
+                    : result.scopes.manage_game_submissions ? 'submissions'
+                      : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
+                        : result.scopes.manage_announcements || result.scopes.manage_settings ? 'settings' : 'guide';
           setTab(firstTab);
         }
       })
@@ -503,6 +508,7 @@ export const AdminDashboard: React.FC = () => {
   const canManageSettings = isOwner || Boolean(access?.scopes.manage_settings);
   const canManageAnnouncements = isOwner || Boolean(access?.scopes.manage_announcements);
   const canManageFeaturedGames = isOwner || Boolean(access?.scopes.manage_featured_games);
+  const canSendDeveloperEmails = isOwner || Boolean(access?.scopes.send_developer_emails);
   const canViewAuditLog = isAdminAuditOwner({ isOwner });
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
   const canResolveDeveloperRights = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
@@ -961,6 +967,7 @@ export const AdminDashboard: React.FC = () => {
     ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
     ...(canReviewSubmissions ? [{ id: 'submissions' as const, label: txt('طلبات إضافة الألعاب', 'Game Submissions'), icon: <Inbox className="h-4 w-4" />, count: submissionPendingCount, countError: submissionPendingCountError }] : []),
     ...(canManageFeaturedGames ? [{ id: 'featured-games' as const, label: txt('أفضل ألعاب المطورين', 'Featured Games'), icon: <Star className="h-4 w-4" /> }] : []),
+    ...(canSendDeveloperEmails ? [{ id: 'developer-email' as const, label: txt('مراسلة المطورين', 'Developer Email'), icon: <Mail className="h-4 w-4" /> }] : []),
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
     ...(isOwner ? [{ id: 'ownership' as const, label: txt('الملكية والمسؤولون', 'Ownership & moderators'), icon: <Users className="h-4 w-4" /> }] : []),
     ...(canViewTickets ? [{ id: 'tickets' as const, label: txt('الشكاوى والصيانة', 'Complaints & maintenance'), icon: <MessageSquare className="h-4 w-4" />, count: newTicketCount, countError: ticketCountError }] : []),
@@ -1422,6 +1429,8 @@ export const AdminDashboard: React.FC = () => {
 
       {tab === 'featured-games' && canManageFeaturedGames && <FeaturedDeveloperGamesAdminPanel userId={user?.id ?? null} />}
 
+      {tab === 'developer-email' && canSendDeveloperEmails && <DeveloperEmailAdminPanel isArabic={isArabic} showToast={showToast} />}
+
 
       {tab === 'audit' && canViewAuditLog && <AdminActivityLogPanel isArabic={isArabic} />}
 
@@ -1529,7 +1538,7 @@ export const AdminDashboard: React.FC = () => {
               <option value="all">{txt('مشرف شامل', 'Full Moderator')}</option>
             </select></label>
             <div className="grid gap-4 md:grid-cols-2">
-              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_game_submissions', 'manage_featured_games'], ['manage_complaints', 'manage_announcements', 'manage_settings']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
+              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_game_submissions', 'manage_featured_games'], ['manage_complaints', 'manage_announcements', 'manage_settings', 'send_developer_emails']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
                 <legend className="px-2 text-xs font-bold">{groupIndex === 0 ? txt('صلاحيات المحتوى', 'Content scopes') : txt('صلاحيات التشغيل', 'Operations scopes')}</legend>
                 {group.map((scope) => {
                   const label = SCOPE_LABELS.find(([key]) => key === scope);
@@ -1542,6 +1551,7 @@ export const AdminDashboard: React.FC = () => {
                       setModeratorPermissions({ ...permissionsForScopes(nextScopes), can_delete_games: moderatorPermissions.can_delete_games && (nextScopes.manage_web_games || nextScopes.manage_pc_games || nextScopes.manage_mobile_games) });
                     }} className="h-4 w-4 accent-[var(--accent)]" />{txt(label[1], label[2])}</label>
                     {scope === 'manage_game_submissions' && <p className="px-2 pb-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('يتيح عرض الطلبات من جميع المنصات؛ تبقى إجراءات التعديل والمراجعة والنشر مرتبطة بصلاحية المنصة.', 'Shows submissions from every platform; editing, review, and publishing still require the matching platform scope.')}</p>}
+                    {scope === 'send_developer_emails' && <p className="px-2 pb-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('يسمح بالوصول إلى تبويب مراسلة المطورين، إرسال رسائل باسم المنصة، ومشاهدة سجل الصادر فقط (لا يسمح بتعديل الألعاب أو حذف السجل).', 'Allows accessing the Developer Email tab, sending emails from the platform, and viewing the sent log (no edit/delete access to games or logs).')}</p>}
                   </div>;
                 })}
               </fieldset>)}
