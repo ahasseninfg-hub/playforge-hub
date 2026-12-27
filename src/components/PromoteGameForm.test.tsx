@@ -44,7 +44,30 @@ describe('PromoteGameForm', () => {
 
     expect(screen.getByRole('heading', { name: 'طلب إبراز اللعبة في الرئيسية' })).toBeTruthy();
     expect(screen.getByLabelText('اسم اللعبة')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'طلب ظهور مجاني' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'إرسال الطلب' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '7 أيام' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '14 يوماً' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '30 يوماً' })).toBeTruthy();
+  });
+
+  it('defaults to cross-promo and updates the linked helper caption for each request type', () => {
+    render(<MemoryRouter><PromoteGameForm /></MemoryRouter>);
+
+    const crossPromoButton = screen.getByRole('button', { name: en.promote.requestTypes.cross_promo });
+    expect(crossPromoButton.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(en.promote.requestTypeDescriptions.cross_promo)).toBeTruthy();
+    expect(screen.getByRole('group', { name: en.promote.requestType }).getAttribute('aria-describedby')).toBe('promote-request-type-description');
+
+    fireEvent.click(screen.getByRole('button', { name: en.promote.requestTypes.sponsored }));
+    expect(screen.getByText(en.promote.requestTypeDescriptions.sponsored)).toBeTruthy();
+    expect(screen.queryByText(en.promote.requestTypeDescriptions.cross_promo)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: en.promote.requestTypes.community_feature }));
+    expect(screen.getByText(en.promote.requestTypeDescriptions.community_feature)).toBeTruthy();
+    expect(screen.queryByText(en.promote.requestTypeDescriptions.sponsored)).toBeNull();
+    expect(ar.adminFeaturedGames.requestTypes.community_feature).toBe('طلب ظهور مجاني');
+    expect(en.adminFeaturedGames.requestTypes.community_feature).toBe('Free Feature Request');
   });
 
   it('pretends success for a filled honeypot without calling the submission RPC', () => {
@@ -66,7 +89,7 @@ describe('PromoteGameForm', () => {
     await waitFor(() => expect(serviceMocks.submitFeaturedPromotionRequest).toHaveBeenCalledWith(expect.objectContaining({
       gameTitle: 'Star Trail',
       submissionId: '123e4567-e89b-12d3-a456-426614174000',
-      requestType: 'community_feature',
+      requestType: 'cross_promo',
       durationDays: 7,
       contactValue: 'dev@studio.example',
       language: 'en',

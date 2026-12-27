@@ -21,7 +21,7 @@ import { isSafeFeaturedGameRoute } from '../utils/featuredDeveloperGames';
 const EMPTY_INPUT: FeaturedPromotionRequestInput = {
   gameTitle: '',
   gameUrl: '',
-  requestType: 'community_feature',
+  requestType: 'cross_promo',
   durationDays: 7,
   budgetOffer: '',
   contactChannel: 'email',
@@ -192,20 +192,21 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
         </label>
       </div>
 
-      <fieldset className="space-y-2">
+      <fieldset aria-describedby="promote-request-type-description" className="space-y-2">
         <legend className="text-xs font-bold text-slate-300">{copy.requestType}</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {(['sponsored', 'cross_promo', 'community_feature'] as FeaturedPromotionRequestType[]).map((type) => (
             <button key={type} type="button" aria-pressed={values.requestType === type} onClick={() => setField('requestType', type)} className={`min-h-11 rounded-xl border px-3 text-xs font-bold transition ${values.requestType === type ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-violet-400/30'}`}>{copy.requestTypes[type]}</button>
           ))}
         </div>
+        <p id="promote-request-type-description" className="min-h-[2.25rem] text-xs leading-relaxed text-slate-400">{copy.requestTypeDescriptions[values.requestType]}</p>
       </fieldset>
 
       <fieldset className="space-y-2">
         <legend className="text-xs font-bold text-slate-300">{copy.duration}</legend>
         <div className="grid grid-cols-3 gap-2">
           {([7, 14, 30] as FeaturedPromotionDuration[]).map((days) => (
-            <button key={days} type="button" aria-pressed={values.durationDays === days} onClick={() => setField('durationDays', days)} className={`min-h-11 rounded-xl border text-sm font-bold tabular-nums transition ${values.durationDays === days ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-violet-400/30'}`}>{copy.days.replace('{days}', String(days))}</button>
+            <button key={days} type="button" aria-pressed={values.durationDays === days} onClick={() => setField('durationDays', days)} className={`min-h-11 rounded-xl border text-sm font-bold tabular-nums transition ${values.durationDays === days ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-violet-400/30'}`}>{days === 7 ? copy.sevenDays : copy.days.replace('{days}', String(days))}</button>
           ))}
         </div>
       </fieldset>
