@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { ar } from '../i18n/ar';
 import { en } from '../i18n/en';
 import { FeaturedDeveloperGamesSection } from './FeaturedDeveloperGamesSection';
 
 const serviceMocks = vi.hoisted(() => ({ listActiveFeaturedDeveloperGames: vi.fn(), lang: 'en' as 'ar' | 'en' }));
 
 vi.mock('../services/featuredDeveloperGamesService', () => serviceMocks);
-vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: serviceMocks.lang, t: en }) }));
+vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: serviceMocks.lang, t: serviceMocks.lang === 'ar' ? ar : en }) }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('../services/gameSubmissionService', () => ({ listMyGameSubmissions: vi.fn().mockResolvedValue([]) }));
+vi.mock('../services/featuredPromotionRequestService', () => ({ submitFeaturedPromotionRequest: vi.fn() }));
 
 function makeGame(slotNumber: number, title: string, expiresAt: string | null = null) {
   const now = Date.now();
@@ -51,6 +55,40 @@ describe('FeaturedDeveloperGamesSection', () => {
     expect(screen.queryByText('Expired Spotlight')).toBeNull();
     expect(screen.getAllByRole('link', { name: /^Open Studio Game/ })).toHaveLength(5);
     expect(screen.getByRole('link', { name: 'Explore Developer Games' }).getAttribute('href')).toBe('/developer-games');
+    expect(screen.getAllByText("Editor's Pick")).toHaveLength(5);
+    expect(screen.getByRole('button', { name: 'Feature Your Game' })).toBeTruthy();
+  });
+
+  it('uses the mixed header and honest per-card badges when slots are sponsored or featured', async () => {
+    serviceMocks.listActiveFeaturedDeveloperGames.mockResolvedValue([
+      { ...makeGame(1, 'Sponsored Game'), badge_type: 'sponsored' },
+      { ...makeGame(2, 'Featured Game'), badge_type: 'featured' },
+    ]);
+    render(<MemoryRouter><FeaturedDeveloperGamesSection /></MemoryRouter>);
+
+    expect(await screen.findByText('Developer Spotlight')).toBeTruthy();
+    expect(screen.getByText('Sponsored')).toBeTruthy();
+    expect(screen.getByText('Featured')).toBeTruthy();
+  });
+
+  it('opens the bilingual promotion form from the homepage CTA', async () => {
+    serviceMocks.listActiveFeaturedDeveloperGames.mockResolvedValue([]);
+    render(<MemoryRouter><FeaturedDeveloperGamesSection /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Feature Your Game' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Request a Homepage Spotlight' })).toBeTruthy();
+    expect(screen.getByLabelText('Game title')).toBeTruthy();
+  });
+
+  it('opens the matching Arabic promotion CTA and form copy', async () => {
+    serviceMocks.lang = 'ar';
+    serviceMocks.listActiveFeaturedDeveloperGames.mockResolvedValue([]);
+    render(<MemoryRouter><FeaturedDeveloperGamesSection /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'أبرز لعبتك هنا' }));
+    expect(screen.getByRole('heading', { name: 'طلب إبراز اللعبة في الرئيسية' })).toBeTruthy();
+    expect(screen.getByLabelText('اسم اللعبة')).toBeTruthy();
   });
 
   it('shows a developer submission invitation when no slot is active', async () => {

@@ -12,10 +12,16 @@ const serviceMocks = vi.hoisted(() => ({
   removeFeaturedDeveloperGameSlot: vi.fn(),
   previewFeaturedDeveloperGameEmail: vi.fn(),
   sendFeaturedDeveloperGameEmail: vi.fn(),
+  listFeaturedPromotionRequestsForAdmin: vi.fn(),
+  updateFeaturedPromotionRequestForAdmin: vi.fn(),
 }));
 const toastMocks = vi.hoisted(() => ({ showToast: vi.fn() }));
 
 vi.mock('../../services/featuredDeveloperGamesService', () => serviceMocks);
+vi.mock('../../services/featuredPromotionRequestService', () => ({
+  listFeaturedPromotionRequestsForAdmin: serviceMocks.listFeaturedPromotionRequestsForAdmin,
+  updateFeaturedPromotionRequestForAdmin: serviceMocks.updateFeaturedPromotionRequestForAdmin,
+}));
 vi.mock('../../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en', t: en }) }));
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => toastMocks }));
 
@@ -54,6 +60,8 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
       fallbackUsed: false,
     });
     serviceMocks.sendFeaturedDeveloperGameEmail.mockResolvedValue({ emailSent: true, emailStatus: 'sent', aiPolished: true });
+    serviceMocks.listFeaturedPromotionRequestsForAdmin.mockResolvedValue([]);
+    serviceMocks.updateFeaturedPromotionRequestForAdmin.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -86,8 +94,47 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
       submissionId: 'submission-b',
       expiresAt: null,
       userId: 'admin-1',
+      badgeType: 'editorial',
     }));
     expect(toastMocks.showToast).toHaveBeenCalledWith('Featured game slot saved.', 'success');
+  });
+
+  it('filters and updates promotion requests, copies contacts, and prefills a requested game in its slot editor', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    serviceMocks.listFeaturedPromotionRequestsForAdmin.mockResolvedValue([{
+      id: 'request-1', user_id: 'developer-1', submission_id: gameB.submission_id,
+      game_title: gameB.title, game_url: 'https://studio.example.com/pocket-racer', request_type: 'cross_promo',
+      duration_days: 14, budget_offer: null, contact_channel: 'email', contact_value: 'dev@studio.example',
+      notes: 'Please consider a launch partnership.', language: 'en', status: 'new', admin_notes: null,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    }]);
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Promotion Requests/ }));
+    expect(await screen.findByText('Pocket Racer')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open game link' }).getAttribute('rel')).toBe('noopener noreferrer');
+    fireEvent.click(screen.getByRole('button', { name: /Copy/ }));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('dev@studio.example'));
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'reviewing' } });
+    fireEvent.change(screen.getByLabelText('Internal admin notes'), { target: { value: 'Reviewed for next slot.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save request' }));
+    await waitFor(() => expect(serviceMocks.updateFeaturedPromotionRequestForAdmin).toHaveBeenCalledWith({
+      id: 'request-1', status: 'reviewing', adminNotes: 'Reviewed for next slot.',
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Assign to Slot' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByText('Pocket Racer').length).toBeGreaterThan(0);
+    expect(within(dialog).getByRole('button', { name: 'Featured' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: en.adminFeaturedGames.sendNotification }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(serviceMocks.saveFeaturedDeveloperGameSlot).toHaveBeenCalledWith(expect.objectContaining({
+      slotNumber: 1,
+      submissionId: gameB.submission_id,
+      userId: 'admin-1',
+      badgeType: 'featured',
+    })));
   });
 
   it('refreshes featured slot cards and picker data when the admin returns to the tab', async () => {

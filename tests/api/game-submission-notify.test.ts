@@ -231,7 +231,9 @@ describe('game-submission-notify handler', () => {
     expect(payload.html).not.toContain('<img src=x onerror=alert(1)>');
     expect(payload.html).toContain('unable to approve the game right now');
     expect(payload.html).toContain('resubmit it for review');
+    expect(payload.html).not.toContain('/promote');
     expect(payload.text).toContain('Please use the official link.');
+    expect(payload.text).not.toContain('/promote');
 
     const arabicCalls = configureFetch({ submissionEmailRecord: {
       status: 'rejected', title: 'مغامرة النجوم', review_note: 'أضف رابطاً رسمياً مباشراً.',
@@ -241,6 +243,7 @@ describe('game-submission-notify handler', () => {
     expect(arabicWriter.getBody()).toMatchObject({ emailSent: true, emailStatus: 'sent' });
     const arabicPayload = JSON.parse(String(arabicCalls.find((call) => call.url === 'https://api.resend.com/emails')?.init?.body)) as { html: string; text: string };
     expect(arabicPayload.html).toContain('تعذر اعتماد اللعبة حالياً');
+    expect(arabicPayload.html).not.toContain('/promote');
     expect(arabicPayload.html).toContain('أضف رابطاً رسمياً مباشراً');
     expect(arabicPayload.text).toContain('إعادة إرسالها للمراجعة');
   });
@@ -259,7 +262,9 @@ describe('game-submission-notify handler', () => {
     expect(payload.html).toContain('approved and published on PlayForge Hub');
     expect(payload.html).toContain('<a href="https://www.playforgehub.me/game/star-trail">');
     expect(payload.html).toContain('We’d be delighted if you shared it');
+    expect(payload.html).toContain('<a href="https://www.playforgehub.me/promote">Homepage Spotlight</a>');
     expect(payload.text).toContain('https://www.playforgehub.me/game/star-trail');
+    expect(payload.text).toContain('request a Homepage Spotlight: https://www.playforgehub.me/promote');
     expect(payload.text).not.toContain('Please share this release.');
     expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(false);
 
@@ -270,7 +275,9 @@ describe('game-submission-notify handler', () => {
     const arabicPayload = JSON.parse(String(arabicCalls.find((call) => call.url === 'https://api.resend.com/emails')?.init?.body)) as { html: string; text: string };
     expect(arabicPayload.html).toContain('تمت الموافقة على');
     expect(arabicPayload.html).toContain('https://www.playforgehub.me/game/star-trail');
+    expect(arabicPayload.html).toContain('href="https://www.playforgehub.me/promote"');
     expect(arabicPayload.text).toContain('يسعدنا أن تشارك اللعبة');
+    expect(arabicPayload.text).toContain('https://www.playforgehub.me/promote');
   });
 
   it('AI-polishes a rejection preview in the selected language and safely falls back without the key', async () => {

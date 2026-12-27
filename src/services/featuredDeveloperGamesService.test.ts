@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const authMocks = vi.hoisted(() => ({ getSession: vi.fn() }));
+const authMocks = vi.hoisted(() => ({ getSession: vi.fn(), from: vi.fn() }));
 
 vi.mock('./supabaseClient', () => ({
-  supabase: { auth: { getSession: authMocks.getSession } },
+  supabase: { auth: { getSession: authMocks.getSession }, from: authMocks.from },
 }));
 
 import {
@@ -11,6 +11,7 @@ import {
   previewGameSubmissionEmail,
   sendGameSubmissionEmail,
   sendFeaturedDeveloperGameEmail,
+  saveFeaturedDeveloperGameSlot,
 } from './featuredDeveloperGamesService';
 
 describe('featured developer email service', () => {
@@ -21,6 +22,18 @@ describe('featured developer email service', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+  });
+
+  it('persists badge_type when saving a featured slot and defaults old callers to editorial', async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    authMocks.from.mockReturnValue({ upsert });
+
+    await saveFeaturedDeveloperGameSlot({ slotNumber: 1, submissionId: 'approved-submission', expiresAt: null, userId: 'admin-id', badgeType: 'sponsored' });
+    expect(authMocks.from).toHaveBeenCalledWith('featured_developer_games');
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ badge_type: 'sponsored' }), { onConflict: 'slot_number' });
+
+    await saveFeaturedDeveloperGameSlot({ slotNumber: 2, submissionId: 'another-submission', expiresAt: null, userId: 'admin-id' });
+    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ badge_type: 'editorial' }), { onConflict: 'slot_number' });
   });
 
   it('sends an authenticated preview request and maps the structured response', async () => {

@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { ar } from '../i18n/ar';
+import { en } from '../i18n/en';
+import { PromoteGameForm } from './PromoteGameForm';
+
+const serviceMocks = vi.hoisted(() => ({ submitFeaturedPromotionRequest: vi.fn(), listMyGameSubmissions: vi.fn() }));
+const languageMocks = vi.hoisted(() => ({ lang: 'en' as 'ar' | 'en' }));
+
+vi.mock('../services/featuredPromotionRequestService', () => ({ submitFeaturedPromotionRequest: serviceMocks.submitFeaturedPromotionRequest }));
+vi.mock('../services/gameSubmissionService', () => ({ listMyGameSubmissions: serviceMocks.listMyGameSubmissions }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: languageMocks.lang, t: languageMocks.lang === 'ar' ? ar : en }) }));
+
+describe('PromoteGameForm', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    languageMocks.lang = 'en';
+  });
+
+  it('prefills a valid developer game from route query parameters', () => {
+    render(<MemoryRouter initialEntries={['/promote?submissionId=123e4567-e89b-12d3-a456-426614174000&title=Star%20Trail&url=https%3A%2F%2Fwww.playforgehub.me%2Fgame%2Fstar-trail']}><PromoteGameForm /></MemoryRouter>);
+
+    expect(screen.getByLabelText('Game title')).toHaveProperty('value', 'Star Trail');
+    expect(screen.getByLabelText('Game or official page URL')).toHaveProperty('value', 'https://www.playforgehub.me/game/star-trail');
+  });
+
+  it('shows bilingual client validation and does not submit incomplete requests', () => {
+    render(<MemoryRouter><PromoteGameForm /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+
+    expect(screen.getByText('Please check the highlighted fields.')).toBeTruthy();
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(1);
+    expect(serviceMocks.submitFeaturedPromotionRequest).not.toHaveBeenCalled();
+  });
+
+  it('renders the Arabic request form copy for RTL visitors', () => {
+    languageMocks.lang = 'ar';
+    render(<MemoryRouter><PromoteGameForm /></MemoryRouter>);
+
+    expect(screen.getByRole('heading', { name: 'طلب إبراز اللعبة في الرئيسية' })).toBeTruthy();
+    expect(screen.getByLabelText('اسم اللعبة')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'إرسال الطلب' })).toBeTruthy();
+  });
+
+  it('pretends success for a filled honeypot without calling the submission RPC', () => {
+    const { container } = render(<MemoryRouter><PromoteGameForm /></MemoryRouter>);
+    fireEvent.change(container.querySelector('input[name="website"]')!, { target: { value: 'spam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+
+    expect(screen.getByText('Request received')).toBeTruthy();
+    expect(serviceMocks.submitFeaturedPromotionRequest).not.toHaveBeenCalled();
+  });
+
+  it('submits the selected fields and confirms success', async () => {
+    serviceMocks.submitFeaturedPromotionRequest.mockResolvedValue({ id: 'request-1', created_at: new Date().toISOString() });
+    render(<MemoryRouter initialEntries={['/promote?submissionId=123e4567-e89b-12d3-a456-426614174000&title=Star%20Trail&url=https%3A%2F%2Fwww.playforgehub.me%2Fgame%2Fstar-trail']}><PromoteGameForm /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('Contact detail'), { target: { value: 'dev@studio.example' } });
+    fireEvent.change(screen.getByPlaceholderText('Share any useful context for reviewing your request.'), { target: { value: 'Please consider our launch timing.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+
+    await waitFor(() => expect(serviceMocks.submitFeaturedPromotionRequest).toHaveBeenCalledWith(expect.objectContaining({
+      gameTitle: 'Star Trail',
+      submissionId: '123e4567-e89b-12d3-a456-426614174000',
+      requestType: 'community_feature',
+      durationDays: 7,
+      contactValue: 'dev@studio.example',
+      language: 'en',
+    })));
+    expect(await screen.findByText('Request received')).toBeTruthy();
+  });
+});

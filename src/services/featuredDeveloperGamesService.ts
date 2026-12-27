@@ -7,6 +7,7 @@ import type {
   FeaturedEmailLanguage,
   FeaturedDeveloperGameSlot,
 } from '../utils/featuredDeveloperGames';
+import type { FeaturedSlotBadgeType } from '../utils/featuredPromotionRequests';
 
 function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -181,6 +182,7 @@ export async function saveFeaturedDeveloperGameSlot(input: {
   submissionId: string;
   expiresAt: string | null;
   userId: string;
+  badgeType?: FeaturedSlotBadgeType;
 }): Promise<void> {
   if (!Number.isInteger(input.slotNumber) || input.slotNumber < 1 || input.slotNumber > 5) {
     throw new Error('Choose a valid featured slot.');
@@ -191,6 +193,7 @@ export async function saveFeaturedDeveloperGameSlot(input: {
     submission_id: input.submissionId,
     starts_at: new Date().toISOString(),
     expires_at: input.expiresAt,
+    badge_type: input.badgeType ?? 'editorial',
     updated_by: input.userId,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'slot_number' });

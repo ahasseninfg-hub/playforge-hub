@@ -23,6 +23,7 @@ export interface FeaturedDeveloperGameSlot {
   published_route: string;
   starts_at: string;
   expires_at: string | null;
+  badge_type?: 'editorial' | 'sponsored' | 'featured';
 }
 
 export interface FeaturedDeveloperGameAdminSlot extends Omit<FeaturedDeveloperGameSlot, 'submission_id' | 'title' | 'description' | 'developer_name' | 'genre' | 'platform' | 'cover_image_url' | 'published_route' | 'starts_at'> {

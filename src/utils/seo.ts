@@ -51,6 +51,11 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
       ? { title: 'أضف لعبتك — PlayForge Hub', description: 'أرسل لعبتك الرسمية للمراجعة واعرضها على مجتمع PlayForge Hub.' }
       : { title: 'Submit Your Game — PlayForge Hub', description: 'Submit your game for review and showcase it to the PlayForge Hub community.' };
   }
+  if (pathname === '/promote') {
+    return lang === 'ar'
+      ? { title: 'إبراز لعبتك في الرئيسية — PlayForge Hub', description: 'قدّم طلباً لمراجعة لعبتك لإحدى خانات الظهور الخمس في الصفحة الرئيسية على PlayForge Hub.' }
+      : { title: 'Request a Homepage Spotlight — PlayForge Hub', description: 'Request a review for one of five PlayForge Hub homepage spotlight slots for your game.' };
+  }
   return lang === 'ar'
     ? { title: DEFAULT_SEO_TITLE_AR, description: DEFAULT_SEO_DESCRIPTION_AR }
     : { title: DEFAULT_SEO_TITLE, description: DEFAULT_SEO_DESCRIPTION };

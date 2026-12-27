@@ -21,6 +21,7 @@ const Interactive3DBackground = lazy(() =>
 const AuthCallback = lazy(() => import('./pages/AuthCallback').then((m) => ({ default: m.AuthCallback })));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 const DeveloperRightsPage = lazy(() => import('./pages/DeveloperRightsPage').then((m) => ({ default: m.DeveloperRightsPage })));
+const PromotePage = lazy(() => import('./pages/PromotePage').then((m) => ({ default: m.PromotePage })));
 const DeveloperGamesPage = lazy(() =>
   import('./pages/DeveloperGamesPage').then((m) => ({ default: m.DeveloperGamesPage }))
 );
@@ -176,6 +177,7 @@ const AppShell: React.FC = () => {
               <Route path="/submit-game" element={<SubmitGamePage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/developer-rights" element={<DeveloperRightsPage />} />
+              <Route path="/promote" element={<PromotePage />} />
               <Route path="/pc-game/:slug" element={<PcGameDetailPage />} />
               <Route path="/pc-games" element={<PcGamesPage />} />
               <Route path="/mobile-games" element={<MobileGamesPage />} />

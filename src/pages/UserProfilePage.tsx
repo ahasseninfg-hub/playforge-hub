@@ -23,6 +23,7 @@ import { getDeveloperTotalGameLikes, listDeveloperPublishedGames, listMyGameSubm
 import type { DeveloperPublishedGame, ExternalGame, GameSubmission, Profile } from '../types';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
+import { buildFeaturedPromotionProfileLink } from '../utils/featuredPromotionRequests';
 
 export const UserProfilePage: React.FC = () => {
   const { username } = useParams<{ username?: string }>();
@@ -410,7 +411,7 @@ export const UserProfilePage: React.FC = () => {
           const route = game.published_route;
           return <article key={game.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-[var(--surface-container)] dark:border-white/10">
             <div className="aspect-video bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950"><img src={game.cover_image_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /></div>
-            <div className="space-y-2 p-4"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{game.platform}</span><h3 className="font-display text-lg font-bold">{lang === 'ar' && typeof titleAr === 'string' ? titleAr : game.title}</h3><p className="line-clamp-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{lang === 'ar' && typeof summaryAr === 'string' ? summaryAr : game.description}</p>{route && <Link to={route} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)]">{lang === 'ar' ? 'عرض اللعبة' : 'View game'}</Link>}</div>
+            <div className="space-y-2 p-4"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{game.platform}</span><h3 className="font-display text-lg font-bold">{lang === 'ar' && typeof titleAr === 'string' ? titleAr : game.title}</h3><p className="line-clamp-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{lang === 'ar' && typeof summaryAr === 'string' ? summaryAr : game.description}</p><div className="flex flex-wrap gap-x-4 gap-y-1">{route && <Link to={route} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)]">{lang === 'ar' ? 'عرض اللعبة' : 'View game'}</Link>}{isOwner && route && <Link to={buildFeaturedPromotionProfileLink({ id: game.id, title: game.title, published_route: route })} className="inline-flex min-h-11 items-center font-semibold text-violet-400 hover:text-violet-300">{t.profile.requestSpotlight}</Link>}</div></div>
           </article>;
         })}</div>}
       </section>}

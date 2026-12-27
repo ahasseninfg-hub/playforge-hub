@@ -57,5 +57,8 @@ describe('canonical URLs', () => {
     expect(getDefaultSeoMetadata('en', '/developer-games').title).toBe('Developer Games — PlayForge Hub');
     expect(getDefaultSeoMetadata('ar', '/developer-games').title).toContain('ألعاب المطورين');
     expect(getDefaultSeoMetadata('en', '/submit-game').title).toBe('Submit Your Game — PlayForge Hub');
+    expect(getDefaultSeoMetadata('en', '/promote').title).toBe('Request a Homepage Spotlight — PlayForge Hub');
+    expect(getDefaultSeoMetadata('ar', '/promote').description).toContain('خانات الظهور الخمس');
+    expect(getDefaultSeoMetadata('en', '/promote').description).not.toMatch(/AI Game Studio|Daily Challenges/i);
   });
 });

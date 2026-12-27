@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Clock3, ImagePlus, Search, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { CalendarClock, Clock3, Copy, ExternalLink, ImagePlus, Search, Sparkles, Star, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useToast } from '../../contexts/ToastContext';
 import { DeveloperEmailComposer } from './DeveloperEmailComposer';
@@ -11,6 +11,8 @@ import {
   sendFeaturedDeveloperGameEmail,
   saveFeaturedDeveloperGameSlot,
 } from '../../services/featuredDeveloperGamesService';
+import { listFeaturedPromotionRequestsForAdmin, updateFeaturedPromotionRequestForAdmin } from '../../services/featuredPromotionRequestService';
+import type { FeaturedPromotionRequest } from '../../services/featuredPromotionRequestService';
 import {
   calculateFeaturedExpiry,
   filterFeaturedGameCandidates,
@@ -23,6 +25,7 @@ import {
   type FeaturedEmailLanguage,
   type FeaturedDurationChoice,
 } from '../../utils/featuredDeveloperGames';
+import { getSuggestedPromotionBadge, isValidFeaturedPromotionUrl, type FeaturedPromotionStatus, type FeaturedSlotBadgeType } from '../../utils/featuredPromotionRequests';
 
 const SLOT_NUMBERS = [1, 2, 3, 4, 5];
 
@@ -41,6 +44,7 @@ function emptySlot(slotNumber: number): FeaturedDeveloperGameAdminSlot {
     published_route: null,
     starts_at: null,
     expires_at: null,
+    badge_type: 'editorial',
   };
 }
 
@@ -96,10 +100,16 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const [candidates, setCandidates] = useState<FeaturedDeveloperGameCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingSlot, setSavingSlot] = useState<number | null>(null);
+  const [savingRequestId, setSavingRequestId] = useState<string | null>(null);
   const [modal, setModal] = useState<SlotModalState | null>(null);
+  const [activePanel, setActivePanel] = useState<'slots' | 'requests'>('slots');
+  const [promotionRequests, setPromotionRequests] = useState<FeaturedPromotionRequest[]>([]);
+  const [requestFilter, setRequestFilter] = useState<'all' | FeaturedPromotionStatus>('all');
+  const [requestDrafts, setRequestDrafts] = useState<Record<string, { status: FeaturedPromotionStatus; adminNotes: string }>>({});
   const [search, setSearch] = useState('');
   const [selectedSubmissionId, setSelectedSubmissionId] = useState('');
   const [durationChoice, setDurationChoice] = useState<FeaturedDurationChoice>('7-days');
+  const [badgeType, setBadgeType] = useState<FeaturedSlotBadgeType>('editorial');
   const [customDays, setCustomDays] = useState('7');
   const [customDate, setCustomDate] = useState('');
   const [sendNotification, setSendNotification] = useState(false);
@@ -117,6 +127,17 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
     ]);
     setSlots(allFiveSlots(slotRows));
     setCandidates(gameRows);
+    try {
+      const requests = await listFeaturedPromotionRequestsForAdmin();
+      setPromotionRequests(requests);
+      setRequestDrafts(Object.fromEntries(requests.map((request) => [request.id, {
+        status: request.status,
+        adminNotes: request.admin_notes ?? '',
+      }])));
+    } catch {
+      setPromotionRequests([]);
+      setRequestDrafts({});
+    }
   }, []);
 
   useEffect(() => {
@@ -140,7 +161,11 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   }, [copy.saveFailed, refresh, showToast]);
 
   const filteredCandidates = useMemo(() => filterFeaturedGameCandidates(candidates, search), [candidates, search]);
+  const filteredPromotionRequests = useMemo(() => requestFilter === 'all'
+    ? promotionRequests
+    : promotionRequests.filter((request) => request.status === requestFilter), [promotionRequests, requestFilter]);
   const activeCount = slots.filter((slot) => slot.submission_id && slot.title && slot.starts_at && isFeaturedSlotActive(slot as { starts_at: string; expires_at: string | null })).length;
+  const newPromotionRequestCount = promotionRequests.filter((request) => request.status === 'new').length;
   const expiry = calculateFeaturedExpiry(durationChoice, new Date(), customDays, customDate);
   const currentSlot = modal ? slots.find((slot) => slot.slot_number === modal.slotNumber) ?? emptySlot(modal.slotNumber) : null;
   const selectedCandidate = candidates.find((candidate) => candidate.submission_id === selectedSubmissionId) ?? null;
@@ -151,6 +176,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const openModal = (slot: FeaturedDeveloperGameAdminSlot, mode: SlotModalState['mode']) => {
     setSearch('');
     setSelectedSubmissionId(slot.submission_id ?? '');
+    setBadgeType(slot.badge_type === 'sponsored' || slot.badge_type === 'featured' ? slot.badge_type : 'editorial');
     setSendNotification(mode === 'pick');
     setEmailLanguage(getFeaturedEmailLanguage(slot.title ?? '', slot.description ?? ''));
     setCustomNote('');
@@ -218,6 +244,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
         submissionId,
         expiresAt: expiry.expiresAt,
         userId,
+        badgeType,
       });
       let emailResult: Awaited<ReturnType<typeof sendFeaturedDeveloperGameEmail>> | null = null;
       let emailRequestError: string | undefined;
@@ -286,6 +313,60 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
     }
   };
 
+  const updateRequestDraft = (request: FeaturedPromotionRequest, updates: Partial<{ status: FeaturedPromotionStatus; adminNotes: string }>) => {
+    setRequestDrafts((current) => ({
+      ...current,
+      [request.id]: {
+        status: current[request.id]?.status ?? request.status,
+        adminNotes: current[request.id]?.adminNotes ?? request.admin_notes ?? '',
+        ...updates,
+      },
+    }));
+  };
+
+  const handleSavePromotionRequest = async (request: FeaturedPromotionRequest) => {
+    const draft = requestDrafts[request.id] ?? { status: request.status, adminNotes: request.admin_notes ?? '' };
+    setSavingRequestId(request.id);
+    try {
+      await updateFeaturedPromotionRequestForAdmin({ id: request.id, status: draft.status, adminNotes: draft.adminNotes });
+      setPromotionRequests((current) => current.map((entry) => entry.id === request.id
+        ? { ...entry, status: draft.status, admin_notes: draft.adminNotes.trim() || null }
+        : entry));
+      showToast(copy.requestSaved, 'success');
+    } catch {
+      showToast(copy.requestSaveFailed, 'error');
+    } finally {
+      setSavingRequestId(null);
+    }
+  };
+
+  const handleAssignPromotionRequest = (request: FeaturedPromotionRequest) => {
+    if (!request.submission_id || !candidates.some((candidate) => candidate.submission_id === request.submission_id)) return;
+    const existing = slots.find((slot) => slot.submission_id === request.submission_id);
+    const target = existing ?? slots.find((slot) => !slot.submission_id);
+    if (!target) {
+      showToast(copy.noEmptySlot, 'error');
+      return;
+    }
+    setActivePanel('slots');
+    openModal(target, 'pick');
+    setSelectedSubmissionId(request.submission_id);
+    setBadgeType(getSuggestedPromotionBadge(request.request_type));
+    setDurationChoice(request.duration_days === 30 ? '30-days' : request.duration_days === 14 ? '14-days' : '7-days');
+    setCustomDate('');
+    showToast(interpolateSlot(copy.requestAssigned, target.slot_number), 'success');
+  };
+
+  const handleCopyPromotionContact = async (value: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(value);
+      showToast(copy.contactCopied, 'success');
+    } catch {
+      showToast(copy.contactCopyFailed, 'error');
+    }
+  };
+
   const openModalTitle = modal && currentSlot
     ? modal.mode === 'duration'
       ? interpolateSlot(copy.durationTitle, modal.slotNumber)
@@ -306,7 +387,16 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
         </span>
       </header>
 
+      <div role="tablist" aria-label={copy.title} className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
+        <button type="button" role="tab" aria-selected={activePanel === 'slots'} onClick={() => setActivePanel('slots')} className={`min-h-10 rounded-lg px-3 text-xs font-bold transition ${activePanel === 'slots' ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>{copy.slotsTab}</button>
+        <button type="button" role="tab" aria-selected={activePanel === 'requests'} onClick={() => setActivePanel('requests')} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-xs font-bold transition ${activePanel === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+          {copy.promotionRequestsTab}
+          {newPromotionRequestCount > 0 && <span className="rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[10px] tabular-nums text-rose-200">{newPromotionRequestCount}</span>}
+        </button>
+      </div>
+
       {loading && <p role="status" className="text-sm text-[var(--text-secondary)]">{isArabic ? 'جارٍ تحميل الخانات والألعاب…' : 'Loading slots and games…'}</p>}
+      {activePanel === 'slots' && <div className="space-y-4">
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {slots.map((slot) => {
           const filled = Boolean(slot.submission_id);
@@ -332,6 +422,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                   <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 text-[10px]">
                     <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 font-bold text-[var(--text-secondary)]">{copy.platform[(slot.platform ?? 'web') as keyof typeof copy.platform] ?? slot.platform}</span>
                     {slot.genre && <span className="max-w-full truncate rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[var(--text-secondary)]">{slot.genre}</span>}
+                    <span className="rounded-full border border-violet-400/20 bg-violet-500/10 px-2 py-1 font-bold text-violet-200">{slot.badge_type === 'sponsored' ? copy.badgeSponsored : slot.badge_type === 'featured' ? copy.badgeFeatured : copy.badgeEditorial}</span>
                   </div>
                   <p className="mt-3 flex min-w-0 items-start gap-1.5 text-xs leading-5 text-[var(--text-secondary)]">
                     {slot.expires_at ? <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
@@ -429,6 +520,19 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                 </p>
               </fieldset>
 
+              <fieldset className="mt-4 space-y-2">
+                <legend className="text-sm font-bold text-white">{copy.badgeType}</legend>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {([
+                    ['editorial', copy.badgeEditorial],
+                    ['featured', copy.badgeFeatured],
+                    ['sponsored', copy.badgeSponsored],
+                  ] as Array<[FeaturedSlotBadgeType, string]>).map(([type, label]) => (
+                    <button key={type} type="button" aria-pressed={badgeType === type} onClick={() => setBadgeType(type)} className={`min-h-11 rounded-lg border px-2 text-xs font-bold transition ${badgeType === type ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-violet-400/30'}`}>{label}</button>
+                  ))}
+                </div>
+              </fieldset>
+
               <DeveloperEmailComposer
                 isArabic={isArabic}
                 copy={copy}
@@ -457,6 +561,61 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
           </div>
         </div>
       )}
+      </div>}
+
+      {activePanel === 'requests' && <section aria-label={copy.promotionRequestsTab} className="space-y-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={copy.statusLabel}>
+          {(['all', 'new', 'reviewing', 'accepted', 'declined'] as const).map((status) => (
+            <button key={status} type="button" aria-pressed={requestFilter === status} onClick={() => setRequestFilter(status)} className={`min-h-10 rounded-full border px-3 text-xs font-bold transition ${requestFilter === status ? 'border-violet-400/40 bg-violet-600 text-white' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:border-violet-400/25 hover:text-white'}`}>{copy.requestFilters[status]}</button>
+          ))}
+        </div>
+        {filteredPromotionRequests.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-slate-400">{copy.noPromotionRequests}</p> : (
+          <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+            {filteredPromotionRequests.map((request) => {
+              const draft = requestDrafts[request.id] ?? { status: request.status, adminNotes: request.admin_notes ?? '' };
+              const gameUrlIsSafe = isValidFeaturedPromotionUrl(request.game_url);
+              const createdAt = new Date(request.created_at);
+              return (
+                <article key={request.id} className="min-w-0 space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="break-words font-display text-base font-extrabold text-white">{request.game_title}</h3>
+                      {gameUrlIsSafe && <a href={request.game_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-9 max-w-full items-center gap-1.5 break-all text-xs text-violet-300 hover:text-violet-200"><ExternalLink className="h-3.5 w-3.5 shrink-0" />{copy.requestGameLink}</a>}
+                    </div>
+                    <span className="rounded-full border border-violet-400/20 bg-violet-500/10 px-2.5 py-1 text-[10px] font-bold text-violet-200">{copy.requestTypes[request.request_type]}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                    <span className="rounded-full border border-white/10 bg-black/20 px-2.5 py-1">{copy.requestDuration.replace('{days}', String(request.duration_days))}</span>
+                    {request.budget_offer && <span className="max-w-full break-words rounded-full border border-white/10 bg-black/20 px-2.5 py-1">{copy.budgetOffer}: <bdi dir="auto">{request.budget_offer}</bdi></span>}
+                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-black/20 px-2.5 py-1">
+                      {copy.contactChannels[request.contact_channel]}: <bdi dir={request.contact_channel === 'email' ? 'ltr' : 'auto'} className="max-w-[13rem] break-all font-semibold">{request.contact_value}</bdi>
+                      <button type="button" aria-label={`${copy.copyContact}: ${request.contact_value}`} onClick={() => void handleCopyPromotionContact(request.contact_value)} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-violet-300 hover:bg-violet-500/10"><Copy className="h-3.5 w-3.5" />{copy.copyContact}</button>
+                    </span>
+                  </div>
+                  {request.notes && <p dir="auto" className="whitespace-pre-wrap break-words rounded-xl border border-white/5 bg-black/15 p-3 text-sm leading-6 text-slate-300">{request.notes}</p>}
+                  <p className="text-[10px] text-slate-500">{copy.requestCreated}: <span dir="ltr" className="inline-block tabular-nums">{Number.isNaN(createdAt.getTime()) ? request.created_at : createdAt.toLocaleString(isArabic ? 'ar' : 'en-US')}</span></p>
+                  <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                    <label className="block min-w-0 text-xs font-bold text-slate-300">
+                      <span>{copy.statusLabel}</span>
+                      <select value={draft.status} onChange={(event) => updateRequestDraft(request, { status: event.target.value as FeaturedPromotionStatus })} className="mt-1.5 min-h-11 w-full rounded-xl border border-white/10 bg-[#151321] px-3 text-sm text-white focus:border-violet-400 focus:outline-none">
+                        {(['new', 'reviewing', 'accepted', 'declined'] as FeaturedPromotionStatus[]).map((status) => <option key={status} value={status}>{copy.requestFilters[status]}</option>)}
+                      </select>
+                    </label>
+                    <label className="block min-w-0 text-xs font-bold text-slate-300">
+                      <span>{copy.requestAdminNotes}</span>
+                      <textarea maxLength={1000} rows={2} value={draft.adminNotes} onChange={(event) => updateRequestDraft(request, { adminNotes: event.target.value })} className="mt-1.5 min-h-11 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white focus:border-violet-400 focus:outline-none" />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-2">
+                    {request.submission_id && candidates.some((candidate) => candidate.submission_id === request.submission_id) && <button type="button" onClick={() => handleAssignPromotionRequest(request)} className="min-h-10 rounded-lg border border-violet-400/25 px-3 text-xs font-bold text-violet-200 hover:bg-violet-500/10">{copy.requestAssign}</button>}
+                    <button type="button" disabled={savingRequestId === request.id} onClick={() => void handleSavePromotionRequest(request)} className="min-h-10 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-60">{savingRequestId === request.id ? copy.saving : copy.saveRequest}</button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>}
     </section>
   );
 };
