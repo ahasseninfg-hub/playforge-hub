@@ -15,7 +15,8 @@ describe('admin game submission queue contract', () => {
 
   it('uses the mutable-only draft serializer and attaches reviewer fields only in the review path', () => {
     expect(panel).toContain('createSubmissionDraftUpdates(draft)');
-    expect(panel).toContain('review_note: decision === \'rejected\' ? reviewNote.trim() || text(');
+    expect(panel).toMatch(/const savedReviewNote = decision === 'rejected'\s*\?/);
+    expect(panel).toContain('review_note: savedReviewNote');
     expect(panel).toContain('reviewed_by: user.id');
   });
 

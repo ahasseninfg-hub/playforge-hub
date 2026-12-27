@@ -69,7 +69,7 @@ export function createSubmissionDraftUpdates(item: GameSubmission): Pick<GameSub
 export function getSubmissionEmailStatus(status: string): 'sent' | 'failed' | 'skipped' | 'pending' {
   if (status === 'sent') return 'sent';
   if (status === 'failed' || status.startsWith('provider_http_')) return 'failed';
-  if (status === 'skipped_not_configured') return 'skipped';
+  if (status === 'skipped_not_configured' || status === 'skipped_by_admin') return 'skipped';
   return 'pending';
 }
 

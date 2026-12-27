@@ -78,7 +78,9 @@ export const GameSubmissionSummary: React.FC<{
     : emailStatus === 'failed'
       ? text('فشل إرسال البريد', 'Email failed')
       : emailStatus === 'skipped'
-        ? text('البريد غير مفعّل', 'Email not configured')
+        ? item.email_notification_status === 'skipped_by_admin'
+          ? text('لم يُرسل حسب الاختيار', 'Not sent by choice')
+          : text('البريد غير مفعّل', 'Email not configured')
         : text('بانتظار الإرسال', 'Email pending');
   const statusLabel = item.status === 'pending'
     ? text('قيد المراجعة', 'Pending')

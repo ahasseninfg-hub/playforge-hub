@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Clock3, ImagePlus, Search, Sparkles, Star, Trash2, WandSparkles, X } from 'lucide-react';
+import { CalendarClock, Clock3, ImagePlus, Search, Sparkles, Star, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useToast } from '../../contexts/ToastContext';
+import { DeveloperEmailComposer } from './DeveloperEmailComposer';
 import {
   listApprovedFeaturedDeveloperGameCandidates,
   listFeaturedDeveloperGameSlotsForAdmin,
@@ -105,6 +106,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const [emailLanguage, setEmailLanguage] = useState<FeaturedEmailLanguage>('en');
   const [customNote, setCustomNote] = useState('');
   const [emailPreview, setEmailPreview] = useState<FeaturedDeveloperEmailPreview | null>(null);
+  const [emailPreviewSubject, setEmailPreviewSubject] = useState('');
   const [previewNote, setPreviewNote] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
 
@@ -143,9 +145,6 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const currentSlot = modal ? slots.find((slot) => slot.slot_number === modal.slotNumber) ?? emptySlot(modal.slotNumber) : null;
   const selectedCandidate = candidates.find((candidate) => candidate.submission_id === selectedSubmissionId) ?? null;
   const previewDate = expiry.expiresAt?.slice(0, 10) ?? null;
-  const previewBody = emailPreview
-    ? `${emailPreview.bodyBeforeNote}${previewNote ? `${previewNote}\n` : ''}${emailPreview.bodyAfterNote}`
-    : '';
 
   const interpolateSlot = (message: string, slotNumber: number) => message.replace('{slot}', new Intl.NumberFormat(isArabic ? 'ar' : 'en-US').format(slotNumber));
 
@@ -156,6 +155,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
     setEmailLanguage(getFeaturedEmailLanguage(slot.title ?? '', slot.description ?? ''));
     setCustomNote('');
     setEmailPreview(null);
+    setEmailPreviewSubject('');
     setPreviewNote('');
     if (mode === 'duration' && slot.expires_at) {
       setDurationChoice('custom-date');
@@ -175,12 +175,14 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
     setSelectedSubmissionId(candidate.submission_id);
     setEmailLanguage(getFeaturedEmailLanguage(candidate.title, candidate.description));
     setEmailPreview(null);
+    setEmailPreviewSubject('');
     setPreviewNote('');
   };
 
   const chooseDuration = (choice: FeaturedDurationChoice) => {
     setDurationChoice(choice);
     setEmailPreview(null);
+    setEmailPreviewSubject('');
     setPreviewNote('');
   };
 
@@ -196,6 +198,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
         customNote,
       });
       setEmailPreview(preview);
+      setEmailPreviewSubject(preview.subject);
       setPreviewNote(preview.editableNote);
     } catch (error) {
       showToast(`${copy.previewFailed}${error instanceof Error ? ` ${error.message}` : ''}`, 'error');
@@ -227,6 +230,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
             submissionId,
             slotNumber: modal.slotNumber,
             language: emailLanguage,
+            ...(emailPreview && emailPreviewSubject !== emailPreview.subject ? { editedSubject: emailPreviewSubject } : {}),
             ...(emailPreview
               ? { preparedNote: previewNote, noteAiPolished: emailPreview.aiPolished && previewNote === emailPreview.editableNote }
               : { customNote }),
@@ -425,49 +429,25 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                 </p>
               </fieldset>
 
-              <section className="mt-5 rounded-xl border border-white/10 bg-white/[0.025] p-3 sm:p-4">
-                <label className="flex min-w-0 cursor-pointer items-start gap-3 text-sm font-semibold text-slate-200">
-                  <input type="checkbox" checked={sendNotification} onChange={(event) => { setSendNotification(event.target.checked); setEmailPreview(null); setPreviewNote(''); }} className="mt-0.5 h-4 w-4 shrink-0 accent-violet-500" />
-                  <span>{copy.sendNotification}</span>
-                </label>
-                {sendNotification && selectedSubmissionId && (
-                  <div className="mt-4 space-y-4">
-                    <fieldset>
-                      <legend className="mb-2 text-xs font-bold text-slate-300">{copy.emailLanguage}</legend>
-                      <div className="grid grid-cols-2 gap-2">
-                        {(['en', 'ar'] as const).map((language) => (
-                          <button key={language} type="button" aria-pressed={emailLanguage === language} onClick={() => { setEmailLanguage(language); setEmailPreview(null); setPreviewNote(''); }} className={`min-h-10 rounded-lg border px-2 text-xs font-bold transition ${emailLanguage === language ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-black/20 text-slate-300 hover:border-violet-400/30'}`} dir={language === 'ar' ? 'rtl' : 'ltr'}>{language === 'ar' ? copy.arabic : copy.english}</button>
-                        ))}
-                      </div>
-                    </fieldset>
-                    <label className="block text-xs font-bold text-slate-300">
-                      {copy.customNote}
-                      <textarea value={customNote} maxLength={500} onChange={(event) => { setCustomNote(event.target.value); setEmailPreview(null); setPreviewNote(''); }} rows={3} placeholder={copy.customNotePlaceholder} className="mt-2 min-h-20 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-base font-normal leading-6 text-white placeholder:text-slate-500 sm:text-sm" />
-                      <span className="mt-1 block text-end text-[10px] font-medium text-slate-500" dir="ltr">{copy.characterCount.replace('{count}', String(customNote.length))}</span>
-                    </label>
-                    <button type="button" disabled={previewLoading || !expiry.valid} onClick={() => void handleEmailPreview()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-violet-400/30 bg-violet-500/10 px-3 text-xs font-bold text-violet-100 transition hover:bg-violet-500/20 disabled:cursor-not-allowed disabled:opacity-50">
-                      <WandSparkles className="h-4 w-4" />{previewLoading ? copy.polishing : copy.polishPreview}
-                    </button>
-                    {emailPreview && (
-                      <div className="space-y-3 rounded-xl border border-violet-400/20 bg-violet-950/20 p-3 sm:p-4">
-                        {emailPreview.fallbackUsed && <p role="status" className="rounded-lg border border-amber-300/15 bg-amber-400/5 px-3 py-2 text-xs leading-5 text-amber-100">{copy.aiFallback}</p>}
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-violet-200">{copy.previewSubject}</p>
-                          <p dir={emailLanguage === 'ar' ? 'rtl' : 'ltr'} className="mt-1 break-words text-sm font-bold text-white">{emailPreview.subject}</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-violet-200">{copy.previewBody}</p>
-                          <pre dir={emailLanguage === 'ar' ? 'rtl' : 'ltr'} className="mt-1 whitespace-pre-wrap break-words font-sans text-xs leading-6 text-slate-200">{previewBody}</pre>
-                        </div>
-                        <label className="block text-xs font-bold text-slate-300">
-                          {copy.editPreviewNote}
-                          <textarea value={previewNote} maxLength={1200} onChange={(event) => setPreviewNote(event.target.value)} rows={2} className="mt-2 min-h-16 w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-base font-normal leading-6 text-white sm:text-sm" />
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
+              <DeveloperEmailComposer
+                isArabic={isArabic}
+                copy={copy}
+                enabled={sendNotification}
+                onEnabledChange={(enabled) => { setSendNotification(enabled); setEmailPreview(null); setEmailPreviewSubject(''); setPreviewNote(''); }}
+                language={emailLanguage}
+                onLanguageChange={(language) => { setEmailLanguage(language); setEmailPreview(null); setEmailPreviewSubject(''); setPreviewNote(''); }}
+                customNote={customNote}
+                onCustomNoteChange={(note) => { setCustomNote(note); setEmailPreview(null); setEmailPreviewSubject(''); setPreviewNote(''); }}
+                preview={emailPreview}
+                previewSubject={emailPreviewSubject}
+                onPreviewSubjectChange={setEmailPreviewSubject}
+                previewNote={previewNote}
+                onPreviewNoteChange={setPreviewNote}
+                previewLoading={previewLoading}
+                onPreview={() => void handleEmailPreview()}
+                previewDisabled={!expiry.valid}
+                controlsEnabled={Boolean(selectedSubmissionId)}
+              />
             </div>
 
             <footer className="sticky bottom-0 flex shrink-0 flex-wrap justify-end gap-2 border-t border-white/10 bg-[#11101b] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">

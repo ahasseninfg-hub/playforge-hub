@@ -25,7 +25,7 @@ export class FeaturedDeveloperEmailRequestError extends Error {
   }
 }
 
-async function postFeaturedEmailAction(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function postAdminDeveloperEmailAction(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const client = requireSupabase();
   const { data, error } = await client.auth.getSession();
   const token = data.session?.access_token;
@@ -69,7 +69,7 @@ export async function previewFeaturedDeveloperGameEmail(input: {
   expiresAt: string | null;
   customNote: string;
 }): Promise<FeaturedDeveloperEmailPreview> {
-  const result = await postFeaturedEmailAction({ action: 'featured_game_preview', send: false, ...input });
+  const result = await postAdminDeveloperEmailAction({ action: 'featured_game_preview', send: false, ...input });
   if (typeof result.subject !== 'string' || typeof result.body !== 'string'
     || typeof result.bodyBeforeNote !== 'string' || typeof result.bodyAfterNote !== 'string'
     || typeof result.editableNote !== 'string') {
@@ -93,8 +93,59 @@ export async function sendFeaturedDeveloperGameEmail(input: {
   customNote?: string;
   preparedNote?: string;
   noteAiPolished?: boolean;
+  editedSubject?: string;
 }): Promise<FeaturedDeveloperEmailResult> {
-  const result = await postFeaturedEmailAction({ action: 'featured_game_added', send: true, ...input });
+  const result = await postAdminDeveloperEmailAction({ action: 'featured_game_added', send: true, ...input });
+  return {
+    emailSent: result.emailSent === true,
+    emailStatus: typeof result.emailStatus === 'string' ? result.emailStatus : 'failed',
+    ...(typeof result.emailError === 'string'
+      ? { emailError: result.emailError }
+      : typeof result.error === 'string' ? { emailError: result.error } : {}),
+    ...(Number.isInteger(result.providerStatus) ? { providerStatus: Number(result.providerStatus) } : {}),
+    aiPolished: result.aiPolished === true,
+  };
+}
+
+export async function previewGameSubmissionEmail(input: {
+  submissionId: string;
+  platform: 'web' | 'pc' | 'mobile';
+  decision: 'approved' | 'rejected';
+  language: FeaturedEmailLanguage;
+  customNote: string;
+  reviewNote?: string;
+  publishedRoute?: string;
+}): Promise<FeaturedDeveloperEmailPreview> {
+  const result = await postAdminDeveloperEmailAction({ action: 'submission_email_preview', send: false, ...input });
+  if (typeof result.subject !== 'string' || typeof result.body !== 'string'
+    || typeof result.bodyBeforeNote !== 'string' || typeof result.bodyAfterNote !== 'string'
+    || typeof result.editableNote !== 'string') {
+    throw new Error('The game submission email preview response was invalid.');
+  }
+  return {
+    subject: result.subject,
+    body: result.body,
+    bodyBeforeNote: result.bodyBeforeNote,
+    bodyAfterNote: result.bodyAfterNote,
+    editableNote: result.editableNote,
+    aiPolished: result.aiPolished === true,
+    fallbackUsed: result.fallbackUsed === true,
+  };
+}
+
+export async function sendGameSubmissionEmail(input: {
+  submissionId: string;
+  platform: 'web' | 'pc' | 'mobile';
+  decision: 'approved' | 'rejected';
+  language: FeaturedEmailLanguage;
+  customNote?: string;
+  reviewNote?: string;
+  preparedNote?: string;
+  noteAiPolished?: boolean;
+  editedSubject?: string;
+  skipEmail?: boolean;
+}): Promise<FeaturedDeveloperEmailResult> {
+  const result = await postAdminDeveloperEmailAction({ action: 'submission_email_send', send: true, ...input });
   return {
     emailSent: result.emailSent === true,
     emailStatus: typeof result.emailStatus === 'string' ? result.emailStatus : 'failed',

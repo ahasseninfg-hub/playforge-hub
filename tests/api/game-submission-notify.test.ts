@@ -53,9 +53,16 @@ function configureFetch(options: {
   featuredSlotErrorCode?: string;
   featuredSlotErrorMessage?: string;
   geminiNote?: string;
+  submissionEmailRecord?: Record<string, unknown>;
 } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
-  const rows = [{ ...approvedSubmission, reviewed_by: options.reviewedBy ?? 'moderator-id' }];
+  const rows = [{
+    ...approvedSubmission,
+    developer_name: 'Indie House',
+    published_route: '/game/star-trail',
+    ...options.submissionEmailRecord,
+    reviewed_by: options.reviewedBy ?? 'moderator-id',
+  }];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, init });
@@ -128,6 +135,25 @@ const featuredGameRequest = (action: 'featured_game_added' | 'featured_game_prev
   },
 });
 
+const submissionEmailRequest = (
+  action: 'submission_email_send' | 'submission_email_preview',
+  decision: 'approved' | 'rejected',
+  overrides: Record<string, unknown> = {},
+) => ({
+  method: 'POST',
+  headers: { authorization: 'Bearer user-session-token' },
+  body: {
+    action,
+    send: action === 'submission_email_send',
+    submissionId: approvedSubmission.id,
+    platform: 'web',
+    decision,
+    language: 'en',
+    ...(action === 'submission_email_preview' && decision === 'approved' ? { publishedRoute: '/game/star-trail' } : {}),
+    ...overrides,
+  },
+});
+
 describe('game-submission-notify handler', () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
@@ -163,6 +189,138 @@ describe('game-submission-notify handler', () => {
     expect(writer.getStatus()).toBe(403);
     const permissionRequest = calls.find((call) => call.url.endsWith('/rest/v1/rpc/has_admin_scope'));
     expect(permissionRequest?.init?.body).toBe(JSON.stringify({ required_scope: 'manage_web_games' }));
+  });
+
+  it('previews bilingual approval defaults without sending or exposing the private contact email', async () => {
+    const { calls } = configureFetch({ submissionEmailRecord: { status: 'pending', published_route: null } });
+    const writer = responseWriter();
+    await handler(submissionEmailRequest('submission_email_preview', 'approved', { language: 'en' }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    const payload = writer.getBody() as Record<string, unknown>;
+    expect(payload.preview).toBe(true);
+    expect(payload.body).toContain('approved and published on PlayForge Hub');
+    expect(payload.body).toContain('https://www.playforgehub.me/game/star-trail');
+    expect(JSON.stringify(payload)).not.toContain('dev@example.com');
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+
+    const arabic = responseWriter();
+    await handler(submissionEmailRequest('submission_email_preview', 'approved', { language: 'ar' }), arabic.response);
+    expect((arabic.getBody() as Record<string, unknown>).body).toContain('تمت الموافقة');
+  });
+
+  it('sends an escaped rejection email with the factual saved reason and no AI dependency', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch({
+      submissionEmailRecord: {
+        status: 'rejected',
+        title: '<script>Star Trail</script>',
+        review_note: '<img src=x onerror=alert(1)> Please use the official link.',
+      },
+    });
+    const writer = responseWriter();
+    await handler(submissionEmailRequest('submission_email_send', 'rejected'), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({ emailSent: true, emailStatus: 'sent', aiPolished: false });
+    const email = calls.find((call) => call.url === 'https://api.resend.com/emails');
+    const payload = JSON.parse(String(email?.init?.body)) as { subject: string; html: string; text: string; to: string[] };
+    expect(payload.to).toEqual(['dev@example.com']);
+    expect(payload.html).toContain('&lt;script&gt;Star Trail&lt;/script&gt;');
+    expect(payload.html).toContain('&lt;img src=x onerror=alert(1)&gt; Please use the official link.');
+    expect(payload.html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(payload.html).toContain('unable to approve the game right now');
+    expect(payload.html).toContain('resubmit it for review');
+    expect(payload.text).toContain('Please use the official link.');
+
+    const arabicCalls = configureFetch({ submissionEmailRecord: {
+      status: 'rejected', title: 'مغامرة النجوم', review_note: 'أضف رابطاً رسمياً مباشراً.',
+    } }).calls;
+    const arabicWriter = responseWriter();
+    await handler(submissionEmailRequest('submission_email_send', 'rejected', { language: 'ar' }), arabicWriter.response);
+    expect(arabicWriter.getBody()).toMatchObject({ emailSent: true, emailStatus: 'sent' });
+    const arabicPayload = JSON.parse(String(arabicCalls.find((call) => call.url === 'https://api.resend.com/emails')?.init?.body)) as { html: string; text: string };
+    expect(arabicPayload.html).toContain('تعذر اعتماد اللعبة حالياً');
+    expect(arabicPayload.html).toContain('أضف رابطاً رسمياً مباشراً');
+    expect(arabicPayload.text).toContain('إعادة إرسالها للمراجعة');
+  });
+
+  it('sends the approved default with its clickable published route and falls back when Gemini is unavailable', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const { calls } = configureFetch({ submissionEmailRecord: { status: 'approved', title: 'Star Trail' } });
+    const writer = responseWriter();
+    await handler(submissionEmailRequest('submission_email_send', 'approved', { customNote: 'Please share this release.' }), writer.response);
+
+    expect(writer.getBody()).toMatchObject({ emailSent: true, emailStatus: 'sent', aiPolished: false });
+    const email = calls.find((call) => call.url === 'https://api.resend.com/emails');
+    const payload = JSON.parse(String(email?.init?.body)) as { html: string; text: string; subject: string };
+    expect(payload.subject).toContain('Star Trail');
+    expect(payload.html).toContain('approved and published on PlayForge Hub');
+    expect(payload.html).toContain('<a href="https://www.playforgehub.me/game/star-trail">');
+    expect(payload.html).toContain('We’d be delighted if you shared it');
+    expect(payload.text).toContain('https://www.playforgehub.me/game/star-trail');
+    expect(payload.text).not.toContain('Please share this release.');
+    expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(false);
+
+    const arabicCalls = configureFetch({ submissionEmailRecord: { status: 'approved', title: 'مغامرة النجوم' } }).calls;
+    const arabicWriter = responseWriter();
+    await handler(submissionEmailRequest('submission_email_send', 'approved', { language: 'ar' }), arabicWriter.response);
+    expect(arabicWriter.getBody()).toMatchObject({ emailSent: true, emailStatus: 'sent' });
+    const arabicPayload = JSON.parse(String(arabicCalls.find((call) => call.url === 'https://api.resend.com/emails')?.init?.body)) as { html: string; text: string };
+    expect(arabicPayload.html).toContain('تمت الموافقة على');
+    expect(arabicPayload.html).toContain('https://www.playforgehub.me/game/star-trail');
+    expect(arabicPayload.text).toContain('يسعدنا أن تشارك اللعبة');
+  });
+
+  it('AI-polishes a rejection preview in the selected language and safely falls back without the key', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-key');
+    const { calls } = configureFetch({
+      submissionEmailRecord: { status: 'pending' },
+      geminiNote: 'يرجى إضافة رابط رسمي مباشر للعبة.',
+    });
+    const writer = responseWriter();
+    await handler(submissionEmailRequest('submission_email_preview', 'rejected', {
+      language: 'ar',
+      reviewNote: 'أضف رابطاً رسمياً.',
+      customNote: 'شكراً على العمل.',
+    }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({ aiPolished: true, fallbackUsed: false });
+    expect((writer.getBody() as Record<string, unknown>).body).toContain('يرجى إضافة رابط رسمي مباشر');
+    expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(true);
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const fallbackWriter = responseWriter();
+    await handler(submissionEmailRequest('submission_email_preview', 'rejected', {
+      language: 'en', reviewNote: 'Use the official link.', customNote: 'Thank you for reviewing.',
+    }), fallbackWriter.response);
+    expect(fallbackWriter.getBody()).toMatchObject({ aiPolished: false, fallbackUsed: true });
+    expect((fallbackWriter.getBody() as Record<string, unknown>).editableNote).toBe('Use the official link.');
+  });
+
+  it('records an admin email skip without calling Resend and checks scope before private fields', async () => {
+    const { calls } = configureFetch({ submissionEmailRecord: { status: 'approved' } });
+    const writer = responseWriter();
+    await handler(submissionEmailRequest('submission_email_send', 'approved', { skipEmail: true }), writer.response);
+
+    expect(writer.getBody()).toMatchObject({ emailSent: false, emailStatus: 'skipped_by_admin' });
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+    const privateLookupIndex = calls.findIndex((call) => call.url.includes('select=id,contact_email,platform,title,developer_name,published_route,review_note,status'));
+    const scopeCheckIndex = calls.findIndex((call) => call.url.endsWith('/rest/v1/rpc/has_admin_scope'));
+    expect(scopeCheckIndex).toBeGreaterThan(-1);
+    expect(privateLookupIndex).toBeGreaterThan(scopeCheckIndex);
+  });
+
+  it('rejects unauthorized composer actions before retrieving private contact data', async () => {
+    const { calls } = configureFetch({ scope: false, submissionEmailRecord: { status: 'pending' } });
+    const writer = responseWriter();
+    await handler(submissionEmailRequest('submission_email_preview', 'approved'), writer.response);
+
+    expect(writer.getStatus()).toBe(403);
+    expect(calls.some((call) => call.url.includes('select=id,contact_email,platform,title,developer_name,published_route,review_note,status'))).toBe(false);
   });
 
   it('requires featured-game scope before looking up the private game record', async () => {

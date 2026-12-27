@@ -3,6 +3,7 @@ import { Check, RefreshCw, Save, ShieldCheck, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { AdminScopes, GameSubmission, GameSubmissionPlatform, GameSubmissionStatus } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { dataProvider } from '../../services/dataProvider';
 import { logAdminActivity } from '../../services/adminAuditService';
 import { supabase } from '../../services/supabaseClient';
@@ -14,16 +15,19 @@ import { validateGameSubmission } from '../../utils/gameSubmission';
 import { gameFromSubmission } from '../../utils/gameSubmissionPublish';
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../../utils/gameDetails';
 import { getSubmissionRoute, listGameSubmissionsForReview, updateGameSubmission } from '../../services/gameSubmissionService';
+import { previewGameSubmissionEmail, sendGameSubmissionEmail } from '../../services/featuredDeveloperGamesService';
 import { formatGameSubmissionError, getPendingCountAfterReview } from '../../utils/gameSubmissionErrors';
-import { createSubmissionDraftUpdates, filterGameSubmissions, getSubmissionFilterCounts, type SubmissionReviewPlatformFilter, type SubmissionReviewStatusFilter } from '../../utils/gameSubmissionReview';
+import { createSubmissionDraftUpdates, filterGameSubmissions, getSubmissionEmailErrorMessage, getSubmissionFilterCounts, type SubmissionReviewPlatformFilter, type SubmissionReviewStatusFilter } from '../../utils/gameSubmissionReview';
 import { SubmissionLoadErrorBanner } from './GameSubmissionStatus';
 import { GameSubmissionActions } from './GameSubmissionActions';
 import { GameSubmissionSummary } from './GameSubmissionSummary';
 import { OptionalGameDetailsFields } from './OptionalGameDetailsFields';
+import { DeveloperEmailComposer } from './DeveloperEmailComposer';
+import { getFeaturedEmailLanguage, type FeaturedDeveloperEmailPreview, type FeaturedEmailLanguage } from '../../utils/featuredDeveloperGames';
 
 type StatusFilter = SubmissionReviewStatusFilter;
 type PlatformFilter = SubmissionReviewPlatformFilter;
-type EditingMode = 'edit' | 'reject';
+type EditingMode = 'edit' | 'reject' | 'approve' | 'email';
 
 type GameSubmissionScope = 'manage_pc_games' | 'manage_mobile_games' | 'manage_web_games';
 const PLATFORM_SCOPE: Record<GameSubmissionPlatform, GameSubmissionScope> = { pc: 'manage_pc_games', mobile: 'manage_mobile_games', web: 'manage_web_games' };
@@ -37,6 +41,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
 }> = ({ isArabic, isOwner, scopes, onPendingCountChange, showToast }) => {
   const text = (ar: string, en: string) => isArabic ? ar : en;
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [rows, setRows] = useState<GameSubmission[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -54,6 +59,13 @@ export const GameSubmissionsAdminPanel: React.FC<{
   const [reviewNote, setReviewNote] = useState('');
   const [notificationBusy, setNotificationBusy] = useState<Record<string, boolean>>({});
   const [notificationErrors, setNotificationErrors] = useState<Record<string, string>>({});
+  const [sendNotification, setSendNotification] = useState(true);
+  const [emailLanguage, setEmailLanguage] = useState<FeaturedEmailLanguage>('en');
+  const [customEmailNote, setCustomEmailNote] = useState('');
+  const [emailPreview, setEmailPreview] = useState<FeaturedDeveloperEmailPreview | null>(null);
+  const [emailPreviewSubject, setEmailPreviewSubject] = useState('');
+  const [previewNote, setPreviewNote] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
   const refreshVersion = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -124,19 +136,97 @@ export const GameSubmissionsAdminPanel: React.FC<{
     finally { setSaving(false); }
   };
 
-  const sendNotification = async (submissionId: string): Promise<{ status: string; errorCode?: string }> => {
-    if (!supabase) return { status: 'failed', errorCode: 'supabase_unavailable' };
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) return { status: 'failed', errorCode: 'auth_session_missing' };
-    const response = await fetch('/api/game-submission-notify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ submissionId }),
-    });
-    const result = await response.json() as { emailStatus?: string; emailError?: string; error?: string };
-    if (!response.ok) return { status: 'failed', errorCode: result.error ?? `notification_http_${response.status}` };
-    return { status: result.emailStatus ?? 'failed', errorCode: result.emailError };
+  const resetEmailPreview = () => {
+    setEmailPreview(null);
+    setEmailPreviewSubject('');
+    setPreviewNote('');
+  };
+
+  const handleEmailPreview = async () => {
+    if (!editing || editingMode === 'edit') return;
+    const decision: 'approved' | 'rejected' = editingMode === 'approve'
+      ? 'approved'
+      : editingMode === 'reject' ? 'rejected' : editing.status as 'approved' | 'rejected';
+    setPreviewLoading(true);
+    try {
+      const suggestedRoute = decision === 'approved' && editing.status === 'pending'
+        ? getSubmissionRoute(editing.platform, gameFromSubmission(editing).slug)
+        : editing.published_route ?? undefined;
+      const preview = await previewGameSubmissionEmail({
+        submissionId: editing.id,
+        platform: editing.platform,
+        decision,
+        language: emailLanguage,
+        customNote: customEmailNote,
+        ...(decision === 'rejected' ? { reviewNote: editing.status === 'pending'
+          ? reviewNote.trim() || text('يرجى مراجعة الرابط والبيانات ثم إعادة الإرسال.', 'Please review the link and details before resubmitting.')
+          : editing.review_note ?? '' } : {}),
+        ...(suggestedRoute ? { publishedRoute: suggestedRoute } : {}),
+      });
+      setEmailPreview(preview);
+      setEmailPreviewSubject(preview.subject);
+      setPreviewNote(preview.editableNote);
+    } catch (error) {
+      const safeCode = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : 'notification_request_failed';
+      showToast(`${text('تعذر إعداد المعاينة:', 'Could not prepare preview:')} ${safeCode}`, 'error');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const sendSubmissionNotification = async (
+    item: GameSubmission,
+    decision: 'approved' | 'rejected',
+    afterReview: boolean,
+  ) => {
+    setNotificationBusy((current) => ({ ...current, [item.id]: true }));
+    try {
+      const result = await sendGameSubmissionEmail({
+        submissionId: item.id,
+        platform: item.platform,
+        decision,
+        language: emailLanguage,
+        customNote: customEmailNote,
+        ...(decision === 'rejected' ? { reviewNote: item.review_note ?? '' } : {}),
+        ...(emailPreview ? {
+          preparedNote: previewNote,
+          noteAiPolished: emailPreview.aiPolished && previewNote === emailPreview.editableNote,
+          editedSubject: emailPreviewSubject,
+        } : {}),
+        skipEmail: !sendNotification,
+      });
+      setRows((current) => current.map((row) => row.id === item.id ? { ...row, email_notification_status: result.emailStatus } : row));
+      if (result.emailError) setNotificationErrors((current) => ({ ...current, [item.id]: result.emailError! }));
+      else setNotificationErrors((current) => { const next = { ...current }; delete next[item.id]; return next; });
+
+      if (!sendNotification) {
+        showToast(afterReview ? t.adminSubmissionEmail.savedWithoutEmail : t.adminSubmissionEmail.savedWithoutEmail, 'success');
+      } else if (result.emailSent) {
+        const aiPolished = result.aiPolished;
+        showToast(afterReview
+          ? aiPolished ? t.adminSubmissionEmail.savedAi : t.adminSubmissionEmail.savedDefault
+          : aiPolished ? t.adminSubmissionEmail.emailSentAi : t.adminSubmissionEmail.emailSentDefault, 'success');
+      } else {
+        const code = result.emailError ?? 'notification_request_failed';
+        const reason = getSubmissionEmailErrorMessage(code, isArabic);
+        const statusText = result.providerStatus ? ` HTTP ${result.providerStatus}` : '';
+        showToast(`${afterReview ? t.adminSubmissionEmail.emailWarning : t.adminSubmissionEmail.deliveryFailed} ${reason}${statusText} (${code})`, 'error');
+      }
+    } catch (error) {
+      const errorRecord = error && typeof error === 'object' ? error as { code?: unknown; httpStatus?: unknown } : {};
+      const code = typeof errorRecord.code === 'string' && /^[A-Z0-9_]{2,80}$/.test(errorRecord.code)
+        ? errorRecord.code
+        : 'notification_request_failed';
+      const httpStatus = Number.isInteger(errorRecord.httpStatus) ? ` HTTP ${Number(errorRecord.httpStatus)}` : '';
+      const message = getSubmissionEmailErrorMessage(code, isArabic);
+      setRows((current) => current.map((row) => row.id === item.id ? { ...row, email_notification_status: 'failed' } : row));
+      setNotificationErrors((current) => ({ ...current, [item.id]: code }));
+      showToast(`${afterReview ? t.adminSubmissionEmail.emailWarning : t.adminSubmissionEmail.deliveryFailed} ${message}${httpStatus} (${code})`, 'error');
+    } finally {
+      setNotificationBusy((current) => ({ ...current, [item.id]: false }));
+    }
   };
 
   const review = async (original: GameSubmission, decision: Exclude<GameSubmissionStatus, 'pending'>, candidate = original) => {
@@ -154,6 +244,9 @@ export const GameSubmissionsAdminPanel: React.FC<{
       }
     }
     const item = { ...candidate, platform_meta: candidateMeta };
+    const savedReviewNote = decision === 'rejected'
+      ? reviewNote.trim() || text('يرجى مراجعة الرابط والبيانات ثم إعادة الإرسال.', 'Please review the link and details before resubmitting.')
+      : null;
     setSaving(true);
     try {
       let publishedId: string | null = null;
@@ -201,7 +294,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
         cover_image_url: item.cover_image_url,
         platform_meta: item.platform_meta,
         status: decision,
-        review_note: decision === 'rejected' ? reviewNote.trim() || text('يرجى مراجعة الرابط والبيانات ثم إعادة الإرسال.', 'Please review the link and details before resubmitting.') : null,
+        review_note: savedReviewNote,
         reviewed_by: user.id,
         reviewed_at: new Date().toISOString(),
         published_game_id: publishedId,
@@ -209,17 +302,13 @@ export const GameSubmissionsAdminPanel: React.FC<{
       });
       setRows((current) => current.map((row) => row.id === updated.id ? updated : row));
       onPendingCountChange(getPendingCountAfterReview(rows, updated.id, decision));
+      setPlatformMetaError('');
+      const emailItem = { ...updated, review_note: savedReviewNote };
+      await sendSubmissionNotification(emailItem, decision, true);
+      const section = item.platform === 'pc' ? 'pc_games' : item.platform === 'mobile' ? 'mobile_games' : 'web_games';
+      void logAdminActivity({ section, action: decision === 'approved' ? 'create' : 'update', targetId: item.id, targetTitle: item.title, details: { submission: decision } });
       setEditing(null);
       setEditingMode('edit');
-      setPlatformMetaError('');
-      const emailResult = await sendNotification(item.id).catch(() => ({ status: 'failed', errorCode: 'notification_request_failed' }));
-      const notified = { ...updated, email_notification_status: emailResult.status };
-      setRows((current) => current.map((row) => row.id === notified.id ? notified : row));
-      if (emailResult.errorCode) setNotificationErrors((current) => ({ ...current, [item.id]: emailResult.errorCode! }));
-      else setNotificationErrors((current) => { const next = { ...current }; delete next[item.id]; return next; });
-      const section = item.platform === 'pc' ? 'pc_games' : item.platform === 'mobile' ? 'mobile_games' : 'web_games';
-      void logAdminActivity({ section, action: decision === 'approved' ? 'create' : 'update', targetId: item.id, targetTitle: item.title, details: { submission: decision, emailStatus: emailResult.status } });
-      showToast(`${decision === 'approved' ? text('تم النشر.', 'Published.') : text('تم رفض الطلب.', 'Submission rejected.')} ${text('حالة البريد:', 'Email:')} ${emailResult.status}${emailResult.errorCode ? ` (${emailResult.errorCode})` : ''}`, emailResult.status === 'failed' ? 'info' : 'success');
       setReviewNote('');
     } catch (error) { showToast(error instanceof Error ? error.message : text('تعذر إكمال المراجعة.', 'Could not complete the review.'), 'error'); }
     finally { setSaving(false); }
@@ -248,29 +337,37 @@ export const GameSubmissionsAdminPanel: React.FC<{
     setGameDetails(readOptionalGameDetails(item.platform_meta));
     setPlatformMetaError('');
     setReviewNote(mode === 'reject' ? '' : item.review_note ?? '');
+    setSendNotification(true);
+    setEmailLanguage(getFeaturedEmailLanguage(item.title, item.description));
+    setCustomEmailNote('');
+    resetEmailPreview();
   };
 
-  const retryEmail = async (item: GameSubmission) => {
-    setNotificationBusy((current) => ({ ...current, [item.id]: true }));
-    try {
-      const result = await sendNotification(item.id);
-      setRows((current) => current.map((row) => row.id === item.id ? { ...row, email_notification_status: result.status } : row));
-      if (result.errorCode) setNotificationErrors((current) => ({ ...current, [item.id]: result.errorCode! }));
-      else setNotificationErrors((current) => { const next = { ...current }; delete next[item.id]; return next; });
-      showToast(`${text('حالة البريد:', 'Email status:')} ${result.status}${result.errorCode ? ` (${result.errorCode})` : ''}`, result.status === 'sent' ? 'success' : 'info');
-    } catch (error) {
-      const code = error instanceof Error ? formatGameSubmissionError(error) : 'notification_request_failed';
-      setNotificationErrors((current) => ({ ...current, [item.id]: code }));
-      showToast(`${text('تعذرت إعادة الإرسال:', 'Email retry failed:')} ${code}`, 'error');
-    } finally {
-      setNotificationBusy((current) => ({ ...current, [item.id]: false }));
-    }
-  };
+  const retryEmail = (item: GameSubmission) => startEditing(item, 'email');
 
   const platformLabels: Record<GameSubmissionPlatform, [string, string]> = { pc: ['ألعاب PC', 'PC Games'], mobile: ['ألعاب الهاتف', 'Mobile Games'], web: ['ألعاب الويب', 'Web Games'] };
   const statusLabels: Record<StatusFilter, [string, string]> = { pending: ['قيد المراجعة', 'Pending'], approved: ['مقبولة', 'Approved'], rejected: ['مرفوضة', 'Rejected'], all: ['الكل', 'All'] };
   const inputClass = 'mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)] focus:outline-none text-base sm:text-sm';
   const platformOptions = (['pc', 'mobile', 'web'] as const).filter((value) => isOwner || scopes[PLATFORM_SCOPE[value]]);
+  const emailComposer = editing && editingMode !== 'edit' ? <DeveloperEmailComposer
+    isArabic={isArabic}
+    copy={t.adminFeaturedGames}
+    enabled={sendNotification}
+    onEnabledChange={(enabled) => { setSendNotification(enabled); resetEmailPreview(); }}
+    language={emailLanguage}
+    onLanguageChange={(language) => { setEmailLanguage(language); resetEmailPreview(); }}
+    customNote={customEmailNote}
+    onCustomNoteChange={(note) => { setCustomEmailNote(note); resetEmailPreview(); }}
+    preview={emailPreview}
+    previewSubject={emailPreviewSubject}
+    onPreviewSubjectChange={setEmailPreviewSubject}
+    previewNote={previewNote}
+    onPreviewNoteChange={setPreviewNote}
+    previewLoading={previewLoading}
+    onPreview={() => void handleEmailPreview()}
+    noteLabel={editingMode === 'reject' || (editingMode === 'email' && editing.status === 'rejected') ? t.adminSubmissionEmail.additionalEmailNote : undefined}
+    previewDisabled={saving || !editing}
+  /> : null;
 
   return <section className="min-w-0 space-y-4 text-[var(--text-primary)]">
     <header className="flex flex-wrap items-center justify-between gap-3">
@@ -285,12 +382,12 @@ export const GameSubmissionsAdminPanel: React.FC<{
 
     <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1" role="group" aria-label={text('تصفية المنصة', 'Filter by platform')}>
       {(['all', 'pc', 'mobile', 'web'] as const).map((value) => <button key={value} type="button" aria-pressed={platform === value} onClick={() => setPlatform(value)} className={`min-h-11 shrink-0 rounded-lg border px-3 text-xs font-bold ${platform === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}>
-        {value === 'all' ? text('الكل', 'All') : text(...platformLabels[value])}<span className="ms-1 font-mono tabular-nums">{filterCounts.platforms[value]}</span>
+        <span className="inline-flex items-center gap-1.5">{value === 'all' ? text('الكل', 'All') : text(...platformLabels[value])}<span dir="ltr" className="inline-block font-mono tabular-nums">{filterCounts.platforms[value]}</span></span>
       </button>)}
     </div>
     <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1" role="group" aria-label={text('تصفية الحالة', 'Filter by status')}>
       {(['pending', 'approved', 'rejected', 'all'] as const).map((value) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${status === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}>
-        {text(...statusLabels[value])}<span className="ms-1 font-mono tabular-nums">{filterCounts.statuses[value]}</span>
+        <span className="inline-flex items-center gap-1.5">{text(...statusLabels[value])}<span dir="ltr" className="inline-block font-mono tabular-nums">{filterCounts.statuses[value]}</span></span>
       </button>)}
     </div>
     <label className="block">
@@ -317,9 +414,9 @@ export const GameSubmissionsAdminPanel: React.FC<{
                   saving={saving}
                   retrying={notificationBusy[item.id]}
                   onEdit={() => startEditing(item, 'edit')}
-                  onApprove={() => void review(item, 'approved', isEditing && editingMode === 'edit' ? editing! : item)}
+                  onApprove={() => startEditing(isEditing && editingMode === 'edit' && editing ? editing : item, 'approve')}
                   onReject={() => startEditing(item, 'reject')}
-                  onRetryEmail={() => void retryEmail(item)}
+                  onRetryEmail={() => retryEmail(item)}
                 />
                 {item.published_route && <Link to={item.published_route} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)]">{text('فتح اللعبة المنشورة', 'Open published game')}</Link>}
               </div>
@@ -352,13 +449,28 @@ export const GameSubmissionsAdminPanel: React.FC<{
                   } catch { /* The JSON validation is shown when edits are saved or approved. */ }
                 }} className={`${inputClass} min-h-28 p-3 text-left font-mono text-xs`} /></label>
                 {platformMetaError && <p role="alert" className="rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-xs text-rose-700 dark:text-rose-300">{platformMetaError}</p>}
-                <div className="flex flex-wrap gap-2"><button type="button" disabled={saving || uploading} onClick={() => void saveEdits()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-50"><Save aria-hidden="true" className="h-4 w-4" />{text('حفظ مسودة التعديلات', 'Save Draft Edits')}</button><button type="button" disabled={saving || uploading} onClick={() => void review(item, 'approved', editing)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] disabled:opacity-50"><Check aria-hidden="true" className="h-4 w-4" />{text('قبول ونشر', 'Approve & Publish')}</button><button type="button" onClick={() => setEditing(null)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm text-[var(--text-primary)]"><X aria-hidden="true" className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>
+                <div className="flex flex-wrap gap-2"><button type="button" disabled={saving || uploading} onClick={() => void saveEdits()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-50"><Save aria-hidden="true" className="h-4 w-4" />{text('حفظ مسودة التعديلات', 'Save Draft Edits')}</button><button type="button" disabled={saving || uploading} onClick={() => startEditing(editing, 'approve')} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] disabled:opacity-50"><Check aria-hidden="true" className="h-4 w-4" />{text('قبول ونشر', 'Approve & Publish')}</button><button type="button" onClick={() => { setEditing(null); setEditingMode('edit'); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm text-[var(--text-primary)]"><X aria-hidden="true" className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>
               </div>}
 
               {isEditing && editing && editingMode === 'reject' && <div className="mt-4 space-y-3 border-t border-[var(--border-hairline)] pt-4">
-                <label className="block text-xs font-semibold">{text('سبب الرفض (يظهر للمطور ويُرسل بالبريد)', 'Rejection reason (shown to the developer and emailed)')}<textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} maxLength={2000} className={`${inputClass} min-h-24 p-3`} /></label>
-                <div className="flex flex-wrap gap-2">{[text('يرجى استخدام الرابط الرسمي المباشر.', 'Please use a direct official game URL.'), text('يرجى إكمال وصف اللعبة وبياناتها.', 'Please complete the game description and details.')].map((preset) => <button key={preset} type="button" onClick={() => setReviewNote(preset)} className="min-h-10 rounded-full border border-[var(--border-hairline)] px-3 text-xs text-[var(--text-secondary)]">{preset}</button>)}</div>
-                <div className="flex flex-wrap gap-2"><button type="button" disabled={saving} onClick={() => void review(item, 'rejected')} className="inline-flex min-h-11 items-center rounded-lg border border-rose-500/30 px-3 text-sm font-semibold text-rose-700 dark:text-rose-300 disabled:opacity-50">{text('تأكيد رفض الطلب', 'Confirm Rejection')}</button><button type="button" onClick={() => setEditing(null)} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm">{text('إلغاء', 'Cancel')}</button></div>
+                <h4 className="font-semibold">{t.adminSubmissionEmail.rejectTitle}</h4>
+                <label className="block text-xs font-semibold">{text('سبب الرفض المحفوظ ويُرسل للمطوّر', 'Saved review reason (shown to the developer)')}<textarea value={reviewNote} onChange={(event) => { setReviewNote(event.target.value); resetEmailPreview(); }} rows={3} maxLength={2000} className={`${inputClass} min-h-24 p-3`} /></label>
+                <div className="flex flex-wrap gap-2">{[text('يرجى استخدام الرابط الرسمي المباشر.', 'Please use a direct official game URL.'), text('يرجى إكمال وصف اللعبة وبياناتها.', 'Please complete the game description and details.')].map((preset) => <button key={preset} type="button" onClick={() => { setReviewNote(preset); resetEmailPreview(); }} className="min-h-10 rounded-full border border-[var(--border-hairline)] px-3 text-xs text-[var(--text-secondary)]">{preset}</button>)}</div>
+                {emailComposer}
+                <div className="flex flex-wrap gap-2"><button type="button" disabled={saving || previewLoading} onClick={() => void review(item, 'rejected')} className="inline-flex min-h-11 items-center rounded-lg border border-rose-500/30 px-3 text-sm font-semibold text-rose-700 dark:text-rose-300 disabled:opacity-50">{t.adminSubmissionEmail.reject}</button><button type="button" onClick={() => { setEditing(null); setEditingMode('edit'); }} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm">{text('إلغاء', 'Cancel')}</button></div>
+              </div>}
+
+              {isEditing && editing && editingMode === 'approve' && <div className="mt-4 space-y-3 border-t border-[var(--border-hairline)] pt-4">
+                <h4 className="font-semibold">{t.adminSubmissionEmail.approveTitle}</h4>
+                <p className="text-sm text-[var(--text-secondary)]">{text('سيُحفظ قرار النشر أولاً، ثم يُرسل البريد وفق الإعداد أدناه.', 'The publish decision is saved first, then the email is sent using the options below.')}</p>
+                {emailComposer}
+                <div className="flex flex-wrap gap-2"><button type="button" disabled={saving || previewLoading} onClick={() => void review(item, 'approved', editing)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] disabled:opacity-50"><Check aria-hidden="true" className="h-4 w-4" />{t.adminSubmissionEmail.approve}</button><button type="button" onClick={() => { setEditing(null); setEditingMode('edit'); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm"><X aria-hidden="true" className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>
+              </div>}
+
+              {isEditing && editing && editingMode === 'email' && <div className="mt-4 space-y-3 border-t border-[var(--border-hairline)] pt-4">
+                <h4 className="font-semibold">{t.adminSubmissionEmail.emailTitle}</h4>
+                {emailComposer}
+                <div className="flex flex-wrap gap-2"><button type="button" disabled={notificationBusy[item.id] || previewLoading} onClick={() => { void sendSubmissionNotification(editing, editing.status as 'approved' | 'rejected', false).then(() => { setEditing(null); setEditingMode('edit'); }); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)] disabled:opacity-50"><RefreshCw aria-hidden="true" className={`h-4 w-4 ${notificationBusy[item.id] ? 'animate-spin' : ''}`} />{sendNotification ? t.adminSubmissionEmail.send : text('حفظ دون إرسال', 'Save without sending')}</button><button type="button" onClick={() => { setEditing(null); setEditingMode('edit'); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-sm"><X aria-hidden="true" className="h-4 w-4" />{text('إلغاء', 'Cancel')}</button></div>
               </div>}
             </article>;
           })}</div>}

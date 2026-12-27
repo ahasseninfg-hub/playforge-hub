@@ -124,7 +124,7 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     fireEvent.change(screen.getByPlaceholderText(en.adminFeaturedGames.customNotePlaceholder), { target: { value: 'Thanks for building this.' } });
     fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.polishPreview }));
 
-    expect(await screen.findByText('Star Trail featured on PlayForge Hub')).toBeTruthy();
+    expect(await screen.findByDisplayValue('Star Trail featured on PlayForge Hub')).toBeTruthy();
     expect(serviceMocks.previewFeaturedDeveloperGameEmail).toHaveBeenCalledWith(expect.objectContaining({
       submissionId: 'submission-b',
       slotNumber: 1,

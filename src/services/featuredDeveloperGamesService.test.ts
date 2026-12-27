@@ -8,6 +8,8 @@ vi.mock('./supabaseClient', () => ({
 
 import {
   previewFeaturedDeveloperGameEmail,
+  previewGameSubmissionEmail,
+  sendGameSubmissionEmail,
   sendFeaturedDeveloperGameEmail,
 } from './featuredDeveloperGamesService';
 
@@ -88,6 +90,49 @@ describe('featured developer email service', () => {
 
     await expect(sendFeaturedDeveloperGameEmail({ submissionId: 'submission-id', slotNumber: 1, language: 'en' }))
       .rejects.toMatchObject({ code: 'FEATURED_SLOT_LOOKUP_FAILED', httpStatus: 503, upstreamStatus: 403, upstreamCode: '42501' });
+  });
+
+  it('uses the same authenticated endpoint for submission email preview and send actions', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const request = JSON.parse(String(init?.body)) as { action: string };
+      return Response.json(request.action === 'submission_email_preview' ? {
+        subject: 'Approved on PlayForge Hub', body: 'Game approved.', bodyBeforeNote: 'Before', bodyAfterNote: 'After',
+        editableNote: 'Polished note', aiPolished: true, fallbackUsed: false,
+      } : { emailSent: true, emailStatus: 'sent', aiPolished: true });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const preview = await previewGameSubmissionEmail({
+      submissionId: 'submission-id', platform: 'web', decision: 'approved', language: 'ar',
+      customNote: 'ملاحظة', publishedRoute: '/game/star-trail',
+    });
+    const sent = await sendGameSubmissionEmail({
+      submissionId: 'submission-id', platform: 'web', decision: 'approved', language: 'ar',
+      preparedNote: preview.editableNote, noteAiPolished: true, editedSubject: preview.subject,
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/game-submission-notify', expect.objectContaining({
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin-jwt' },
+      body: JSON.stringify({
+        action: 'submission_email_preview', send: false, submissionId: 'submission-id', platform: 'web',
+        decision: 'approved', language: 'ar', customNote: 'ملاحظة', publishedRoute: '/game/star-trail',
+      }),
+    }));
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({
+      action: 'submission_email_send', send: true, submissionId: 'submission-id', decision: 'approved',
+      platform: 'web', language: 'ar', preparedNote: 'Polished note', noteAiPolished: true, editedSubject: 'Approved on PlayForge Hub',
+    });
+    expect(sent).toEqual({ emailSent: true, emailStatus: 'sent', aiPolished: true });
+  });
+
+  it('keeps safe API failure reasons and status available to submission email callers', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json(
+      { error: 'ADMIN_SCOPE_REQUIRED' }, { status: 403 },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(sendGameSubmissionEmail({
+      submissionId: 'submission-id', platform: 'web', decision: 'rejected', language: 'en',
+    })).rejects.toMatchObject({ code: 'ADMIN_SCOPE_REQUIRED', httpStatus: 403 });
   });
 
   it('refuses to call the email endpoint without an active session', async () => {
