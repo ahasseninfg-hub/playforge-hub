@@ -454,7 +454,7 @@ export const en = {
     requestType: 'Request type',
     requestTypes: { sponsored: 'Paid Sponsorship', cross_promo: 'Cross-Promo', community_feature: 'Free Feature Request' },
     requestTypeDescriptions: {
-      sponsored: 'Paid homepage spotlight placement with a "Sponsored" badge. Example: a $20 offer for 7 days.',
+      sponsored: 'Paid homepage spotlight placement with a "Sponsored" badge. Example: a $5 offer for 7 days.',
       cross_promo: 'Mutual promo at no cost; share PlayForge Hub with your audience in exchange for a spotlight. Example: a Discord pin or page link.',
       community_feature: "No payment or promo trade; we review your game and may feature it for free as an Editor's Pick if it fits (selective based on available slots). Example: a standout new game or major update.",
     },
