@@ -32,12 +32,12 @@ export const HeroPlacementsAdminPanel: React.FC<{
   const [search, setSearch] = useState('');
   const [actionError, setActionError] = useState(false);
   const [activeView, setActiveView] = useState<HeroView>(() => {
-    const first = HERO_VIEWS.find((view) => isOwner || scopes[view.scope]);
+    const first = HERO_VIEWS.find((view) => isOwner || scopes.manage_hero_placements || scopes[view.scope]);
     return first?.id ?? 'homepage';
   });
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
-  const availableViews = useMemo(() => HERO_VIEWS.filter((view) => isOwner || scopes[view.scope]), [isOwner, scopes]);
+  const availableViews = useMemo(() => HERO_VIEWS.filter((view) => isOwner || scopes.manage_hero_placements || scopes[view.scope]), [isOwner, scopes]);
   const currentView = availableViews.find((view) => view.id === activeView) ?? availableViews[0];
 
   const refreshGames = useCallback(async () => {

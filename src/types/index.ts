@@ -126,6 +126,7 @@ export const ADMIN_SCOPE_KEYS = [
   'manage_mobile_games',
   'manage_game_submissions',
   'manage_featured_games',
+  'manage_hero_placements',
   'send_developer_emails',
   'manage_complaints',
   'manage_announcements',

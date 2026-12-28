@@ -33,6 +33,7 @@ const SCOPE_LABELS: Record<AdminScopeKey, [string, string]> = {
   manage_web_games: ['ألعاب المتصفح', 'Web Arcade'], manage_pc_games: ['ألعاب PC', 'PC Games'],
   manage_mobile_games: ['ألعاب الهاتف', 'Mobile Games'], manage_game_submissions: ['طلبات إضافة الألعاب', 'Game Submissions'],
   manage_featured_games: ['أفضل ألعاب المطورين', 'Featured Games'],
+  manage_hero_placements: ['تخصيص مواضع Hero', 'Customize Hero placements'],
   send_developer_emails: ['مراسلة المطورين', 'Developer Email'],
   manage_complaints: ['الشكاوى', 'Complaints'],
   manage_announcements: ['الإعلانات', 'Announcements'], manage_settings: ['الإعدادات', 'Settings'],

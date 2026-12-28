@@ -160,6 +160,23 @@ describe('resolveAdminAccess', () => {
     expect(hasAdminScope(owner.scopes, 'send_developer_emails')).toBe(true);
   });
 
+  it('grants independent Hero placement access only when the dedicated scope is explicit', () => {
+    const heroManager = resolveAdminAccess({
+      email: 'hero@example.com',
+      adminRow: { role: 'moderator', permissions: {} },
+      adminScopes: { manage_hero_placements: true },
+    });
+    const legacyModerator = resolveAdminAccess({
+      email: 'legacy-hero@example.com',
+      adminRow: { role: 'moderator', permissions: fullPermissions },
+    });
+
+    expect(hasAdminScope(heroManager.scopes, 'manage_hero_placements')).toBe(true);
+    expect(heroManager.scopes.manage_web_games).toBe(false);
+    expect(heroManager.scopes.manage_featured_games).toBe(false);
+    expect(hasAdminScope(legacyModerator.scopes, 'manage_hero_placements')).toBe(false);
+  });
+
   it('preserves inbox access for platform moderators and denies it to unrelated scopes', () => {
     const platformModerator = resolveAdminAccess({
       email: 'pc@example.com',

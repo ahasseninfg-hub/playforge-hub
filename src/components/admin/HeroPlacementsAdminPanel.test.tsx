@@ -21,6 +21,7 @@ const emptyScopes = {
   manage_mobile_games: false,
   manage_game_submissions: false,
   manage_featured_games: false,
+  manage_hero_placements: false,
   send_developer_emails: false,
   manage_complaints: false,
   manage_announcements: false,
@@ -65,6 +66,15 @@ describe('HeroPlacementsAdminPanel', () => {
     expect(await screen.findByRole('tab', { name: 'Mobile Games Hero' })).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'Homepage Hero' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Browser Arcade Hero' })).toBeNull();
+  });
+
+  it('lets the dedicated Hero scope manage all four placement views without catalog scopes', async () => {
+    render(<HeroPlacementsAdminPanel isArabic={false} scopes={{ ...emptyScopes, manage_hero_placements: true }} isOwner={false} />);
+
+    expect(await screen.findByRole('tab', { name: 'Homepage Hero' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Browser Arcade Hero' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'PC Games Hero' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Mobile Games Hero' })).toBeTruthy();
   });
 
   it('saves a section assignment independently from the homepage placement', async () => {

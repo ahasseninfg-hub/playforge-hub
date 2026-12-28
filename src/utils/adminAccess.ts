@@ -49,6 +49,7 @@ export function legacyAdminScopes(permissions: AdminPermissions): AdminScopes {
     manage_mobile_games: canManageGames,
     manage_game_submissions: false,
     manage_featured_games: false,
+    manage_hero_placements: false,
     send_developer_emails: false,
     manage_complaints: permissions.can_manage_tickets,
     manage_announcements: permissions.can_manage_settings,

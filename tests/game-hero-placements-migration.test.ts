@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const migration = readFileSync('supabase/migrations/add_game_hero_placements.sql', 'utf8');
+const scopeMigration = readFileSync('supabase/migrations/add_manage_hero_placements_scope.sql', 'utf8');
 
 describe('game hero placements migration', () => {
   it('adds two independent placements with explicit ordering and public read-only access', () => {
@@ -25,5 +26,14 @@ describe('game hero placements migration', () => {
     expect(migration).toMatch(/revoke all on function public\.set_game_hero_placement[\s\S]*grant execute[\s\S]*to authenticated/i);
     expect(migration).not.toMatch(/drop table|drop column/i);
     expect(migration.trim().endsWith("notify pgrst, 'reload schema';")).toBe(true);
+  });
+
+  it('registers the standalone Hero scope and allows it in the server-side placement RPC', () => {
+    expect(scopeMigration).toMatch(/'manage_hero_placements'\s*,\s*'send_developer_emails'/i);
+    expect(scopeMigration).toMatch(/when 'manage_hero_placements' then false/i);
+    expect(scopeMigration).toMatch(/public\.has_admin_scope\('manage_hero_placements'\)[\s\S]*public\.has_admin_scope\(placement_scope\)/i);
+    expect(scopeMigration).toMatch(/revoke all on function public\.set_game_hero_placement[\s\S]*grant execute[\s\S]*to authenticated/i);
+    expect(scopeMigration).not.toMatch(/drop table|drop column/i);
+    expect(scopeMigration.trim().endsWith("notify pgrst, 'reload schema';")).toBe(true);
   });
 });

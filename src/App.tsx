@@ -5,6 +5,7 @@ import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { PwaStatusBar } from './components/PwaStatusBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { RouteScrollReset } from './components/RouteScrollReset';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
@@ -143,15 +144,9 @@ const AppShell: React.FC = () => {
     });
   }, [location.pathname, location.search, lang]);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-    document.querySelectorAll('main').forEach((main) => {
-      if (main instanceof HTMLElement) main.scrollTop = 0;
-    });
-  }, [location.pathname, location.search, location.key]);
-
   return (
     <div className="relative flex min-h-screen w-full flex-col text-[var(--text-primary)]">
+      <RouteScrollReset />
       <DeferredBackground theme={theme} />
 
       <div className="relative z-10 flex min-h-screen flex-col">

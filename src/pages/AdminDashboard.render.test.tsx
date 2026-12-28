@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => {
       listCatalogGamesForAdmin: resolvedArray(),
       listOfficialPcGamesForAdmin: resolvedArray(),
       listAdminUsers: resolvedArray(),
+      updateAdminPermissions: vi.fn().mockResolvedValue(undefined),
       listSiteSettings: resolvedArray(),
       getCurrentAdminEmail: vi.fn().mockResolvedValue('owner@example.com'),
       listSupportTickets: resolvedArray(),
@@ -120,6 +121,7 @@ const scopes = {
   manage_mobile_games: true,
   manage_game_submissions: true,
   manage_featured_games: true,
+  manage_hero_placements: true,
   send_developer_emails: true,
   manage_complaints: true,
   manage_announcements: true,
@@ -244,6 +246,39 @@ describe('AdminDashboard mounted render regression', () => {
     renderDashboard('developer-email');
     expect(await screen.findByRole('heading', { name: 'Developer Email' })).toBeTruthy();
     expect(await screen.findByText(/Developer replies arrive at playforgehub@playforgehub.me/)).toBeTruthy();
+  });
+
+  it('lets the owner grant the independent Hero placements scope to a moderator', async () => {
+    const moderator = {
+      email: 'moderator@example.com',
+      role: 'moderator',
+      permissions: { can_add_games: false, can_edit_games: false, can_delete_games: false, can_manage_settings: false, can_manage_tickets: false },
+      scopes: {
+        manage_web_games: false,
+        manage_pc_games: false,
+        manage_mobile_games: false,
+        manage_game_submissions: false,
+        manage_featured_games: false,
+        manage_hero_placements: false,
+        send_developer_emails: false,
+        manage_complaints: false,
+        manage_announcements: false,
+        manage_settings: false,
+      },
+    };
+    mocks.dataProvider.listAdminUsers.mockResolvedValue([moderator]);
+    renderDashboard('ownership');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit permissions moderator@example.com' }));
+    const heroScope = screen.getByRole('checkbox', { name: /Customize Hero placements/ }) as HTMLInputElement;
+    fireEvent.click(heroScope);
+    fireEvent.click(screen.getByRole('button', { name: 'Save permissions' }));
+
+    await waitFor(() => expect(mocks.dataProvider.updateAdminPermissions).toHaveBeenCalledWith(
+      'moderator@example.com',
+      expect.objectContaining({ can_add_games: false, can_edit_games: false }),
+      expect.objectContaining({ manage_hero_placements: true }),
+    ));
   });
 
   it('omits retired Radar admin tabs and help copy and falls back from an old tab to Web Arcade', async () => {

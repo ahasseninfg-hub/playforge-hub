@@ -104,6 +104,7 @@ const EMPTY_SCOPES: AdminScopes = {
   manage_mobile_games: false,
   manage_game_submissions: false,
   manage_featured_games: false,
+  manage_hero_placements: false,
   send_developer_emails: false,
   manage_complaints: false,
   manage_announcements: false,
@@ -123,18 +124,20 @@ const SCOPE_LABELS: Array<[AdminScopeKey, string, string]> = [
   ['manage_mobile_games', 'ألعاب الهاتف (Mobile)', 'Mobile Games'],
   ['manage_game_submissions', 'عرض جميع طلبات إضافة الألعاب', 'View all game submissions'],
   ['manage_featured_games', 'إدارة أفضل ألعاب المطورين', 'Manage Featured Developer Games'],
+  ['manage_hero_placements', 'تخصيص مواضع Hero', 'Customize Hero placements'],
   ['send_developer_emails', 'مراسلة المطورين (إرسال بريد)', 'Developer Email (Send Outbox)'],
   ['manage_complaints', 'إدارة الشكاوى', 'Complaints'],
   ['manage_announcements', 'نشر الإعلانات', 'Announcements'],
   ['manage_settings', 'إعدادات الموقع', 'Site Settings'],
 ];
 
-type AdminScopePreset = 'web' | 'pc' | 'mobile' | 'featured' | 'complaints' | 'all' | 'custom';
+type AdminScopePreset = 'web' | 'pc' | 'mobile' | 'featured' | 'hero' | 'complaints' | 'all' | 'custom';
 const ADMIN_SCOPE_PRESETS: Record<Exclude<AdminScopePreset, 'custom'>, AdminScopes> = {
   web: { ...EMPTY_SCOPES, manage_web_games: true },
   pc: { ...EMPTY_SCOPES, manage_pc_games: true },
   mobile: { ...EMPTY_SCOPES, manage_mobile_games: true },
   featured: { ...EMPTY_SCOPES, manage_featured_games: true },
+  hero: { ...EMPTY_SCOPES, manage_hero_placements: true },
   complaints: { ...EMPTY_SCOPES, manage_complaints: true },
   all: Object.fromEntries(Object.keys(EMPTY_SCOPES).map((key) => [key, true])) as AdminScopes,
 };
@@ -328,7 +331,7 @@ export const AdminDashboard: React.FC = () => {
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
           || (requestedTab === 'submissions' && canViewGameSubmissions(result))
           || (requestedTab === 'featured-games' && result.scopes.manage_featured_games)
-          || (requestedTab === 'hero-placements' && (result.scopes.manage_featured_games || result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games))
+          || (requestedTab === 'hero-placements' && (result.scopes.manage_hero_placements || result.scopes.manage_featured_games || result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games))
           || (requestedTab === 'developer-email' && result.scopes.send_developer_emails)
           || (requestedTab === 'settings' && (result.scopes.manage_settings || result.scopes.manage_announcements))
           || (requestedTab === 'tickets' && (result.scopes.manage_complaints || result.isSupportInbox))
@@ -339,7 +342,7 @@ export const AdminDashboard: React.FC = () => {
             : result.scopes.manage_pc_games ? 'pc-games'
               : result.scopes.manage_mobile_games ? 'mobile-games'
                 : result.scopes.manage_featured_games ? 'featured-games'
-                  : (result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games) ? 'hero-placements'
+                  : (result.scopes.manage_hero_placements || result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games) ? 'hero-placements'
                     : result.scopes.send_developer_emails ? 'developer-email'
                     : result.scopes.manage_game_submissions ? 'submissions'
                       : result.scopes.manage_complaints || result.isSupportInbox ? 'tickets'
@@ -519,8 +522,9 @@ export const AdminDashboard: React.FC = () => {
   const canManageSettings = isOwner || Boolean(access?.scopes.manage_settings);
   const canManageAnnouncements = isOwner || Boolean(access?.scopes.manage_announcements);
   const canManageFeaturedGames = isOwner || Boolean(access?.scopes.manage_featured_games);
-  const canManageHeroPlacements = isOwner || Boolean(access?.scopes.manage_featured_games || access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
-  const canManageSectionHero = isOwner || Boolean(access?.scopes[form.catalog === 'web_arcade' ? 'manage_web_games' : 'manage_pc_games']);
+  const canManageHeroPlacements = isOwner || Boolean(access?.scopes.manage_hero_placements || access?.scopes.manage_featured_games || access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
+  const canManageHomepageHero = canManageFeaturedGames || Boolean(access?.scopes.manage_hero_placements);
+  const canManageSectionHero = isOwner || Boolean(access?.scopes.manage_hero_placements || access?.scopes[form.catalog === 'web_arcade' ? 'manage_web_games' : 'manage_pc_games']);
   const canSendDeveloperEmails = isOwner || Boolean(access?.scopes.send_developer_emails);
   const canViewAuditLog = isAdminAuditOwner({ isOwner });
   const canViewTickets = isOwner || Boolean(access?.isSupportInbox || access?.scopes.manage_complaints);
@@ -604,7 +608,7 @@ export const AdminDashboard: React.FC = () => {
     const slugChanged = Boolean(editingEntry && (previousSlug !== form.slug || previousCatalog !== form.catalog));
     const previousHomepage = Boolean(editingEntry && getGameHeroPlacement(heroPlacements, previousCatalog, previousSlug, 'homepage'));
     const previousSection = Boolean(editingEntry && getGameHeroPlacement(heroPlacements, previousCatalog, previousSlug, 'section'));
-    if (slugChanged && previousHomepage && !canManageFeaturedGames) {
+    if (slugChanged && previousHomepage && !canManageHomepageHero) {
       showToast(txt('لا يمكن تغيير الرابط المختصر قبل نقل تعيين هيرو الصفحة الرئيسية بواسطة مسؤول مخوّل.', 'A manager with Homepage Hero access must move this assignment before the slug can change.'), 'error');
       return;
     }
@@ -629,7 +633,7 @@ export const AdminDashboard: React.FC = () => {
         editingEntry ? 'edit' : 'add'
       );
       const placementsToSync: Array<{ placement: 'homepage' | 'section'; allowed: boolean; previous: boolean; next: boolean }> = [
-        { placement: 'homepage', allowed: canManageFeaturedGames, previous: previousHomepage, next: homepageHeroEnabled },
+        { placement: 'homepage', allowed: canManageHomepageHero, previous: previousHomepage, next: homepageHeroEnabled },
         { placement: 'section', allowed: canManageSectionHero, previous: previousSection, next: sectionHeroEnabled },
       ];
       for (const item of placementsToSync) {
@@ -1469,7 +1473,7 @@ export const AdminDashboard: React.FC = () => {
               catalog={form.catalog}
               homepageEnabled={homepageHeroEnabled}
               sectionEnabled={sectionHeroEnabled}
-              canManageHomepage={canManageFeaturedGames}
+              canManageHomepage={canManageHomepageHero}
               canManageSection={canManageSectionHero}
               hidden={form.hidden}
               hasBanner={Boolean(form.cover_url)}
@@ -1494,8 +1498,8 @@ export const AdminDashboard: React.FC = () => {
           canAdd={canAddGames}
           canEdit={canEditGames}
           canDelete={canDeleteGames}
-          canManageHomepage={canManageFeaturedGames}
-          canManageSection={isOwner || Boolean(access?.scopes.manage_mobile_games)}
+          canManageHomepage={canManageHomepageHero}
+          canManageSection={isOwner || Boolean(access?.scopes.manage_hero_placements || access?.scopes.manage_mobile_games)}
           showToast={showToast}
         />
       )}
@@ -1622,12 +1626,13 @@ export const AdminDashboard: React.FC = () => {
               <option value="pc">{txt('مشرف ألعاب PC', 'PC Games Moderator')}</option>
               <option value="mobile">{txt('مشرف ألعاب الهاتف', 'Mobile Games Moderator')}</option>
               <option value="featured">{txt('مشرف أفضل ألعاب المطورين', 'Featured Games Moderator')}</option>
+              <option value="hero">{txt('مشرف تخصيص مواضع Hero', 'Hero Placements Moderator')}</option>
               <option value="web">{txt('مشرف ألعاب المتصفح', 'Web Arcade Moderator')}</option>
               <option value="complaints">{txt('مشرف شكاوى', 'Complaints Moderator')}</option>
               <option value="all">{txt('مشرف شامل', 'Full Moderator')}</option>
             </select></label>
             <div className="grid gap-4 md:grid-cols-2">
-              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_game_submissions', 'manage_featured_games'], ['manage_complaints', 'manage_announcements', 'manage_settings', 'send_developer_emails']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
+              {([['manage_web_games', 'manage_pc_games', 'manage_mobile_games', 'manage_game_submissions', 'manage_featured_games', 'manage_hero_placements'], ['manage_complaints', 'manage_announcements', 'manage_settings', 'send_developer_emails']] as AdminScopeKey[][]).map((group, groupIndex) => <fieldset key={groupIndex} className="grid gap-2 rounded-xl border border-[var(--border-hairline)] p-3">
                 <legend className="px-2 text-xs font-bold">{groupIndex === 0 ? txt('صلاحيات المحتوى', 'Content scopes') : txt('صلاحيات التشغيل', 'Operations scopes')}</legend>
                 {group.map((scope) => {
                   const label = SCOPE_LABELS.find(([key]) => key === scope);
@@ -1640,6 +1645,7 @@ export const AdminDashboard: React.FC = () => {
                       setModeratorPermissions({ ...permissionsForScopes(nextScopes), can_delete_games: moderatorPermissions.can_delete_games && (nextScopes.manage_web_games || nextScopes.manage_pc_games || nextScopes.manage_mobile_games) });
                     }} className="h-4 w-4 accent-[var(--accent)]" />{txt(label[1], label[2])}</label>
                     {scope === 'manage_game_submissions' && <p className="px-2 pb-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('يتيح عرض الطلبات من جميع المنصات؛ تبقى إجراءات التعديل والمراجعة والنشر مرتبطة بصلاحية المنصة.', 'Shows submissions from every platform; editing, review, and publishing still require the matching platform scope.')}</p>}
+                    {scope === 'manage_hero_placements' && <p className="px-2 pb-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('يتيح تخصيص شرائح الهيرو الأربعة وترتيبها دون منح صلاحية تعديل بيانات الألعاب.', 'Allows managing and ordering all four Hero placements without granting permission to edit game details.')}</p>}
                     {scope === 'send_developer_emails' && <p className="px-2 pb-1 text-xs leading-5 text-[var(--text-secondary)]">{txt('يسمح بالوصول إلى تبويب مراسلة المطورين، إرسال رسائل باسم المنصة، ومشاهدة سجل الصادر فقط (لا يسمح بتعديل الألعاب أو حذف السجل).', 'Allows accessing the Developer Email tab, sending emails from the platform, and viewing the sent log (no edit/delete access to games or logs).')}</p>}
                   </div>;
                 })}
