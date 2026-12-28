@@ -9,10 +9,7 @@ import { FeaturedDeveloperGamesSection } from '../components/FeaturedDeveloperGa
 import { SkeletonCard } from '../components/SkeletonCard';
 import { WebArcadeHeader } from '../components/WebArcadeHeader';
 import { GAME_PLATFORMS, getPlatformLabel } from '../config/platforms';
-import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import { useSiteSettings } from '../contexts/SiteSettingsContext';
-import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
 import { getFreeGamesData, type FreeGamesData } from '../services/freeGamesService';
 import type { DifficultyLevel, ExternalGame } from '../types';
@@ -23,6 +20,8 @@ import { filterCatalogItems } from '../utils/catalogFiltering';
 import { ResponsivePagination } from '../components/ResponsivePagination';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
 import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
+import { useSavedGames } from '../hooks/useSavedGames';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { CATALOG_UPDATED_EVENT, clearLiveCatalogCaches } from '../services/catalogInvalidation';
 import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
 import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
@@ -62,14 +61,12 @@ function gameMatchesGenre(g: ExternalGame, targetGenre: string): boolean {
 export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => {
   const { lang, t } = useLanguage();
   const { settings: siteSettings } = useSiteSettings();
-  const { user, openAuthModal } = useAuth();
-  const { showToast } = useToast();
   const { favoriteIds } = useFavorites();
+  const savedGames = useSavedGames();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [externalGames, setExternalGames] = useState<ExternalGame[]>([]);
   const [heroCatalogGames, setHeroCatalogGames] = useState<HeroCatalogGame[]>([]);
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [freeGamesData, setFreeGamesData] = useState<FreeGamesData | null>(null);
   const [freeGamesLoading, setFreeGamesLoading] = useState(true);
@@ -150,13 +147,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     };
   }, []);
 
-  useEffect(() => {
-    if (!user) {
-      setBookmarkedIds([]);
-      return;
-    }
-    dataProvider.getBookmarkedExternalIds(user.id).then(setBookmarkedIds).catch(() => setBookmarkedIds([]));
-  }, [user]);
 
   useEffect(() => {
     setGamePage(1);
@@ -198,23 +188,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
     updateUrlFilters('', 'ALL');
   };
 
-  const handleToggleBookmark = async (e: React.MouseEvent, externalGameId: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!user) {
-      openAuthModal('bookmark');
-      return;
-    }
-    try {
-      const added = await dataProvider.toggleBookmark(user.id, externalGameId);
-      setBookmarkedIds((prev) =>
-        added ? [...prev, externalGameId] : prev.filter((id) => id !== externalGameId)
-      );
-      showToast(added ? t.explore.bookmarkAdded : t.explore.bookmarkRemoved, 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Bookmark failed', 'error');
-    }
-  };
 
 
   const genreCounts = useMemo(() => {
@@ -465,8 +438,9 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                 <div key={game.id} className="w-[275px] shrink-0 snap-start sm:w-[305px]">
                   <ExternalGameCard
                     game={game}
-                    bookmarked={bookmarkedIds.includes(game.id)}
-                    onToggleBookmark={handleToggleBookmark}
+                    saved={savedGames.isSaved('web_arcade', game.slug)}
+                    savePending={savedGames.isPending('web_arcade', game.slug)}
+                    onToggleSave={(item) => void savedGames.toggleSavedGame({ catalog: 'web_arcade', slug: item.slug, title: lang === 'ar' ? item.title_ar : item.title_en, coverUrl: item.cover_url })}
                     priority={index < 3}
                   />
                 </div>
@@ -490,8 +464,9 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                     <div key={game.id} className="w-[275px] shrink-0 snap-start sm:w-[305px]">
                       <ExternalGameCard
                         game={game}
-                        bookmarked={bookmarkedIds.includes(game.id)}
-                        onToggleBookmark={handleToggleBookmark}
+                        saved={savedGames.isSaved('web_arcade', game.slug)}
+                        savePending={savedGames.isPending('web_arcade', game.slug)}
+                        onToggleSave={(item) => void savedGames.toggleSavedGame({ catalog: 'web_arcade', slug: item.slug, title: lang === 'ar' ? item.title_ar : item.title_en, coverUrl: item.cover_url })}
                         priority={index < 3}
                       />
                     </div>
@@ -680,8 +655,9 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                     <ExternalGameCard
                       key={game.id}
                       game={game}
-                      bookmarked={bookmarkedIds.includes(game.id)}
-                      onToggleBookmark={handleToggleBookmark}
+                      saved={savedGames.isSaved('web_arcade', game.slug)}
+                      savePending={savedGames.isPending('web_arcade', game.slug)}
+                      onToggleSave={(item) => void savedGames.toggleSavedGame({ catalog: 'web_arcade', slug: item.slug, title: lang === 'ar' ? item.title_ar : item.title_en, coverUrl: item.cover_url })}
                       priority={index < 3}
                     />
                   ))}
@@ -697,8 +673,9 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
                       <ExternalGameCard
                         key={game.id}
                         game={game}
-                        bookmarked={bookmarkedIds.includes(game.id)}
-                        onToggleBookmark={handleToggleBookmark}
+                        saved={savedGames.isSaved('web_arcade', game.slug)}
+                        savePending={savedGames.isPending('web_arcade', game.slug)}
+                        onToggleSave={(item) => void savedGames.toggleSavedGame({ catalog: 'web_arcade', slug: item.slug, title: lang === 'ar' ? item.title_ar : item.title_en, coverUrl: item.cover_url })}
                         priority={index < 3}
                       />
                   ))}

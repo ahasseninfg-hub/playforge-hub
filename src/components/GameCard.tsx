@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Heart, Play, Users } from 'lucide-react';
+import { Heart, Play, Users } from 'lucide-react';
 import { getPlatformLabel } from '../config/platforms';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { ExternalGame } from '../types';
@@ -8,6 +8,7 @@ import { useFavorites } from '../utils/favorites';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
 import { GameCoverImage } from './GameCoverImage';
+import { SavedGameButton } from './SavedGameButton';
 
 /**
  * Shared 3D pointer micro-tilt respecting `prefers-reduced-motion`.
@@ -48,15 +49,17 @@ function useCardTilt() {
 
 interface ExternalGameCardProps {
   game: ExternalGame;
-  bookmarked: boolean;
-  onToggleBookmark: (e: React.MouseEvent, gameId: string) => void;
+  saved: boolean;
+  savePending?: boolean;
+  onToggleSave: (game: ExternalGame) => void;
   priority?: boolean;
 }
 
 export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
   game,
-  bookmarked,
-  onToggleBookmark,
+  saved,
+  savePending = false,
+  onToggleSave,
   priority = false,
 }) => {
   const { lang, t } = useLanguage();
@@ -109,7 +112,7 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
 
         <div
           className={`absolute top-2.5 end-2.5 z-30 flex items-center gap-1.5 transition-opacity duration-150 ${
-            favorited || bookmarked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+            favorited || saved ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
           }`}
         >
           <button
@@ -129,18 +132,16 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
             <Heart className={`h-3.5 w-3.5 ${favorited ? 'fill-current' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={(e) => onToggleBookmark(e, game.id)}
-            aria-label={t.guide.bookmarkSave}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-md border backdrop-blur-sm transition-colors ${
-              bookmarked
-                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
-                : 'border-white/15 bg-[#090B0E]/75 text-[#F5F7FA] hover:border-white/40'
-            }`}
-          >
-            <Bookmark className={`h-3.5 w-3.5 ${bookmarked ? 'fill-current' : ''}`} />
-          </button>
+          <SavedGameButton
+            saved={saved}
+            pending={savePending}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onToggleSave(game);
+            }}
+            className="rounded-md border-white/15 bg-[#090B0E]/75 text-[#F5F7FA] backdrop-blur-sm hover:border-white/40"
+          />
         </div>
       </div>
 

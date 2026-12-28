@@ -25,6 +25,7 @@ import { ExternalGameCard } from '../components/GameCard';
 import { GameLeaderboard } from '../components/GameLeaderboard';
 import { ReportModal } from '../components/ReportModal';
 import { SandboxedGamePlayer, type PlayForgeScoreUpdate } from '../components/SandboxedGamePlayer';
+import { useSavedGames } from '../hooks/useSavedGames';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
@@ -42,11 +43,11 @@ export const PlayGamePage: React.FC = () => {
   const { lang, t } = useLanguage();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
+  const savedGames = useSavedGames();
   const challenge = useMemo(() => parseChallengeParams(searchParams.toString()), [searchParams]);
 
   const [game, setGame] = useState<CommunityGame | null>(null);
   const [moreToPlay, setMoreToPlay] = useState<ExternalGame[]>([]);
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [comments, setComments] = useState<GameComment[]>([]);
   const [liked, setLiked] = useState(false);
   const [following, setFollowing] = useState(false);
@@ -166,11 +167,6 @@ export const PlayGamePage: React.FC = () => {
   }, [game?.slug, scoreUpdate, showToast, t.playPage.scoreSaveFailed, user?.display_name, user?.id]);
 
   useEffect(() => {
-    if (!user) {
-      setBookmarkedIds([]);
-    } else {
-      dataProvider.getBookmarkedExternalIds(user.id).then(setBookmarkedIds).catch(() => setBookmarkedIds([]));
-    }
     if (!user || !game) {
       setLiked(false);
       setFollowing(false);
@@ -182,19 +178,6 @@ export const PlayGamePage: React.FC = () => {
     }
   }, [user, game]);
 
-  const handleToggleRecommendedBookmark = async (e: React.MouseEvent, externalGameId: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!user) {
-      openAuthModal('bookmark');
-      return;
-    }
-    const added = await dataProvider.toggleBookmark(user.id, externalGameId);
-    setBookmarkedIds((prev) =>
-      added ? [...prev, externalGameId] : prev.filter((id) => id !== externalGameId)
-    );
-    showToast(added ? t.explore.bookmarkAdded : t.explore.bookmarkRemoved, 'success');
-  };
 
   const handleToggleLike = async () => {
     if (!game) return;
@@ -660,7 +643,7 @@ export const PlayGamePage: React.FC = () => {
 
         {moreToPlay.length > 0 && <aside className="space-y-4 lg:col-span-4">
           <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">{t.playPage.similarTitle}</h2>
-          <div className="space-y-4">{moreToPlay.slice(0, 3).map((item) => <ExternalGameCard key={item.id} game={item} bookmarked={bookmarkedIds.includes(item.id)} onToggleBookmark={handleToggleRecommendedBookmark} />)}</div>
+          <div className="space-y-4">{moreToPlay.slice(0, 3).map((item) => <ExternalGameCard key={item.id} game={item} saved={savedGames.isSaved('web_arcade', item.slug)} savePending={savedGames.isPending('web_arcade', item.slug)} onToggleSave={(savedGame) => void savedGames.toggleSavedGame({ catalog: 'web_arcade', slug: savedGame.slug, title: lang === 'ar' ? savedGame.title_ar : savedGame.title_en, coverUrl: savedGame.cover_url })} />)}</div>
         </aside>}
       </div>
 
@@ -681,8 +664,9 @@ export const PlayGamePage: React.FC = () => {
             >
               <ExternalGameCard
                 game={item}
-                bookmarked={bookmarkedIds.includes(item.id)}
-                onToggleBookmark={handleToggleRecommendedBookmark}
+                saved={savedGames.isSaved('web_arcade', item.slug)}
+                savePending={savedGames.isPending('web_arcade', item.slug)}
+                onToggleSave={(savedGame) => void savedGames.toggleSavedGame({ catalog: 'web_arcade', slug: savedGame.slug, title: lang === 'ar' ? savedGame.title_ar : savedGame.title_en, coverUrl: savedGame.cover_url })}
               />
             </div>
           ))}

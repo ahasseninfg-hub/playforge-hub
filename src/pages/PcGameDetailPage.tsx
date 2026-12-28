@@ -4,9 +4,11 @@ import { ArrowLeft, ArrowRight, ExternalLink, Gamepad2, Pencil, Star, X } from '
 import { useAuth } from '../contexts/AuthContext';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { GameDetailsCard } from '../components/GameDetailsCard';
+import { SavedGameButton } from '../components/SavedGameButton';
 import { PcSpecChecker } from '../components/PcSpecChecker';
 import { SteamUpdatesWidget } from '../components/PcPulsePanels';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useSavedGames } from '../hooks/useSavedGames';
 import { dataProvider } from '../services/dataProvider';
 import { getFreeGamesData, type FreeToPlayPcGame } from '../services/freeGamesService';
 import { getFreeToGamePcDetails } from '../services/pcGameService';
@@ -145,6 +147,7 @@ const RelatedPcCard: React.FC<{ game: PcGameDetail; lang: 'ar' | 'en' }> = ({ ga
 export const PcGameDetailPage: React.FC = () => {
   const { slug = '' } = useParams<{ slug: string }>();
   const { lang } = useLanguage();
+  const savedGames = useSavedGames();
   const { user } = useAuth();
   const developerGame = useDeveloperPublishedGame(slug ? `/pc-game/${encodeURIComponent(slug)}` : '');
   const isArabic = lang === 'ar';
@@ -318,7 +321,7 @@ export const PcGameDetailPage: React.FC = () => {
               {developerGame && <DeveloperGameAttribution game={developerGame} />}
               {canEditPcGames && <Link to="/forge-admin?tab=pc-games" className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}
               <div className="flex flex-wrap gap-2">
-                {game.tags.map((tag) => <span key={tag} className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">#{tag}</span>)}
+                {game.tags.map((tag) => <span key={tag} className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"><bdi dir="ltr">#{tag}</bdi></span>)}
               </div>
               {(game.publisher || game.developer) && (
                 <p className="text-xs text-[var(--text-secondary)]">
@@ -344,7 +347,15 @@ export const PcGameDetailPage: React.FC = () => {
               <p className="break-words text-xs leading-relaxed text-[var(--text-secondary)]">
                 {isArabic ? 'روابط المتاجر الرسمية فقط — تفتح في نافذة جديدة.' : 'Official storefront links only — each opens in a new tab.'}
               </p>
-              {developerGame && <DeveloperGameLikeButton game={developerGame} />}
+              <div className="flex flex-wrap items-center gap-2">
+                {developerGame && <DeveloperGameLikeButton game={developerGame} />}
+                {game.source !== 'freetogame' && <SavedGameButton
+                  size="regular"
+                  saved={savedGames.isSaved('pc_official', game.slug)}
+                  pending={savedGames.isPending('pc_official', game.slug)}
+                  onClick={() => void savedGames.toggleSavedGame({ catalog: 'pc_official', slug: game.slug, title, coverUrl: game.coverUrl })}
+                />}
+              </div>
             </div>
           </div>
         </section>

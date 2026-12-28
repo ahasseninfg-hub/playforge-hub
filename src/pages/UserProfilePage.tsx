@@ -14,16 +14,19 @@ import {
   X,
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
-import { ExternalGameCard } from '../components/GameCard';
+import { SavedGamesPanel } from '../components/SavedGamesPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
 import { getDeveloperTotalGameLikes, listDeveloperPublishedGames, listMyGameSubmissions } from '../services/gameSubmissionService';
-import type { DeveloperPublishedGame, ExternalGame, GameSubmission, Profile } from '../types';
+import { resolveSavedGameCatalog } from '../services/savedGamesService';
+import { useSavedGames } from '../hooks/useSavedGames';
+import type { DeveloperPublishedGame, GameSubmission, Profile } from '../types';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
 import { buildFeaturedPromotionProfileLink } from '../utils/featuredPromotionRequests';
+import { resolveSavedGameRows, type SavedGameDisplay } from '../utils/savedGames';
 
 export const UserProfilePage: React.FC = () => {
   const { username } = useParams<{ username?: string }>();
@@ -35,13 +38,17 @@ export const UserProfilePage: React.FC = () => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [developerGames, setDeveloperGames] = useState<DeveloperPublishedGame[]>([]);
   const [mySubmissions, setMySubmissions] = useState<GameSubmission[]>([]);
-  const [bookmarks, setBookmarks] = useState<ExternalGame[]>([]);
-  const [viewerBookmarkIds, setViewerBookmarkIds] = useState<string[]>([]);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
   const [totalGameLikes, setTotalGameLikes] = useState(0);
   const [following, setFollowing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'developer-games' | 'submissions' | 'bookmarks'>('developer-games');
+  const [activeTab, setActiveTab] = useState<'developer-games' | 'submissions' | 'saved-games'>('developer-games');
   const [loading, setLoading] = useState(true);
+  const [resolvedSavedGames, setResolvedSavedGames] = useState<SavedGameDisplay[]>([]);
+  const [savedCatalogLoading, setSavedCatalogLoading] = useState(false);
+  const [savedCatalogError, setSavedCatalogError] = useState(false);
+  const [savedCatalogAttempt, setSavedCatalogAttempt] = useState(0);
+  const isOwner = user?.id === profile?.id;
+  const savedGamesState = useSavedGames({ enabled: isOwner });
 
   const [editOpen, setEditOpen] = useState(false);
   const editDialogRef = useRef<HTMLDivElement>(null);
@@ -72,8 +79,7 @@ export const UserProfilePage: React.FC = () => {
         setProfile(prof);
         if (!prof) return;
 
-        const [savedGuides, counts, developed, gameLikes] = await Promise.all([
-          dataProvider.getBookmarkedExternalGames(prof.id),
+        const [counts, developed, gameLikes] = await Promise.all([
           dataProvider.getFollowCounts(prof.id),
           listDeveloperPublishedGames(prof.username).catch(() => []),
           getDeveloperTotalGameLikes(prof.id).catch(() => 0),
@@ -81,7 +87,6 @@ export const UserProfilePage: React.FC = () => {
         if (!active) return;
         setDeveloperGames(developed);
         setTotalGameLikes(gameLikes);
-        setBookmarks(savedGuides);
         setFollowCounts(counts);
 
         if (user?.id === prof.id) {
@@ -104,12 +109,31 @@ export const UserProfilePage: React.FC = () => {
   }, [username, user]);
 
   useEffect(() => {
-    if (!user) {
-      setViewerBookmarkIds([]);
-      return;
+    let active = true;
+    if (!isOwner || savedGamesState.savedGames.length === 0) {
+      setResolvedSavedGames([]);
+      setSavedCatalogError(false);
+      setSavedCatalogLoading(false);
+      return () => { active = false; };
     }
-    dataProvider.getBookmarkedExternalIds(user.id).then(setViewerBookmarkIds);
-  }, [user]);
+    setSavedCatalogLoading(true);
+    setSavedCatalogError(false);
+    resolveSavedGameCatalog()
+      .then((catalog) => {
+        if (active) setResolvedSavedGames(resolveSavedGameRows(savedGamesState.savedGames, catalog));
+      })
+      .catch(() => {
+        if (active) setSavedCatalogError(true);
+      })
+      .finally(() => { if (active) setSavedCatalogLoading(false); });
+    return () => { active = false; };
+  }, [isOwner, savedGamesState.savedGames, savedCatalogAttempt]);
+
+  useEffect(() => {
+    if (!isOwner && activeTab === 'saved-games') {
+      setActiveTab('developer-games');
+    }
+  }, [activeTab, isOwner]);
 
   if (!username && !user && !loading) {
     return (
@@ -146,8 +170,6 @@ export const UserProfilePage: React.FC = () => {
       </div>
     );
   }
-
-  const isOwner = user?.id === profile.id;
 
   const openEditModal = () => {
     setEditDisplay(profile.display_name);
@@ -223,21 +245,18 @@ export const UserProfilePage: React.FC = () => {
     }));
   };
 
+  const handleRemoveSavedGame = (game: SavedGameDisplay) => {
+    void savedGamesState.toggleSavedGame({
+      catalog: game.catalog,
+      slug: game.game_slug,
+      title: game.title,
+      coverUrl: game.coverUrl,
+    });
+  };
 
-  const handleToggleBookmark = async (e: React.MouseEvent, externalGameId: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!user) {
-      openAuthModal('bookmark');
-      return;
-    }
-    const added = await dataProvider.toggleBookmark(user.id, externalGameId);
-    setViewerBookmarkIds((prev) =>
-      added ? [...prev, externalGameId] : prev.filter((id) => id !== externalGameId)
-    );
-    if (isOwner && !added) {
-      setBookmarks((prev) => prev.filter((g) => g.id !== externalGameId));
-    }
+  const handleRetrySavedGames = () => {
+    setSavedCatalogAttempt((current) => current + 1);
+    if (savedGamesState.loadError) void savedGamesState.refresh().catch(() => undefined);
   };
 
   return (
@@ -357,15 +376,15 @@ export const UserProfilePage: React.FC = () => {
               {followCounts.following}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
+          {isOwner && <div className="rounded-2xl border border-slate-200/70 bg-slate-50/85 p-4 dark:border-white/[0.06] dark:bg-[var(--bg-canvas)]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <Bookmark className="h-3.5 w-3.5 text-amber-400" />
               {t.profile.stats.bookmarks}
             </p>
             <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
-              {bookmarks.length}
+              {savedGamesState.savedGames.length}
             </p>
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -386,18 +405,19 @@ export const UserProfilePage: React.FC = () => {
         >
           <span>{lang === 'ar' ? 'حالة طلباتي' : 'My submissions'}</span>
         </button>}
-        <button
+        {isOwner && <button
           type="button"
-          onClick={() => setActiveTab('bookmarks')}
+          onClick={() => setActiveTab('saved-games')}
           className={`inline-flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-bold transition ${
-            activeTab === 'bookmarks'
+            activeTab === 'saved-games'
               ? 'border-[var(--accent)] text-[var(--accent)]'
               : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
           }`}
         >
           <Bookmark className="h-4 w-4" />
           <span>{t.profile.tabs.bookmarks}</span>
-        </button>
+          <bdi dir="ltr" className="tabular-nums">({savedGamesState.savedGames.length})</bdi>
+        </button>}
       </div>
 
       {activeTab === 'developer-games' && <section className="space-y-4">
@@ -422,37 +442,13 @@ export const UserProfilePage: React.FC = () => {
       </section>}
 
 
-      {activeTab === 'bookmarks' && (
-        <>
-          {bookmarks.length === 0 ? (
-            <EmptyState
-              title={isOwner ? t.profile.noBookmarksOwner : t.profile.noBookmarksVisitor}
-              subtitle=""
-              action={
-                isOwner ? (
-                  <Link
-                    to="/explore"
-                    className="btn-tactile rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white"
-                  >
-                    {t.nav.explore}
-                  </Link>
-                ) : undefined
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {bookmarks.map((ext) => (
-                <ExternalGameCard
-                  key={ext.id}
-                  game={ext}
-                  bookmarked={viewerBookmarkIds.includes(ext.id)}
-                  onToggleBookmark={handleToggleBookmark}
-                />
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      {activeTab === 'saved-games' && isOwner && <SavedGamesPanel
+        games={resolvedSavedGames}
+        loading={savedGamesState.loading || savedCatalogLoading}
+        error={savedGamesState.loadError || savedCatalogError}
+        onRetry={handleRetrySavedGames}
+        onRemove={handleRemoveSavedGame}
+      />}
 
       {/* Edit Profile Modal */}
       {editOpen && (

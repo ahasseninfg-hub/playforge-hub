@@ -19,9 +19,11 @@ import type { MobileGame, MobileGameGenre } from '../types/mobileGame';
 import { filterMobileGames, paginateMobileGames, type MobileGameModeFilter, type MobileGameSort, type MobilePlatformFilter } from '../utils/mobileGameFilters';
 import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
 import { ResponsivePagination } from '../components/ResponsivePagination';
+import { SavedGameButton } from '../components/SavedGameButton';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
 import { HeroShowcase } from '../components/HeroShowcase';
 import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
+import { useSavedGames } from '../hooks/useSavedGames';
 import { CATALOG_UPDATED_EVENT } from '../services/catalogInvalidation';
 import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
 import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
@@ -54,7 +56,7 @@ function ExternalActions({ game, isArabic }: { game: MobileGame; isArabic: boole
   </div>;
 }
 
-function MobileGameCard({ game, isArabic }: { game: MobileGame; isArabic: boolean }) {
+function MobileGameCard({ game, isArabic, saved, savePending, onToggleSave }: { game: MobileGame; isArabic: boolean; saved: boolean; savePending: boolean; onToggleSave: () => void }) {
   const [imageFailed, setImageFailed] = useState(false);
   const title = game.title;
   const summary = isArabic ? game.summary_ar : game.summary_en;
@@ -74,7 +76,7 @@ function MobileGameCard({ game, isArabic }: { game: MobileGame; isArabic: boolea
     <div className="space-y-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--accent)]">{isArabic ? genreLabels[game.genre].ar : genreLabels[game.genre].en}</p><h2 className="mt-1 line-clamp-1 font-display text-base font-bold text-[var(--text-primary)]">{title}</h2><p className="mt-0.5 truncate text-[11px] text-[var(--text-tertiary)]">{game.developer}</p></div>
-        {typeof game.rating === 'number' && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-amber-500"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" />{game.rating.toFixed(1)}</span>}
+        <div className="flex shrink-0 items-center gap-2">{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" />{game.rating.toFixed(1)}</span>}<SavedGameButton saved={saved} pending={savePending} onClick={onToggleSave} /></div>
       </div>
       <p className="line-clamp-2 min-h-10 text-xs leading-5 text-[var(--text-secondary)]">{summary}</p>
       <div className="flex flex-wrap gap-1.5 text-[10px] text-[var(--text-tertiary)]">
@@ -91,6 +93,7 @@ const MobileGamesSkeleton: React.FC = () => <div className="grid gap-4 sm:grid-c
 
 export const MobileGamesPage: React.FC = () => {
   const { lang } = useLanguage();
+  const savedGames = useSavedGames();
   const isArabic = lang === 'ar';
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedMode = searchParams.get('mode');
@@ -211,7 +214,7 @@ export const MobileGamesPage: React.FC = () => {
     </section>
 
     <div className="mb-4 flex items-center justify-between gap-3 text-xs text-[var(--text-secondary)]"><span>{isArabic ? `${filteredGames.length} لعبة` : `${filteredGames.length} games`}</span><span>{isArabic ? `صفحة ${pageData.page} من ${Math.max(pageData.pageCount, 1)}` : `Page ${pageData.page} of ${Math.max(pageData.pageCount, 1)}`}</span></div>
-    {loading ? <MobileGamesSkeleton /> : loadError ? <div role="alert" className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-6 py-10 text-center"><Gamepad2 aria-hidden="true" className="mx-auto h-8 w-8 text-amber-500" /><p className="mt-3 text-sm font-semibold">{isArabic ? 'تعذر تحميل كتالوج ألعاب الهاتف' : 'Mobile games catalog could not be loaded'}</p><button type="button" onClick={() => void loadCatalog(true)} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)]"><RotateCw aria-hidden="true" className="h-4 w-4" />{isArabic ? 'إعادة المحاولة' : 'Retry'}</button></div> : pageData.items.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{pageData.items.map((game) => <MobileGameCard key={game.id} game={game} isArabic={isArabic} />)}</div> : <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-6 py-12 text-center text-sm text-[var(--text-secondary)]">{isArabic ? 'لا توجد ألعاب تطابق هذه الفلاتر.' : 'No games match these filters.'}</div>}
+    {loading ? <MobileGamesSkeleton /> : loadError ? <div role="alert" className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-6 py-10 text-center"><Gamepad2 aria-hidden="true" className="mx-auto h-8 w-8 text-amber-500" /><p className="mt-3 text-sm font-semibold">{isArabic ? 'تعذر تحميل كتالوج ألعاب الهاتف' : 'Mobile games catalog could not be loaded'}</p><button type="button" onClick={() => void loadCatalog(true)} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)]"><RotateCw aria-hidden="true" className="h-4 w-4" />{isArabic ? 'إعادة المحاولة' : 'Retry'}</button></div> : pageData.items.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{pageData.items.map((game) => <MobileGameCard key={game.id} game={game} isArabic={isArabic} saved={savedGames.isSaved('mobile_official', game.slug)} savePending={savedGames.isPending('mobile_official', game.slug)} onToggleSave={() => void savedGames.toggleSavedGame({ catalog: 'mobile_official', slug: game.slug, title: game.title, coverUrl: game.coverUrl })} />)}</div> : <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-6 py-12 text-center text-sm text-[var(--text-secondary)]">{isArabic ? 'لا توجد ألعاب تطابق هذه الفلاتر.' : 'No games match these filters.'}</div>}
 
     {!loading && !loadError && pageData.pageCount > 1 && <ResponsivePagination page={pageData.page} pageCount={pageData.pageCount} isArabic={isArabic} label={isArabic ? 'صفحات الألعاب' : 'Mobile games pages'} onPageChange={(nextPage) => setPage(Math.max(1, Math.min(pageData.pageCount, nextPage)))} />}
   </main>;

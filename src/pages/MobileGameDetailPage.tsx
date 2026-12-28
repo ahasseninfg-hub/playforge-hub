@@ -5,7 +5,9 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { GameDetailsCard } from '../components/GameDetailsCard';
+import { SavedGameButton } from '../components/SavedGameButton';
 import { dataProvider } from '../services/dataProvider';
+import { useSavedGames } from '../hooks/useSavedGames';
 import { getMobileGameCatalog, isMobileGameOfficialLink } from '../services/mobileGameService';
 import type { MobileGame } from '../types/mobileGame';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
@@ -39,6 +41,7 @@ export const MobileGameDetailPage: React.FC = () => {
   const { lang } = useLanguage();
   const { showToast } = useToast();
   const { user } = useAuth();
+  const savedGames = useSavedGames();
   const isArabic = lang === 'ar';
   const developerGame = useDeveloperPublishedGame(slug ? `/mobile-games/${encodeURIComponent(slug)}` : '');
   const [games, setGames] = useState<MobileGame[]>([]);
@@ -103,7 +106,15 @@ export const MobileGameDetailPage: React.FC = () => {
         </dl>
         <div className="flex flex-wrap gap-2 text-[11px]">{game.offlinePlayable && <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] px-3 py-1.5 text-[var(--text-secondary)]"><WifiOff aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعمل دون اتصال' : 'Offline playable'}</span>}{game.multiplayer && <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] px-3 py-1.5 text-[var(--text-secondary)]"><Users aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'لعب جماعي' : 'Multiplayer'}</span>}</div>
         <ActionLinks game={game} isArabic={isArabic} />
-        {developerGame && <DeveloperGameLikeButton game={developerGame} />}
+        <div className="flex flex-wrap items-center gap-2">
+          {developerGame && <DeveloperGameLikeButton game={developerGame} />}
+          <SavedGameButton
+            size="regular"
+            saved={savedGames.isSaved('mobile_official', game.slug)}
+            pending={savedGames.isPending('mobile_official', game.slug)}
+            onClick={() => void savedGames.toggleSavedGame({ catalog: 'mobile_official', slug: game.slug, title: game.title, coverUrl: game.coverUrl })}
+          />
+        </div>
         <button type="button" onClick={() => void share()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] sm:w-auto"><Share2 aria-hidden="true" className="h-4 w-4" />{isArabic ? 'مشاركة اللعبة' : 'Share game'}<Copy aria-hidden="true" className="h-3.5 w-3.5" /></button>
       </div>
     </section>

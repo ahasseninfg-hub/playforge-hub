@@ -15,6 +15,8 @@ vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en'
 vi.mock('../services/mobileGameService', () => ({ getMobileGameCatalog: mocks.getMobileGameCatalog }));
 vi.mock('../services/heroCatalogService', () => ({ listLiveHeroCatalogGames: mocks.listLiveHeroCatalogGames }));
 vi.mock('../hooks/useGameHeroPlacements', () => ({ useGameHeroPlacements: () => ({ placements: [] }) }));
+vi.mock('../hooks/useSavedGames', () => ({ useSavedGames: () => ({ isSaved: () => false, isPending: () => false, toggleSavedGame: vi.fn() }) }));
+vi.mock('../components/SavedGameButton', () => ({ SavedGameButton: () => null }));
 vi.mock('../services/catalogInvalidation', () => ({ CATALOG_UPDATED_EVENT: 'playforge:catalog-updated' }));
 
 const games = Array.from({ length: 30 }, (_, index) => ({

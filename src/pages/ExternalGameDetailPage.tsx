@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Bookmark,
   ExternalLink,
   Heart,
   Star,
@@ -12,11 +11,11 @@ import { EmptyState } from '../components/EmptyState';
 import { ExternalGameCard } from '../components/GameCard';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { GameDetailsCard } from '../components/GameDetailsCard';
+import { SavedGameButton } from '../components/SavedGameButton';
 import { getPlatformLabel } from '../config/platforms';
-import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
+import { useSavedGames } from '../hooks/useSavedGames';
 import type { ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
@@ -34,15 +33,12 @@ import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { lang, t } = useLanguage();
-  const { user, openAuthModal } = useAuth();
-  const { showToast } = useToast();
   const { isFavorite, toggleFavorite } = useFavorites();
+  const savedGames = useSavedGames();
   const developerGame = useDeveloperPublishedGame(slug ? `/game/${encodeURIComponent(slug)}` : '');
 
   const [externalGame, setExternalGame] = useState<ExternalGame | null>(null);
   const [similarGames, setSimilarGames] = useState<ExternalGame[]>([]);
-  const [bookmarked, setBookmarked] = useState(false);
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [activeShot, setActiveShot] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -101,53 +97,6 @@ export const ExternalGameDetailPage: React.FC = () => {
     };
   }, [slug]);
 
-  useEffect(() => {
-    if (!user || !externalGame) {
-      setBookmarked(false);
-      setBookmarkedIds([]);
-      return;
-    }
-    dataProvider
-      .getBookmarkedExternalIds(user.id)
-      .then((ids) => {
-        setBookmarkedIds(ids);
-        setBookmarked(ids.includes(externalGame.id));
-      })
-      .catch(() => {
-        setBookmarkedIds([]);
-        setBookmarked(false);
-      });
-  }, [user, externalGame]);
-
-
-  const handleBookmark = async () => {
-    if (!externalGame) return;
-    if (!user) {
-      openAuthModal('bookmark');
-      return;
-    }
-    const added = await dataProvider.toggleBookmark(user.id, externalGame.id);
-    setBookmarked(added);
-    setBookmarkedIds((prev) =>
-      added ? [...prev, externalGame.id] : prev.filter((id) => id !== externalGame.id)
-    );
-    showToast(added ? t.explore.bookmarkAdded : t.explore.bookmarkRemoved, 'success');
-  };
-
-  const handleToggleRecommendedBookmark = async (e: React.MouseEvent, externalGameId: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!user) {
-      openAuthModal('bookmark');
-      return;
-    }
-    const added = await dataProvider.toggleBookmark(user.id, externalGameId);
-    setBookmarkedIds((prev) =>
-      added ? [...prev, externalGameId] : prev.filter((id) => id !== externalGameId)
-    );
-    if (externalGame?.id === externalGameId) setBookmarked(added);
-    showToast(added ? t.explore.bookmarkAdded : t.explore.bookmarkRemoved, 'success');
-  };
 
 
   if (loading) {
@@ -260,7 +209,7 @@ export const ExternalGameDetailPage: React.FC = () => {
               </div>
 
               <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] md:text-[42px]">
-                <bdi dir="ltr">{title}</bdi>
+                <bdi dir="auto" style={{ unicodeBidi: 'isolate' }}>{title}</bdi>
               </h1>
 
               {developerGame && <DeveloperGameAttribution game={developerGame} />}
@@ -271,7 +220,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                     key={tag}
                     className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    #{tag}
+                    <bdi dir="ltr">#{tag}</bdi>
                   </span>
                 ))}
               </div>
@@ -305,19 +254,17 @@ export const ExternalGameDetailPage: React.FC = () => {
                     <Heart className={`h-4 w-4 ${favorited ? 'fill-current' : ''}`} />
                   </button>}
 
-                <button
-                  type="button"
-                  onClick={handleBookmark}
-                  aria-pressed={bookmarked}
-                  aria-label={bookmarked ? t.guide.bookmarkSaved : t.guide.bookmarkSave}
-                  className={`inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                    bookmarked
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Bookmark className={`h-4 w-4 ${bookmarked ? 'fill-current' : ''}`} />
-                </button>
+                <SavedGameButton
+                  size="regular"
+                  saved={savedGames.isSaved('web_arcade', externalGame.slug)}
+                  pending={savedGames.isPending('web_arcade', externalGame.slug)}
+                  onClick={() => void savedGames.toggleSavedGame({
+                    catalog: 'web_arcade',
+                    slug: externalGame.slug,
+                    title,
+                    coverUrl: externalGame.cover_url,
+                  })}
+                />
               </div>
               {launchUrl && (
                 <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -345,7 +292,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                     key={tag}
                     className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    #{tag}
+                    <bdi dir="ltr">#{tag}</bdi>
                   </span>
                 ))}
               </div>
@@ -435,8 +382,14 @@ export const ExternalGameDetailPage: React.FC = () => {
                 <ExternalGameCard
                   key={game.slug}
                   game={game}
-                  bookmarked={bookmarkedIds.includes(game.id)}
-                  onToggleBookmark={handleToggleRecommendedBookmark}
+                  saved={savedGames.isSaved('web_arcade', game.slug)}
+                  savePending={savedGames.isPending('web_arcade', game.slug)}
+                  onToggleSave={(item) => void savedGames.toggleSavedGame({
+                    catalog: 'web_arcade',
+                    slug: item.slug,
+                    title: lang === 'ar' ? item.title_ar : item.title_en,
+                    coverUrl: item.cover_url,
+                  })}
                   priority={index < 3}
                 />
               ))}
