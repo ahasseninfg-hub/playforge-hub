@@ -310,7 +310,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
       setEditing(null);
       setEditingMode('edit');
       setReviewNote('');
-    } catch (error) { showToast(error instanceof Error ? error.message : text('تعذر إكمال المراجعة.', 'Could not complete the review.'), 'error'); }
+    } catch (error) { showToast(formatGameSubmissionError(error), 'error'); }
     finally { setSaving(false); }
   };
 

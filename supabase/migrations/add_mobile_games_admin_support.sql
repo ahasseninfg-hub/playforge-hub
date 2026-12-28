@@ -108,7 +108,8 @@ begin
                'play2048.co', 'slowroads.io', 'tetr.io', 'jstris.jezevec10.com', 'chess.com', 'sudoku.com',
                'worldle.teuteuf.fr', 'globle-game.com', 'gartic.io', 'drawasaurus.org',
                'adarkroom.doublespeakgames.com', 'orteil.dashnet.org', 'hextris.io', 'territorial.io',
-               '1v1.lol', 'krunker.io', 'diep.io', 'deeeep.io', 'haxball.com', 'tetris.com', 'puzzmo.com', 'neal.fun'
+               '1v1.lol', 'krunker.io', 'diep.io', 'deeeep.io', 'haxball.com', 'tetris.com', 'puzzmo.com', 'neal.fun',
+               'itch.io'
              ]) as allowed(host)
              where mobile_host = allowed.host or mobile_host like '%.' || allowed.host
            ) then

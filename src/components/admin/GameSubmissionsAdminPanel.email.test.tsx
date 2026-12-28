@@ -68,6 +68,34 @@ const pendingSubmission: GameSubmission = {
   updated_at: '2026-12-22T00:00:00.000Z',
 };
 
+const mobileWebSubmission: GameSubmission = {
+  ...pendingSubmission,
+  platform: 'mobile',
+  title: 'BeamRun',
+  developer_name: 'CoderGenius72',
+  description: 'Think fast and move quickly in this fast-paced arcade game.',
+  genre: 'Arcade',
+  game_url: 'https://codergenius72.itch.io/beamrun',
+  platform_meta: {
+    mode: 'mobile_web',
+    mobileOs: 'Mobile Web',
+    rating: 4.5,
+    pricing: 'free',
+    title_ar: 'BeamRun',
+    developer: 'CoderGenius72',
+    platforms: ['mobile_web'],
+    summary_ar: 'غير قابلة للعب باللغة العربية',
+    summary_en: 'Think fast and move quickly.',
+    officialLinks: { webPlay: 'https://codergenius72.itch.io/beamrun' },
+    controls: [
+      { key: 'Touch', action: 'Move', actionAr: 'التصويب والتفاعل' },
+      { key: 'WASD / Arrows', action: 'Move', actionAr: 'الحركة' },
+    ],
+    difficulty: 'Variable',
+    estimated_duration: '5-10 min',
+  },
+};
+
 function renderPanel(isArabic = false) {
   return render(<MemoryRouter><GameSubmissionsAdminPanel
     isArabic={isArabic}
@@ -113,6 +141,31 @@ describe('Game Submissions email composer', () => {
       submissionId: pendingSubmission.id, platform: 'web', decision: 'approved', language: 'en', skipEmail: false,
     })));
     expect(mocks.update.mock.invocationCallOrder[0]).toBeLessThan(mocks.send.mock.invocationCallOrder[0]);
+  });
+
+  it('shows a safe database reason when publishing a mobile web game is rejected', async () => {
+    const showToast = vi.fn();
+    mocks.list.mockResolvedValueOnce([mobileWebSubmission]);
+    mocks.saveManagedGame.mockRejectedValueOnce({
+      code: 'P0001',
+      message: 'Mobile web play URLs must use a verified official game domain.',
+    });
+    render(<MemoryRouter><GameSubmissionsAdminPanel
+      isArabic={false}
+      isOwner={false}
+      scopes={{ manage_web_games: false, manage_pc_games: false, manage_mobile_games: true, manage_game_submissions: false, manage_featured_games: false, manage_hero_placements: false, send_developer_emails: false, manage_complaints: false, manage_announcements: false, manage_settings: false }}
+      onPendingCountChange={vi.fn()}
+      showToast={showToast}
+    /></MemoryRouter>);
+
+    await screen.findByText('BeamRun');
+    fireEvent.click(screen.getByRole('button', { name: 'Approve & Publish' }));
+    fireEvent.click(screen.getByRole('button', { name: en.adminSubmissionEmail.approve }));
+
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(
+      expect.stringContaining('Mobile web play URLs must use a verified official game domain.'),
+      'error',
+    ));
   });
 
   it('defaults the composer to Arabic when the game submission contains Arabic text', async () => {
