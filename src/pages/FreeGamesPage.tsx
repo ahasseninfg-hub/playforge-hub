@@ -33,8 +33,8 @@ function safeClaimUrl(value: string): string | null {
   }
 }
 
-function dateTimestamp(value: string | null | undefined): number | null {
-  if (!value) return null;
+function dateTimestamp(value: unknown): number | null {
+  if (typeof value !== 'string' || !value) return null;
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp) ? timestamp : null;
 }
@@ -59,8 +59,8 @@ function sortGiveaways(games: FreeGameGiveaway[], sort: 'newest' | 'ending'): Fr
     .map(({ game }) => game);
 }
 
-function formatUpdatedAt(value: string | undefined, lang: 'ar' | 'en'): string | null {
-  const timestamp = value ? Date.parse(value) : Number.NaN;
+function formatUpdatedAt(value: unknown, lang: 'ar' | 'en'): string | null {
+  const timestamp = typeof value === 'string' ? Date.parse(value) : Number.NaN;
   if (!Number.isFinite(timestamp)) return null;
   return new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', {
     dateStyle: 'medium',
@@ -153,10 +153,10 @@ const GiveawayCard: React.FC<{
           {platforms.length > 0 && <span dir="ltr" className="shrink-0 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">{platforms.join(' · ')}</span>}
         </div>
         <div className="flex min-h-[2.9rem] items-start justify-between gap-3">
-          <h2 dir="auto" className="min-w-0 flex-1 break-words line-clamp-2 text-base font-bold leading-[1.45rem] text-[var(--text-primary)]">{displayTitle}</h2>
+          <h2 dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`min-w-0 flex-1 break-words line-clamp-2 text-base font-bold leading-[1.45rem] text-[var(--text-primary)] ${lang === 'ar' ? 'text-right' : 'text-left'}`}>{displayTitle}</h2>
           {upcoming && <span className="shrink-0 rounded-md border border-[var(--border-strong)] bg-[var(--surface-container-high)] px-2 py-1 text-[10px] font-bold text-[var(--accent)]">{text.upcoming}</span>}
         </div>
-        <p dir="auto" className="mt-2 line-clamp-2 min-h-[2.5rem] break-words text-xs leading-5 text-[var(--text-secondary)]">{description}</p>
+        <p dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`mt-2 line-clamp-2 min-h-[2.5rem] break-words text-xs leading-5 text-[var(--text-secondary)] ${lang === 'ar' ? 'text-right' : 'text-left'}`}>{description}</p>
         <div className="mt-auto flex flex-col gap-3 pt-4">
           <div className="grid min-h-[3.75rem] grid-rows-[1.25rem_2.25rem] gap-1 border-t border-[var(--border-hairline)] pt-2">
             <div className="flex min-w-0 items-center">

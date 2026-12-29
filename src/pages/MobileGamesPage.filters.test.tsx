@@ -69,12 +69,13 @@ describe('MobileGamesPage filters', () => {
     render(<MemoryRouter><MobileGamesPage /></MemoryRouter>);
 
     const title = await screen.findByRole('heading', { name: 'Mobile Game 1' });
-    expect(title.getAttribute('dir')).toBe('auto');
+    expect(title.getAttribute('dir')).toBe('ltr');
+    expect(title.className).toContain('text-left');
     expect(title.closest('a')?.getAttribute('href')).toBe('/mobile-games/mobile-1');
 
     const card = title.closest('article');
     expect(card).not.toBeNull();
-    expect(within(card as HTMLElement).getByAltText('Mobile Game 1').className).toContain('object-contain');
+    expect(within(card as HTMLElement).getByAltText('Mobile Game 1').className).toContain('object-cover');
     expect(card?.textContent).not.toContain('play.google.com');
     expect(card?.textContent).not.toContain('apps.apple.com');
     expect(card?.textContent).toContain('Official Store');

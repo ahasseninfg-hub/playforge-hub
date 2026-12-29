@@ -53,7 +53,7 @@ const game = {
   sizeLabel: 'See official store',
   summary_ar: 'وصف اللعبة',
   summary_en: 'A fast game.\nAndroid: https://play.google.com/store/apps/details?id=beamrun | iPhone: https://apps.apple.com/app/beamrun',
-  coverUrl: '',
+  coverUrl: 'https://cdn.example.com/beamrun-icon.webp',
   officialLinks: { webPlay: 'https://studio.example.com/beamrun' },
 };
 
@@ -77,6 +77,8 @@ describe('MobileGameDetailPage mobile parity', () => {
     expect(container.textContent).toContain('Per store');
     expect(container.textContent).toContain('By CoderGenius72');
     expect(container.querySelector('.aspect-square')).not.toBeNull();
+    expect(container.querySelector('img')?.className).toContain('object-contain');
+    expect(container.querySelector('img')?.className).not.toContain('object-cover');
     expect(screen.getByRole('link', { name: 'All Mobile Games' }).getAttribute('href')).toBe('/mobile-games');
 
     const favorite = screen.getByRole('button', { name: 'Add to favorites' });

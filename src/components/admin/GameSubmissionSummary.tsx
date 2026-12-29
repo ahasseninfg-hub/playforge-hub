@@ -121,7 +121,7 @@ export const GameSubmissionSummary: React.FC<{
       </div>
 
       <div className="min-w-0">
-        <h3 dir="auto" className="break-words text-base font-display font-extrabold leading-snug text-[var(--text-primary)] sm:text-lg">{item.title || text('لعبة بلا عنوان', 'Untitled game')}</h3>
+        <h3 dir={isArabic ? 'rtl' : 'ltr'} className={`break-words text-base font-display font-extrabold leading-snug text-[var(--text-primary)] sm:text-lg ${isArabic ? 'text-right' : 'text-left'}`}>{item.title || text('لعبة بلا عنوان', 'Untitled game')}</h3>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--text-secondary)]">
           <span className="break-words font-semibold text-[var(--text-primary)]">{item.developer_name}</span>
           <span aria-hidden="true">·</span>
@@ -143,7 +143,7 @@ export const GameSubmissionSummary: React.FC<{
         </div>
       </div>
 
-      <p dir={item.platform === 'mobile' ? 'auto' : undefined} className="whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text-secondary)]">{description}</p>
+      <p dir={isArabic ? 'rtl' : 'ltr'} className={`whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text-secondary)] ${isArabic ? 'text-right' : 'text-left'}`}>{description}</p>
 
       {(item.tags.length > 0 || metaRows.length > 0) && <div className="flex min-w-0 flex-wrap gap-1.5">
         {item.tags.map((tag) => <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)]"><Tag aria-hidden="true" className="h-3 w-3 shrink-0" />{tag}</span>)}

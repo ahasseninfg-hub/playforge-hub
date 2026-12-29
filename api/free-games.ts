@@ -72,12 +72,26 @@ function httpsUrl(value: unknown): string {
 }
 
 async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`Upstream returned HTTP ${response.status}`);
-  return response.json() as Promise<unknown>;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`Upstream returned HTTP ${response.status}`);
+    const contentType = response.headers.get('content-type')?.toLocaleLowerCase() ?? '';
+    if (contentType.includes('text/html') || (contentType && !/(?:application|text)\/(?:[\w.-]+\+)?json(?:\s*;|$)/i.test(contentType) && !contentType.startsWith('text/plain'))) {
+      throw new Error('Upstream returned a non-JSON response.');
+    }
+    try {
+      return await response.json() as unknown;
+    } catch {
+      throw new Error('Upstream returned invalid JSON.');
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function mapGamerPower(value: unknown): Giveaway[] {
@@ -318,85 +332,124 @@ function mapSource<T>(
 }
 
 export default async function handler(
-  request: FreeGamesRequest,
-  response: FreeGamesResponseWriter
+  request: FreeGamesRequest | null | undefined,
+  response: FreeGamesResponseWriter | null | undefined
 ): Promise<void> {
+  if (!response
+    || typeof response.setHeader !== 'function'
+    || typeof response.status !== 'function'
+    || typeof response.json !== 'function') return;
+
   response.setHeader('Cache-Control', API_CACHE_CONTROL);
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (!request || typeof request !== 'object') {
+    response.status(400).json({ error: 'Bad Request' });
+    return;
+  }
   if (request.method !== 'GET') {
     response.setHeader('Allow', 'GET');
     response.status(405).json({ error: 'Method Not Allowed' });
     return;
   }
 
-  const [gamerPowerResult, epicResult, freeToGameResult] = await Promise.allSettled([
-    fetchJson(GAMERPOWER_URL),
-    fetchJson(EPIC_URL),
-    fetchJson(FREETOGAME_URL),
-  ]);
-  const gamerPowerMapped = mapSource(gamerPowerResult, mapGamerPower, []);
-  const epicMapped = mapSource(epicResult, mapEpic, { live: [], upcoming: [] });
-  const freeToGameMapped = mapSource(freeToGameResult, mapFreeToGame, []);
-  const gamerPower = gamerPowerMapped.value;
-  const epic = epicMapped.value;
-  const freeToPlayPc = freeToGameMapped.value;
-  const hasSuccess = [gamerPowerMapped.status, epicMapped.status, freeToGameMapped.status].some((status) => status === 'ok');
-  const effectiveGamerPower = gamerPowerMapped.status === 'ok' ? gamerPower : lastKnownGood?.gamerPower ?? [];
-  const effectiveEpicLive = epicMapped.status === 'ok' ? epic.live : lastKnownGood?.epicLive ?? [];
-  const effectiveEpicUpcoming = epicMapped.status === 'ok' ? epic.upcoming : lastKnownGood?.epicUpcoming ?? [];
-  const effectiveFreeToPlayPc = freeToGameMapped.status === 'ok' ? freeToPlayPc : lastKnownGood?.freeToPlayPc ?? [];
-  const updatedAt = hasSuccess ? new Date().toISOString() : lastKnownGood?.updatedAt ?? new Date().toISOString();
-  const liveGiveaways = sortNewestGiveaways(filterLiveGiveaways(deduplicateFreeGameOffers([
-    ...effectiveGamerPower,
-    ...effectiveEpicLive,
-  ]), Date.now()));
-  const upcomingFreebies = sortNewestGiveaways(filterUpcomingGiveaways(effectiveEpicUpcoming, Date.now()));
-  const sources = {
-    gamerpower: { status: gamerPowerMapped.status },
-    epic: { status: epicMapped.status },
-    freetogame: { status: freeToGameMapped.status },
-  };
-  if (hasSuccess) {
-    lastKnownGood = {
-      gamerPower: effectiveGamerPower,
-      epicLive: effectiveEpicLive,
-      epicUpcoming: effectiveEpicUpcoming,
-      freeToPlayPc: effectiveFreeToPlayPc,
-      updatedAt,
+  try {
+    const [gamerPowerResult, epicResult, freeToGameResult] = await Promise.allSettled([
+      fetchJson(GAMERPOWER_URL),
+      fetchJson(EPIC_URL),
+      fetchJson(FREETOGAME_URL),
+    ]);
+    const gamerPowerMapped = mapSource(gamerPowerResult, mapGamerPower, []);
+    const epicMapped = mapSource(epicResult, mapEpic, { live: [], upcoming: [] });
+    const freeToGameMapped = mapSource(freeToGameResult, mapFreeToGame, []);
+    const hasSuccess = [gamerPowerMapped.status, epicMapped.status, freeToGameMapped.status].some((status) => status === 'ok');
+    const effectiveGamerPower = gamerPowerMapped.status === 'ok' ? gamerPowerMapped.value : lastKnownGood?.gamerPower ?? [];
+    const effectiveEpicLive = epicMapped.status === 'ok' ? epicMapped.value.live : lastKnownGood?.epicLive ?? [];
+    const effectiveEpicUpcoming = epicMapped.status === 'ok' ? epicMapped.value.upcoming : lastKnownGood?.epicUpcoming ?? [];
+    const effectiveFreeToPlayPc = freeToGameMapped.status === 'ok' ? freeToGameMapped.value : lastKnownGood?.freeToPlayPc ?? [];
+    const updatedAt = hasSuccess ? new Date().toISOString() : lastKnownGood?.updatedAt ?? new Date().toISOString();
+    const liveGiveaways = sortNewestGiveaways(filterLiveGiveaways(deduplicateFreeGameOffers([
+      ...effectiveGamerPower,
+      ...effectiveEpicLive,
+    ]), Date.now()));
+    const upcomingFreebies = sortNewestGiveaways(filterUpcomingGiveaways(effectiveEpicUpcoming, Date.now()));
+    const sources = {
+      gamerpower: { status: gamerPowerMapped.status },
+      epic: { status: epicMapped.status },
+      freetogame: { status: freeToGameMapped.status },
     };
-    response.status(200).json({
-      updatedAt,
+    if (hasSuccess) {
+      lastKnownGood = {
+        gamerPower: effectiveGamerPower,
+        epicLive: effectiveEpicLive,
+        epicUpcoming: effectiveEpicUpcoming,
+        freeToPlayPc: effectiveFreeToPlayPc,
+        updatedAt,
+      };
+      response.status(200).json({
+        updatedAt,
+        liveGiveaways,
+        upcomingFreebies,
+        freeToPlayPc: effectiveFreeToPlayPc,
+        sources,
+        ...(Object.values(sources).some((source) => source.status === 'error') ? { stale: true } : {}),
+      });
+      return;
+    }
+
+    if (lastKnownGood) {
+      response.status(200).json({
+        updatedAt: lastKnownGood.updatedAt,
+        liveGiveaways: sortNewestGiveaways(filterLiveGiveaways(deduplicateFreeGameOffers([
+          ...lastKnownGood.gamerPower,
+          ...lastKnownGood.epicLive,
+        ]), Date.now())),
+        upcomingFreebies: sortNewestGiveaways(filterUpcomingGiveaways(lastKnownGood.epicUpcoming, Date.now())),
+        freeToPlayPc: lastKnownGood.freeToPlayPc,
+        sources,
+        stale: true,
+      });
+      return;
+    }
+
+    response.setHeader('Cache-Control', 'no-store');
+    response.status(503).json({
+      updatedAt: new Date().toISOString(),
       liveGiveaways,
       upcomingFreebies,
       freeToPlayPc: effectiveFreeToPlayPc,
       sources,
-      ...(Object.values(sources).some((source) => source.status === 'error') ? { stale: true } : {}),
+      error: 'Free games data is temporarily unavailable.',
     });
-    return;
-  }
+  } catch {
+    const sources = {
+      gamerpower: { status: 'error' as const },
+      epic: { status: 'error' as const },
+      freetogame: { status: 'error' as const },
+    };
+    if (lastKnownGood) {
+      response.setHeader('Cache-Control', API_CACHE_CONTROL);
+      response.status(200).json({
+        updatedAt: lastKnownGood.updatedAt,
+        liveGiveaways: sortNewestGiveaways(filterLiveGiveaways(deduplicateFreeGameOffers([
+          ...lastKnownGood.gamerPower,
+          ...lastKnownGood.epicLive,
+        ]), Date.now())),
+        upcomingFreebies: sortNewestGiveaways(filterUpcomingGiveaways(lastKnownGood.epicUpcoming, Date.now())),
+        freeToPlayPc: lastKnownGood.freeToPlayPc,
+        sources,
+        stale: true,
+      });
+      return;
+    }
 
-  if (lastKnownGood) {
-    response.status(200).json({
-      updatedAt: lastKnownGood.updatedAt,
-      liveGiveaways: sortNewestGiveaways(filterLiveGiveaways(deduplicateFreeGameOffers([
-        ...lastKnownGood.gamerPower,
-        ...lastKnownGood.epicLive,
-      ]), Date.now())),
-      upcomingFreebies: sortNewestGiveaways(filterUpcomingGiveaways(lastKnownGood.epicUpcoming, Date.now())),
-      freeToPlayPc: lastKnownGood.freeToPlayPc,
+    response.setHeader('Cache-Control', 'no-store');
+    response.status(503).json({
+      updatedAt: new Date().toISOString(),
+      liveGiveaways: [],
+      upcomingFreebies: [],
+      freeToPlayPc: [],
       sources,
-      stale: true,
+      error: 'Free games data is temporarily unavailable.',
     });
-    return;
   }
-
-  response.setHeader('Cache-Control', 'no-store');
-  response.status(503).json({
-    updatedAt: new Date().toISOString(),
-    liveGiveaways,
-    upcomingFreebies,
-    freeToPlayPc,
-    sources,
-    error: 'Free games data is temporarily unavailable.',
-  });
 }

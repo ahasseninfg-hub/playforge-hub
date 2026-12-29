@@ -90,7 +90,7 @@ export const SavedGamesPanel: React.FC<SavedGamesPanelProps> = ({ games, loading
                   : <div className="aspect-[16/10] overflow-hidden bg-[var(--surface-container-high)]"><GameCoverImage src={game.coverUrl} title={title} alt={title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /></div>}
                 <div className="min-w-0 p-4">
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                    <h3 className="min-w-0 flex-1 truncate font-display text-sm font-bold"><bdi dir="auto">{title}</bdi></h3>
+                    <h3 dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`min-w-0 flex-1 truncate font-display text-sm font-bold ${lang === 'ar' ? 'text-right' : 'text-left'}`}>{title}</h3>
                     <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{catalogLabel}</span>
                   </div>
                   {!game.available && <p className="mt-2 text-xs leading-5 text-amber-300">{t.profile.unavailableSavedGame}</p>}

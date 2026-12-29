@@ -122,6 +122,8 @@ describe('FreeGamesPage', () => {
     renderPage();
 
     const newestHeading = await screen.findByRole('heading', { name: 'Newest Epic Game' });
+    expect(newestHeading.getAttribute('dir')).toBe('ltr');
+    expect(newestHeading.className).toContain('text-left');
     expect(newestHeading).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Expired Steam Game' })).toBeNull();
     const cards = screen.getAllByRole('article');
@@ -237,5 +239,20 @@ describe('FreeGamesPage', () => {
     act(() => window.dispatchEvent(new Event('focus')));
     expect(serviceMocks.getFreeGamesData).toHaveBeenCalledTimes(callsBeforeFocus + 1);
     expect(screen.getByRole('heading', { name: 'Cached Offer' })).toBeTruthy();
+  });
+
+  it('leaves the skeleton on an initial fetch failure and the retry button recovers', async () => {
+    serviceMocks.getFreeGamesData
+      .mockRejectedValueOnce(new Error('temporary network failure'))
+      .mockResolvedValueOnce(makeData([makeOffer('recovered', 'Recovered Offer', 'Steam')]));
+    renderPage();
+
+    const error = await screen.findByRole('alert');
+    expect(error.textContent).toContain('Free games could not be loaded');
+    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByRole('heading', { name: 'Recovered Offer' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(serviceMocks.getFreeGamesData).toHaveBeenCalledTimes(2);
   });
 });

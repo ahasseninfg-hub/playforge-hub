@@ -27,7 +27,7 @@ function epicGame(title: string, slug: string, upcoming = false) {
 
 function responseFor(url: string): Response {
   if (url.includes('gamerpower')) {
-    return new Response(JSON.stringify([
+    return jsonResponse([
       {
         id: 1,
         title: 'Fortnite',
@@ -85,19 +85,23 @@ function responseFor(url: string): Response {
         end_date: new Date(Date.now() + 7 * 86400_000).toISOString(),
         open_giveaway_url: 'https://www.gamerpower.com/open/itch-example',
       },
-    ]), { status: 200 });
+    ]);
   }
   if (url.includes('store-site-backend')) {
-    return new Response(JSON.stringify({
+    return jsonResponse({
       data: { Catalog: { searchStore: { elements: [
         epicGame('Fortnite', 'fortnite'),
         epicGame('Mystery Game #7', 'mystery-7', true),
       ] } } },
-    }), { status: 200 });
+    });
   }
-  return new Response(JSON.stringify([
+  return jsonResponse([
     { id: 1, title: 'Pixel Strategy', genre: 'Strategy', publisher: 'Studio', release_date: '2020-01-01', thumbnail: 'https://cdn.example/game.jpg', game_url: 'https://www.freetogame.com/open/pixel-strategy', short_description: 'A pixel strategy game.' },
-  ]), { status: 200 });
+  ]);
+}
+
+function jsonResponse(value: unknown): Response {
+  return new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 }
 
 function responseWriter() {
@@ -119,7 +123,28 @@ describe('/api/free-games', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => responseFor(String(input))));
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('handles a missing request or response without throwing', async () => {
+    const writer = responseWriter();
+    await expect(handler(undefined, writer.response)).resolves.toBeUndefined();
+    expect(writer.getStatus()).toBe(400);
+    expect(writer.getBody()).toEqual({ error: 'Bad Request' });
+    await expect(handler({ method: 'GET' }, undefined)).resolves.toBeUndefined();
+    await expect(handler({ method: 'GET' }, {} as never)).resolves.toBeUndefined();
+  });
+
+  it('ignores unexpected query parameters and serves the normal JSON response', async () => {
+    const writer = responseWriter();
+    const request = { method: 'GET', query: { unexpected: ['value'] } };
+    await handler(request, writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect((writer.getBody() as { liveGiveaways: unknown[] }).liveGiveaways.length).toBeGreaterThan(0);
+  });
 
   it('maps legal sources, removes duplicate Epic titles, and caches at the edge', async () => {
     const writer = responseWriter();
@@ -142,6 +167,7 @@ describe('/api/free-games', () => {
       'itch Example',
     ]);
     expect(vi.mocked(fetch).mock.calls[0][0]).toContain('sort-by=date');
+    expect(vi.mocked(fetch).mock.calls.every(([, options]) => options?.signal instanceof AbortSignal)).toBe(true);
     const steamHighValue = body.liveGiveaways.find((game) => game.title === 'Steam High Value');
     expect(steamHighValue?.store).toBe('Steam');
     expect(steamHighValue?.platforms).toContain('PC');
@@ -169,7 +195,7 @@ describe('/api/free-games', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.includes('gamerpower')) {
-        return new Response(JSON.stringify([{
+        return jsonResponse([{
           id: 45,
           title: 'The Survivalists (Epic Games) Giveaway',
           worth: '$24.99',
@@ -177,16 +203,16 @@ describe('/api/free-games', () => {
           end_date: '2027-01-02T00:00:00.000Z',
           open_giveaway_url: 'https://www.gamerpower.com/open/the-survivalists',
           description: 'Explore a rich survival adventure with friends.',
-        }]), { status: 200 });
+        }]);
       }
       if (url.includes('store-site-backend')) {
         const game = epicGame('The Survivalists', 'the-survivalists');
         game.description = 'The Survivalists';
         const promotions = game.promotions as { promotionalOffers: Array<{ promotionalOffers: Array<Record<string, unknown>> }> };
         promotions.promotionalOffers[0].promotionalOffers[0].endDate = exactEpicEnd;
-        return new Response(JSON.stringify({ data: { Catalog: { searchStore: { elements: [game] } } } }), { status: 200 });
+        return jsonResponse({ data: { Catalog: { searchStore: { elements: [game] } } } });
       }
-      return new Response('[]', { status: 200 });
+      return jsonResponse([]);
     }));
 
     const writer = responseWriter();
@@ -225,20 +251,53 @@ describe('/api/free-games', () => {
     expect(body.liveGiveaways.length).toBeGreaterThan(0);
   });
 
+  it('rejects a non-JSON upstream response while allowing the other live sources through', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('gamerpower')) {
+        return new Response('[]', { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+      return responseFor(url);
+    }));
+
+    const writer = responseWriter();
+    await handler({ method: 'GET' }, writer.response);
+    const body = writer.getBody() as { sources: { gamerpower: { status: string } }; freeToPlayPc: unknown[] };
+
+    expect(writer.getStatus()).toBe(200);
+    expect(body.sources.gamerpower.status).toBe('error');
+    expect(body.freeToPlayPc).toHaveLength(1);
+  });
+
+  it('aborts slow source requests independently and returns a bounded unavailable response', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn((_input: string | URL | Request, options?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(new DOMException('Request timed out', 'AbortError')), { once: true });
+    })));
+    const writer = responseWriter();
+    const request = handler({ method: 'GET' }, writer.response);
+
+    await vi.advanceTimersByTimeAsync(8000);
+    await request;
+
+    expect(writer.getStatus()).toBe(503);
+    expect((writer.getBody() as { error: string }).error).toContain('temporarily unavailable');
+  });
+
   it('filters expired offers and sorts current offers by published date', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.includes('gamerpower')) {
-        return new Response(JSON.stringify([
+        return jsonResponse([
           { id: 20, title: 'Expired offer', platforms: 'Steam', end_date: new Date(Date.now() - 1000).toISOString(), open_giveaway_url: 'https://www.gamerpower.com/open/expired' },
           { id: 21, title: 'Older offer', platforms: 'Steam', published_date: new Date(Date.now() - 86400_000).toISOString(), end_date: new Date(Date.now() + 86400_000).toISOString(), open_giveaway_url: 'https://www.gamerpower.com/open/older' },
           { id: 22, title: 'Newest offer', platforms: 'Steam', published_date: new Date(Date.now() - 1000).toISOString(), end_date: new Date(Date.now() + 86400_000).toISOString(), open_giveaway_url: 'https://www.gamerpower.com/open/newest' },
-        ]), { status: 200 });
+        ]);
       }
       if (url.includes('epicgames')) {
-        return new Response(JSON.stringify({ data: { Catalog: { searchStore: { elements: [] } } } }), { status: 200 });
+        return jsonResponse({ data: { Catalog: { searchStore: { elements: [] } } } });
       }
-      return new Response('[]', { status: 200 });
+      return jsonResponse([]);
     }));
     const writer = responseWriter();
     await handler({ method: 'GET' }, writer.response);

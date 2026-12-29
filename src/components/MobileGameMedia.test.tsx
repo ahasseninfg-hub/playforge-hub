@@ -6,7 +6,7 @@ import { MobileGameMedia } from './MobileGameMedia';
 
 describe('MobileGameMedia', () => {
   it('keeps square app icons contained in a dark ambient frame', () => {
-    const { container } = render(<MobileGameMedia src="https://images.example/icon.webp" title="Icon" />);
+    const { container } = render(<MobileGameMedia src="https://images.example/icon.webp" title="Icon" framing="icon" />);
     const image = container.querySelector('img')!;
     expect(image.className).toContain('object-contain');
     expect(image.className).toContain('aspect-square');
@@ -17,12 +17,13 @@ describe('MobileGameMedia', () => {
     expect(image.className).toContain('object-contain');
   });
 
-  it('uses cover framing for a loaded landscape banner and provides an error fallback', () => {
+  it('uses full-bleed cover framing by default and provides a fallback on image error', () => {
     const { container, rerender } = render(<MobileGameMedia src="https://images.example/banner.webp" title="Banner" />);
     const image = container.querySelector('img')!;
-    Object.defineProperties(image, { naturalWidth: { configurable: true, value: 1600 }, naturalHeight: { configurable: true, value: 900 } });
-    fireEvent.load(image);
     expect(image.className).toContain('object-cover');
+    expect(image.className).toContain('object-center');
+    expect(image.className).toContain('absolute inset-0 h-full w-full');
+    expect(container.firstElementChild?.className).not.toContain('backdrop-blur');
     fireEvent.error(image);
     expect(container.querySelector('img')).toBeNull();
     rerender(<MobileGameMedia src={null} title="No image" />);

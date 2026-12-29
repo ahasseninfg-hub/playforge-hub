@@ -36,7 +36,7 @@ describe('pcGameService', () => {
   ])('falls back to the FreeToGame catalog after an API %s', async (_label, apiResponse) => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).startsWith('/api/pc-game')) return apiResponse();
-      return new Response(JSON.stringify(catalogResponse), { status: 200 });
+      return new Response(JSON.stringify(catalogResponse), { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     }));
 
     const game = await getFreeToGamePcDetails('540');

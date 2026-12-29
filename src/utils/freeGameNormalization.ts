@@ -59,6 +59,30 @@ function valueText(value: unknown): string {
   return '';
 }
 
+export function isFreeGameOffer(value: unknown): value is FreeGameOffer {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const game = value as Record<string, unknown>;
+  const validOptionalString = (item: unknown) => item === undefined || item === null || typeof item === 'string';
+  return typeof game.id === 'string'
+    && Boolean(game.id.trim())
+    && typeof game.title === 'string'
+    && Boolean(game.title.trim())
+    && typeof game.rawTitle === 'string'
+    && typeof game.image === 'string'
+    && typeof game.heroImage === 'string'
+    && (game.store === null || STORE_LABELS.some(({ store }) => store === game.store))
+    && Array.isArray(game.platforms)
+    && game.platforms.every((platform) => platform === 'PC' || platform === 'Mobile' || platform === 'Android' || platform === 'iOS')
+    && (game.worth === null || typeof game.worth === 'string')
+    && (game.originalPrice === null || typeof game.originalPrice === 'string')
+    && (game.endDate === null || typeof game.endDate === 'string')
+    && typeof game.claimUrl === 'string'
+    && typeof game.description === 'string'
+    && (game.source === 'gamerpower' || game.source === 'epic')
+    && validOptionalString(game.startDate)
+    && validOptionalString(game.publishedAt);
+}
+
 function matchStore(value: string): FreeGameStore | null {
   const normalized = value.toLocaleLowerCase('en-US');
   for (const { store, aliases } of STORE_LABELS) {
@@ -81,8 +105,8 @@ function titleSuffixStore(value: string): FreeGameStore | null {
   return suffix ? matchStore(suffix) : null;
 }
 
-export function cleanFreeGameTitle(value: string): string {
-  let title = value.trim().replace(/\s+/g, ' ');
+export function cleanFreeGameTitle(value: unknown): string {
+  let title = valueText(value).replace(/\s+/g, ' ');
   const storeOrPlatform = '(?:Epic\\s+Games(?:\\s+Store)?|Steam|GOG(?:\\.com)?|itch(?:\\.io|io)?|Indie\\s*Gala|Ubisoft|Humble(?:\\s+Bundle)?|Fanatical|Mobile|Android|iOS|PC)';
   for (let pass = 0; pass < 3; pass += 1) {
     const previous = title;
@@ -94,7 +118,7 @@ export function cleanFreeGameTitle(value: string): string {
   return title.replace(/\s+/g, ' ').trim();
 }
 
-export function normalizedFreeGameTitle(value: string): string {
+export function normalizedFreeGameTitle(value: unknown): string {
   return cleanFreeGameTitle(value)
     .normalize('NFKD')
     .toLocaleLowerCase('en-US')
@@ -109,13 +133,14 @@ export function extractFreeGameStoreAndPlatforms(input: FreeGameStorePlatformInp
   store: FreeGameStore | null;
   platforms: FreeGamePlatform[];
 } {
-  const title = valueText(input.title);
-  const url = valueText(input.url);
-  const structuredStore = [input.store, input.store_name, input.storeName, input.distribution]
+  const safeInput = typeof input === 'object' && input !== null ? input : {};
+  const title = valueText(safeInput.title);
+  const url = valueText(safeInput.url);
+  const structuredStore = [safeInput.store, safeInput.store_name, safeInput.storeName, safeInput.distribution]
     .map(valueText)
     .map(matchStore)
     .find((store): store is FreeGameStore => store !== null);
-  const platformField = [input.platforms, input.platform, input.operating_systems].map(valueText).filter(Boolean).join(', ');
+  const platformField = [safeInput.platforms, safeInput.platform, safeInput.operating_systems].map(valueText).filter(Boolean).join(', ');
   const store = structuredStore
     ?? matchStore(platformField)
     ?? titleSuffixStore(title)
@@ -143,8 +168,10 @@ export function extractFreeGameStoreAndPlatforms(input: FreeGameStorePlatformInp
 }
 
 export function canonicalFreeGameDedupKey(game: Pick<FreeGameOffer, 'title' | 'rawTitle' | 'store'>): string {
-  const title = normalizedFreeGameTitle(game.rawTitle || game.title);
-  return `${title}::${game.store?.toLocaleLowerCase('en-US') ?? ''}`;
+  const rawTitle = typeof game?.rawTitle === 'string' && game.rawTitle ? game.rawTitle : game?.title;
+  const title = normalizedFreeGameTitle(rawTitle);
+  const store = typeof game?.store === 'string' ? game.store.toLocaleLowerCase('en-US') : '';
+  return `${title}::${store}`;
 }
 
 function dateTimestamp(value: string | null | undefined): number | null {
@@ -223,7 +250,7 @@ function mergeFreeGameOffers(first: FreeGameOffer, second: FreeGameOffer): FreeG
 
 export function deduplicateFreeGameOffers(games: FreeGameOffer[]): FreeGameOffer[] {
   const unique: FreeGameOffer[] = [];
-  for (const game of games) {
+  for (const game of (Array.isArray(games) ? games.filter(isFreeGameOffer) : [])) {
     const normalizedTitle = normalizedFreeGameTitle(game.rawTitle || game.title);
     if (!normalizedTitle) continue;
     const duplicateIndex = unique.findIndex((existing) => {

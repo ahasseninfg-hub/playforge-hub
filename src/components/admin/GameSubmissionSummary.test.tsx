@@ -33,7 +33,7 @@ describe('admin game submission card', () => {
     expect(renderToStaticMarkup(<GameSubmissionSummary item={submission} isArabic />)).not.toContain('المصدر:');
   });
 
-  it('frames mobile submission artwork as an app icon and cleans pasted store URLs', () => {
+  it('uses a full-bleed mobile submission cover and cleans pasted store URLs', () => {
     const mobileSubmission: GameSubmission = {
       ...submission,
       platform: 'mobile',
@@ -43,7 +43,9 @@ describe('admin game submission card', () => {
     };
     const markup = renderToStaticMarkup(<GameSubmissionSummary item={mobileSubmission} isArabic />);
 
-    expect(markup).toContain('object-contain');
+    expect(markup).toContain('object-cover object-center');
+    expect(markup).not.toContain('object-contain');
+    expect(markup).toContain('dir="rtl"');
     expect(markup).toContain('حسب المتجر');
     expect(markup).toContain('لعبة مطوّر');
     expect(markup).toContain('Defend your base.</p>');

@@ -75,7 +75,8 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
   return (
     <Link
       to={`/game/${game.slug}`}
-      className="group flex h-full w-full flex-col text-start focus-visible:outline-none"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      className={`group flex h-full w-full flex-col focus-visible:outline-none ${lang === 'ar' ? 'text-right' : 'text-left'}`}
     >
       <div
         ref={frameRef}
@@ -147,10 +148,10 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
       </div>
 
       <div className="pt-2.5">
-        <h3 className="font-display line-clamp-1 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)]">
-          <bdi dir="ltr">{title}</bdi>
+        <h3 dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`font-display line-clamp-1 text-sm font-semibold leading-snug text-[var(--text-primary)] transition-colors duration-150 group-hover:text-[var(--accent)] ${lang === 'ar' ? 'text-right' : 'text-left'}`}>
+          {title}
         </h3>
-        <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
+        <p dir={lang === 'ar' ? 'rtl' : 'ltr'} className={`mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)] ${lang === 'ar' ? 'text-right' : 'text-left'}`}>
           {genreLabel} · {platformLabel}{game.playtime_label ? ` · ${formatPlaytimeLabel(game.playtime_label, lang)}` : ''}
           {typeof game.rating === 'number' ? ` · ★ ${game.rating.toFixed(1)}` : ''}
         </p>
