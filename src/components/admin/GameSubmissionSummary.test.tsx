@@ -33,6 +33,23 @@ describe('admin game submission card', () => {
     expect(renderToStaticMarkup(<GameSubmissionSummary item={submission} isArabic />)).not.toContain('المصدر:');
   });
 
+  it('frames mobile submission artwork as an app icon and cleans pasted store URLs', () => {
+    const mobileSubmission: GameSubmission = {
+      ...submission,
+      platform: 'mobile',
+      title: 'Part-Time Defense',
+      description: 'Defend your base. Android: https://play.google.com/store/apps/details?id=parttime | iPhone: https://apps.apple.com/app/parttime',
+      platform_meta: { sizeLabel: 'See official store', officialLinks: { googlePlay: 'https://play.google.com/store/apps/details?id=parttime' } },
+    };
+    const markup = renderToStaticMarkup(<GameSubmissionSummary item={mobileSubmission} isArabic />);
+
+    expect(markup).toContain('object-contain');
+    expect(markup).toContain('حسب المتجر');
+    expect(markup).toContain('لعبة مطوّر');
+    expect(markup).toContain('Defend your base.</p>');
+    expect(markup).not.toContain('Defend your base. Android:');
+  });
+
   it('renders visible pending controls and a retry action for reviewed failed notifications', () => {
     const pending = renderToStaticMarkup(<GameSubmissionActions item={submission} isArabic canReview onEdit={() => undefined} onApprove={() => undefined} onReject={() => undefined} onRetryEmail={() => undefined} />);
     expect(pending).toContain('تعديل البيانات');

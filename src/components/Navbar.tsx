@@ -28,6 +28,7 @@ import type { DeveloperPublishedGame } from '../types';
 import { isSafeDeveloperGameRoute } from '../utils/developerGameDestination';
 import { normalizeSearchText } from '../utils/searchGames';
 import { GameCoverImage } from './GameCoverImage';
+import { MobileGameMedia } from './MobileGameMedia';
 
 const QUICK_GENRES = UNIFIED_CATEGORIES.map(({ key }) => key);
 
@@ -681,7 +682,7 @@ export const Navbar: React.FC = () => {
                       const title = lang === 'ar' && typeof game.platform_meta.title_ar === 'string' ? game.platform_meta.title_ar : game.title;
                       return <button key={`developer-${game.id}`} type="button" onClick={() => navigatePaletteItem(game.published_route!)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition-colors ${isActive ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]' : 'hover:bg-[var(--surface-container-high)]'}`}>
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md"><GameCoverImage src={game.cover_image_url} title={game.title} genre={game.genre} description={game.description} tags={game.tags} alt="" className="h-full w-full object-cover" /></div>
+                          {game.platform === 'mobile' ? <MobileGameMedia src={game.cover_image_url} title={title} alt="" frameClassName="relative h-10 w-16 shrink-0 overflow-hidden rounded-md" /> : <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md"><GameCoverImage src={game.cover_image_url} title={game.title} genre={game.genre} description={game.description} tags={game.tags} alt="" className="h-full w-full object-cover" /></div>}
                           <div className="min-w-0"><p dir="auto" className="truncate text-sm font-semibold text-[var(--text-primary)]">{title}</p><p className="truncate text-xs text-[var(--text-secondary)]">{getUnifiedCategoryLabel(game.genre, lang)} · {lang === 'ar' ? 'ألعاب المطورين' : 'Developer Games'}</p></div>
                         </div>
                         <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">{getPlatformLabel(game.platform, lang)}</span>
@@ -751,7 +752,7 @@ export const Navbar: React.FC = () => {
                     const title = lang === 'ar' && typeof game.platform_meta.title_ar === 'string' ? game.platform_meta.title_ar : game.title;
                     return <button key={`developer-${game.id}`} type="button" onClick={() => navigatePaletteItem(game.published_route!)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition-colors ${isActive ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]' : 'hover:bg-[var(--surface-container-high)]'}`}>
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md"><GameCoverImage src={game.cover_image_url} title={game.title} genre={game.genre} description={game.description} tags={game.tags} alt="" className="h-full w-full object-cover" /></div>
+                        {game.platform === 'mobile' ? <MobileGameMedia src={game.cover_image_url} title={title} alt="" frameClassName="relative h-10 w-16 shrink-0 overflow-hidden rounded-md" /> : <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md"><GameCoverImage src={game.cover_image_url} title={game.title} genre={game.genre} description={game.description} tags={game.tags} alt="" className="h-full w-full object-cover" /></div>}
                         <div className="min-w-0"><p dir="auto" className="truncate text-sm font-semibold text-[var(--text-primary)]">{title}</p><p className="truncate text-xs text-[var(--text-secondary)]">{getUnifiedCategoryLabel(game.genre, lang)} · {lang === 'ar' ? 'ألعاب المطورين' : 'Developer Games'}</p></div>
                       </div>
                       <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">{getPlatformLabel(game.platform, lang)}</span>

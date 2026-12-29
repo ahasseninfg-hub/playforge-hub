@@ -5,13 +5,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  lang: 'en' as 'ar' | 'en',
   getMobileGameCatalog: vi.fn(),
   toggleSavedGame: vi.fn(),
   toggleFavorite: vi.fn(),
   isFavorite: vi.fn(() => false),
 }));
 
-vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en', t: {
+vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: mocks.lang, t: {
   profile: { saveGame: 'Save game', removeSavedGame: 'Remove saved game' },
   explore: { addToFavorite: 'Add to favorites', removeFavorite: 'Remove from favorites' },
 } }) }));
@@ -49,15 +50,16 @@ const game = {
   pricing: 'free' as const,
   offlinePlayable: false,
   multiplayer: false,
-  sizeLabel: 'Browser',
+  sizeLabel: 'See official store',
   summary_ar: 'وصف اللعبة',
-  summary_en: 'A fast game.',
+  summary_en: 'A fast game.\nAndroid: https://play.google.com/store/apps/details?id=beamrun | iPhone: https://apps.apple.com/app/beamrun',
   coverUrl: '',
   officialLinks: { webPlay: 'https://studio.example.com/beamrun' },
 };
 
 describe('MobileGameDetailPage mobile parity', () => {
   beforeEach(() => {
+    mocks.lang = 'en';
     localStorage.clear();
     mocks.getMobileGameCatalog.mockResolvedValue([game]);
     mocks.toggleSavedGame.mockClear();
@@ -65,11 +67,17 @@ describe('MobileGameDetailPage mobile parity', () => {
   });
 
   it('renders bidi-isolated title, readable summary, and separate favorite/save touch actions', async () => {
-    render(<MemoryRouter initialEntries={['/mobile-games/beamrun']}><Routes><Route path="/mobile-games/:slug" element={<MobileGameDetailPage />} /></Routes></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={['/mobile-games/beamrun']}><Routes><Route path="/mobile-games/:slug" element={<MobileGameDetailPage />} /></Routes></MemoryRouter>);
 
     const title = await screen.findByRole('heading', { name: 'BeamRun (3D)' });
     expect(title.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
     expect(screen.getByText('A fast game.').getAttribute('dir')).toBe('auto');
+    expect(container.textContent).not.toContain('play.google.com');
+    expect(container.textContent).not.toContain('apps.apple.com');
+    expect(container.textContent).toContain('Per store');
+    expect(container.textContent).toContain('By CoderGenius72');
+    expect(container.querySelector('.aspect-square')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'All Mobile Games' }).getAttribute('href')).toBe('/mobile-games');
 
     const favorite = screen.getByRole('button', { name: 'Add to favorites' });
     const save = screen.getByRole('button', { name: 'Save game' });
@@ -84,5 +92,17 @@ describe('MobileGameDetailPage mobile parity', () => {
     expect(officialPlay.getAttribute('target')).toBe('_blank');
     expect(officialPlay.getAttribute('rel')).toBe('noopener noreferrer');
     expect(within(officialPlay).getByText('Play on official site')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share game' })).toBeTruthy();
+  });
+
+  it('localizes the size fallback and origin label in Arabic', async () => {
+    mocks.lang = 'ar';
+    const { container } = render(<MemoryRouter initialEntries={['/mobile-games/beamrun']}><Routes><Route path="/mobile-games/:slug" element={<MobileGameDetailPage />} /></Routes></MemoryRouter>);
+
+    await screen.findByRole('heading', { name: 'BeamRun (3D)' });
+    expect(container.textContent).toContain('حسب المتجر');
+    expect(container.textContent).toContain('متصفح فوري');
+    expect(container.textContent).not.toContain('See official store');
+    expect(screen.getByText('وصف اللعبة').getAttribute('dir')).toBe('auto');
   });
 });

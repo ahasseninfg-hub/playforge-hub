@@ -63,7 +63,18 @@ describe('DeveloperGameAttribution', () => {
     );
 
     expect(screen.getByRole('link', { name: 'صفحة المطور Hail Studio' }).getAttribute('href')).toBe('/u/hail');
-    expect(container.querySelector('span[dir="ltr"]')?.textContent).toContain('byHail Studio@hail');
+    expect(container.querySelector('span[dir="rtl"]')?.textContent).toContain('بواسطةHail Studio@hail');
+  });
+
+  it('uses the single catalog developer name and a localized prefix when available', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <DeveloperGameAttribution game={developerGame} developerName="Jihun Jung (Alba Defense) @hail" />
+      </MemoryRouter>,
+    );
+
+    expect(container.textContent).toContain('بواسطةJihun Jung (Alba Defense)@hail');
+    expect(container.textContent?.match(/Jihun Jung/g)).toHaveLength(1);
   });
 });
 

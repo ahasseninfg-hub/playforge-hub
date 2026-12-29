@@ -18,6 +18,8 @@ import {
   sortNewestDeveloperGames,
 } from '../utils/developerGameRanking';
 import { UnifiedCategorySelect } from '../components/UnifiedCategorySelect';
+import { MobileGameMedia } from '../components/MobileGameMedia';
+import { cleanMobileGameDescription, getDeduplicatedMobileDeveloper, getMobileGameOriginLabel } from '../utils/mobileGamePresentation';
 
 type PlatformFilter = 'all' | GameSubmissionPlatform;
 
@@ -196,7 +198,13 @@ function DeveloperGameCard({ game, isArabic, text, likesCount, rank, isNewest = 
   const [imageFailed, setImageFailed] = useState(false);
   const [titleAr, summaryAr] = [game.platform_meta.title_ar, game.platform_meta.summary_ar];
   const title = isArabic && typeof titleAr === 'string' ? titleAr : game.title;
-  const description = isArabic && typeof summaryAr === 'string' ? summaryAr : game.description;
+  const rawDescription = isArabic && typeof summaryAr === 'string' ? summaryAr : game.description;
+  const description = game.platform === 'mobile'
+    ? cleanMobileGameDescription(rawDescription, Object.values(game.platform_meta.officialLinks ?? {}).filter((value): value is string => typeof value === 'string'))
+    : rawDescription;
+  const developer = game.platform === 'mobile'
+    ? getDeduplicatedMobileDeveloper({ developer: game.developer_name, profile_display_name: game.profile_display_name, profile_username: game.profile_username }, isArabic ? 'ar' : 'en')
+    : null;
   const platformName = text(...PLATFORM_LABELS[game.platform]);
   const publishedRoute = game.published_route;
   const validGameUrl = parseSafeSubmissionUrl(game.game_url)?.href;
@@ -206,21 +214,23 @@ function DeveloperGameCard({ game, isArabic, text, likesCount, rank, isNewest = 
   }
   const validCover = coverUrl?.href;
   return <article className="flex h-[34.5rem] w-[min(82vw,18rem)] min-w-0 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition-colors hover:border-violet-500/40">
-    <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">{validCover && !imageFailed ? <img src={validCover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-violet-300"><Gamepad2 className="h-10 w-10" /></div>}</div>
+    {game.platform === 'mobile'
+      ? <MobileGameMedia src={validCover} title={title} alt="" frameClassName="relative aspect-video w-full shrink-0 overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950" />
+      : <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">{validCover && !imageFailed ? <img src={validCover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-violet-300"><Gamepad2 className="h-10 w-10" /></div>}</div>}
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex h-7 min-h-7 flex-nowrap items-center gap-1.5 overflow-hidden whitespace-nowrap">
         <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]">{platformName}</span>
         <span className="max-w-[8rem] shrink truncate rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{getUnifiedCategoryLabel(game.genre, isArabic ? 'ar' : 'en')}</span>
         {SHOW_PUBLIC_RANK_BADGES && <span dir="ltr" className="shrink-0 rounded-full border border-violet-400/20 bg-violet-400/5 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-violet-200">#{rank}</span>}
         {isNewest && <span className="shrink-0 rounded-full border border-emerald-400/20 bg-emerald-400/5 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">{text('جديد', 'New')}</span>}
-        {typeof game.platform_meta.store === 'string' && <span className="max-w-24 shrink truncate rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{game.platform_meta.store}</span>}
+        {game.platform === 'mobile' ? <span className="max-w-24 shrink truncate rounded-full border border-violet-400/20 bg-violet-400/5 px-2.5 py-1 text-[11px] font-semibold text-violet-200">{getMobileGameOriginLabel({ isDeveloperGame: true }, isArabic ? 'ar' : 'en')}</span> : typeof game.platform_meta.store === 'string' && <span className="max-w-24 shrink truncate rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{game.platform_meta.store}</span>}
       </div>
       <h2 dir="auto" className="line-clamp-2 min-h-[3.5rem] font-display text-lg font-bold leading-7">{title}</h2>
       <p dir="auto" className="line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-[var(--text-secondary)]">{description}</p>
       {likesCount !== null && shouldShowPublicLikeCount(likesCount) ? <div dir={isArabic ? 'auto' : 'ltr'} className="flex min-h-6 items-center gap-1.5 text-xs text-rose-300"><Heart aria-hidden="true" className="h-3.5 w-3.5 fill-current" /><span className="tabular-nums">{formatPublicLikeCount(likesCount, isArabic ? 'ar' : 'en')}</span></div> : <div aria-hidden="true" className="min-h-6" />}
       <div className="mt-auto flex min-h-0 flex-col gap-3 pt-2">
         <div className="flex h-7 min-h-7 flex-nowrap items-center gap-1.5 overflow-hidden whitespace-nowrap">{game.tags.slice(0, 3).map((tag) => <span key={tag} className="shrink-0 rounded-full border border-[var(--border-hairline)] px-2 py-0.5 text-[10px] text-[var(--text-tertiary)]"><bdi dir="ltr">#{tag}</bdi></span>)}</div>
-        <div className="flex h-5 min-h-5 min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap text-xs"><UserRound className="h-4 w-4 shrink-0 text-[var(--accent)]" />{game.profile_username ? <Link to={`/u/${encodeURIComponent(game.profile_username)}`} className="truncate font-semibold text-[var(--accent)] hover:underline"><bdi dir="auto">{game.profile_display_name}</bdi></Link> : <bdi dir="auto" className="truncate font-semibold">{game.developer_name}</bdi>}</div>
+        <div className="flex h-5 min-h-5 min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap text-xs"><UserRound className="h-4 w-4 shrink-0 text-[var(--accent)]" />{game.platform === 'mobile' && developer ? <span dir={isArabic ? 'rtl' : 'ltr'} className="flex min-w-0 items-center gap-1"><span className="shrink-0">{developer.prefix}</span>{game.profile_username ? <Link to={`/u/${encodeURIComponent(game.profile_username)}`} className="truncate font-semibold text-[var(--accent)] hover:underline"><bdi dir="auto">{developer.name || game.profile_display_name}</bdi></Link> : <bdi dir="auto" className="truncate font-semibold">{developer.name}</bdi>}{developer.handle && <bdi dir="ltr" className="shrink-0 text-[var(--text-tertiary)]">@{developer.handle}</bdi>}</span> : game.profile_username ? <Link to={`/u/${encodeURIComponent(game.profile_username)}`} className="truncate font-semibold text-[var(--accent)] hover:underline"><bdi dir="auto">{game.profile_display_name}</bdi></Link> : <bdi dir="auto" className="truncate font-semibold">{game.developer_name}</bdi>}</div>
         <div className="min-h-11">{publishedRoute ? <Link to={publishedRoute} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]">{text('تفاصيل اللعبة', 'Game details')}</Link> : validGameUrl && <a href={validGameUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]">{text('الموقع الرسمي', 'Official site')}<ExternalLink className="h-4 w-4" /></a>}</div>
       </div>
     </div>

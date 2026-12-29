@@ -29,6 +29,8 @@ import { CATALOG_UPDATED_EVENT } from '../services/catalogInvalidation';
 import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
 import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
 import { getUnifiedCategoryLabel, legacyCategoryParam, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
+import { MobileGameMedia } from '../components/MobileGameMedia';
+import { cleanMobileGameDescription, getDeduplicatedMobileDeveloper, getLocalizedMobileOrientation, getMobileGameOriginLabel } from '../utils/mobileGamePresentation';
 
 const PAGE_SIZE = 24;
 function ExternalActions({ game, isArabic }: { game: MobileGame; isArabic: boolean }) {
@@ -46,25 +48,29 @@ function ExternalActions({ game, isArabic }: { game: MobileGame; isArabic: boole
 }
 
 function MobileGameCard({ game, isArabic, saved, savePending, onToggleSave }: { game: MobileGame; isArabic: boolean; saved: boolean; savePending: boolean; onToggleSave: () => void }) {
-  const [imageFailed, setImageFailed] = useState(false);
   const title = game.title;
-  const summary = isArabic ? game.summary_ar : game.summary_en;
+  const locale = isArabic ? 'ar' : 'en';
+  const summary = cleanMobileGameDescription(isArabic ? game.summary_ar : game.summary_en, Object.values(game.officialLinks));
+  const developer = getDeduplicatedMobileDeveloper({ developer: game.developer }, locale);
   const isWeb = game.mode === 'mobile_web';
-  useEffect(() => { setImageFailed(false); }, [game.coverUrl]);
-  return <article className="group overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--accent-soft)] hover:shadow-xl">
-    <Link to={`/mobile-games/${game.slug}`} aria-label={`${isArabic ? 'تفاصيل' : 'Details'}: ${title}`} className="relative block aspect-[16/10] overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">
-      {game.coverUrl && !imageFailed ? <img src={game.coverUrl} alt={title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950 p-4 text-center text-violet-200"><Gamepad2 aria-hidden="true" className="h-9 w-9 opacity-80" /><span className="line-clamp-2 text-sm font-bold">{title}</span></div>}
-      <span className="absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">
-        {isWeb ? <Globe2 aria-hidden="true" className="h-3 w-3" /> : <Store aria-hidden="true" className="h-3 w-3" />}
-        {isArabic ? (isWeb ? 'متصفح فوري' : 'متجر رسمي') : (isWeb ? 'Instant browser' : 'Official store')}
-      </span>
-      <span className="absolute end-3 top-3 rounded-full border border-white/15 bg-slate-950/85 px-2.5 py-1 text-[10px] font-semibold text-slate-100 backdrop-blur">
-        {game.orientation === 'portrait' ? (isArabic ? 'عمودي 📱' : 'Portrait 📱') : game.orientation === 'landscape' ? (isArabic ? 'أفقي 🔄' : 'Landscape 🔄') : (isArabic ? 'عمودي أو أفقي' : 'Portrait / landscape')}
-      </span>
+  const originLabel = game.developerSubmitted
+    ? getMobileGameOriginLabel(game, locale)
+    : isWeb ? (isArabic ? 'متصفح فوري' : 'Instant browser') : getMobileGameOriginLabel(game, locale);
+  return <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] shadow-sm transition-colors hover:border-[var(--accent-soft)]">
+    <Link to={`/mobile-games/${game.slug}`} aria-label={`${isArabic ? 'تفاصيل' : 'Details'}: ${title}`} className="relative block shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+      <MobileGameMedia src={game.coverUrl} title={title} alt={title} frameClassName="relative aspect-[16/10] w-full overflow-hidden" imageClassName="transition-transform duration-300 group-hover:scale-[1.03]">
+        <span className="absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold text-white">
+          {isWeb ? <Globe2 aria-hidden="true" className="h-3 w-3" /> : <Store aria-hidden="true" className="h-3 w-3" />}
+          {originLabel}
+        </span>
+        <span className="absolute end-3 top-3 rounded-full border border-white/15 bg-slate-950/85 px-2.5 py-1 text-[10px] font-semibold text-slate-100">
+          {getLocalizedMobileOrientation(game.orientation, locale)}
+        </span>
+      </MobileGameMedia>
     </Link>
-    <div className="space-y-3 p-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--accent)]">{getUnifiedCategoryLabel(game.genre, isArabic ? 'ar' : 'en')}</p><Link to={`/mobile-games/${game.slug}`} className="mt-1 block min-h-11"><h2 dir="auto" className="line-clamp-2 break-words font-display text-base font-bold text-[var(--text-primary)]">{title}</h2></Link><p dir="auto" className="mt-0.5 line-clamp-1 break-words text-[11px] text-[var(--text-tertiary)]">{game.developer}</p></div>
+        <div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--accent)]">{getUnifiedCategoryLabel(game.genre, locale)}</p><Link to={`/mobile-games/${game.slug}`} className="mt-1 block min-h-11"><h2 dir="auto" className="line-clamp-2 break-words font-display text-base font-bold text-[var(--text-primary)]">{title}</h2></Link><p dir={isArabic ? 'rtl' : 'ltr'} className="mt-0.5 line-clamp-1 break-words text-[11px] text-[var(--text-tertiary)]"><span>{developer.prefix} </span><bdi dir="auto">{developer.name}</bdi>{developer.handle && <bdi dir="ltr" className="ms-1">@{developer.handle}</bdi>}</p></div>
         <div className="flex shrink-0 items-center gap-2">{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" /><bdi dir="ltr" className="tabular-nums">{game.rating.toFixed(1)}</bdi></span>}<GameFavoriteButton gameId={`mobile:${game.slug}`} /><SavedGameButton size="regular" saved={saved} pending={savePending} onClick={onToggleSave} /></div>
       </div>
       <p dir="auto" className="line-clamp-2 min-h-10 break-words text-xs leading-5 text-[var(--text-secondary)]">{summary}</p>
@@ -73,7 +79,7 @@ function MobileGameCard({ game, isArabic, saved, savePending, onToggleSave }: { 
         {game.offlinePlayable && <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1"><WifiOff aria-hidden="true" className="h-3 w-3" />{isArabic ? 'دون اتصال' : 'Offline'}</span>}
         {game.multiplayer && <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1"><Users aria-hidden="true" className="h-3 w-3" />{isArabic ? 'جماعية' : 'Multiplayer'}</span>}
       </div>
-      <ExternalActions game={game} isArabic={isArabic} />
+      <div className="mt-auto pt-1"><ExternalActions game={game} isArabic={isArabic} /></div>
     </div>
   </article>;
 }

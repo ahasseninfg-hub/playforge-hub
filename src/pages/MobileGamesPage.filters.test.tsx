@@ -35,9 +35,9 @@ const games = Array.from({ length: 30 }, (_, index) => ({
   multiplayer: false,
   sizeLabel: '',
   summary_ar: '',
-  summary_en: '',
-  coverUrl: '',
-  officialLinks: {},
+  summary_en: index === 0 ? 'Fast defense game. Android: https://play.google.com/store/apps/details?id=mobile-1 | iPhone: https://apps.apple.com/app/mobile-1' : '',
+  coverUrl: index === 0 ? 'https://cdn.example.com/mobile-icon.webp' : '',
+  officialLinks: index === 0 ? { googlePlay: 'https://play.google.com/store/apps/details?id=mobile-1' } : {},
 }));
 
 describe('MobileGamesPage filters', () => {
@@ -74,6 +74,10 @@ describe('MobileGamesPage filters', () => {
 
     const card = title.closest('article');
     expect(card).not.toBeNull();
+    expect(within(card as HTMLElement).getByAltText('Mobile Game 1').className).toContain('object-contain');
+    expect(card?.textContent).not.toContain('play.google.com');
+    expect(card?.textContent).not.toContain('apps.apple.com');
+    expect(card?.textContent).toContain('Official Store');
     const favorite = within(card as HTMLElement).getByRole('button', { name: 'Add to favorites' });
     const save = within(card as HTMLElement).getByRole('button', { name: 'Save game' });
     expect(favorite.getAttribute('aria-pressed')).toBe('false');

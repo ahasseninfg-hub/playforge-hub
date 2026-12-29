@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Edit3, Eye, EyeOff, Plus, Search, Smartphone, Star, Trash2, X } from 'lucide-react';
+import { Check, Edit3, Eye, EyeOff, Plus, Search, Star, Trash2, X } from 'lucide-react';
 import { dataProvider } from '../services/dataProvider';
 import { clearMobileGameCatalogCache, getBuiltInMobileGameCatalog } from '../services/mobileGameService';
 import type { ManagedGame } from '../types';
@@ -23,6 +23,8 @@ import { getGameHeroPlacement } from '../utils/gameHeroPlacements';
 import { setGameHeroPlacement } from '../services/gameHeroPlacementService';
 import { getUnifiedCategoryLabel, normalizeUnifiedCategory, preserveLegacyGenreAsTag, toMobileLegacyGenre, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
 import { UnifiedCategorySelect } from './UnifiedCategorySelect';
+import { MobileGameMedia } from './MobileGameMedia';
+import { getDeduplicatedMobileDeveloper, getMobileGameOriginLabel } from '../utils/mobileGamePresentation';
 
 const PAGE_SIZE = 24;
 type ListingFilter = 'all' | 'store' | 'web' | 'database' | 'hidden' | 'featured';
@@ -423,21 +425,21 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
     {loading ? <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="pf-skeleton h-28 rounded-xl" />)}</div> : <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-3">
       {currentEntries.map((entry) => {
         const { game } = entry;
+        const developer = getDeduplicatedMobileDeveloper({ developer: game.developer }, isArabic ? 'ar' : 'en');
         const modeLabel = game.mode === 'store' ? text('متجر', 'Store') : game.mode === 'mobile_web' ? text('متصفح الهاتف', 'Mobile web') : text('مزيج', 'Hybrid');
         const platformsLabel = game.platforms.map((platform) => platform === 'mobile_web' ? text('متصفح الهاتف', 'Mobile web') : platform).join(' · ');
         return <article key={game.slug} dir={isArabic ? 'rtl' : 'ltr'} className="min-w-0 space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
           <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
-            <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-lg bg-[var(--surface-container-high)] sm:h-24 sm:w-40">
-              {game.coverUrl && isSafeAdminCoverUrl(game.coverUrl) ? <img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[var(--text-secondary)]"><Smartphone aria-hidden="true" className="h-7 w-7" /></div>}
-            </div>
+            <MobileGameMedia src={game.coverUrl && isSafeAdminCoverUrl(game.coverUrl) ? game.coverUrl : null} title={game.title} alt={game.title} frameClassName="relative h-36 w-full shrink-0 overflow-hidden rounded-lg bg-[var(--surface-container-high)] sm:h-24 sm:w-40" />
             <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
               <div className="min-w-0">
                 <h3 dir="auto" className="truncate text-sm font-bold sm:text-base">{game.title}</h3>
-                <p className="mt-1 flex min-w-0 flex-wrap gap-x-1 text-xs text-[var(--text-secondary)]"><span className="truncate">{game.developer}</span><span>·</span><bdi dir="ltr" className="truncate">{game.slug}</bdi><span>· {modeLabel} / {platformsLabel}</span></p>
+                <p className="mt-1 flex min-w-0 flex-wrap gap-x-1 text-xs text-[var(--text-secondary)]"><span dir={isArabic ? 'rtl' : 'ltr'} className="truncate">{developer.prefix} <bdi dir="auto">{developer.name}</bdi>{developer.handle && <bdi dir="ltr" className="ms-1">@{developer.handle}</bdi>}</span><span>·</span><bdi dir="ltr" className="truncate">{game.slug}</bdi><span>· {modeLabel} / {platformsLabel}</span></p>
               </div>
               <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
                 <span className={`rounded-full px-2 py-1 ${entry.source === 'database' ? 'bg-violet-500/15 text-violet-500' : 'bg-slate-500/15 text-[var(--text-secondary)]'}`}>{entry.source === 'database' ? text('قاعدة البيانات', 'Database') : text('مدمجة', 'Built-in')}</span>
                 <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">{getUnifiedCategoryLabel(game.genre, isArabic ? 'ar' : 'en')}</span>
+                {game.developerSubmitted && <span className="rounded-full bg-violet-500/15 px-2 py-1 text-violet-300">{getMobileGameOriginLabel(game, isArabic ? 'ar' : 'en')}</span>}
                 <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">{platformsLabel}</span>
                 {game.featured && <span className="rounded-full bg-amber-500/15 px-2 py-1 text-amber-500">{text('مميزة في الكتالوج', 'Catalog featured')}</span>}
                 {game.hidden && <span className="rounded-full bg-rose-500/15 px-2 py-1 text-rose-500">{text('مخفية', 'Hidden')}</span>}

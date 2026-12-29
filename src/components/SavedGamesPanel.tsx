@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { SavedGameCatalog, SavedGameDisplay } from '../utils/savedGames';
 import { GameCoverImage } from './GameCoverImage';
+import { MobileGameMedia } from './MobileGameMedia';
 
 type SavedGameFilter = 'all' | SavedGameCatalog;
 
@@ -84,9 +85,9 @@ export const SavedGamesPanel: React.FC<SavedGamesPanelProps> = ({ games, loading
               : game.catalog === 'pc_official' ? t.profile.savedGameCatalogs.pc : t.profile.savedGameCatalogs.mobile;
             const cardContent = (
               <>
-                <div className="aspect-[16/10] overflow-hidden bg-[var(--surface-container-high)]">
-                  <GameCoverImage src={game.coverUrl} title={title} alt={title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
-                </div>
+                {game.catalog === 'mobile_official'
+                  ? <MobileGameMedia src={game.coverUrl} title={title} alt={title} frameClassName="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-container-high)]" imageClassName="transition-transform duration-300 group-hover:scale-[1.03]" />
+                  : <div className="aspect-[16/10] overflow-hidden bg-[var(--surface-container-high)]"><GameCoverImage src={game.coverUrl} title={title} alt={title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /></div>}
                 <div className="min-w-0 p-4">
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <h3 className="min-w-0 flex-1 truncate font-display text-sm font-bold"><bdi dir="auto">{title}</bdi></h3>

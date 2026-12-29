@@ -4,6 +4,8 @@ import type { GameSubmission, GameSubmissionPlatform } from '../../types';
 import { parseSafeSubmissionUrl } from '../../utils/gameSubmission';
 import { getSubmissionEmailErrorMessage, getSubmissionEmailStatus } from '../../utils/gameSubmissionReview';
 import { getUnifiedCategoryLabel } from '../../utils/unifiedCategories';
+import { MobileGameMedia } from '../MobileGameMedia';
+import { cleanMobileGameDescription, formatMobileGameSize } from '../../utils/mobileGamePresentation';
 
 const PLATFORM_LABELS: Record<GameSubmissionPlatform, [string, string]> = {
   pc: ['ألعاب PC', 'PC'],
@@ -91,7 +93,13 @@ export const GameSubmissionSummary: React.FC<{
     : item.status === 'approved'
       ? 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300'
       : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300';
-  const metaRows = submissionMetaRows(item.platform_meta ?? {}, isArabic);
+  const metaRows = submissionMetaRows(item.platform_meta ?? {}, isArabic).map(([label, value]) => {
+    const sizeLabel = isArabic ? 'الحجم' : 'Size';
+    return label === sizeLabel && item.platform === 'mobile' ? [label, formatMobileGameSize(value, isArabic ? 'ar' : 'en')] as [string, string] : [label, value] as [string, string];
+  });
+  const description = item.platform === 'mobile'
+    ? cleanMobileGameDescription(item.description, Object.values((item.platform_meta?.officialLinks ?? {}) as Record<string, unknown>).filter((value): value is string => typeof value === 'string'))
+    : item.description;
   const referralLabel = item.referral_source === 'other'
     ? text('منصة أخرى', 'Other')
     : item.referral_source === 'itch_io' ? 'itch.io'
@@ -99,17 +107,16 @@ export const GameSubmissionSummary: React.FC<{
         : item.referral_source === 'reddit' ? 'Reddit' : '';
 
   return <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-3 text-[var(--text-primary)] sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
-    <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">
-      {cover && !imageFailed
-        ? <img src={cover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
-        : <div className="absolute inset-0 flex items-center justify-center text-violet-300"><Gamepad2 aria-hidden="true" className="h-7 w-7 sm:h-9 sm:w-9" /></div>}
-    </div>
+    {item.platform === 'mobile'
+      ? <MobileGameMedia src={cover} title={item.title} alt="" frameClassName="relative aspect-video w-full overflow-hidden rounded-xl border border-[var(--border-hairline)]" />
+      : <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">{cover && !imageFailed ? <img src={cover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover" /> : <div className="absolute inset-0 flex items-center justify-center text-violet-300"><Gamepad2 aria-hidden="true" className="h-7 w-7 sm:h-9 sm:w-9" /></div>}</div>}
 
     <div className="min-w-0 space-y-3 text-[var(--text-primary)]">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{text(...PLATFORM_LABELS[item.platform])}</span>
         <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${statusStyle}`}>{statusLabel}</span>
         <span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">{getUnifiedCategoryLabel(item.genre, isArabic ? 'ar' : 'en')}</span>
+        {item.platform === 'mobile' && <span className="rounded-full border border-violet-400/20 bg-violet-400/5 px-2.5 py-1 text-[10px] font-semibold text-violet-200">{isArabic ? 'لعبة مطوّر' : 'Developer Game'}</span>}
         {referralLabel && <span className="rounded-full border border-violet-400/20 bg-violet-400/5 px-2.5 py-1 text-[10px] font-semibold text-violet-200">{text('المصدر:', 'Source:')} {referralLabel}{item.referral_source === 'other' && item.referral_source_other ? <> — <bdi dir="auto">{item.referral_source_other}</bdi></> : null}</span>}
       </div>
 
@@ -136,7 +143,7 @@ export const GameSubmissionSummary: React.FC<{
         </div>
       </div>
 
-      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text-secondary)]">{item.description}</p>
+      <p dir={item.platform === 'mobile' ? 'auto' : undefined} className="whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text-secondary)]">{description}</p>
 
       {(item.tags.length > 0 || metaRows.length > 0) && <div className="flex min-w-0 flex-wrap gap-1.5">
         {item.tags.map((tag) => <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)]"><Tag aria-hidden="true" className="h-3 w-3 shrink-0" />{tag}</span>)}

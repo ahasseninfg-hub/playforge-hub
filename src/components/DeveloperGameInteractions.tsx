@@ -20,6 +20,7 @@ import {
   type DeveloperGameIdentity,
 } from '../services/developerGameEngagementService';
 import { getDeveloperPublishedGameByRoute } from '../services/gameSubmissionService';
+import { getDeduplicatedMobileDeveloper } from '../utils/mobileGamePresentation';
 
 const MAX_COMMENT_LENGTH = 500;
 const COMMENT_COOLDOWN_MS = 8000;
@@ -51,10 +52,15 @@ export function useDeveloperPublishedGame(route: string): DeveloperGameIdentity 
   return game;
 }
 
-export const DeveloperGameAttribution: React.FC<{ game: DeveloperGameIdentity }> = ({ game }) => {
+export const DeveloperGameAttribution: React.FC<{ game: DeveloperGameIdentity; developerName?: string }> = ({ game, developerName }) => {
   const { lang } = useLanguage();
   const isArabic = lang === 'ar';
-  const name = game.profile_display_name || game.profile_username;
+  const attribution = getDeduplicatedMobileDeveloper({
+    developer: developerName,
+    profile_display_name: game.profile_display_name,
+    profile_username: game.profile_username,
+  }, lang);
+  const name = attribution.name || game.profile_display_name || game.profile_username;
 
   if (!game.profile_username || !name) return null;
 
@@ -64,10 +70,10 @@ export const DeveloperGameAttribution: React.FC<{ game: DeveloperGameIdentity }>
       aria-label={isArabic ? `صفحة المطور ${name}` : `Developer profile: ${name}`}
       className="group inline-flex min-h-9 max-w-full items-center rounded-lg px-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:bg-violet-500/10 hover:text-violet-300"
     >
-      <span dir="ltr" className="inline-flex min-w-0 items-center gap-1.5">
-        <span className="shrink-0">by</span>
+      <span dir={isArabic ? 'rtl' : 'ltr'} className="inline-flex min-w-0 items-center gap-1.5">
+        <span className="shrink-0">{attribution.prefix}</span>
         <bdi dir="auto" className="max-w-full truncate font-semibold group-hover:underline">{name}</bdi>
-        {game.profile_username && <bdi dir="ltr" className="shrink-0 text-[var(--text-tertiary)]">@{game.profile_username}</bdi>}
+        {attribution.handle && <bdi dir="ltr" className="shrink-0 text-[var(--text-tertiary)]">@{attribution.handle}</bdi>}
       </span>
     </Link>
   );
