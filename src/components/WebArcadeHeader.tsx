@@ -2,6 +2,7 @@ import React from 'react';
 import { Heart, Search, X } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { countActiveFilters, ResponsiveFilters } from './ResponsiveFilters';
+import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
 
 export interface WebArcadeHeaderProps {
   totalGames: number;
@@ -101,7 +102,7 @@ export const WebArcadeHeader: React.FC<WebArcadeHeaderProps> = ({
                     : 'border border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span>{t.genres[g] ?? g}</span>
+                <span>{getUnifiedCategoryLabel(g, lang)}</span>
                 <span className="font-mono-tabular opacity-75">{genreCounts[g] ?? 0}</span>
               </button>
             );

@@ -112,5 +112,7 @@ export function managedMobileGameToMetadata(record: ManagedGame): MobileGame | n
     coverUrl: record.cover_url,
     featured: record.featured_hero,
     hidden: record.hidden,
+    developerSubmitted: typeof record.payload?.developerSubmissionId === 'string'
+      || (typeof mobile.id === 'string' && mobile.id.startsWith('submission-')),
   };
 }

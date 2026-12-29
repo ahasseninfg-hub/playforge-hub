@@ -25,6 +25,7 @@ vi.mock('../contexts/ToastContext', () => ({
 }));
 
 vi.mock('../services/developerGameEngagementService', () => ({
+  DEVELOPER_GAME_LIKES_UPDATED_EVENT: 'playforge:developer-game-likes-updated',
   getDeveloperGameEngagementSummary: vi.fn().mockResolvedValue({ likesCount: 3, commentsCount: 0, liked: false }),
   toggleDeveloperGameLike: (id: string) => mocks.toggleGameLike(id),
   addDeveloperGameComment: vi.fn(),

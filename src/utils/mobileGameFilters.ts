@@ -1,4 +1,5 @@
 import type { MobileGame, MobileGameGenre, MobilePlatform } from '../types/mobileGame';
+import { getUnifiedCategoryLabel, legacyGenreMatchesCategory, type UnifiedCategoryKey } from './unifiedCategories';
 
 export type MobileGameModeFilter = 'all' | 'store' | 'web';
 export type MobilePlatformFilter = 'all' | MobilePlatform;
@@ -7,7 +8,7 @@ export type MobileGameSort = 'featured' | 'rating' | 'alphabetical';
 export interface MobileGameFilters {
   mode?: MobileGameModeFilter;
   platform?: MobilePlatformFilter;
-  genre?: MobileGameGenre | '';
+  genre?: UnifiedCategoryKey | MobileGameGenre | '';
   query?: string;
   freeOnly?: boolean;
   offlineOnly?: boolean;
@@ -21,12 +22,12 @@ export function filterMobileGames(games: readonly MobileGame[], filters: MobileG
     if (filters.mode === 'store' && !game.platforms.some((platform) => platform === 'android' || platform === 'ios')) return false;
     if (filters.mode === 'web' && !game.platforms.includes('mobile_web')) return false;
     if (filters.platform && filters.platform !== 'all' && !game.platforms.includes(filters.platform)) return false;
-    if (filters.genre && game.genre !== filters.genre) return false;
+    if (filters.genre && !legacyGenreMatchesCategory(game.genre, filters.genre)) return false;
     if (filters.freeOnly && game.pricing !== 'free') return false;
     if (filters.offlineOnly && !game.offlinePlayable) return false;
     if (filters.multiplayerOnly && !game.multiplayer) return false;
     if (query) {
-      const searchable = `${game.title} ${game.developer} ${game.summary_ar} ${game.summary_en}`.toLocaleLowerCase();
+      const searchable = `${game.title} ${game.developer} ${game.genre} ${getUnifiedCategoryLabel(game.genre, 'ar')} ${getUnifiedCategoryLabel(game.genre, 'en')} ${(game.genreAliases ?? []).join(' ')} ${game.summary_ar} ${game.summary_en}`.toLocaleLowerCase();
       if (!searchable.includes(query)) return false;
     }
     return true;

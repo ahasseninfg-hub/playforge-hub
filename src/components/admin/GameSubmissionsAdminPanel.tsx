@@ -17,6 +17,7 @@ import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDe
 import { getSubmissionRoute, listGameSubmissionsForReview, updateGameSubmission } from '../../services/gameSubmissionService';
 import { previewGameSubmissionEmail, sendGameSubmissionEmail } from '../../services/featuredDeveloperGamesService';
 import { formatGameSubmissionError, getPendingCountAfterReview } from '../../utils/gameSubmissionErrors';
+import { getUnifiedCategoryLabel, normalizeUnifiedCategory, preserveLegacyGenreAsTag, UNIFIED_CATEGORIES } from '../../utils/unifiedCategories';
 import { createSubmissionDraftUpdates, filterGameSubmissions, getSubmissionEmailErrorMessage, getSubmissionFilterCounts, type SubmissionReviewPlatformFilter, type SubmissionReviewStatusFilter } from '../../utils/gameSubmissionReview';
 import { SubmissionLoadErrorBanner } from './GameSubmissionStatus';
 import { GameSubmissionActions } from './GameSubmissionActions';
@@ -331,7 +332,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
   });
 
   const startEditing = (item: GameSubmission, mode: EditingMode) => {
-    setEditing({ ...item, tags: [...(item.tags ?? [])], platform_meta: { ...(item.platform_meta ?? {}) } });
+    setEditing({ ...item, genre: normalizeUnifiedCategory(item.genre), tags: preserveLegacyGenreAsTag(item.genre, item.tags ?? []), platform_meta: { ...(item.platform_meta ?? {}) } });
     setEditingMode(mode);
     setPlatformMetaText(JSON.stringify(item.platform_meta ?? {}, null, 2));
     setGameDetails(readOptionalGameDetails(item.platform_meta));
@@ -427,7 +428,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
                   <label className="text-xs font-semibold">{text('العنوان', 'Title')}<input dir="ltr" value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} className={`${inputClass} text-left`} /></label>
                   <label className="text-xs font-semibold">{text('المطور', 'Developer')}<input dir="auto" value={editing.developer_name} onChange={(event) => setEditing({ ...editing, developer_name: event.target.value })} className={inputClass} /></label>
                   <label className="text-xs font-semibold">{text('المنصة', 'Platform')}<select value={editing.platform} onChange={(event) => setEditing({ ...editing, platform: event.target.value as GameSubmissionPlatform })} className={inputClass}>{platformOptions.map((value) => <option key={value} value={value}>{text(...platformLabels[value])}</option>)}</select></label>
-                  <label className="text-xs font-semibold">{text('التصنيف', 'Genre')}<input dir="ltr" value={editing.genre} onChange={(event) => setEditing({ ...editing, genre: event.target.value })} className={`${inputClass} text-left`} /></label>
+                  <label className="text-xs font-semibold">{text('التصنيف', 'Category')}<select value={normalizeUnifiedCategory(editing.genre)} onChange={(event) => setEditing({ ...editing, genre: event.target.value })} className={inputClass}>{UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, isArabic ? 'ar' : 'en')}</option>)}</select></label>
                 </div>
                 <label className="block text-xs font-semibold">{text('الوسوم، افصل بينها بفاصلة', 'Tags, comma separated')}<input dir="ltr" value={editing.tags.join(', ')} onChange={(event) => setEditing({ ...editing, tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 12) })} className={`${inputClass} text-left`} /></label>
                 <label className="block text-xs font-semibold">{text('الوصف', 'Description')}<textarea dir="ltr" rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} className={`${inputClass} min-h-24 p-3 text-left`} /></label>

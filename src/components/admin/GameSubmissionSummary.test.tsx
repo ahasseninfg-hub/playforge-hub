@@ -15,7 +15,7 @@ const submission: GameSubmission = {
 describe('admin game submission card', () => {
   it('renders the cover, title, developer, email, URL, genre, description, metadata, and explicit high-contrast classes', () => {
     const markup = renderToStaticMarkup(<GameSubmissionSummary item={submission} isArabic />);
-    for (const visibleText of ['Neon Racers', 'Studio Nebula', 'dev@example.com', 'https://neon.example.com/play', 'neon.example.com', 'Racing', 'A fast multiplayer browser racing game.', 'Keyboard']) {
+    for (const visibleText of ['Neon Racers', 'Studio Nebula', 'dev@example.com', 'https://neon.example.com/play', 'neon.example.com', 'رياضة وسباقات', 'A fast multiplayer browser racing game.', 'Keyboard']) {
       expect(markup).toContain(visibleText);
     }
     expect(markup).toContain('grid-cols-[5.5rem_minmax(0,1fr)]');

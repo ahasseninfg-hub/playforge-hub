@@ -1,6 +1,7 @@
 import { getPlatformLabel } from '../config/platforms';
 import { ar } from '../i18n/ar';
 import type { ExternalGame } from '../types';
+import { getUnifiedCategoryLabel } from './unifiedCategories';
 
 /**
  * Normalizes Arabic and English text for forgiving, instant search:
@@ -101,7 +102,7 @@ export function searchAllGames(
       query,
       tokens,
       [g.title_en, g.title_ar, g.slug.replace(/-/g, ' ')],
-      [g.genre, genreAr, ...genresList, g.platform, platformAr, ...(g.tags ?? [])],
+      [g.genre, genreAr, getUnifiedCategoryLabel(g.genre, 'ar'), getUnifiedCategoryLabel(g.genre, 'en'), ...genresList, g.platform, platformAr, ...(g.tags ?? [])],
       [g.summary_en, g.summary_ar]
     );
     if (score > 0) {

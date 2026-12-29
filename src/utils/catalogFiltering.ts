@@ -1,3 +1,5 @@
+import { getUnifiedCategoryLabel, legacyGenreMatchesCategory } from './unifiedCategories';
+
 export interface CatalogSearchFields {
   title: string;
   titleAr?: string;
@@ -35,12 +37,13 @@ export function filterCatalogItems<T>(
   const matching = items.filter((item) => {
     const fields = getFields(item);
     if (filters.genre && filters.genre !== 'all' && filters.genre !== 'ALL'
-      && fields.genre !== filters.genre && !fields.tags?.includes(filters.genre)) return false;
+      && !legacyGenreMatchesCategory(fields.genre, filters.genre)) return false;
     if (filters.platform && filters.platform !== 'all' && filters.platform !== 'ALL' && fields.platform !== filters.platform) return false;
     if (filters.pricing && filters.pricing !== 'all' && fields.pricing !== filters.pricing) return false;
     if (filters.difficulty && filters.difficulty !== 'ALL' && fields.difficulty !== filters.difficulty) return false;
     if (query) {
-      const searchable = [fields.title, fields.titleAr, fields.summary, fields.summaryAr, fields.developer, fields.publisher, fields.genre, ...(fields.tags ?? [])]
+      const searchable = [fields.title, fields.titleAr, fields.summary, fields.summaryAr, fields.developer, fields.publisher, fields.genre,
+        getUnifiedCategoryLabel(fields.genre, 'ar'), getUnifiedCategoryLabel(fields.genre, 'en'), ...(fields.tags ?? [])]
         .filter(Boolean).join(' ').toLocaleLowerCase();
       if (!searchable.includes(query)) return false;
     }

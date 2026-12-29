@@ -13,6 +13,7 @@ import {
   reportDeveloperGameComment,
   toggleDeveloperCommentLike,
   toggleDeveloperGameLike,
+  DEVELOPER_GAME_LIKES_UPDATED_EVENT,
   updateDeveloperGameComment,
   type DeveloperGameComment,
   type DeveloperGameIdentity,
@@ -103,13 +104,17 @@ export const DeveloperGameLikeButton: React.FC<{ game: DeveloperGameIdentity }> 
     const nextLiked = !liked;
     setLiked(nextLiked);
     setLikesCount((count) => Math.max(0, count + (nextLiked ? 1 : -1)));
+    const publishCount = (count: number) => window.dispatchEvent(new CustomEvent(DEVELOPER_GAME_LIKES_UPDATED_EVENT, { detail: { submissionId: game.id, likesCount: count } }));
+    publishCount(Math.max(0, likesCount + (nextLiked ? 1 : -1)));
     try {
       const updated = await toggleDeveloperGameLike(game.id);
       setLiked(updated.liked);
       setLikesCount(updated.likesCount);
+      publishCount(updated.likesCount);
     } catch (error) {
       setLiked(previous.liked);
       setLikesCount(previous.likesCount);
+      publishCount(previous.likesCount);
       showToast(error instanceof Error ? error.message : (isArabic ? 'تعذر تحديث الإعجاب.' : 'Could not update like.'), 'error');
     } finally {
       setBusy(false);

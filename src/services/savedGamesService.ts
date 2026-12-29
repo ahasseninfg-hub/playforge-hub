@@ -4,6 +4,8 @@ import { getPcGameCatalog } from './catalogService';
 import { supabase } from './supabaseClient';
 import { mergeVisiblePcGameCatalog } from '../utils/pcGameCatalog';
 import { clearLiveCatalogCaches } from './catalogInvalidation';
+import { listDeveloperPublishedGames } from './gameSubmissionService';
+import type { DeveloperPublishedGame } from '../types';
 import {
   normalizeSavedGameSlug,
   savedGameRoute,
@@ -50,6 +52,7 @@ function liveRowsFromCatalogs(
   webGames: Awaited<ReturnType<typeof dataProvider.listExternalGames>>,
   pcGames: ReturnType<typeof mergeVisiblePcGameCatalog>,
   mobileGames: Awaited<ReturnType<typeof getMobileGameCatalog>>,
+  developerWebGames: DeveloperPublishedGame[],
 ): SavedGameLiveEntry[] {
   return [
     ...webGames.map((game) => ({
@@ -79,6 +82,20 @@ function liveRowsFromCatalogs(
       coverUrl: game.coverUrl,
       route: savedGameRoute('mobile_official', game.slug),
     })),
+    ...developerWebGames.filter((game) => game.platform === 'web' && typeof game.published_route === 'string').map((game) => {
+      const route = game.published_route!;
+      const routeParts = route.split('/').filter(Boolean);
+      const slug = routeParts[routeParts.length - 1] ?? game.id;
+      return {
+        catalog: 'web_arcade' as const,
+        slug,
+        title: game.title,
+        titleAr: typeof game.platform_meta.title_ar === 'string' ? game.platform_meta.title_ar : game.title,
+        titleEn: game.title,
+        coverUrl: game.cover_image_url,
+        route,
+      };
+    }),
   ];
 }
 
@@ -180,16 +197,17 @@ export async function setSavedGame(userId: string, input: SavedGameInput, saved:
 
 export async function resolveSavedGameCatalog(): Promise<SavedGameLiveEntry[]> {
   clearLiveCatalogCaches();
-  const [webGames, pcCatalog, managedPcRows, hiddenRows, mobileGames] = await Promise.all([
+  const [webGames, pcCatalog, managedPcRows, hiddenRows, mobileGames, developerGames] = await Promise.all([
     dataProvider.listExternalGames(),
     getPcGameCatalog(true),
     dataProvider.listVisibleOfficialPcGames(),
     dataProvider.listHiddenManagedGameSlugs(),
     getMobileGameCatalog(true),
+    listDeveloperPublishedGames(),
   ]);
   const hiddenPcSlugs = new Set(hiddenRows.filter((row) => row.catalog === 'pc_official').map((row) => row.slug));
   const pcGames = mergeVisiblePcGameCatalog(pcCatalog, managedPcRows, hiddenPcSlugs);
-  return liveRowsFromCatalogs(webGames, pcGames, mobileGames);
+  return liveRowsFromCatalogs(webGames, pcGames, mobileGames, developerGames);
 }
 
 export function isSavedGameCatalog(value: unknown): value is SavedGameCatalog {

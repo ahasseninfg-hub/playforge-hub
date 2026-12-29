@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getMobileGameCatalog } from '../services/mobileGameService';
-import type { MobileGame, MobileGameGenre } from '../types/mobileGame';
+import type { MobileGame } from '../types/mobileGame';
 import { filterMobileGames, paginateMobileGames, type MobileGameModeFilter, type MobileGameSort, type MobilePlatformFilter } from '../utils/mobileGameFilters';
 import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
 import { ResponsivePagination } from '../components/ResponsivePagination';
@@ -28,21 +28,9 @@ import { useSavedGames } from '../hooks/useSavedGames';
 import { CATALOG_UPDATED_EVENT } from '../services/catalogInvalidation';
 import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
 import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
+import { getUnifiedCategoryLabel, legacyCategoryParam, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
 
 const PAGE_SIZE = 24;
-const GENRES: MobileGameGenre[] = ['action', 'battle_royale', 'racing', 'puzzle', 'sports', 'strategy', 'rpg', 'arcade_io'];
-
-const genreLabels: Record<MobileGameGenre, { ar: string; en: string }> = {
-  action: { ar: 'أكشن', en: 'Action' },
-  battle_royale: { ar: 'باتل رويال', en: 'Battle Royale' },
-  racing: { ar: 'سباقات', en: 'Racing' },
-  puzzle: { ar: 'ألغاز', en: 'Puzzle' },
-  sports: { ar: 'رياضة', en: 'Sports' },
-  strategy: { ar: 'استراتيجية', en: 'Strategy' },
-  rpg: { ar: 'RPG', en: 'RPG' },
-  arcade_io: { ar: 'ألعاب سريعة .io', en: 'Arcade & .io' },
-};
-
 function ExternalActions({ game, isArabic }: { game: MobileGame; isArabic: boolean }) {
   const links: Array<{ url: string; label: string; icon: React.ReactNode }> = [];
   if (game.officialLinks.googlePlay) links.push({ url: game.officialLinks.googlePlay, label: 'Google Play', icon: <Store aria-hidden="true" className="h-3.5 w-3.5" /> });
@@ -76,7 +64,7 @@ function MobileGameCard({ game, isArabic, saved, savePending, onToggleSave }: { 
     </Link>
     <div className="space-y-3 p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--accent)]">{isArabic ? genreLabels[game.genre].ar : genreLabels[game.genre].en}</p><Link to={`/mobile-games/${game.slug}`} className="mt-1 block min-h-11"><h2 dir="auto" className="line-clamp-2 break-words font-display text-base font-bold text-[var(--text-primary)]">{title}</h2></Link><p dir="auto" className="mt-0.5 line-clamp-1 break-words text-[11px] text-[var(--text-tertiary)]">{game.developer}</p></div>
+        <div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--accent)]">{getUnifiedCategoryLabel(game.genre, isArabic ? 'ar' : 'en')}</p><Link to={`/mobile-games/${game.slug}`} className="mt-1 block min-h-11"><h2 dir="auto" className="line-clamp-2 break-words font-display text-base font-bold text-[var(--text-primary)]">{title}</h2></Link><p dir="auto" className="mt-0.5 line-clamp-1 break-words text-[11px] text-[var(--text-tertiary)]">{game.developer}</p></div>
         <div className="flex shrink-0 items-center gap-2">{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" /><bdi dir="ltr" className="tabular-nums">{game.rating.toFixed(1)}</bdi></span>}<GameFavoriteButton gameId={`mobile:${game.slug}`} /><SavedGameButton size="regular" saved={saved} pending={savePending} onClick={onToggleSave} /></div>
       </div>
       <p dir="auto" className="line-clamp-2 min-h-10 break-words text-xs leading-5 text-[var(--text-secondary)]">{summary}</p>
@@ -99,12 +87,13 @@ export const MobileGamesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedMode = searchParams.get('mode');
   const mode: MobileGameModeFilter = requestedMode === 'store' || requestedMode === 'web' ? requestedMode : 'all';
+  const requestedGenre = legacyCategoryParam(searchParams.get('category') ?? searchParams.get('genre'));
+  const genre = requestedGenre === 'all' ? '' : requestedGenre;
   const [games, setGames] = useState<MobileGame[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState('');
   const [platform, setPlatform] = useState<MobilePlatformFilter>('all');
-  const [genre, setGenre] = useState<MobileGameGenre | ''>('');
   const [freeOnly, setFreeOnly] = useState(false);
   const [offlineOnly, setOfflineOnly] = useState(false);
   const [multiplayerOnly, setMultiplayerOnly] = useState(false);
@@ -116,7 +105,7 @@ export const MobileGamesPage: React.FC = () => {
   const loadCatalog = async (refresh = false) => {
     setLoading(true);
     setLoadError(false);
-    try { setGames(await getMobileGameCatalog(refresh)); }
+    try { setGames((await getMobileGameCatalog(refresh)).filter((game) => !game.developerSubmitted)); }
     catch { setLoadError(true); }
     finally { setLoading(false); }
   };
@@ -162,6 +151,7 @@ export const MobileGamesPage: React.FC = () => {
     { id: 'mobile_web', label: isArabic ? 'متصفح الهاتف' : 'Mobile web' },
   ];
   const selectMode = (nextMode: MobileGameModeFilter) => setSearchParams((current) => { const next = new URLSearchParams(current); if (nextMode === 'all') next.delete('mode'); else next.set('mode', nextMode); return next; });
+  const selectGenre = (nextGenre: string) => setSearchParams((current) => { const next = new URLSearchParams(current); if (!nextGenre) next.delete('genre'); else next.set('genre', nextGenre); return next; });
   const chipClass = (active: boolean) => `inline-flex min-h-11 items-center justify-center rounded-full border px-3 py-1.5 text-xs font-semibold transition ${active ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`;
 
   return <main dir={isArabic ? 'rtl' : 'ltr'} className="relative isolate mx-auto min-h-[70vh] w-full max-w-7xl overflow-hidden px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -203,7 +193,7 @@ export const MobileGamesPage: React.FC = () => {
       <ResponsiveFilters id="mobile-games-filters" isArabic={isArabic} activeCount={countActiveFilters([platform, genre, freeOnly, offlineOnly, multiplayerOnly, sort !== 'featured'])} className="mt-3">
       <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isArabic ? 'المنصة' : 'Platform'}>{platforms.map((item) => <button key={item.id} type="button" aria-pressed={platform === item.id} onClick={() => setPlatform(item.id)} className={chipClass(platform === item.id)}>{item.label}</button>)}</div>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isArabic ? 'التصنيف' : 'Genre'}><button type="button" aria-pressed={!genre} onClick={() => setGenre('')} className={chipClass(!genre)}>{isArabic ? 'كل الأنواع' : 'All genres'}</button>{GENRES.map((item) => <button key={item} type="button" aria-pressed={genre === item} onClick={() => setGenre(genre === item ? '' : item)} className={chipClass(genre === item)}>{isArabic ? genreLabels[item].ar : genreLabels[item].en}</button>)}</div>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isArabic ? 'التصنيف' : 'Category'}><button type="button" aria-pressed={!genre} onClick={() => selectGenre('')} className={chipClass(!genre)}>{isArabic ? 'كل التصنيفات' : 'All categories'}</button>{UNIFIED_CATEGORIES.map(({ key }) => <button key={key} type="button" aria-pressed={genre === key} onClick={() => selectGenre(genre === key ? '' : key)} className={chipClass(genre === key)}>{getUnifiedCategoryLabel(key, isArabic ? 'ar' : 'en')}</button>)}</div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2" role="group" aria-label={isArabic ? 'خيارات سريعة' : 'Quick filters'}>
           {[[freeOnly, setFreeOnly, isArabic ? 'مجانية 100%' : 'Free'], [offlineOnly, setOfflineOnly, isArabic ? 'بدون إنترنت' : 'Offline'], [multiplayerOnly, setMultiplayerOnly, isArabic ? 'جماعية' : 'Multiplayer']].map(([active, setter, label]) => <button key={String(label)} type="button" aria-pressed={Boolean(active)} onClick={() => (setter as React.Dispatch<React.SetStateAction<boolean>>)(!active)} className={chipClass(Boolean(active))}>{String(label)}</button>)}

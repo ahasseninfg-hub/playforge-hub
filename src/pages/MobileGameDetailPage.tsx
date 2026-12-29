@@ -19,13 +19,9 @@ import {
   useDeveloperPublishedGame,
 } from '../components/DeveloperGameInteractions';
 import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
+import { DeveloperGameRankNotice } from '../components/DeveloperGameRankNotice';
+import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
 
-const genreName: Record<MobileGame['genre'], { ar: string; en: string }> = {
-  action: { ar: 'أكشن', en: 'Action' }, battle_royale: { ar: 'باتل رويال', en: 'Battle Royale' },
-  racing: { ar: 'سباقات', en: 'Racing' }, puzzle: { ar: 'ألغاز', en: 'Puzzle' },
-  sports: { ar: 'رياضة', en: 'Sports' }, strategy: { ar: 'استراتيجية', en: 'Strategy' },
-  rpg: { ar: 'RPG', en: 'RPG' }, arcade_io: { ar: 'أركيد و.io', en: 'Arcade & .io' },
-};
 
 function ActionLinks({ game, isArabic }: { game: MobileGame; isArabic: boolean }) {
   const entries = [
@@ -94,7 +90,7 @@ export const MobileGameDetailPage: React.FC = () => {
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
       <div className="relative min-h-64 overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950 sm:min-h-[420px]">
         {game.coverUrl && !imageFailed ? <img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover" /> : <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-6 text-center text-violet-200 sm:min-h-[420px]"><Gamepad2 aria-hidden="true" className="h-14 w-14" /><bdi dir="auto" className="font-display text-2xl font-extrabold">{game.title}</bdi></div>}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/50 to-transparent p-5 pt-20 text-white"><span className="rounded-full border border-white/20 bg-slate-950/70 px-3 py-1 text-xs font-semibold">{isArabic ? genreName[game.genre].ar : genreName[game.genre].en}</span><h1 className="mt-3 break-words font-display text-3xl font-extrabold"><bdi dir="auto">{game.title}</bdi></h1><p dir="ltr" className="mt-1 break-words text-start text-sm text-slate-200">{game.developer}</p>{developerGame && <div className="mt-2"><DeveloperGameAttribution game={developerGame} /></div>}</div>
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/50 to-transparent p-5 pt-20 text-white"><span className="rounded-full border border-white/20 bg-slate-950/70 px-3 py-1 text-xs font-semibold">{getUnifiedCategoryLabel(game.genre, lang)}</span><h1 className="mt-3 break-words font-display text-3xl font-extrabold"><bdi dir="auto">{game.title}</bdi></h1><p dir="ltr" className="mt-1 break-words text-start text-sm text-slate-200">{game.developer}</p>{developerGame && <div className="mt-2"><DeveloperGameAttribution game={developerGame} /></div>}</div>
       </div>
       <div className="space-y-5 rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3"><span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-[var(--accent)]"><Smartphone aria-hidden="true" className="h-4 w-4" />{game.mode === 'mobile_web' ? (isArabic ? 'متصفح فوري' : 'Instant mobile web') : (isArabic ? 'متجر رسمي' : 'Official store')}</span><div className="flex items-center gap-3">{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-500"><Star aria-hidden="true" className="h-4 w-4 fill-current" />{game.rating.toFixed(1)}</span>}{canEditMobileGames && <Link to="/forge-admin?tab=mobile-games" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}</div></div>
@@ -116,6 +112,7 @@ export const MobileGameDetailPage: React.FC = () => {
             onClick={() => void savedGames.toggleSavedGame({ catalog: 'mobile_official', slug: game.slug, title: game.title, coverUrl: game.coverUrl })}
           />
         </div>
+        {developerGame && <DeveloperGameRankNotice submissionId={developerGame.id} />}
         <button type="button" onClick={() => void share()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] sm:w-auto"><Share2 aria-hidden="true" className="h-4 w-4" />{isArabic ? 'مشاركة اللعبة' : 'Share game'}<Copy aria-hidden="true" className="h-3.5 w-3.5" /></button>
       </div>
     </section>
@@ -124,6 +121,6 @@ export const MobileGameDetailPage: React.FC = () => {
     </div>}
     <DeveloperRightsNotice title={game.title} submissionId={developerGame?.id} />
     {developerGame && <DeveloperGameCommentsSection game={developerGame} />}
-    {related.length > 0 && <section className="mt-10"><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-bold">{isArabic ? 'ألعاب هاتف مشابهة' : 'Similar Mobile Games'}</h2><Link to="/mobile-games" className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)]">{isArabic ? 'عرض الكل' : 'View all'}<ArrowRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" /></Link></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{related.map((item) => <Link key={item.slug} to={`/mobile-games/${item.slug}`} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 transition hover:border-[var(--accent-soft)]"><p className="line-clamp-1 text-sm font-bold">{item.title}</p><p className="mt-1 text-xs text-[var(--text-secondary)]">{isArabic ? genreName[item.genre].ar : genreName[item.genre].en} · {item.developer}</p></Link>)}</div></section>}
+    {related.length > 0 && <section className="mt-10"><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-bold">{isArabic ? 'ألعاب هاتف مشابهة' : 'Similar Mobile Games'}</h2><Link to="/mobile-games" className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)]">{isArabic ? 'عرض الكل' : 'View all'}<ArrowRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" /></Link></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{related.map((item) => <Link key={item.slug} to={`/mobile-games/${item.slug}`} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 transition hover:border-[var(--accent-soft)]"><p className="line-clamp-1 text-sm font-bold">{item.title}</p><p className="mt-1 text-xs text-[var(--text-secondary)]">{getUnifiedCategoryLabel(item.genre, lang)} · {item.developer}</p></Link>)}</div></section>}
   </main>;
 };

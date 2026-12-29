@@ -1,10 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowUpRight, Code2, ExternalLink, Gamepad2, Globe2, Monitor, Search, Smartphone, UserRound } from 'lucide-react';
+import { ArrowUpRight, Code2, ExternalLink, Gamepad2, Globe2, Heart, Monitor, Search, Smartphone, UserRound } from 'lucide-react';
 import type { DeveloperPublishedGame, GameSubmissionPlatform } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { listDeveloperPublishedGames } from '../services/gameSubmissionService';
 import { parseSafeSubmissionUrl } from '../utils/gameSubmission';
+import { GameCarouselShelf } from '../components/GameCarouselShelf';
+import { getDeveloperGameLikeCounts, DEVELOPER_GAME_LIKES_UPDATED_EVENT } from '../services/developerGameEngagementService';
+import { getUnifiedCategoryLabel, legacyCategoryParam, normalizeUnifiedCategory, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
+import { rankDeveloperGames } from '../utils/developerGameRanking';
 
 type PlatformFilter = 'all' | GameSubmissionPlatform;
 
@@ -21,9 +25,11 @@ export function filterDeveloperGames(
   const normalized = query.trim().toLocaleLowerCase();
   return games.filter((game) => {
     if (platform !== 'all' && game.platform !== platform) return false;
-    if (genre !== 'all' && game.genre.toLowerCase() !== genre.toLowerCase()) return false;
+    if (genre !== 'all' && normalizeUnifiedCategory(game.genre) !== normalizeUnifiedCategory(genre)) return false;
     if (!normalized) return true;
-    return [game.title, game.developer_name, game.genre, game.description, ...game.tags]
+    return [game.title, game.platform_meta.title_ar, game.developer_name, game.genre,
+      getUnifiedCategoryLabel(game.genre, 'ar'), getUnifiedCategoryLabel(game.genre, 'en'), game.description, ...game.tags]
+      .filter((value): value is string => typeof value === 'string')
       .some((value) => value.toLocaleLowerCase().includes(normalized));
   });
 }
@@ -42,7 +48,11 @@ export const DeveloperGamesPage: React.FC = () => {
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState('');
   const platform = parsePlatform(params.get('platform'));
-  const genre = params.get('genre') ?? 'all';
+  const requestedGenre = legacyCategoryParam(params.get('category') ?? params.get('genre'));
+  const genre = requestedGenre === 'all' ? 'all' : requestedGenre;
+  const [likesBySubmission, setLikesBySubmission] = useState<Record<string, number>>({});
+  const [likesLoading, setLikesLoading] = useState(true);
+  const [likesFailed, setLikesFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -54,32 +64,48 @@ export const DeveloperGamesPage: React.FC = () => {
           if (active && version === requestVersion) {
             setGames(items);
             setLoadError(false);
+            setLikesLoading(true);
+            void getDeveloperGameLikeCounts(items.map((game) => game.id))
+              .then((counts) => { if (active && version === requestVersion) { setLikesBySubmission(counts); setLikesFailed(false); } })
+              .catch(() => { if (active && version === requestVersion) { setLikesFailed(true); setLikesBySubmission({}); } })
+              .finally(() => { if (active && version === requestVersion) setLikesLoading(false); });
           }
         })
-        .catch(() => { if (active && version === requestVersion) setLoadError(true); })
+        .catch(() => { if (active && version === requestVersion) { setLoadError(true); setLikesLoading(false); } })
         .finally(() => { if (active && version === requestVersion) setLoading(false); });
     };
     const refreshWhenVisible = () => {
       if (document.visibilityState === 'visible') refresh();
     };
+    const onLikesUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ submissionId?: string; likesCount?: number }>).detail;
+      if (!detail || typeof detail.submissionId !== 'string' || !Number.isFinite(detail.likesCount)) return;
+      setLikesBySubmission((current) => ({ ...current, [detail.submissionId!]: Math.max(0, Math.floor(detail.likesCount!)) }));
+    };
     refresh();
     window.addEventListener('focus', refresh);
+    window.addEventListener(DEVELOPER_GAME_LIKES_UPDATED_EVENT, onLikesUpdated);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       active = false;
       window.removeEventListener('focus', refresh);
+      window.removeEventListener(DEVELOPER_GAME_LIKES_UPDATED_EVENT, onLikesUpdated);
       document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, []);
 
-  const filtered = useMemo(() => filterDeveloperGames(games, platform, query, genre), [games, platform, query, genre]);
+  const ranked = useMemo(() => rankDeveloperGames(games, likesBySubmission), [games, likesBySubmission]);
+  const filtered = useMemo(() => ranked.filter(({ game }) => filterDeveloperGames([game], platform, query, genre).length > 0), [ranked, platform, query, genre]);
   const counts = useMemo(() => ({
     all: games.length,
     web: games.filter((game) => game.platform === 'web').length,
     mobile: games.filter((game) => game.platform === 'mobile').length,
     pc: games.filter((game) => game.platform === 'pc').length,
   }), [games]);
-  const genres = useMemo(() => [...new Set(games.map((game) => game.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, lang)), [games, lang]);
+  const categoryRows = useMemo(() => UNIFIED_CATEGORIES.map(({ key }) => ({
+    category: key,
+    games: filtered.filter((entry) => entry.category === key),
+  })).filter((row) => row.games.length > 0), [filtered]);
 
   const setPlatform = (next: PlatformFilter) => {
     const updated = new URLSearchParams(params);
@@ -88,7 +114,7 @@ export const DeveloperGamesPage: React.FC = () => {
   };
   const setGenre = (next: string) => {
     const updated = new URLSearchParams(params);
-    if (next === 'all') updated.delete('genre'); else updated.set('genre', next);
+    if (next === 'all') updated.delete('genre'); else updated.set('genre', normalizeUnifiedCategory(next));
     setParams(updated, { replace: true });
   };
 
@@ -126,18 +152,18 @@ export const DeveloperGamesPage: React.FC = () => {
       </div>
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
         <label className="relative block"><Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text('ابحث باسم اللعبة أو المطور أو التصنيف', 'Search game, developer, or genre')} className="min-h-12 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] ps-10 pe-3 text-base sm:text-sm" /></label>
-        <select value={genre} onChange={(event) => setGenre(event.target.value)} aria-label={text('تصفية التصنيف', 'Filter genre')} className="min-h-12 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-base sm:text-sm"><option value="all">{text('كل التصنيفات', 'All genres')}</option>{genres.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+        <select value={genre} onChange={(event) => setGenre(event.target.value)} aria-label={text('تصفية التصنيف', 'Filter category')} className="min-h-12 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-base sm:text-sm"><option value="all">{text('كل التصنيفات', 'All categories')}</option>{UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, lang)}</option>)}</select>
       </div>
     </section>
 
-    {loading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, index) => <div key={index} className="aspect-[4/3] animate-pulse rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)]" />)}</div>
+    {loading || likesLoading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, index) => <div key={index} className="aspect-[4/3] animate-pulse rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)]" />)}</div>
       : loadError ? <section role="status" className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6 text-center"><p className="font-semibold">{text('تعذر تحميل ألعاب المطورين حالياً.', 'Developer games could not be loaded right now.')}</p><p className="mt-2 text-sm text-[var(--text-secondary)]">{text('تحقق من تهيئة قاعدة البيانات ثم أعد المحاولة.', 'Check the database setup and try again.')}</p></section>
         : filtered.length === 0 ? <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-8 text-center"><Gamepad2 className="mx-auto h-9 w-9 text-[var(--accent)]" /><h2 className="mt-3 font-display text-xl font-bold">{text(`كن أول مطوري ألعاب ${platform === 'all' ? '' : platform === 'web' ? 'الويب' : platform === 'mobile' ? 'الهاتف' : 'PC'}`, `Be the first ${platform === 'all' ? '' : `${platform} `}game developer here`)}</h2><p className="mt-2 text-sm text-[var(--text-secondary)]">{text('أرسل لعبتك الرسمية لتظهر بعد مراجعتها.', 'Submit your game for review and listing.')}</p><Link to={`/submit-game${platform === 'all' ? '' : `?platform=${platform}`}`} className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[var(--accent)] px-4 font-bold text-[var(--on-accent)]">{text('أضف لعبتك', 'Submit a game')}</Link></section>
-          : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{filtered.map((game) => <DeveloperGameCard key={game.id} game={game} isArabic={arabic} text={text} />)}</div>}
+          : <div className="space-y-8">{likesFailed && <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">{text('تعذر تحديث أعداد الإعجابات؛ تُعرض الألعاب مؤقتاً بترتيب تاريخ الإضافة.', 'Like counts could not refresh; games are temporarily shown by approval date.')}</p>}{categoryRows.map((row) => <GameCarouselShelf key={row.category} title={getUnifiedCategoryLabel(row.category, lang)} count={row.games.length} subtitle={text('مرتبة حسب الإعجابات ثم الأحدث', 'Ranked by likes, then newest')} viewAllLabel={text('عرض التصنيف', 'View category')} onViewAll={() => setGenre(row.category)}>{row.games.map(({ game, likesCount, rank }) => <DeveloperGameCard key={game.id} game={game} isArabic={arabic} text={text} likesCount={likesFailed ? null : likesCount} rank={rank} />)}</GameCarouselShelf>)}</div>}
   </main>;
 };
 
-function DeveloperGameCard({ game, isArabic, text }: { game: DeveloperPublishedGame; isArabic: boolean; text: (ar: string, en: string) => string }) {
+function DeveloperGameCard({ game, isArabic, text, likesCount, rank }: { game: DeveloperPublishedGame; isArabic: boolean; text: (ar: string, en: string) => string; likesCount: number | null; rank: number }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [titleAr, summaryAr] = [game.platform_meta.title_ar, game.platform_meta.summary_ar];
   const title = isArabic && typeof titleAr === 'string' ? titleAr : game.title;
@@ -150,12 +176,14 @@ function DeveloperGameCard({ game, isArabic, text }: { game: DeveloperPublishedG
     if (game.updated_at) coverUrl.searchParams.set('pfh', game.updated_at);
   }
   const validCover = coverUrl?.href;
-  return <article className="min-w-0 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:border-violet-500/40">
+  return <article className="w-[min(82vw,18rem)] min-w-0 shrink-0 snap-start overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:border-violet-500/40">
     <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">{validCover && !imageFailed ? <img src={validCover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-violet-300"><Gamepad2 className="h-10 w-10" /></div>}</div>
     <div className="space-y-3 p-4">
-      <div className="flex flex-wrap gap-2"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]">{platformName}</span><span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{game.genre}</span>{typeof game.platform_meta.store === 'string' && <span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{game.platform_meta.store}</span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]">{platformName}</span><span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{getUnifiedCategoryLabel(game.genre, isArabic ? 'ar' : 'en')}</span><span dir="ltr" className="rounded-full border border-violet-400/20 bg-violet-400/5 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-violet-200">#{rank}</span>{typeof game.platform_meta.store === 'string' && <span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">{game.platform_meta.store}</span>}</div>
       <h2 dir="auto" className="font-display text-lg font-bold">{title}</h2>
       <p dir="auto" className="line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-[var(--text-secondary)]">{description}</p>
+      <div className="flex min-h-6 items-center gap-1.5 text-xs text-rose-300"><Heart aria-hidden="true" className="h-3.5 w-3.5 fill-current" /><bdi dir="ltr" className="tabular-nums">{likesCount === null ? '—' : likesCount}</bdi><span>{text('إعجاب', 'likes')}</span></div>
+      {game.tags.length > 0 && <div className="flex flex-wrap gap-1.5">{game.tags.slice(0, 3).map((tag) => <span key={tag} className="rounded-full border border-[var(--border-hairline)] px-2 py-0.5 text-[10px] text-[var(--text-tertiary)]"><bdi dir="ltr">#{tag}</bdi></span>)}</div>}
       <div className="flex min-w-0 items-center gap-2 text-xs"><UserRound className="h-4 w-4 shrink-0 text-[var(--accent)]" />{game.profile_username ? <Link to={`/u/${encodeURIComponent(game.profile_username)}`} className="truncate font-semibold text-[var(--accent)] hover:underline"><bdi dir="auto">{game.profile_display_name}</bdi></Link> : <bdi dir="auto" className="truncate font-semibold">{game.developer_name}</bdi>}</div>
       {publishedRoute ? <Link to={publishedRoute} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]">{text('تفاصيل اللعبة', 'Game details')}</Link> : validGameUrl && <a href={validGameUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-3 text-sm font-bold text-[var(--on-accent)]">{text('الموقع الرسمي', 'Official site')}<ExternalLink className="h-4 w-4" /></a>}
     </div>

@@ -26,6 +26,7 @@ export interface HeroCatalogGame {
   playUrl?: string;
   route: string;
   hidden?: boolean;
+  developerSubmitted?: boolean;
 }
 
 export interface HeroGameSelection {
@@ -97,7 +98,7 @@ export function selectHeroGames(
   if (explicit.length > 0) return { games: explicit.map(({ game }) => game), fallback: false };
 
   const limit = Math.max(0, Math.min(5, Math.floor(fallbackLimit)));
-  const fallbackGames = [...eligible].sort((a, b) =>
+  const fallbackGames = eligible.filter((game) => !game.developerSubmitted).sort((a, b) =>
     Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl))
     || (b.rating ?? 0) - (a.rating ?? 0)
     || a.slug.localeCompare(b.slug)

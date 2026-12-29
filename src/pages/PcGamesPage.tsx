@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ExternalLink, Gamepad2, Monitor, Search, Star } from 'lucide-react';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { SavedGameButton } from '../components/SavedGameButton';
@@ -20,6 +20,8 @@ import { useSavedGames } from '../hooks/useSavedGames';
 import { CATALOG_UPDATED_EVENT } from '../services/catalogInvalidation';
 import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
 import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
+import { isDeveloperSubmittedManagedGame } from '../utils/catalogSeparation';
+import { getUnifiedCategoryLabel, legacyCategoryParam, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
 
 const PAGE_SIZE = 24;
 type PriceFilter = 'all' | 'free' | 'paid';
@@ -27,6 +29,7 @@ type CatalogSort = 'featured' | 'rating' | 'newest' | 'title';
 
 export const PcGamesPage: React.FC = () => {
   const { lang } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
   const savedGames = useSavedGames();
   const isArabic = lang === 'ar';
   const [games, setGames] = useState<PcGameDetail[]>([]);
@@ -34,7 +37,8 @@ export const PcGamesPage: React.FC = () => {
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [genre, setGenre] = useState('all');
+  const requestedGenre = legacyCategoryParam(searchParams.get('category') ?? searchParams.get('genre'));
+  const genre = requestedGenre === 'all' ? 'all' : requestedGenre;
   const [pricing, setPricing] = useState<PriceFilter>('all');
   const [sort, setSort] = useState<CatalogSort>('featured');
   const [platform, setPlatform] = useState<'all' | 'steam'>('all');
@@ -55,7 +59,9 @@ export const PcGamesPage: React.FC = () => {
           setFailed(true);
           return;
         }
-        const managedGames = managedResult.status === 'fulfilled' ? managedResult.value : [];
+        const managedGames = managedResult.status === 'fulfilled'
+          ? managedResult.value.filter((game) => !isDeveloperSubmittedManagedGame(game))
+          : [];
         const hiddenSlugs = new Set(hiddenResult.status === 'fulfilled'
           ? hiddenResult.value.filter((entry) => entry.catalog === 'pc_official').map((entry) => entry.slug)
           : []);
@@ -88,7 +94,6 @@ export const PcGamesPage: React.FC = () => {
 
   useEffect(() => { setPage(1); }, [debouncedQuery, genre, pricing, sort, platform]);
 
-  const genres = useMemo(() => [...new Set(games.map((game) => game.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [games]);
   const filtered = useMemo(() => filterCatalogItems(games, {
     query: debouncedQuery,
     genre,
@@ -142,7 +147,7 @@ export const PcGamesPage: React.FC = () => {
       <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3"><Search aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={isArabic ? 'ابحث عن لعبة أو مطور...' : 'Search games or developers...'} className="min-w-0 w-full bg-transparent text-base outline-none sm:text-sm" /></label>
       <ResponsiveFilters id="pc-games-filters" isArabic={isArabic} activeCount={countActiveFilters([genre, pricing, platform, sort !== 'featured'])} className="mt-3">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">{isArabic ? 'النوع' : 'Genre'}<select value={genre} onChange={(event) => setGenre(event.target.value)} className="h-11 min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-sm text-[var(--text-primary)]"><option value="all">{isArabic ? 'كل الأنواع' : 'All genres'}</option>{genres.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">{isArabic ? 'التصنيف' : 'Category'}<select value={genre} onChange={(event) => setSearchParams((current) => { const next = new URLSearchParams(current); if (event.target.value === 'all') next.delete('genre'); else next.set('genre', event.target.value); return next; })} className="h-11 min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-sm text-[var(--text-primary)]"><option value="all">{isArabic ? 'كل التصنيفات' : 'All categories'}</option>{UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, lang)}</option>)}</select></label>
           <label className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">{isArabic ? 'السعر' : 'Pricing'}<select value={pricing} onChange={(event) => setPricing(event.target.value as PriceFilter)} className="h-11 min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-sm text-[var(--text-primary)]"><option value="all">{isArabic ? 'الكل' : 'All'}</option><option value="free">{isArabic ? 'مجانية' : 'Free'}</option><option value="paid">{isArabic ? 'مدفوعة' : 'Paid'}</option></select></label>
           <label className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">{isArabic ? 'المنصة' : 'Platform'}<select value={platform} onChange={(event) => setPlatform(event.target.value as 'all' | 'steam')} className="h-11 min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-sm text-[var(--text-primary)]"><option value="all">{isArabic ? 'الكل' : 'All'}</option><option value="steam">Steam</option></select></label>
           <label className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">{isArabic ? 'الترتيب' : 'Sort'}<select value={sort} onChange={(event) => setSort(event.target.value as CatalogSort)} className="h-11 min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-sm text-[var(--text-primary)]"><option value="featured">{isArabic ? 'المميزة' : 'Featured'}</option><option value="rating">{isArabic ? 'الأعلى تقييماً' : 'Top rated'}</option><option value="newest">{isArabic ? 'الأحدث' : 'Newest'}</option><option value="title">{isArabic ? 'الأبجدية' : 'A–Z'}</option></select></label>
@@ -153,7 +158,7 @@ export const PcGamesPage: React.FC = () => {
     {loading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="pf-skeleton aspect-video rounded-2xl" />)}</div>
       : failed ? <p role="alert" className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-8 text-center text-sm">{isArabic ? 'تعذر تحميل كتالوج PC. حاول مجدداً عند الاتصال بالإنترنت.' : 'The PC catalog could not be loaded. Please retry when connected.'}</p>
         : visible.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visible.map((game) => <article key={game.slug} className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:-translate-y-0.5 hover:border-[var(--accent-soft)]">
-          <Link to={`/pc-game/${encodeURIComponent(game.slug)}`} className="block"><div className="aspect-video overflow-hidden bg-[var(--surface-container-high)]"><GameCoverImage src={game.coverUrl} title={game.titleEn} alt={game.titleEn} loading="lazy" imageWidth={640} className="h-full w-full object-cover" /></div><div className="p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h2 dir="auto" className="line-clamp-2 break-words font-display text-base font-bold">{isArabic ? game.titleAr : game.titleEn}</h2><p dir="auto" className="mt-1 line-clamp-2 break-words text-xs text-[var(--text-secondary)]">{game.genre} · {game.developer || game.publisher || 'Steam'}</p></div>{typeof game.rating === 'number' && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-amber-500"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" /><bdi dir="ltr" className="tabular-nums">{game.rating.toFixed(1)}</bdi></span>}</div><p dir="auto" className="mt-2 line-clamp-2 min-h-10 break-words text-xs leading-5 text-[var(--text-secondary)]">{isArabic ? game.summaryAr : game.summaryEn}</p></div></Link>
+          <Link to={`/pc-game/${encodeURIComponent(game.slug)}`} className="block"><div className="aspect-video overflow-hidden bg-[var(--surface-container-high)]"><GameCoverImage src={game.coverUrl} title={game.titleEn} alt={game.titleEn} loading="lazy" imageWidth={640} className="h-full w-full object-cover" /></div><div className="p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h2 dir="auto" className="line-clamp-2 break-words font-display text-base font-bold">{isArabic ? game.titleAr : game.titleEn}</h2><p dir="auto" className="mt-1 line-clamp-2 break-words text-xs text-[var(--text-secondary)]">{getUnifiedCategoryLabel(game.genre, lang)} · {game.developer || game.publisher || 'Steam'}</p></div>{typeof game.rating === 'number' && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-amber-500"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" /><bdi dir="ltr" className="tabular-nums">{game.rating.toFixed(1)}</bdi></span>}</div><p dir="auto" className="mt-2 line-clamp-2 min-h-10 break-words text-xs leading-5 text-[var(--text-secondary)]">{isArabic ? game.summaryAr : game.summaryEn}</p></div></Link>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] p-3"><Link to={`/pc-game/${encodeURIComponent(game.slug)}`} className="inline-flex min-h-11 items-center justify-center text-xs font-bold text-[var(--accent)]">{isArabic ? 'التفاصيل' : 'Details'}</Link><div className="flex flex-wrap items-center gap-2">{game.storeLinks[0] && <a href={game.storeLinks[0].url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--on-accent)]">Steam<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>}<GameFavoriteButton gameId={`pc:${game.slug}`} /><SavedGameButton size="regular" saved={savedGames.isSaved('pc_official', game.slug)} pending={savedGames.isPending('pc_official', game.slug)} onClick={() => void savedGames.toggleSavedGame({ catalog: 'pc_official', slug: game.slug, title: isArabic ? game.titleAr : game.titleEn, coverUrl: game.coverUrl })} /></div></div>
         </article>)}</div> : <p className="rounded-2xl border border-[var(--border-hairline)] p-8 text-center text-sm text-[var(--text-secondary)]">{isArabic ? 'لا توجد ألعاب مطابقة.' : 'No games match these filters.'}</p>}
     {!loading && !failed && pageCount > 1 && <ResponsivePagination page={currentPage} pageCount={pageCount} isArabic={isArabic} label={isArabic ? 'صفحات ألعاب PC' : 'PC game pages'} onPageChange={setPage} />}

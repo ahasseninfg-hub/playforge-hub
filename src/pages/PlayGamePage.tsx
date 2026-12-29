@@ -35,6 +35,7 @@ import type { CommunityGame, ExternalGame, GameComment } from '../types';
 import { getRelatedExternalGamesForLegacyPlay } from '../utils/recommendations';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { buildChallengeUrl, parseChallengeParams } from '../utils/challengeLinks';
+import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
 
 export const PlayGamePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -453,7 +454,7 @@ export const PlayGamePage: React.FC = () => {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-violet-500/20 bg-violet-500/15 px-3 py-0.5 text-xs font-bold text-violet-700 dark:text-violet-300">
-                    {t.genres[game.genre] ?? game.genre}
+                    {getUnifiedCategoryLabel(game.genre, lang)}
                   </span>
                   <span className="rounded-full border border-violet-500/20 bg-violet-500/15 px-3 py-0.5 text-xs font-bold text-violet-700 dark:text-violet-300">
                     {t.styles[game.art_style] ?? game.art_style}

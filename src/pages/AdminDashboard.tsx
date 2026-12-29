@@ -80,6 +80,7 @@ import { isSafeDeveloperRightsGamePageUrl, parseDeveloperRightsTicket } from '..
 import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
 import { getGameHeroPlacement, type HeroCatalogGame } from '../utils/gameHeroPlacements';
 import { setGameHeroPlacement } from '../services/gameHeroPlacementService';
+import { getUnifiedCategoryLabel, normalizeUnifiedCategory, preserveLegacyGenreAsTag, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'featured-games' | 'hero-placements' | 'developer-email' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
 const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'featured-games', 'hero-placements', 'developer-email', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
@@ -173,7 +174,7 @@ function emptyGame(catalog: ManagedGame['catalog'] = 'web_arcade'): ManagedGame 
     title_ar: '',
     summary_en: '',
     summary_ar: '',
-    genre: 'Arcade',
+    genre: 'arcade_casual',
     tags: [],
     screenshots: [],
     rating: 4.5,
@@ -591,7 +592,8 @@ export const AdminDashboard: React.FC = () => {
     setForm({
       ...entry.game,
       allow_iframe: false,
-      tags: [...entry.game.tags],
+      genre: normalizeUnifiedCategory(entry.game.genre),
+      tags: preserveLegacyGenreAsTag(entry.game.genre, entry.game.tags),
     });
     setHomepageHeroEnabled(Boolean(getGameHeroPlacement(heroPlacements, entry.game.catalog, entry.game.slug, 'homepage')));
     setSectionHeroEnabled(Boolean(getGameHeroPlacement(heroPlacements, entry.game.catalog, entry.game.slug, 'section')));
@@ -1333,7 +1335,7 @@ export const AdminDashboard: React.FC = () => {
               <label className="block text-xs font-semibold">Title (English)<input dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required value={form.title_en} onChange={(event) => updateForm('title_en', event.target.value)} /></label>
               <label className="block text-xs font-semibold">العنوان بالعربية<input required value={form.title_ar} onChange={(event) => updateForm('title_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
               <label className="block text-xs font-semibold">Slug<input dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required value={form.slug} onChange={(event) => updateForm('slug', event.target.value)} /></label>
-              <label className="block text-xs font-semibold">{txt('التصنيف', 'Genre')}<input dir="ltr" value={form.genre} onChange={(event) => updateForm('genre', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label>
+              <label className="block text-xs font-semibold">{txt('التصنيف', 'Category')}<select value={normalizeUnifiedCategory(form.genre)} onChange={(event) => updateForm('genre', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-base sm:text-sm">{UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, lang)}</option>)}</select></label>
             </div>
             <label className="block text-xs font-semibold">Description (English)<textarea dir="ltr" rows={2} value={form.summary_en} onChange={(event) => updateForm('summary_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label>
             <label className="block text-xs font-semibold">الوصف بالعربية<textarea dir="rtl" rows={2} value={form.summary_ar} onChange={(event) => updateForm('summary_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-base sm:text-sm" /></label>

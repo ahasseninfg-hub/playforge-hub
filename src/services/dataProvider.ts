@@ -36,6 +36,7 @@ import { filterVisibleBaseWebGames } from '../utils/webCatalogVisibility';
 import { mergeOfficialPcGamesForAdmin } from '../utils/pcGameCatalog';
 import { optionalControlsToBindings, readOptionalGameDetails } from '../utils/gameDetails';
 import { notifyCatalogUpdated } from './catalogInvalidation';
+import { isDeveloperSubmittedManagedGame } from '../utils/catalogSeparation';
 
 const DEMO_STORE_KEY = 'playforge_demo_store_v1';
 const DEMO_AUTH_USER_KEY = 'playforge_demo_auth_uid';
@@ -488,6 +489,7 @@ export const dataProvider = {
     } catch {
       return filterVisibleBaseWebGames(baseGames);
     }
+    managedRows = managedRows.filter((game) => !isDeveloperSubmittedManagedGame(game));
     const hiddenSlugs = new Set(
       hiddenRows.filter((row) => row.catalog === 'web_arcade').map((row) => row.slug)
     );
@@ -502,6 +504,7 @@ export const dataProvider = {
       return mergeWebCatalog(baseGames, managedRows, hiddenSlugs);
     }
     const dbGames = (data as ExternalGame[])
+      .filter((game) => typeof (game as ExternalGame & { developerSubmissionId?: unknown }).developerSubmissionId !== 'string')
       .filter((g) => !isPaidExternalGame(g))
       .map((g) => {
         const fallback = baseGames.find((s) => s.slug === g.slug);
@@ -975,7 +978,7 @@ export const dataProvider = {
     if (!access.isOwner && !hasAdminScope(access.scopes, 'manage_web_games')) {
       throw new Error('Game management permission is required.');
     }
-    const managedRows = (await loadManagedGames(true)).filter((game) => game.catalog === 'web_arcade');
+    const managedRows = (await loadManagedGames(true)).filter((game) => game.catalog === 'web_arcade' && !isDeveloperSubmittedManagedGame(game));
     const managedByKey = new Map(
       managedRows.map((game) => [`${game.catalog}:${game.slug}`, game])
     );
@@ -1007,7 +1010,7 @@ export const dataProvider = {
 
   async listVisibleMobileGames(): Promise<MobileGame[]> {
     return (await loadManagedGames())
-      .filter((game) => game.catalog === 'mobile_official' && !game.hidden)
+      .filter((game) => game.catalog === 'mobile_official' && !game.hidden && !isDeveloperSubmittedManagedGame(game))
       .flatMap((game) => {
         const mobileGame = managedMobileGameToMetadata(game);
         return mobileGame ? [mobileGame] : [];
@@ -1020,7 +1023,7 @@ export const dataProvider = {
       throw new Error('Game management permission is required.');
     }
     return (await loadManagedGames(true))
-      .filter((game) => game.catalog === 'mobile_official')
+      .filter((game) => game.catalog === 'mobile_official' && !isDeveloperSubmittedManagedGame(game))
       .map((game) => ({ game, source: 'db' as const, isBuiltin: false }));
   },
 
@@ -1033,7 +1036,7 @@ export const dataProvider = {
       loadManagedGames(true),
       getPcGameCatalog().catch(() => []),
     ]);
-    return mergeOfficialPcGamesForAdmin(catalogGames, managedRows);
+    return mergeOfficialPcGamesForAdmin(catalogGames, managedRows.filter((game) => !isDeveloperSubmittedManagedGame(game)));
   },
 
   async saveManagedGame(input: ManagedGame, mode: 'add' | 'edit' = 'add'): Promise<ManagedGame> {

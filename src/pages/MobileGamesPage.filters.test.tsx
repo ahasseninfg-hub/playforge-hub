@@ -53,7 +53,7 @@ describe('MobileGamesPage filters', () => {
   it('does not reset scroll when switching mobile game mode filters in the URL', async () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     render(<MemoryRouter><RouteScrollReset /><Link to="/pc-games">Open PC catalog</Link><MobileGamesPage /></MemoryRouter>);
-    await screen.findByText('30 games');
+    await waitFor(() => expect(screen.getAllByText('30 games').length).toBeGreaterThan(0));
     scrollTo.mockClear();
 
     fireEvent.click(screen.getByRole('tab', { name: /Store Games/ }));
@@ -79,5 +79,16 @@ describe('MobileGamesPage filters', () => {
     expect(favorite.getAttribute('aria-pressed')).toBe('false');
     expect(favorite.className).toContain('h-11 w-11');
     expect(save.className).toContain('h-11 w-11');
+  });
+
+  it('keeps developer-submitted mobile games out of the curated catalog feed', async () => {
+    mocks.getMobileGameCatalog.mockResolvedValue([
+      ...games,
+      { ...games[0], id: 'submission-developer-mobile', slug: 'developer-mobile', title: 'Developer mobile submission', developerSubmitted: true },
+    ]);
+    render(<MemoryRouter><MobileGamesPage /></MemoryRouter>);
+
+    await waitFor(() => expect(screen.getAllByText('30 games').length).toBeGreaterThan(0));
+    expect(screen.queryByText('Developer mobile submission')).toBeNull();
   });
 });

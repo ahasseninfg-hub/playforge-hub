@@ -3,6 +3,7 @@ import { AlertCircle, Check, Clock3, ExternalLink, Gamepad2, Mail, Tag } from 'l
 import type { GameSubmission, GameSubmissionPlatform } from '../../types';
 import { parseSafeSubmissionUrl } from '../../utils/gameSubmission';
 import { getSubmissionEmailErrorMessage, getSubmissionEmailStatus } from '../../utils/gameSubmissionReview';
+import { getUnifiedCategoryLabel } from '../../utils/unifiedCategories';
 
 const PLATFORM_LABELS: Record<GameSubmissionPlatform, [string, string]> = {
   pc: ['ألعاب PC', 'PC'],
@@ -103,7 +104,7 @@ export const GameSubmissionSummary: React.FC<{
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{text(...PLATFORM_LABELS[item.platform])}</span>
         <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${statusStyle}`}>{statusLabel}</span>
-        <span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">{item.genre}</span>
+        <span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">{getUnifiedCategoryLabel(item.genre, isArabic ? 'ar' : 'en')}</span>
       </div>
 
       <div className="min-w-0">

@@ -22,22 +22,19 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import type { ExternalGame } from '../types';
 import { searchAllGames } from '../utils/searchGames';
+import { getUnifiedCategoryLabel, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
+import { listDeveloperPublishedGames } from '../services/gameSubmissionService';
+import type { DeveloperPublishedGame } from '../types';
+import { isSafeDeveloperGameRoute } from '../utils/developerGameDestination';
+import { normalizeSearchText } from '../utils/searchGames';
 import { GameCoverImage } from './GameCoverImage';
 
-const QUICK_GENRES = [
-  'Magic & Fantasy',
-  '3D & RPG',
-  'Action',
-  'Puzzle',
-  'Strategy',
-  'Arcade',
-  'Platformer',
-  'Sci-Fi',
-] as const;
+const QUICK_GENRES = UNIFIED_CATEGORIES.map(({ key }) => key);
 
 type PaletteSelectableItem =
   | { type: 'genre'; genre: string; path: string }
   | { type: 'external'; game: ExternalGame; path: string }
+  | { type: 'developer'; game: DeveloperPublishedGame; path: string }
   | { type: 'viewAll'; path: string };
 
 export const Navbar: React.FC = () => {
@@ -56,6 +53,7 @@ export const Navbar: React.FC = () => {
   const [searchLoading, setSearchLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [extResults, setExtResults] = useState<ExternalGame[]>([]);
+  const [developerResults, setDeveloperResults] = useState<DeveloperPublishedGame[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -116,13 +114,15 @@ export const Navbar: React.FC = () => {
     let active = true;
     setSearchLoading(true);
 
-    import('../services/dataProvider')
-      .then(({ dataProvider }) => dataProvider.listExternalGames())
-      .then((games) => {
+    Promise.allSettled([
+      import('../services/dataProvider').then(({ dataProvider }) => dataProvider.listExternalGames()),
+      listDeveloperPublishedGames(),
+    ])
+      .then(([gamesResult, developersResult]) => {
         if (!active) return;
-        setExtResults(games);
+        setExtResults(gamesResult.status === 'fulfilled' ? gamesResult.value : []);
+        setDeveloperResults(developersResult.status === 'fulfilled' ? developersResult.value : []);
       })
-      .catch(() => { if (active) setExtResults([]); })
       .finally(() => {
         if (active) setSearchLoading(false);
       });
@@ -159,6 +159,17 @@ export const Navbar: React.FC = () => {
   }, [trimmedQuery, matched, extResults]);
 
   const visibleAllMatches = matched.all.filter((item) => item.kind === 'external');
+  const visibleDeveloperMatches = useMemo(() => {
+    const query = normalizeSearchText(searchQuery);
+    const matches = developerResults.filter((game) => {
+      if (!isSafeDeveloperGameRoute(game.published_route, game.platform)) return false;
+      if (!query) return true;
+      return [game.title, game.platform_meta.title_ar, game.developer_name, game.profile_username, game.genre,
+        getUnifiedCategoryLabel(game.genre, 'ar'), getUnifiedCategoryLabel(game.genre, 'en'), game.description, ...game.tags]
+        .some((value) => normalizeSearchText(typeof value === 'string' ? value : '').includes(query));
+    });
+    return matches.slice(0, 5);
+  }, [searchQuery, developerResults]);
 
   const selectableItems = useMemo<PaletteSelectableItem[]>(() => {
     const list: PaletteSelectableItem[] = [];
@@ -169,14 +180,20 @@ export const Navbar: React.FC = () => {
       for (const eg of visibleMatches.external) {
         list.push({ type: 'external', game: eg, path: `/game/${eg.slug}` });
       }
+      for (const game of visibleDeveloperMatches.slice(0, 4)) {
+        list.push({ type: 'developer', game, path: game.published_route! });
+      }
     } else {
       for (const item of visibleAllMatches.slice(0, 12)) {
         list.push({ type: 'external', game: item.game, path: `/game/${item.game.slug}` });
       }
+      for (const game of visibleDeveloperMatches) {
+        list.push({ type: 'developer', game, path: game.published_route! });
+      }
       list.push({ type: 'viewAll', path: `/web-arcade?q=${encodeURIComponent(trimmedQuery)}` });
     }
     return list;
-  }, [trimmedQuery, visibleMatches, visibleAllMatches]);
+  }, [trimmedQuery, visibleMatches, visibleAllMatches, visibleDeveloperMatches]);
 
   useEffect(() => {
     setActiveIndex(-1);
@@ -218,6 +235,7 @@ export const Navbar: React.FC = () => {
       if (item.type === 'external') {
         return item.game.id === idOrGenre;
       }
+      if (item.type === 'developer') return item.game.id === idOrGenre;
       return item.type === 'viewAll';
     });
 
@@ -597,7 +615,7 @@ export const Navbar: React.FC = () => {
                                 : 'border-[var(--border-hairline)] bg-[var(--surface-container-high)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                             }`}
                           >
-                            <span>{t.genres[g] ?? g}</span>
+                            <span>{getUnifiedCategoryLabel(g, lang)}</span>
                           </button>
                         );
                       })}
@@ -643,7 +661,7 @@ export const Navbar: React.FC = () => {
                                   {title}
                                 </p>
                                 <p className="truncate text-xs text-[var(--text-secondary)]">
-                                  {t.genres[g.genre] ?? g.genre}
+                                  {getUnifiedCategoryLabel(g.genre, lang)}
                                 </p>
                               </div>
                             </div>
@@ -653,11 +671,25 @@ export const Navbar: React.FC = () => {
                           </button>
                         );
                       })}
-
                     </div>
                   </div>
+                  {visibleDeveloperMatches.length > 0 && <div>
+                    <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">{lang === 'ar' ? 'ألعاب المطورين' : 'Developer Games'}</p>
+                    <div className="space-y-1">{visibleDeveloperMatches.slice(0, 4).map((game) => {
+                      const idx = getSelectableIndex('developer', game.id);
+                      const isActive = idx === activeIndex;
+                      const title = lang === 'ar' && typeof game.platform_meta.title_ar === 'string' ? game.platform_meta.title_ar : game.title;
+                      return <button key={`developer-${game.id}`} type="button" onClick={() => navigatePaletteItem(game.published_route!)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition-colors ${isActive ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]' : 'hover:bg-[var(--surface-container-high)]'}`}>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md"><GameCoverImage src={game.cover_image_url} title={game.title} genre={game.genre} description={game.description} tags={game.tags} alt="" className="h-full w-full object-cover" /></div>
+                          <div className="min-w-0"><p dir="auto" className="truncate text-sm font-semibold text-[var(--text-primary)]">{title}</p><p className="truncate text-xs text-[var(--text-secondary)]">{getUnifiedCategoryLabel(game.genre, lang)} · {lang === 'ar' ? 'ألعاب المطورين' : 'Developer Games'}</p></div>
+                        </div>
+                        <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">{getPlatformLabel(game.platform, lang)}</span>
+                      </button>;
+                    })}</div>
+                  </div>}
                 </>
-              ) : visibleAllMatches.length === 0 ? (
+              ) : visibleAllMatches.length === 0 && visibleDeveloperMatches.length === 0 ? (
                 <div className="py-10 text-center">
                   <Search className="mx-auto mb-3 h-7 w-7 text-[var(--text-tertiary)]" />
                   <p className="font-display text-base font-semibold text-[var(--text-primary)]">
@@ -702,7 +734,7 @@ export const Navbar: React.FC = () => {
                               {title}
                             </p>
                             <p className="truncate text-xs text-[var(--text-secondary)]">
-                              {t.genres[g.genre] ?? g.genre}
+                              {getUnifiedCategoryLabel(g.genre, lang)}
                             </p>
                           </div>
                         </div>
@@ -711,6 +743,19 @@ export const Navbar: React.FC = () => {
                         </span>
                       </button>
                     );
+                  })}
+
+                  {visibleDeveloperMatches.map((game) => {
+                    const idx = getSelectableIndex('developer', game.id);
+                    const isActive = idx === activeIndex;
+                    const title = lang === 'ar' && typeof game.platform_meta.title_ar === 'string' ? game.platform_meta.title_ar : game.title;
+                    return <button key={`developer-${game.id}`} type="button" onClick={() => navigatePaletteItem(game.published_route!)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition-colors ${isActive ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]' : 'hover:bg-[var(--surface-container-high)]'}`}>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md"><GameCoverImage src={game.cover_image_url} title={game.title} genre={game.genre} description={game.description} tags={game.tags} alt="" className="h-full w-full object-cover" /></div>
+                        <div className="min-w-0"><p dir="auto" className="truncate text-sm font-semibold text-[var(--text-primary)]">{title}</p><p className="truncate text-xs text-[var(--text-secondary)]">{getUnifiedCategoryLabel(game.genre, lang)} · {lang === 'ar' ? 'ألعاب المطورين' : 'Developer Games'}</p></div>
+                      </div>
+                      <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">{getPlatformLabel(game.platform, lang)}</span>
+                    </button>;
                   })}
 
                   <button

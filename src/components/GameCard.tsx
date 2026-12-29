@@ -9,6 +9,7 @@ import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 import { isLocalTwoPlayerGame } from '../utils/localMultiplayer';
 import { GameCoverImage } from './GameCoverImage';
 import { SavedGameButton } from './SavedGameButton';
+import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
 
 /**
  * Shared 3D pointer micro-tilt respecting `prefers-reduced-motion`.
@@ -68,7 +69,7 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
   const { frameRef, onPointerMove, onPointerLeave, frameStyle } = useCardTilt();
 
   const title = game.title_en;
-  const genreLabel = t.genres[game.genre] ?? game.genre;
+  const genreLabel = getUnifiedCategoryLabel(game.genre, lang);
   const platformLabel = getPlatformLabel(game.platform, lang);
 
   return (

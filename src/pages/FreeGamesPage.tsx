@@ -13,6 +13,8 @@ import {
 import type { ManagedGame } from '../types';
 import { getFreeToGameSlug } from '../utils/pcGameCatalog';
 import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
+import { getUnifiedCategoryLabel, legacyCategoryParam, legacyGenreMatchesCategory, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
+import { isDeveloperSubmittedManagedGame } from '../utils/catalogSeparation';
 
 type FreeGamesTab = 'live' | 'upcoming' | 'library';
 type FreeGamesHubTab = 'free' | 'deals' | 'updates';
@@ -166,7 +168,7 @@ const PcLibraryCard: React.FC<{ game: PcLibraryEntry; lang: 'ar' | 'en'; eager: 
         </div>
         <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-[var(--text-secondary)]">
           {game.official && <span className="font-semibold text-[var(--accent)]">{lang === 'ar' ? 'كتالوج رسمي' : 'Official catalog'}</span>}
-          {game.genre && <span>{game.genre}</span>}
+          {game.genre && <span>{getUnifiedCategoryLabel(game.genre, lang)}</span>}
           {game.publisher && <span className="truncate">· {game.publisher}</span>}
           {game.releaseDate && <span>· {game.releaseDate.slice(0, 4)}</span>}
         </div>
@@ -206,7 +208,8 @@ export const FreeGamesPage: React.FC = () => {
   const [hasError, setHasError] = useState(false);
   const [activeFreeTab, setActiveFreeTab] = useState<FreeGamesTab>('live');
   const [search, setSearch] = useState('');
-  const [genre, setGenre] = useState('');
+  const requestedGenre = legacyCategoryParam(searchParams.get('category') ?? searchParams.get('genre'));
+  const [genre, setGenre] = useState(requestedGenre === 'all' ? '' : requestedGenre);
   const [lowEndOnly, setLowEndOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_GAMES);
   const [now, setNow] = useState(Date.now());
@@ -225,7 +228,7 @@ export const FreeGamesPage: React.FC = () => {
         upcomingInfo: 'مواعيد الألعاب المجانية القادمة من Epic Games Store.',
         libraryInfo: 'ألعاب مجانية دائمة للكمبيوتر الشخصي.',
         search: 'ابحث عن لعبة أو ناشر...',
-        allGenres: 'كل الأنواع',
+        allGenres: 'كل التصنيفات',
         lowEnd: 'أجهزة ضعيفة',
         retryTitle: 'تعذر تحميل الألعاب المجانية',
         retryDescription: 'تحقق من اتصالك وحاول مرة أخرى.',
@@ -248,7 +251,7 @@ export const FreeGamesPage: React.FC = () => {
         upcomingInfo: 'Scheduled free game drops from the Epic Games Store.',
         libraryInfo: 'Permanent, legal free-to-play PC games.',
         search: 'Search games or publishers...',
-        allGenres: 'All genres',
+        allGenres: 'All categories',
         lowEnd: 'Low-End PC',
         retryTitle: 'Free games could not be loaded',
         retryDescription: 'Check your connection and try again.',
@@ -286,13 +289,16 @@ export const FreeGamesPage: React.FC = () => {
   useEffect(() => {
     let active = true;
     dataProvider.listVisibleOfficialPcGames()
-      .then((games) => { if (active) setOfficialPcGames(games); })
+      .then((games) => { if (active) setOfficialPcGames(games.filter((game) => !isDeveloperSubmittedManagedGame(game))); })
       .catch(() => { if (active) setOfficialPcGames([]); });
     return () => { active = false; };
   }, []);
   useEffect(() => {
     setVisibleCount(INITIAL_VISIBLE_GAMES);
   }, [activeFreeTab, search, genre, lowEndOnly]);
+  useEffect(() => {
+    setGenre(requestedGenre === 'all' ? '' : requestedGenre);
+  }, [requestedGenre]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
     return () => window.clearInterval(timer);
@@ -325,15 +331,11 @@ export const FreeGamesPage: React.FC = () => {
     })),
   ], [data, isArabic, officialPcGames]);
 
-  const genres = useMemo(
-    () => [...new Set(pcLibrary.map((game) => game.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-    [pcLibrary]
-  );
   const filteredGames = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return pcLibrary.filter((game) => {
-      const matchesSearch = !query || `${game.title} ${game.publisher} ${game.genre}`.toLocaleLowerCase().includes(query);
-      return matchesSearch && (!genre || game.genre === genre) && (!lowEndOnly || game.lowEndFriendly);
+      const matchesSearch = !query || `${game.title} ${game.publisher} ${game.genre} ${getUnifiedCategoryLabel(game.genre, 'ar')} ${getUnifiedCategoryLabel(game.genre, 'en')}`.toLocaleLowerCase().includes(query);
+      return matchesSearch && (!genre || legacyGenreMatchesCategory(game.genre, genre)) && (!lowEndOnly || game.lowEndFriendly);
     });
   }, [pcLibrary, genre, lowEndOnly, search]);
 
@@ -358,6 +360,16 @@ export const FreeGamesPage: React.FC = () => {
       next.set('tab', tab);
       return next;
     });
+  };
+
+  const selectGenre = (value: string) => {
+    setGenre(value);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set('genre', value);
+      else next.delete('genre');
+      return next;
+    }, { replace: true });
   };
 
   return (
@@ -438,9 +450,9 @@ export const FreeGamesPage: React.FC = () => {
               </label>
               <ResponsiveFilters id="free-games-library-filters" isArabic={isArabic} activeCount={countActiveFilters([genre, lowEndOnly])} className="mt-2">
                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <select aria-label={copy.allGenres} value={genre} onChange={(event) => setGenre(event.target.value)} className="min-h-11 min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none">
+                  <select aria-label={copy.allGenres} value={genre} onChange={(event) => selectGenre(event.target.value)} className="min-h-11 min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none">
                     <option value="">{copy.allGenres}</option>
-                    {genres.map((item) => <option key={item} value={item}>{item}</option>)}
+                    {UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, lang)}</option>)}
                   </select>
                   <button type="button" role="switch" aria-checked={lowEndOnly} onClick={() => setLowEndOnly((value) => !value)} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${lowEndOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'}`}>
                     <span className={`h-2 w-2 rounded-full ${lowEndOnly ? 'bg-[var(--accent)] shadow-[0_0_10px_var(--accent-soft)]' : 'bg-[var(--text-tertiary)]'}`} />{copy.lowEnd}

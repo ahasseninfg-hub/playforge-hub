@@ -24,6 +24,8 @@ import {
   useDeveloperPublishedGame,
 } from '../components/DeveloperGameInteractions';
 import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
+import { DeveloperGameRankNotice } from '../components/DeveloperGameRankNotice';
+import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
 import {
   createStorefrontLink,
   STOREFRONT_DEFINITIONS,
@@ -314,7 +316,7 @@ export const PcGameDetailPage: React.FC = () => {
             </button>
             <div className="flex flex-1 flex-col gap-3 pb-1">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[var(--text-secondary)]">
-                <span className="font-semibold text-[var(--accent)]">{sourceLabel}</span><span>·</span><span>{game.genre || (isArabic ? 'ألعاب PC' : 'PC Games')}</span>
+                <span className="font-semibold text-[var(--accent)]">{sourceLabel}</span><span>·</span><span>{getUnifiedCategoryLabel(game.genre, lang)}</span>
                 {game.rating !== undefined && <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" />{game.rating.toFixed(1)}</span>}
                 {game.releaseDate && <span>· {game.releaseDate}</span>}
               </div>
@@ -357,6 +359,7 @@ export const PcGameDetailPage: React.FC = () => {
                   onClick={() => void savedGames.toggleSavedGame({ catalog: 'pc_official', slug: game.slug, title, coverUrl: game.coverUrl })}
                 />}
               </div>
+              {developerGame && <DeveloperGameRankNotice submissionId={developerGame.id} />}
             </div>
           </div>
         </section>
@@ -412,7 +415,7 @@ export const PcGameDetailPage: React.FC = () => {
             <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5">
               <h2 className="mb-3 font-display text-lg font-bold">{isArabic ? 'تفاصيل اللعبة' : 'Game details'}</h2>
               <dl className="space-y-3 text-sm">
-                <div><dt className="text-xs text-[var(--text-tertiary)]">{isArabic ? 'النوع' : 'Genre'}</dt><dd className="mt-1 font-semibold">{game.genre || '—'}</dd></div>
+                <div><dt className="text-xs text-[var(--text-tertiary)]">{isArabic ? 'التصنيف' : 'Category'}</dt><dd className="mt-1 font-semibold">{getUnifiedCategoryLabel(game.genre, lang)}</dd></div>
                 {game.releaseDate && <div><dt className="text-xs text-[var(--text-tertiary)]">{isArabic ? 'تاريخ الإصدار' : 'Release date'}</dt><dd className="mt-1 font-semibold">{game.releaseDate}</dd></div>}
                 <div><dt className="text-xs text-[var(--text-tertiary)]">{isArabic ? 'المصدر' : 'Source'}</dt><dd className="mt-1 font-semibold">{sourceLabel}</dd></div>
               </dl>

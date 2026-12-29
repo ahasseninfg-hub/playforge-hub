@@ -172,4 +172,36 @@ describe('Admin PC catalog data provider', () => {
       rating: 4.9,
     });
   });
+
+  it('keeps developer submission overrides out of the admin-curated Web catalog', async () => {
+    const curatedWebGame: ExternalGame = {
+      id: 'web-curated-1', slug: 'curated-game', title_ar: 'لعبة مختارة', title_en: 'Curated game',
+      summary_ar: 'وصف', summary_en: 'Description', guide_ar: '', guide_en: '', tips_ar: [], tips_en: [], controls_json: [],
+      external_url: 'https://curated.example/game', platform: 'web', genre: 'Arcade', genres: ['Arcade'],
+      cover_url: 'https://curated.example/cover.png', screenshots: [], tags: [], created_at: '2026-01-01', rating: 4,
+    };
+    const developerOverride: ManagedGame = {
+      ...managedPcGame, id: 'developer-managed-1', catalog: 'web_arcade', slug: 'developer-submission',
+      title_en: 'Developer game', payload: { developerSubmissionId: 'submission-1' },
+    };
+    vi.mocked(mocks.getWebArcadeCatalog).mockResolvedValue([curatedWebGame]);
+    mockManagedRows([developerOverride]);
+
+    const games = await dataProvider.listExternalGames();
+
+    expect(games.map((game) => game.slug)).toEqual(['curated-game']);
+  });
+
+  it('does not expose developer submissions in the admin-curated PC management list', async () => {
+    const developerOverride: ManagedGame = {
+      ...managedPcGame, id: 'developer-managed-pc-1', slug: 'developer-pc-game',
+      payload: { developerSubmissionId: 'submission-pc-1' },
+    };
+    mockManagedRows([developerOverride]);
+
+    const entries = await dataProvider.listOfficialPcGamesForAdmin();
+
+    expect(entries.some(({ game }) => game.id === developerOverride.id)).toBe(false);
+    expect(entries.map(({ game }) => game.slug)).toEqual([staticPcGame.slug]);
+  });
 });

@@ -7,9 +7,16 @@ import { en } from '../i18n/en';
 import type { DeveloperPublishedGame } from '../types';
 import { DeveloperGamesPage } from './DeveloperGamesPage';
 
-const serviceMocks = vi.hoisted(() => ({ listDeveloperPublishedGames: vi.fn() }));
+const serviceMocks = vi.hoisted(() => ({
+  listDeveloperPublishedGames: vi.fn(),
+  getDeveloperGameLikeCounts: vi.fn().mockResolvedValue({ 'submission-id': 0 }),
+}));
 
 vi.mock('../services/gameSubmissionService', () => serviceMocks);
+vi.mock('../services/developerGameEngagementService', () => ({
+  getDeveloperGameLikeCounts: serviceMocks.getDeveloperGameLikeCounts,
+  DEVELOPER_GAME_LIKES_UPDATED_EVENT: 'playforge:developer-game-likes-updated',
+}));
 vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en', t: en }) }));
 
 function makeGame(overrides: Partial<DeveloperPublishedGame> = {}): DeveloperPublishedGame {

@@ -29,6 +29,7 @@ export interface MobileGame {
   mode: MobileGameMode;
   platforms: MobilePlatform[];
   genre: MobileGameGenre;
+  genreAliases?: string[];
   orientation: MobileOrientation;
   pricing: MobilePricing;
   offlinePlayable: boolean;
@@ -44,4 +45,5 @@ export interface MobileGame {
   estimated_duration?: string | null;
   featured?: boolean;
   hidden?: boolean;
+  developerSubmitted?: boolean;
 }

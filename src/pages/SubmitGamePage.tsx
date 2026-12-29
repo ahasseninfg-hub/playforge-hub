@@ -14,8 +14,7 @@ import { parseSafeSubmissionUrl, submissionPlatformFromQuery, validateGameSubmis
 import { formatGameSubmissionError } from '../utils/gameSubmissionErrors';
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, type OptionalGameDetails } from '../utils/gameDetails';
 import { getSubmissionContactEmail, listMyGameSubmissions, submitGameSubmission, uploadGameSubmissionCover } from '../services/gameSubmissionService';
-
-const PLATFORM_GENRES = ['Action', 'Adventure', 'Arcade', 'Battle Royale', 'Casual', 'Puzzle', 'Racing', 'RPG', 'Sports', 'Strategy'];
+import { getUnifiedCategoryLabel, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
 
 export const SubmitGamePage: React.FC = () => {
   const { lang, t } = useLanguage();
@@ -31,7 +30,7 @@ export const SubmitGamePage: React.FC = () => {
   const [titleAr, setTitleAr] = useState('');
   const [description, setDescription] = useState('');
   const [descriptionAr, setDescriptionAr] = useState('');
-  const [genre, setGenre] = useState('Arcade');
+  const [genre, setGenre] = useState('arcade_casual');
   const [tags, setTags] = useState('');
   const [gameUrl, setGameUrl] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
@@ -214,7 +213,7 @@ export const SubmitGamePage: React.FC = () => {
           <label className="text-sm font-semibold">{text('اسم اللعبة', 'Game title')}<input dir="ltr" required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
           <label className="text-sm font-semibold">{text('اسم المطور / الاستوديو', 'Developer / Studio')}<input dir="auto" required maxLength={80} value={developerName} onChange={(event) => setDeveloperName(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>
           <label className="text-sm font-semibold">{text('البريد للإشعارات', 'Notification email')}<input dir="ltr" required type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
-          <label className="text-sm font-semibold">{text('التصنيف', 'Genre')}<select value={genre} onChange={(event) => setGenre(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm">{PLATFORM_GENRES.map((item) => <option key={item}>{item}</option>)}</select></label>
+          <label className="text-sm font-semibold">{text('التصنيف', 'Category')}<select value={genre} onChange={(event) => setGenre(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm">{UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, lang)}</option>)}</select></label>
           <label className="text-sm font-semibold">{text('العنوان بالعربية (اختياري)', 'Arabic title (optional)')}<input dir="rtl" value={titleAr} onChange={(event) => setTitleAr(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>
           <label className="text-sm font-semibold">{text('وسوم، افصل بينها بفاصلة', 'Tags, comma separated')}<input dir="ltr" value={tags} onChange={(event) => setTags(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
         </div>

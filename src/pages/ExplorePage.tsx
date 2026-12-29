@@ -25,37 +25,21 @@ import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { CATALOG_UPDATED_EVENT, clearLiveCatalogCaches } from '../services/catalogInvalidation';
 import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
 import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
+import { getUnifiedCategoryLabel, legacyCategoryParam, normalizeUnifiedCategory, UNIFIED_CATEGORIES, type UnifiedCategoryKey } from '../utils/unifiedCategories';
 
 interface ExplorePageProps {
   showHero?: boolean;
 }
 
 const PAGE_SIZE = 24;
-const GENRES = [
-  'Magic & Fantasy',
-  '3D & RPG',
-  'Action',
-  'Puzzle',
-  'Strategy',
-  'Arcade',
-  'Platformer',
-  'Sci-Fi',
-] as const;
+const GENRES = UNIFIED_CATEGORIES.map(({ key }) => key);
 const DIFFICULTIES: DifficultyLevel[] = ['Easy', 'Medium', 'Hard', 'Variable'];
 
-type HomeCategoryTab =
-  | 'all'
-  | 'Magic & Fantasy'
-  | '3D & RPG'
-  | 'Action'
-  | 'Arcade'
-  | 'Puzzle'
-  | 'Strategy'
-  | 'Sci-Fi';
+type HomeCategoryTab = 'all' | UnifiedCategoryKey;
 
 function gameMatchesGenre(g: ExternalGame, targetGenre: string): boolean {
   if (targetGenre === 'ALL') return true;
-  return g.genre === targetGenre || Boolean(g.genres?.includes(targetGenre));
+  return normalizeUnifiedCategory(g.genre) === normalizeUnifiedCategory(targetGenre);
 }
 
 export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => {
@@ -72,10 +56,11 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const [freeGamesLoading, setFreeGamesLoading] = useState(true);
 
   const urlQuery = searchParams.get('q') ?? '';
-  const urlGenre = searchParams.get('genre') ?? 'ALL';
+  const urlGenre = legacyCategoryParam(searchParams.get('category') ?? searchParams.get('genre'));
+  const normalizedUrlGenre = urlGenre === 'all' ? 'ALL' : urlGenre;
 
   const [search, setSearch] = useState(urlQuery);
-  const [genre, setGenre] = useState(urlGenre || 'ALL');
+  const [genre, setGenre] = useState(normalizedUrlGenre);
   const [platform, setPlatform] = useState('ALL');
   const [difficulty, setDifficulty] = useState('ALL');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -87,12 +72,12 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
 
   useEffect(() => {
     setSearch(urlQuery);
-    setGenre(urlGenre || 'ALL');
+    setGenre(normalizedUrlGenre);
     if (urlQuery) {
       setPlatform('ALL');
       setDifficulty('ALL');
     }
-  }, [urlQuery, urlGenre]);
+  }, [urlQuery, normalizedUrlGenre]);
 
   useEffect(() => {
     let active = true;
@@ -160,7 +145,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       params.delete('q');
     }
     if (nextGenre && nextGenre !== 'ALL') {
-      params.set('genre', nextGenre);
+      params.set('genre', normalizeUnifiedCategory(nextGenre));
     } else {
       params.delete('genre');
     }
@@ -274,57 +259,15 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       externalGames.filter((g) => targetGenres.some((tg) => gameMatchesGenre(g, tg)));
 
     return [
-      {
-        id: 'magic-fantasy',
-        title: t.explore.shelves.magicFantasy,
-        subtitle: t.explore.shelves.magicFantasySub,
-        games: byGenre(['Magic & Fantasy']).slice(0, 12),
-        targetGenre: 'Magic & Fantasy',
-      },
-      {
-        id: '3d-rpg',
-        title: t.explore.shelves.rpg3d,
-        subtitle: t.explore.shelves.rpg3dSub,
-        games: byGenre(['3D & RPG']).slice(0, 12),
-        targetGenre: '3D & RPG',
-      },
-      {
-        id: 'action',
-        title: t.explore.shelves.action,
-        subtitle: t.explore.shelves.actionSub,
-        games: byGenre(['Action']).slice(0, 12),
-        targetGenre: 'Action',
-      },
-      {
-        id: 'arcade',
-        title: t.explore.shelves.arcade,
-        subtitle: t.explore.shelves.arcadeSub,
-        games: byGenre(['Arcade', 'Platformer']).slice(0, 12),
-        targetGenre: 'Arcade',
-      },
-      {
-        id: 'puzzle',
-        title: t.explore.shelves.puzzle,
-        subtitle: t.explore.shelves.puzzleSub,
-        games: byGenre(['Puzzle']).slice(0, 12),
-        targetGenre: 'Puzzle',
-      },
-      {
-        id: 'strategy',
-        title: t.explore.shelves.strategy,
-        subtitle: t.explore.shelves.strategySub,
-        games: byGenre(['Strategy']).slice(0, 12),
-        targetGenre: 'Strategy',
-      },
-      {
-        id: 'scifi',
-        title: t.explore.shelves.scifi,
-        subtitle: t.explore.shelves.scifiSub,
-        games: byGenre(['Sci-Fi']).slice(0, 12),
-        targetGenre: 'Sci-Fi',
-      },
+      ...UNIFIED_CATEGORIES.map((category) => ({
+        id: category.key,
+        title: getUnifiedCategoryLabel(category.key, lang),
+        subtitle: lang === 'ar' ? 'ألعاب مختارة من الكتالوج' : 'Curated games from the catalog',
+        games: byGenre([category.key]).slice(0, 12),
+        targetGenre: category.key,
+      })),
     ].filter((shelf) => shelf.games.length > 0);
-  }, [externalGames, t]);
+  }, [externalGames, lang]);
 
   const hasActiveFilter = Boolean(
     search.trim() || genre !== 'ALL' || platform !== 'ALL' || difficulty !== 'ALL' || favoritesOnly || localTwoPlayerOnly
@@ -362,13 +305,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
 
   const homeCategoryTabs: Array<{ id: HomeCategoryTab; label: string }> = [
     { id: 'all', label: t.home.categoryAll },
-    { id: 'Magic & Fantasy', label: t.genres['Magic & Fantasy'] },
-    { id: '3D & RPG', label: t.genres['3D & RPG'] },
-    { id: 'Action', label: t.genres.Action },
-    { id: 'Arcade', label: t.home.categoryRacing },
-    { id: 'Puzzle', label: t.genres.Puzzle },
-    { id: 'Strategy', label: t.genres.Strategy },
-    { id: 'Sci-Fi', label: t.genres['Sci-Fi'] },
+    ...UNIFIED_CATEGORIES.map(({ key }) => ({ id: key, label: getUnifiedCategoryLabel(key, lang) })),
   ];
 
   return (

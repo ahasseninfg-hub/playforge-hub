@@ -76,6 +76,7 @@ vi.mock('../services/developerRightsAdminService', () => ({
 }));
 vi.mock('../services/gameSubmissionService', () => ({
   countPendingGameSubmissions: mocks.countPendingGameSubmissions,
+  listDeveloperPublishedGames: vi.fn().mockResolvedValue([]),
   listGameSubmissionsForReview: mocks.listGameSubmissionsForReview,
   getSubmissionRoute: (platform: string, slug: string) => `/${platform}/${slug}`,
   updateGameSubmission: vi.fn(),

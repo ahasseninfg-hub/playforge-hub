@@ -6,6 +6,10 @@ import { getPcGameCatalog, clearCatalogCaches } from './catalogService';
 import { getMobileGameCatalog, clearMobileGameCatalogCache } from './mobileGameService';
 import { mergeVisiblePcGameCatalog } from '../utils/pcGameCatalog';
 import type { HeroCatalogGame } from '../utils/gameHeroPlacements';
+import { isDeveloperSubmittedManagedGame } from '../utils/catalogSeparation';
+import { listDeveloperPublishedGames } from './gameSubmissionService';
+import type { DeveloperPublishedGame } from '../types';
+import { isSafeDeveloperGameRoute } from '../utils/developerGameDestination';
 
 const webHeroGame = (game: ExternalGame): HeroCatalogGame => ({
   id: game.id,
@@ -58,7 +62,31 @@ const mobileHeroGame = (game: MobileGame): HeroCatalogGame => ({
   playUrl: game.officialLinks.webPlay || game.officialLinks.googlePlay || game.officialLinks.appStore,
   route: `/mobile-games/${encodeURIComponent(game.slug)}`,
   hidden: game.hidden,
+  developerSubmitted: game.developerSubmitted,
 });
+
+const developerHeroGame = (game: DeveloperPublishedGame, hiddenSlugs: ReadonlyMap<string, ReadonlySet<string>>): HeroCatalogGame | null => {
+  const route = game.published_route;
+  if (typeof route !== 'string' || !isSafeDeveloperGameRoute(route, game.platform)) return null;
+  const catalog = game.platform === 'web' ? 'web_arcade' : game.platform === 'pc' ? 'pc_official' : 'mobile_official';
+  const routeParts = route.split('/').filter(Boolean);
+  const slug = routeParts[routeParts.length - 1] ?? game.id;
+  return {
+    id: game.published_game_id ?? game.id,
+    catalog,
+    slug,
+    titleEn: game.title,
+    titleAr: typeof game.platform_meta.title_ar === 'string' ? game.platform_meta.title_ar : game.title,
+    summaryEn: game.description,
+    summaryAr: typeof game.platform_meta.summary_ar === 'string' ? game.platform_meta.summary_ar : game.description,
+    coverUrl: game.cover_image_url,
+    genre: game.genre,
+    tags: game.tags,
+    route,
+    hidden: hiddenSlugs.get(catalog)?.has(slug) ?? false,
+    developerSubmitted: true,
+  };
+};
 
 export async function listLiveHeroCatalogGames(forceRefresh = false): Promise<HeroCatalogGame[]> {
   if (forceRefresh) {
@@ -66,17 +94,18 @@ export async function listLiveHeroCatalogGames(forceRefresh = false): Promise<He
     clearMobileGameCatalogCache();
   }
 
-  const [webResult, pcCatalogResult, pcManagedResult, hiddenResult, mobileResult] = await Promise.allSettled([
+  const [webResult, pcCatalogResult, pcManagedResult, hiddenResult, mobileResult, developerResult] = await Promise.allSettled([
     Promise.resolve().then(() => dataProvider.listExternalGames()),
     Promise.resolve().then(() => getPcGameCatalog(forceRefresh)),
     Promise.resolve().then(() => dataProvider.listVisibleOfficialPcGames()),
     Promise.resolve().then(() => dataProvider.listHiddenManagedGameSlugs()),
     Promise.resolve().then(() => getMobileGameCatalog(forceRefresh)),
+    Promise.resolve().then(() => listDeveloperPublishedGames()),
   ]);
 
   const webGames = webResult.status === 'fulfilled' ? webResult.value : [];
   const pcCatalog = pcCatalogResult.status === 'fulfilled' ? pcCatalogResult.value : [];
-  const pcManaged = pcManagedResult.status === 'fulfilled' ? pcManagedResult.value : [];
+  const pcManaged = pcManagedResult.status === 'fulfilled' ? pcManagedResult.value.filter((game) => !isDeveloperSubmittedManagedGame(game)) : [];
   if (hiddenResult.status === 'rejected') return [];
   const hiddenRows = hiddenResult.value;
   const hiddenSlugs = new Map<string, Set<string>>();
@@ -85,11 +114,13 @@ export async function listLiveHeroCatalogGames(forceRefresh = false): Promise<He
   }
   const hiddenPcSlugs = new Set(hiddenRows.filter((item) => item.catalog === 'pc_official').map((item) => item.slug));
   const pcGames = mergeVisiblePcGameCatalog(pcCatalog, pcManaged, hiddenPcSlugs);
-  const mobileGames = mobileResult.status === 'fulfilled' ? mobileResult.value : [];
+  const mobileGames = mobileResult.status === 'fulfilled' ? mobileResult.value.filter((game) => !game.developerSubmitted) : [];
+  const developerGames = developerResult.status === 'fulfilled' ? developerResult.value : [];
 
   return [
     ...webGames.filter((game) => !hiddenSlugs.get('web_arcade')?.has(game.slug)).map(webHeroGame),
     ...pcGames.map(pcHeroGame),
     ...mobileGames.filter((game) => !hiddenSlugs.get('mobile_official')?.has(game.slug)).map(mobileHeroGame),
+    ...developerGames.map((game) => developerHeroGame(game, hiddenSlugs)).filter((game): game is HeroCatalogGame => game !== null),
   ];
 }

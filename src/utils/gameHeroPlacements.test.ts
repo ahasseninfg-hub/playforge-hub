@@ -46,6 +46,18 @@ describe('game hero placement selection', () => {
     expect(result.games.map((game) => game.slug)).toEqual(['game-1']);
   });
 
+  it('excludes developer games from automatic fallback but allows explicit admin placement', () => {
+    const developerGame = { ...games[0], developerSubmitted: true };
+    const fallback = selectHeroGames([developerGame, ...games.slice(1)], [], 'homepage');
+    expect(fallback.games.some((game) => game.developerSubmitted)).toBe(false);
+
+    const explicit = selectHeroGames([developerGame], [
+      { catalog: developerGame.catalog, slug: developerGame.slug, placement: 'homepage', display_order: 1 },
+    ], 'homepage');
+    expect(explicit.fallback).toBe(false);
+    expect(explicit.games.map((game) => game.slug)).toEqual([developerGame.slug]);
+  });
+
   it('reorders only the matching catalog placement', () => {
     const placements: GameHeroPlacement[] = [
       { catalog: 'web_arcade', slug: 'game-1', placement: 'section', display_order: 10 },

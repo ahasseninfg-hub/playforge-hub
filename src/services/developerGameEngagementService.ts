@@ -7,6 +7,9 @@ export interface DeveloperGameEngagementSummary {
   liked: boolean;
 }
 
+export const DEVELOPER_GAME_LIKES_UPDATED_EVENT = 'playforge:developer-game-likes-updated';
+
+
 export interface DeveloperGameComment {
   id: string;
   game_submission_id: string;
@@ -60,6 +63,22 @@ export async function toggleDeveloperGameLike(submissionId: string): Promise<{
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return { likesCount: Number(row?.likes_count ?? 0), liked: row?.liked_by_viewer === true };
+}
+
+export async function getDeveloperGameLikeCounts(submissionIds: readonly string[]): Promise<Record<string, number>> {
+  if (submissionIds.length === 0) return {};
+  requireSupabase();
+  const counts: Record<string, number> = {};
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < submissionIds.length) {
+      const index = nextIndex++;
+      const id = submissionIds[index];
+      counts[id] = (await getDeveloperGameEngagementSummary(id)).likesCount;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, submissionIds.length) }, () => worker()));
+  return counts;
 }
 
 export async function listDeveloperGameComments(

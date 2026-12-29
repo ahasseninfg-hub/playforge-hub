@@ -31,6 +31,8 @@ import {
   useDeveloperPublishedGame,
 } from '../components/DeveloperGameInteractions';
 import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
+import { DeveloperGameRankNotice } from '../components/DeveloperGameRankNotice';
+import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
 
 function fromPublishedWebGame(game: DeveloperPublishedGame, slug: string, route: string): ExternalGame | null {
   if (game.platform !== 'web' || game.published_route !== route || !/^\/game\/[A-Za-z0-9_%.-]+$/.test(route)) {
@@ -257,7 +259,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                   {getPlatformLabel(externalGame.platform, lang)}
                 </span>
                 <span>·</span>
-                <span>{t.genres[externalGame.genre] ?? externalGame.genre}</span>
+                <span>{getUnifiedCategoryLabel(externalGame.genre, lang)}</span>
                 {externalGame.playtime_label && <><span>·</span><span>{formatPlaytimeLabel(externalGame.playtime_label, lang)}</span></>}
                 <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
                   <Star aria-hidden="true" className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" />
@@ -323,6 +325,7 @@ export const ExternalGameDetailPage: React.FC = () => {
                   })}
                 />
               </div>
+              {developerGame && <DeveloperGameRankNotice submissionId={developerGame.id} />}
               {launchUrl && (
                 <p className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                   <ExternalLink aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
