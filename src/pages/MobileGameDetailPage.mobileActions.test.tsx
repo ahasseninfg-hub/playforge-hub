@@ -70,15 +70,20 @@ describe('MobileGameDetailPage mobile parity', () => {
     const { container } = render(<MemoryRouter initialEntries={['/mobile-games/beamrun']}><Routes><Route path="/mobile-games/:slug" element={<MobileGameDetailPage />} /></Routes></MemoryRouter>);
 
     const title = await screen.findByRole('heading', { name: 'BeamRun (3D)' });
-    expect(title.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
+    expect(title.getAttribute('dir')).toBe('ltr');
+    expect(title.className).toContain('text-start');
+    expect(title.querySelector('bdi')?.getAttribute('dir')).toBe('ltr');
     expect(screen.getByText('A fast game.').getAttribute('dir')).toBe('auto');
     expect(container.textContent).not.toContain('play.google.com');
     expect(container.textContent).not.toContain('apps.apple.com');
     expect(container.textContent).toContain('Per store');
     expect(container.textContent).toContain('By CoderGenius72');
-    expect(container.querySelector('.aspect-square')).not.toBeNull();
-    expect(container.querySelector('img')?.className).toContain('object-contain');
-    expect(container.querySelector('img')?.className).not.toContain('object-cover');
+    expect(container.querySelector('.aspect-video')).not.toBeNull();
+    expect(container.querySelector('img')?.className).toContain('absolute inset-0 block h-full w-full max-w-none object-cover object-center');
+    expect(container.querySelector('img')?.getAttribute('loading')).toBe('eager');
+    expect(container.querySelector('img')?.className).not.toContain('object-contain');
+    expect(container.querySelector('main section')?.className).toContain('border-violet-500/25');
+    expect(container.querySelector('main section')?.className).toContain('from-[#1b1236]');
     expect(screen.getByRole('link', { name: 'All Mobile Games' }).getAttribute('href')).toBe('/mobile-games');
 
     const favorite = screen.getByRole('button', { name: 'Add to favorites' });
@@ -106,5 +111,8 @@ describe('MobileGameDetailPage mobile parity', () => {
     expect(container.textContent).toContain('متصفح فوري');
     expect(container.textContent).not.toContain('See official store');
     expect(screen.getByText('وصف اللعبة').getAttribute('dir')).toBe('auto');
+    const title = container.querySelector('h1')!;
+    expect(title.getAttribute('dir')).toBe('rtl');
+    expect(title.className).toContain('text-start');
   });
 });

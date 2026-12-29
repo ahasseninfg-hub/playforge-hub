@@ -462,7 +462,7 @@ export const UserProfilePage: React.FC = () => {
             : game.platform === 'pc' ? 'PC' : (lang === 'ar' ? 'هاتف' : 'Mobile');
           return <article key={game.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-[var(--surface-container)] dark:border-white/10">
             {game.platform === 'mobile'
-              ? <MobileGameMedia src={game.cover_image_url} title={game.title} alt="" frameClassName="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950" />
+              ? <MobileGameMedia src={game.cover_image_url} title={game.title} alt="" frameClassName="relative aspect-video w-full overflow-hidden bg-[#150f29]" />
               : <div className="aspect-video bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950"><img src={game.cover_image_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /></div>}
             <div className="space-y-2 p-4">
               <div className="flex flex-wrap items-center gap-1.5">

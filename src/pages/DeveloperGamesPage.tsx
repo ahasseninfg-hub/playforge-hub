@@ -215,7 +215,7 @@ function DeveloperGameCard({ game, isArabic, text, likesCount, rank, isNewest = 
   const validCover = coverUrl?.href;
   return <article className="flex h-[34.5rem] w-[min(82vw,18rem)] min-w-0 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition-colors hover:border-violet-500/40">
     {game.platform === 'mobile'
-      ? <MobileGameMedia src={validCover} title={title} alt="" frameClassName="relative aspect-video w-full shrink-0 overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950" />
+      ? <MobileGameMedia src={validCover} title={title} alt="" frameClassName="relative aspect-video w-full shrink-0 overflow-hidden bg-[#150f29]" />
       : <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">{validCover && !imageFailed ? <img src={validCover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-violet-300"><Gamepad2 className="h-10 w-10" /></div>}</div>}
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex h-7 min-h-7 flex-nowrap items-center gap-1.5 overflow-hidden whitespace-nowrap">

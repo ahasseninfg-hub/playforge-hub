@@ -8,7 +8,6 @@ interface MobileGameMediaProps {
   frameClassName?: string;
   imageClassName?: string;
   loading?: 'lazy' | 'eager';
-  framing?: 'cover' | 'icon';
   children?: React.ReactNode;
 }
 
@@ -19,20 +18,16 @@ export const MobileGameMedia: React.FC<MobileGameMediaProps> = ({
   frameClassName = 'relative aspect-[16/10] w-full overflow-hidden',
   imageClassName = '',
   loading = 'lazy',
-  framing = 'cover',
   children,
 }) => {
   const [failed, setFailed] = useState(false);
-  const imageFrameClass = framing === 'icon'
-    ? 'absolute start-1/2 top-1/2 aspect-square h-[calc(100%-0.75rem)] w-auto max-w-[calc(100%-0.75rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl object-contain'
-    : 'absolute inset-0 h-full w-full object-cover object-center';
 
   useEffect(() => {
     setFailed(false);
   }, [src]);
 
   return (
-    <div className={`relative overflow-hidden bg-gradient-to-br from-violet-950/80 via-slate-950 to-indigo-950 ${frameClassName}`}>
+    <div className={`relative block overflow-hidden bg-[#150f29] ${frameClassName}`}>
       {src && !failed ? (
         <img
           src={src}
@@ -42,7 +37,7 @@ export const MobileGameMedia: React.FC<MobileGameMediaProps> = ({
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
-          className={`${imageFrameClass} ${imageClassName}`}
+          className={`absolute inset-0 block h-full w-full max-w-none object-cover object-center ${imageClassName}`}
         />
       ) : (
         <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-violet-200/75">

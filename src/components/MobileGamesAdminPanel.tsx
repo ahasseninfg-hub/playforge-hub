@@ -430,7 +430,7 @@ export const MobileGamesAdminPanel: React.FC<{ isArabic: boolean; canAdd: boolea
         const platformsLabel = game.platforms.map((platform) => platform === 'mobile_web' ? text('متصفح الهاتف', 'Mobile web') : platform).join(' · ');
         return <article key={game.slug} dir={isArabic ? 'rtl' : 'ltr'} className="min-w-0 space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
           <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
-            <MobileGameMedia src={game.coverUrl && isSafeAdminCoverUrl(game.coverUrl) ? game.coverUrl : null} title={game.title} alt={game.title} frameClassName="relative h-36 w-full shrink-0 overflow-hidden rounded-lg bg-[var(--surface-container-high)] sm:h-24 sm:w-40" />
+            <MobileGameMedia src={game.coverUrl && isSafeAdminCoverUrl(game.coverUrl) ? game.coverUrl : null} title={game.title} alt={game.title} frameClassName="relative h-36 w-full shrink-0 overflow-hidden rounded-lg bg-[#150f29] sm:h-24 sm:w-40" />
             <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
               <div className="min-w-0">
                 <h3 dir={isArabic ? 'rtl' : 'ltr'} className={`truncate text-sm font-bold sm:text-base ${isArabic ? 'text-right' : 'text-left'}`}>{game.title}</h3>

@@ -86,7 +86,7 @@ export const SavedGamesPanel: React.FC<SavedGamesPanelProps> = ({ games, loading
             const cardContent = (
               <>
                 {game.catalog === 'mobile_official'
-                  ? <MobileGameMedia src={game.coverUrl} title={title} alt={title} frameClassName="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-container-high)]" imageClassName="transition-transform duration-300 group-hover:scale-[1.03]" />
+                  ? <MobileGameMedia src={game.coverUrl} title={title} alt={title} frameClassName="relative aspect-[16/10] w-full overflow-hidden bg-[#150f29]" imageClassName="transition-transform duration-300 group-hover:scale-[1.03]" />
                   : <div className="aspect-[16/10] overflow-hidden bg-[var(--surface-container-high)]"><GameCoverImage src={game.coverUrl} title={title} alt={title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /></div>}
                 <div className="min-w-0 p-4">
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">

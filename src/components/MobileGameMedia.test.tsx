@@ -5,16 +5,17 @@ import { describe, expect, it } from 'vitest';
 import { MobileGameMedia } from './MobileGameMedia';
 
 describe('MobileGameMedia', () => {
-  it('keeps square app icons contained in a dark ambient frame', () => {
-    const { container } = render(<MobileGameMedia src="https://images.example/icon.webp" title="Icon" framing="icon" />);
+  it('renders every mobile game image as a full-bleed cover without sibling compression', () => {
+    const { container } = render(<MobileGameMedia src="https://images.example/icon.webp" title="Icon" />);
     const image = container.querySelector('img')!;
-    expect(image.className).toContain('object-contain');
-    expect(image.className).toContain('aspect-square');
-    expect(image.className).toContain('rounded-2xl');
-    expect(container.firstElementChild?.className).toContain('from-violet-950/80');
-    Object.defineProperties(image, { naturalWidth: { configurable: true, value: 512 }, naturalHeight: { configurable: true, value: 512 } });
+    expect(container.firstElementChild?.tagName).toBe('DIV');
+    expect(container.firstElementChild?.className).toContain('relative block overflow-hidden bg-[#150f29]');
+    expect(image.className).toContain('absolute inset-0 block h-full w-full max-w-none object-cover object-center');
+    expect(image.className).not.toContain('object-contain');
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
     fireEvent.load(image);
-    expect(image.className).toContain('object-contain');
+    expect(image.className).toContain('object-cover');
   });
 
   it('uses full-bleed cover framing by default and provides a fallback on image error', () => {
@@ -22,7 +23,7 @@ describe('MobileGameMedia', () => {
     const image = container.querySelector('img')!;
     expect(image.className).toContain('object-cover');
     expect(image.className).toContain('object-center');
-    expect(image.className).toContain('absolute inset-0 h-full w-full');
+    expect(image.className).toContain('absolute inset-0 block h-full w-full max-w-none');
     expect(container.firstElementChild?.className).not.toContain('backdrop-blur');
     fireEvent.error(image);
     expect(container.querySelector('img')).toBeNull();
