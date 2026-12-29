@@ -132,28 +132,11 @@ export const GameCarouselShelf: React.FC<GameCarouselShelfProps> = ({
   useEffect(() => {
     const el = trackRef.current;
     const onUserInteraction = () => cancelScrollAnimation();
-    const onWheel = (event: WheelEvent) => {
-      if (!snappyScroll) {
-        cancelScrollAnimation();
-        return;
-      }
-      cancelScrollAnimation();
-      if (Math.abs(event.deltaX) >= Math.abs(event.deltaY) || event.deltaY === 0 || !el) return;
-      const maxOffset = Math.max(0, el.scrollWidth - el.clientWidth);
-      const rtl = getComputedStyle(el).direction === 'rtl';
-      const currentOffset = getLogicalScrollOffset(el.scrollLeft, maxOffset, rtl);
-      const multiplier = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
-        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientWidth : 1;
-      const targetOffset = Math.max(0, Math.min(maxOffset, currentOffset + event.deltaY * multiplier));
-      if (targetOffset === currentOffset) return;
-      event.preventDefault();
-      el.scrollLeft = getPhysicalScrollLeft(targetOffset, maxOffset, rtl);
-      updateScrollEdges();
-    };
+    const onWheel = () => cancelScrollAnimation();
 
     if (el) {
       el.addEventListener('scroll', updateScrollEdges, { passive: true });
-      el.addEventListener('wheel', onWheel, { passive: false });
+      el.addEventListener('wheel', onWheel, { passive: true });
       el.addEventListener('touchstart', onUserInteraction, { passive: true });
       el.addEventListener('pointerdown', onUserInteraction, { passive: true });
       el.addEventListener('keydown', onUserInteraction);
@@ -175,7 +158,7 @@ export const GameCarouselShelf: React.FC<GameCarouselShelfProps> = ({
         el.removeEventListener('keydown', onUserInteraction);
       }
     };
-  }, [cancelScrollAnimation, snappyScroll, updateScrollEdges]);
+  }, [cancelScrollAnimation, updateScrollEdges]);
 
   useEffect(() => {
     updateScrollEdges();
@@ -272,7 +255,7 @@ export const GameCarouselShelf: React.FC<GameCarouselShelfProps> = ({
         <div
           ref={trackRef}
           dir={lang === 'ar' ? 'rtl' : 'ltr'}
-          className={`pf-carousel-track scrollbar-none flex items-stretch gap-5 overflow-x-auto pb-2 pt-1 ${snappyScroll ? 'snap-x snap-proximity scroll-auto touch-pan-x overscroll-x-contain [-webkit-overflow-scrolling:touch]' : 'snap-x snap-mandatory scroll-smooth'} ${reserveArrowSpace ? 'md:px-12' : ''}`}
+          className={`pf-carousel-track scrollbar-none flex items-stretch gap-5 overflow-x-auto overflow-y-hidden overscroll-x-contain overscroll-y-auto py-3 touch-auto ${snappyScroll ? 'snap-x snap-proximity scroll-auto [-webkit-overflow-scrolling:touch]' : 'snap-x snap-mandatory scroll-smooth'} ${reserveArrowSpace ? 'md:px-12' : ''}`}
         >
           {children}
         </div>

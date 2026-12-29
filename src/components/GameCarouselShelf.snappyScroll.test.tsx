@@ -30,7 +30,7 @@ function renderShelf(onRender?: () => void, snappyScroll = true, headerScrollCon
           snappyScroll={snappyScroll}
           headerScrollControls={headerScrollControls}
         >
-          {[0, 1, 2, 3].map((item) => <article key={item}>Card {item}</article>)}
+          {[0, 1, 2, 3].map((item) => <article key={item}>Card {item}<button type="button">Open card</button></article>)}
         </GameCarouselShelf>
       </Profiler>
     </MemoryRouter>,
@@ -101,7 +101,7 @@ describe('GameCarouselShelf snappy scrolling', () => {
 
     const nextButton = screen.getByRole('button', { name: 'Scroll forward' });
     expect(nextButton.parentElement).not.toBe(track);
-    expect(track.querySelector('button')).toBeNull();
+    expect(track.querySelector('[aria-label="Scroll forward"]')).toBeNull();
     fireEvent.click(nextButton);
     flushAnimation();
 
@@ -124,7 +124,7 @@ describe('GameCarouselShelf snappy scrolling', () => {
     expect(logicalOffset()).toBeCloseTo(firstOffset + 410, 0);
   });
 
-  it('cancels arrow animation when a user wheels the shelf and scrolls immediately', () => {
+  it('cancels arrow animation on wheel without preventing native vertical scrolling', () => {
     const { container } = renderShelf();
     const { track, logicalOffset } = configureTrack(container, false);
     act(() => flushFrame(0));
@@ -133,9 +133,41 @@ describe('GameCarouselShelf snappy scrolling', () => {
     act(() => flushFrame(1040));
     const beforeWheel = logicalOffset();
 
-    fireEvent.wheel(track, { deltaY: 20 });
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: 0, deltaY: 20 });
+    track.dispatchEvent(event);
     expect(track.dataset.scrollAnimating).toBe('false');
-    expect(logicalOffset()).toBe(beforeWheel + 20);
+    expect(event.defaultPrevented).toBe(false);
+    expect(logicalOffset()).toBe(beforeWheel);
+  });
+
+  it.each(['track', 'card', 'card button'] as const)('does not prevent or redirect pure vertical wheel input over the %s', (targetName) => {
+    const { container } = renderShelf();
+    const { track, logicalOffset } = configureTrack(container, false);
+    const target = targetName === 'track'
+      ? track
+      : targetName === 'card'
+        ? track.querySelector('article') as HTMLElement
+        : track.querySelector('button') as HTMLElement;
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: 0, deltaY: 72 });
+
+    target.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(logicalOffset()).toBe(0);
+  });
+
+  it('keeps shelf overflow and touch behavior horizontal without blocking vertical page scroll', () => {
+    const { container } = renderShelf();
+    const { track } = configureTrack(container, false);
+
+    expect(track.className).toContain('overflow-y-hidden');
+    expect(track.className).toContain('overscroll-x-contain');
+    expect(track.className).toContain('overscroll-y-auto');
+    expect(track.className).toContain('touch-auto');
+    expect(track.className).toContain('py-3');
+    expect(track.className).not.toContain('touch-pan-x');
+    expect(track.className).not.toContain('overflow-y-auto');
+    expect(track.className).not.toContain('overflow-y-scroll');
   });
 
   it('cancels arrow animation as soon as a touch gesture begins', () => {
