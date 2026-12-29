@@ -125,7 +125,7 @@ describe('/api/free-games', () => {
     const writer = responseWriter();
     await handler({ method: 'GET' }, writer.response);
     const body = writer.getBody() as {
-      liveGiveaways: Array<{ title: string; platforms: string[]; image: string; heroImage?: string }>;
+      liveGiveaways: Array<{ title: string; store: string | null; platforms: string[]; image: string; heroImage?: string }>;
       upcomingFreebies: Array<{ title: string; claimUrl: string; startDate: string | null; image: string; heroImage?: string }>;
       freeToPlayPc: Array<{ title: string; lowEndFriendly: boolean }>;
       sources: Record<string, { status: string }>;
@@ -143,7 +143,8 @@ describe('/api/free-games', () => {
     ]);
     expect(vi.mocked(fetch).mock.calls[0][0]).toContain('sort-by=date');
     const steamHighValue = body.liveGiveaways.find((game) => game.title === 'Steam High Value');
-    expect(steamHighValue?.platforms).toContain('Steam');
+    expect(steamHighValue?.store).toBe('Steam');
+    expect(steamHighValue?.platforms).toContain('PC');
     expect(steamHighValue).toMatchObject({
       image: 'https://cdn.example/steam-thumb.jpg',
       heroImage: 'https://cdn.example/steam-full.jpg',
@@ -160,6 +161,48 @@ describe('/api/free-games', () => {
       gamerpower: { status: 'ok' },
       epic: { status: 'ok' },
       freetogame: { status: 'ok' },
+    });
+  });
+
+  it('merges suffix-decorated GamerPower duplicates with direct Epic data instead of rendering two cards', async () => {
+    const exactEpicEnd = '2027-01-02T18:11:00.000Z';
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('gamerpower')) {
+        return new Response(JSON.stringify([{
+          id: 45,
+          title: 'The Survivalists (Epic Games) Giveaway',
+          worth: '$24.99',
+          platforms: 'Epic Games Store, Mobile',
+          end_date: '2027-01-02T00:00:00.000Z',
+          open_giveaway_url: 'https://www.gamerpower.com/open/the-survivalists',
+          description: 'Explore a rich survival adventure with friends.',
+        }]), { status: 200 });
+      }
+      if (url.includes('store-site-backend')) {
+        const game = epicGame('The Survivalists', 'the-survivalists');
+        game.description = 'The Survivalists';
+        const promotions = game.promotions as { promotionalOffers: Array<{ promotionalOffers: Array<Record<string, unknown>> }> };
+        promotions.promotionalOffers[0].promotionalOffers[0].endDate = exactEpicEnd;
+        return new Response(JSON.stringify({ data: { Catalog: { searchStore: { elements: [game] } } } }), { status: 200 });
+      }
+      return new Response('[]', { status: 200 });
+    }));
+
+    const writer = responseWriter();
+    await handler({ method: 'GET' }, writer.response);
+    const body = writer.getBody() as { liveGiveaways: Array<Record<string, unknown>> };
+    const survivalists = body.liveGiveaways.filter((game) => String(game.title).includes('Survivalists'));
+
+    expect(survivalists).toHaveLength(1);
+    expect(survivalists[0]).toMatchObject({
+      title: 'The Survivalists',
+      store: 'Epic Games',
+      platforms: ['Mobile', 'PC'],
+      claimUrl: 'https://store.epicgames.com/p/the-survivalists',
+      endDate: exactEpicEnd,
+      originalPrice: '$24.99',
+      description: 'Explore a rich survival adventure with friends.',
     });
   });
 

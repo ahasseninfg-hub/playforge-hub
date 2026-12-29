@@ -1,20 +1,7 @@
-export type FreeGamePlatform = 'Steam' | 'Epic Games' | 'GOG' | 'itch.io' | 'PC';
+import type { FreeGameOffer } from '../utils/freeGameNormalization';
 
-export interface FreeGameGiveaway {
-  id: string;
-  title: string;
-  image: string;
-  heroImage?: string;
-  platforms: FreeGamePlatform[];
-  worth: string | null;
-  originalPrice: string | null;
-  endDate: string | null;
-  claimUrl: string;
-  description: string;
-  source: 'gamerpower' | 'epic';
-  startDate?: string | null;
-  publishedAt?: string | null;
-}
+export type { FreeGamePlatform, FreeGameStore } from '../utils/freeGameNormalization';
+export type FreeGameGiveaway = FreeGameOffer;
 
 export interface FreeToPlayPcGame {
   id: string;
@@ -42,7 +29,7 @@ export interface FreeGamesData {
 }
 
 export const FREE_GAMES_CACHE_TTL_MS = 10 * 60 * 1000;
-const CACHE_STORAGE_KEY = 'playforge.free-games.cache.v1';
+const CACHE_STORAGE_KEY = 'playforge.free-games.cache.v2';
 let cachedData: { cachedAt: number; expiresAt: number; data: FreeGamesData } | null = null;
 let inFlightRequest: Promise<FreeGamesData> | null = null;
 

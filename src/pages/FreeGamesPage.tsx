@@ -16,33 +16,13 @@ import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveF
 import { getUnifiedCategoryLabel, legacyCategoryParam, legacyGenreMatchesCategory } from '../utils/unifiedCategories';
 import { UnifiedCategorySelect } from '../components/UnifiedCategorySelect';
 import { isDeveloperSubmittedManagedGame } from '../utils/catalogSeparation';
+import { cleanFreeGameTitle, extractFreeGameStoreAndPlatforms } from '../utils/freeGameNormalization';
+import { formatFreeGameCountdown, formatFreeGameDate, getFreeGameDescription } from '../utils/freeGamePresentation';
 
 type FreeGamesTab = 'live' | 'upcoming' | 'library';
 const INITIAL_VISIBLE_GAMES = 12;
 const LOAD_MORE_COUNT = 12;
 const EAGER_IMAGE_COUNT = 6;
-
-function formatCountdown(value: string | null, lang: 'ar' | 'en', now: number): string {
-  if (!value) return lang === 'ar' ? 'لفترة محدودة' : 'Limited time';
-  const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return lang === 'ar' ? 'موعد محدد' : 'Scheduled';
-  const minutes = Math.max(0, Math.floor((timestamp - now) / 60000));
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  if (lang === 'ar') return days > 0 ? `متبقي ${days} يوم و${hours} س` : `متبقي ${hours} س و${minutes % 60} د`;
-  return days > 0 ? `${days}d ${hours}h left` : `${hours}h ${minutes % 60}m left`;
-}
-
-function formatDate(value: string | null | undefined, lang: 'ar' | 'en'): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return null;
-  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
-}
 
 function safeClaimUrl(value: string): string | null {
   try {
@@ -88,7 +68,7 @@ function formatUpdatedAt(value: string | undefined, lang: 'ar' | 'en'): string |
   }).format(timestamp);
 }
 
-const GameArtwork: React.FC<{ src: string; title: string; eager: boolean }> = ({ src, title, eager }) => {
+const GameArtwork: React.FC<{ src: string; title: string; eager: boolean; overlay?: React.ReactNode }> = ({ src, title, eager, overlay }) => {
   const [loadedSrc, setLoadedSrc] = useState('');
   const [failedSrc, setFailedSrc] = useState('');
 
@@ -109,7 +89,7 @@ const GameArtwork: React.FC<{ src: string; title: string; eager: boolean }> = ({
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 z-10 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          className="absolute inset-0 z-10 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           onLoad={() => setLoadedSrc(src)}
           onError={() => setFailedSrc(src)}
         />
@@ -122,6 +102,7 @@ const GameArtwork: React.FC<{ src: string; title: string; eager: boolean }> = ({
           <Gamepad2 className="h-10 w-10 text-[var(--accent)] opacity-50" />
         </div>
       )}
+      {overlay}
     </div>
   );
 };
@@ -134,43 +115,69 @@ const GiveawayCard: React.FC<{
   upcoming?: boolean;
 }> = ({ game, lang, now, eager, upcoming = false }) => {
   const text = lang === 'ar'
-    ? { free: 'مجاني 100%', claim: 'احصل عليها مجاناً', view: 'عرض اللعبة', starts: 'يبدأ', ends: 'ينتهي', upcoming: 'قريباً', endingSoon: 'ينتهي قريباً', unavailable: 'الرابط غير متاح' }
-    : { free: 'FREE', claim: 'Claim Free', view: 'View Offer', starts: 'يبدأ', ends: 'ينتهي', upcoming: 'UPCOMING', endingSoon: 'Ending Soon', unavailable: 'Link unavailable' };
+    ? { free: 'مجاني 100%', claim: 'احصل عليها مجاناً', view: 'عرض اللعبة', starts: 'يبدأ', ends: 'ينتهي', upcoming: 'قريباً', endingSoon: 'ينتهي قريباً', limitedTime: 'لفترة محدودة', unavailable: 'الرابط غير متاح' }
+    : { free: 'FREE', claim: 'Claim Free', view: 'View Offer', starts: 'Starts', ends: 'Ends', upcoming: 'UPCOMING', endingSoon: 'Ending Soon', limitedTime: 'Limited time', unavailable: 'Link unavailable' };
+  const displayTitle = cleanFreeGameTitle(game.title);
+  const metadata = extractFreeGameStoreAndPlatforms({
+    store: game.store,
+    platforms: game.platforms,
+    title: game.rawTitle || game.title,
+    url: game.claimUrl,
+  });
+  const store = game.store ?? metadata.store;
+  const platforms = metadata.platforms.length ? metadata.platforms : game.platforms;
+  const description = getFreeGameDescription({ ...game, title: displayTitle, store }, lang);
   const date = upcoming ? game.startDate ?? null : game.endDate;
-  const dateLabel = formatDate(date, lang);
+  const dateLabel = formatFreeGameDate(date, lang);
   const claimUrl = safeClaimUrl(game.claimUrl);
   const endTimestamp = dateTimestamp(game.endDate);
   const endingSoon = !upcoming && endTimestamp !== null && endTimestamp > now && endTimestamp - now <= 72 * 60 * 60 * 1000;
+  const countdown = dateLabel ? formatFreeGameCountdown(date, lang, now) : '';
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] shadow-lg shadow-black/5 transition-[transform,border-color] hover:-translate-y-1 hover:border-[var(--accent)]">
-      <GameArtwork src={game.image} title={game.title} eager={eager} />
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <div className="mb-3 flex min-h-7 flex-nowrap items-center gap-1.5 overflow-hidden">
-          <span className="shrink-0 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{text.free}</span>
-          <div className="flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-hidden">
-            {game.platforms.map((platform) => (
-              <span key={platform} className="shrink-0 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
-                {platform}
-              </span>
-            ))}
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] shadow-lg shadow-black/5 transition-colors hover:border-[var(--accent)]">
+      <GameArtwork
+        src={game.image}
+        title={displayTitle}
+        eager={eager}
+        overlay={(
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2">
+            <span className="shrink-0 rounded-full border border-white/15 bg-slate-950/90 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm">{text.free}</span>
+            {endingSoon && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200/30 bg-slate-950/90 px-2.5 py-1 text-[10px] font-bold text-amber-100 shadow-sm"><Clock aria-hidden="true" className="h-3 w-3" />{text.endingSoon}</span>}
           </div>
-          {endingSoon && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/20 bg-amber-300/[0.07] px-2 py-1 text-[9px] font-bold text-amber-200"><Clock aria-hidden="true" className="h-3 w-3" />{text.endingSoon}</span>}
+        )}
+      />
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <div className="mb-3 flex min-h-[1.6rem] flex-nowrap items-center gap-1.5 overflow-hidden">
+          {store && <span title={store} className="shrink-0 whitespace-nowrap rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{store}</span>}
+          {platforms.length > 0 && <span dir="ltr" className="shrink-0 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">{platforms.join(' · ')}</span>}
         </div>
-        <div className="flex min-h-[3.5rem] items-start justify-between gap-3">
-          <h2 dir="auto" className="min-w-0 flex-1 break-words line-clamp-2 text-base font-bold leading-7 text-[var(--text-primary)]">{game.title}</h2>
+        <div className="flex min-h-[2.9rem] items-start justify-between gap-3">
+          <h2 dir="auto" className="min-w-0 flex-1 break-words line-clamp-2 text-base font-bold leading-[1.45rem] text-[var(--text-primary)]">{displayTitle}</h2>
           {upcoming && <span className="shrink-0 rounded-md border border-[var(--border-strong)] bg-[var(--surface-container-high)] px-2 py-1 text-[10px] font-bold text-[var(--accent)]">{text.upcoming}</span>}
         </div>
-        <p dir="auto" className="mt-2 line-clamp-2 min-h-10 break-words text-xs leading-5 text-[var(--text-secondary)]">{game.description}</p>
+        <p dir="auto" className="mt-2 line-clamp-2 min-h-[2.5rem] break-words text-xs leading-5 text-[var(--text-secondary)]">{description}</p>
         <div className="mt-auto flex flex-col gap-3 pt-4">
-          <div className="flex min-h-10 items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-3">
-            <span className="min-w-0 truncate text-[11px] text-[var(--text-tertiary)]">
-              {dateLabel ? <>{upcoming ? text.starts : text.ends} <bdi dir="ltr" className="tabular-nums">{dateLabel}</bdi></> : game.source === 'epic' ? 'Epic Games Store' : 'GamerPower'}
-            </span>
-            <span className="shrink-0 text-end">
-              {game.originalPrice && <span dir="ltr" className="block text-[11px] tabular-nums text-[var(--text-tertiary)] line-through">{game.originalPrice}</span>}
-              <span className="block text-xs font-extrabold text-[var(--accent)]">{formatCountdown(date, lang, now)}</span>
-            </span>
+          <div className="grid min-h-[3.75rem] grid-rows-[1.25rem_2.25rem] gap-1 border-t border-[var(--border-hairline)] pt-2">
+            <div className="flex min-w-0 items-center">
+              {game.originalPrice
+                ? <del dir="ltr" className="text-[11px] tabular-nums text-[var(--text-tertiary)]">{game.originalPrice}</del>
+                : <span aria-hidden="true" className="invisible block h-4 w-12" />}
+            </div>
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <span className="min-w-0 truncate text-[10px] leading-4 text-[var(--text-tertiary)]">
+                {dateLabel
+                  ? <>{upcoming ? text.starts : text.ends} <bdi dir={lang === 'ar' ? 'rtl' : 'ltr'} className="inline-block tabular-nums" style={{ unicodeBidi: 'isolate' }}>{dateLabel}</bdi></>
+                  : text.limitedTime}
+              </span>
+              {countdown
+                ? <span className="shrink-0 text-end text-[10px] font-extrabold leading-4 text-[var(--accent)]" dir={lang === 'ar' ? 'rtl' : 'ltr'} style={{ unicodeBidi: 'isolate' }}>
+                    {countdown.split(/(\d+)/g).map((part, index) => /^\d+$/.test(part)
+                      ? <bdi key={`${part}-${index}`} dir="ltr" className="tabular-nums">{part}</bdi>
+                      : <React.Fragment key={`${part}-${index}`}>{part}</React.Fragment>)}
+                  </span>
+                : <span aria-hidden="true" className="invisible block h-4 w-16 shrink-0" />}
+            </div>
           </div>
           {claimUrl ? (
             <a href={claimUrl} target="_blank" rel="noopener noreferrer" className="btn-tactile inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-bold text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]">
@@ -201,7 +208,7 @@ interface PcLibraryEntry {
 
 const PcLibraryCard: React.FC<{ game: PcLibraryEntry; lang: 'ar' | 'en'; eager: boolean }> = ({ game, lang, eager }) => (
   <Link to={`/pc-game/${encodeURIComponent(game.slug)}`} className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition hover:-translate-y-1 hover:border-[var(--accent)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] transition-colors hover:border-[var(--accent)]">
       <GameArtwork src={game.image} title={game.title} eager={eager} />
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-3">
@@ -418,17 +425,20 @@ export const FreeGamesPage: React.FC = () => {
   ];
 
   const allGiveaways = activeFreeTab === 'upcoming' ? data?.upcomingFreebies ?? [] : data?.liveGiveaways ?? [];
-  const availablePlatforms = Array.from(new Set(allGiveaways
-    .filter((game) => !isExpired(game, now))
-    .flatMap((game) => game.platforms))).sort((a, b) => a.localeCompare(b));
+  const availablePlatforms = Array.from(new Set(
+    allGiveaways
+      .filter((game) => !isExpired(game, now))
+      .flatMap((game) => [game.store, ...game.platforms])
+      .filter((value): value is NonNullable<typeof value> => value !== null),
+  )).sort((a, b) => a.localeCompare(b));
   const filteredGiveaways = sortGiveaways(allGiveaways.filter((game) => {
     if (isExpired(game, now)) return false;
     const startDate = dateTimestamp(game.startDate);
     if (activeFreeTab === 'upcoming' && startDate !== null && startDate <= now) return false;
     if (activeFreeTab === 'live' && startDate !== null && startDate > now) return false;
-    if (selectedPlatform && !game.platforms.includes(selectedPlatform as FreeGameGiveaway['platforms'][number])) return false;
+    if (selectedPlatform && game.store !== selectedPlatform && !game.platforms.some((platform) => platform === selectedPlatform)) return false;
     const query = search.trim().toLocaleLowerCase();
-    return !query || `${game.title} ${game.description} ${game.platforms.join(' ')}`.toLocaleLowerCase().includes(query);
+    return !query || `${game.title} ${game.rawTitle} ${game.description} ${game.store ?? ''} ${game.platforms.join(' ')}`.toLocaleLowerCase().includes(query);
   }), sortOrder);
   const activeGameCount = activeFreeTab === 'library' ? filteredGames.length : filteredGiveaways.length;
   const activeOfferCount = (data?.liveGiveaways ?? []).filter((game) => !isExpired(game, now)).length;

@@ -1,3 +1,10 @@
+import {
+  cleanFreeGameTitle,
+  deduplicateFreeGameOffers,
+  extractFreeGameStoreAndPlatforms,
+  type FreeGameOffer,
+} from '../src/utils/freeGameNormalization.ts';
+
 interface FreeGamesRequest {
   method?: string;
 }
@@ -9,23 +16,7 @@ interface FreeGamesResponseWriter {
 }
 
 type UnknownRecord = Record<string, unknown>;
-type FreeGamePlatform = 'Steam' | 'Epic Games' | 'GOG' | 'itch.io' | 'PC';
-
-interface Giveaway {
-  id: string;
-  title: string;
-  image: string;
-  heroImage: string;
-  platforms: FreeGamePlatform[];
-  worth: string | null;
-  originalPrice: string | null;
-  endDate: string | null;
-  claimUrl: string;
-  description: string;
-  source: 'gamerpower' | 'epic';
-  startDate?: string | null;
-  publishedAt?: string | null;
-}
+type Giveaway = FreeGameOffer;
 
 interface FreeToPlayGame {
   id: string;
@@ -89,36 +80,33 @@ async function fetchJson(url: string): Promise<unknown> {
   return response.json() as Promise<unknown>;
 }
 
-function parsePlatforms(value: unknown): FreeGamePlatform[] {
-  const platforms: FreeGamePlatform[] = [];
-  const add = (platform: FreeGamePlatform) => {
-    if (!platforms.includes(platform)) platforms.push(platform);
-  };
-  for (const token of asString(value).split(/[,/|]+/).map((part) => part.trim().toLowerCase())) {
-    if (token.includes('steam')) add('Steam');
-    else if (token.includes('epic')) add('Epic Games');
-    else if (token === 'gog' || token.includes('gog.com')) add('GOG');
-    else if (token.includes('itch')) add('itch.io');
-    else if (token === 'pc' || token.includes('windows')) add('PC');
-  }
-  return platforms;
-}
-
 function mapGamerPower(value: unknown): Giveaway[] {
   if (!Array.isArray(value)) throw new Error('Invalid GamerPower response.');
   return value.flatMap((entry: unknown) => {
     if (!isRecord(entry)) return [];
-    const title = asString(entry.title);
+    const rawTitle = asString(entry.title);
     const claimUrl = httpsUrl(entry.open_giveaway_url) || httpsUrl(entry.gamerpower_url);
-    const platforms = parsePlatforms(entry.platforms);
-    if (!title || !claimUrl || platforms.length === 0) return [];
+    const { store, platforms } = extractFreeGameStoreAndPlatforms({
+      store: entry.store,
+      store_name: entry.store_name,
+      storeName: entry.storeName,
+      distribution: entry.distribution,
+      platforms: entry.platforms,
+      platform: entry.platform,
+      operating_systems: entry.operating_systems,
+      title: rawTitle,
+      url: claimUrl,
+    });
+    if (!rawTitle || !claimUrl || platforms.length === 0) return [];
     const worth = asString(entry.worth) || null;
     const image = httpsUrl(entry.thumbnail) || httpsUrl(entry.image);
     return [{
-      id: asString(entry.id) || title,
-      title,
+      id: asString(entry.id) || rawTitle,
+      title: cleanFreeGameTitle(rawTitle),
+      rawTitle,
       image,
       heroImage: httpsUrl(entry.image) || image,
+      store,
       platforms,
       worth,
       originalPrice: worth,
@@ -200,7 +188,7 @@ function mapEpicPromotion(game: EpicCatalogGame, offer: UnknownRecord, upcoming:
   const rawTitle = asString(game.title);
   if (!rawTitle) return null;
   const mystery = isMysteryGame(rawTitle);
-  const title = mystery ? 'Mystery Game' : rawTitle;
+  const title = mystery ? 'Mystery Game' : cleanFreeGameTitle(rawTitle);
   const discount = isRecord(offer.discountSetting) ? offer.discountSetting : null;
   const price = isRecord(game.price) ? game.price : null;
   const totalPrice = price && isRecord(price.totalPrice) ? price.totalPrice : null;
@@ -212,52 +200,23 @@ function mapEpicPromotion(game: EpicCatalogGame, offer: UnknownRecord, upcoming:
   const startDate = asString(offer.startDate) || null;
   const originalPrice = epicPrice(game);
   const images = epicImages(game);
+  const { store, platforms } = extractFreeGameStoreAndPlatforms({ store: 'Epic Games', title: rawTitle, url: claimUrl });
   return {
     id: `${asString(game.id) || slug || title}-${startDate || 'offer'}`,
     title,
+    rawTitle,
     ...images,
-    platforms: ['Epic Games'],
+    store,
+    platforms,
     worth: originalPrice,
     originalPrice,
     endDate: asString(offer.endDate) || null,
     ...(upcoming ? { startDate } : {}),
     claimUrl,
-    description: asString(game.description) || 'Limited-time free game on the Epic Games Store.',
+    description: asString(game.description),
     source: 'epic',
     publishedAt: startDate,
   };
-}
-
-function normalizedTitle(title: string): string {
-  return title.normalize('NFKD').toLocaleLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, '');
-}
-
-function normalizedClaimUrl(value: string): string {
-  try {
-    const url = new URL(value);
-    url.search = '';
-    url.hash = '';
-    url.pathname = url.pathname.replace(/\/+$/, '');
-    return url.href.toLowerCase();
-  } catch {
-    return value.trim().toLowerCase();
-  }
-}
-
-function deduplicateGiveaways(games: Giveaway[]): Giveaway[] {
-  const seenIds = new Set<string>();
-  const seenUrls = new Set<string>();
-  const seenTitles = new Set<string>();
-  return games.filter((game) => {
-    const id = `${game.source}:${game.id.trim().toLowerCase()}`;
-    const url = normalizedClaimUrl(game.claimUrl);
-    const title = normalizedTitle(game.title);
-    if (!title || seenIds.has(id) || seenUrls.has(url) || seenTitles.has(title)) return false;
-    seenIds.add(id);
-    seenUrls.add(url);
-    seenTitles.add(title);
-    return true;
-  });
 }
 
 function mapEpic(value: unknown): { live: Giveaway[]; upcoming: Giveaway[] } {
@@ -275,7 +234,7 @@ function mapEpic(value: unknown): { live: Giveaway[]; upcoming: Giveaway[] } {
       if (mapped) upcoming.push(mapped);
     }
   }
-  return { live: deduplicateGiveaways(live), upcoming: deduplicateGiveaways(upcoming) };
+  return { live: deduplicateFreeGameOffers(live), upcoming: deduplicateFreeGameOffers(upcoming) };
 }
 
 function lowEndHeuristic(title: string, genre: string, description: string): boolean {
@@ -387,10 +346,9 @@ export default async function handler(
   const effectiveEpicUpcoming = epicMapped.status === 'ok' ? epic.upcoming : lastKnownGood?.epicUpcoming ?? [];
   const effectiveFreeToPlayPc = freeToGameMapped.status === 'ok' ? freeToPlayPc : lastKnownGood?.freeToPlayPc ?? [];
   const updatedAt = hasSuccess ? new Date().toISOString() : lastKnownGood?.updatedAt ?? new Date().toISOString();
-  const gamerPowerTitles = new Set(effectiveGamerPower.map((game) => normalizedTitle(game.title)));
-  const liveGiveaways = sortNewestGiveaways(filterLiveGiveaways(deduplicateGiveaways([
+  const liveGiveaways = sortNewestGiveaways(filterLiveGiveaways(deduplicateFreeGameOffers([
     ...effectiveGamerPower,
-    ...effectiveEpicLive.filter((game) => !gamerPowerTitles.has(normalizedTitle(game.title))),
+    ...effectiveEpicLive,
   ]), Date.now()));
   const upcomingFreebies = sortNewestGiveaways(filterUpcomingGiveaways(effectiveEpicUpcoming, Date.now()));
   const sources = {
@@ -420,9 +378,9 @@ export default async function handler(
   if (lastKnownGood) {
     response.status(200).json({
       updatedAt: lastKnownGood.updatedAt,
-      liveGiveaways: sortNewestGiveaways(filterLiveGiveaways(deduplicateGiveaways([
+      liveGiveaways: sortNewestGiveaways(filterLiveGiveaways(deduplicateFreeGameOffers([
         ...lastKnownGood.gamerPower,
-        ...lastKnownGood.epicLive.filter((game) => !lastKnownGood!.gamerPower.some((known) => normalizedTitle(known.title) === normalizedTitle(game.title))),
+        ...lastKnownGood.epicLive,
       ]), Date.now())),
       upcomingFreebies: sortNewestGiveaways(filterUpcomingGiveaways(lastKnownGood.epicUpcoming, Date.now())),
       freeToPlayPc: lastKnownGood.freeToPlayPc,

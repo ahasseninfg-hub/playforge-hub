@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FreeGamesPage } from './FreeGamesPage';
+import type { FreeGameStore } from '../utils/freeGameNormalization';
 
 const serviceMocks = vi.hoisted(() => ({
   getCachedFreeGamesData: vi.fn(),
@@ -25,8 +26,10 @@ function makeOffer(
   return {
     id,
     title,
+    rawTitle: title,
     image: 'https://images.example/game.webp',
-    platforms: [platform],
+    store: platform as FreeGameStore,
+    platforms: ['PC' as const],
     worth: '$19.99',
     originalPrice: '$19.99',
     startDate: null,
@@ -156,6 +159,68 @@ describe('FreeGamesPage', () => {
     expect(cards[0].querySelector('[dir="ltr"]')).toBeTruthy();
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
     expect(container.querySelector('a[href="https://store.example/safe"]')?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('cleans noisy display titles, localizes title-echo descriptions, separates store/platform badges, and keeps card baselines grounded', async () => {
+    serviceMocks.lang = 'ar';
+    const endDate = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    serviceMocks.getFreeGamesData.mockResolvedValue(makeData([
+      makeOffer('survivalists', 'The Survivalists (Epic Games) Giveaway', 'Epic Games', {
+        rawTitle: 'The Survivalists (Epic Games) Giveaway',
+        platforms: ['Mobile'],
+        description: 'The Survivalists',
+        endDate,
+        originalPrice: '$24.99',
+      }),
+    ]));
+    const { container } = renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'The Survivalists' })).toBeTruthy();
+    const card = screen.getByRole('article');
+    expect(within(card).getByText('Epic Games')).toBeTruthy();
+    expect(within(card).getByText('Mobile')).toBeTruthy();
+    expect(within(card).getByText('مجاني 100%')).toBeTruthy();
+    expect(within(card).getByText('ينتهي قريباً')).toBeTruthy();
+    expect(within(card).getByText('عرض مجاني لفترة محدودة على Epic Games.')).toBeTruthy();
+    expect(card.className).not.toContain('hover:-translate-y');
+    expect(Array.from(container.querySelectorAll('div')).some((element) => String(element.className).includes('grid-rows-[1.25rem_2.25rem]'))).toBe(true);
+  });
+
+  it('renders platform and date values without putting the ending-soon badge in the crowded store row', async () => {
+    serviceMocks.lang = 'ar';
+    serviceMocks.getFreeGamesData.mockResolvedValue(makeData([
+      makeOffer('exit-limbo', 'Exit Limbo: Opening (IndieGala) Giveaway', 'IndieGala', {
+        store: 'IndieGala',
+        platforms: ['PC'],
+        rawTitle: 'Exit Limbo: Opening (IndieGala) Giveaway',
+        endDate: '2026-12-31T23:59:00.000Z',
+      }),
+    ]));
+    const { container } = renderPage();
+
+    const card = await screen.findByRole('article');
+    expect(within(card).getByRole('heading', { name: 'Exit Limbo: Opening' })).toBeTruthy();
+    expect(within(card).getByText('IndieGala')).toBeTruthy();
+    expect(within(card).getByText('PC')).toBeTruthy();
+    expect(container.querySelector('[dir="rtl"][style*="unicode-bidi"]')?.textContent).toContain('31 ديسمبر 2026');
+  });
+
+  it('shows a single limited-time label and reserves the price slot when price and expiry are missing', async () => {
+    serviceMocks.lang = 'en';
+    serviceMocks.getFreeGamesData.mockResolvedValue(makeData([
+      makeOffer('unknown-date', 'No Price Game', 'Steam', {
+        description: 'No Price Game',
+        originalPrice: null,
+        endDate: null,
+      }),
+    ]));
+    const { container } = renderPage();
+    const card = await screen.findByRole('article');
+
+    expect(within(card).getByText('Limited time')).toBeTruthy();
+    expect(within(card).queryByText(/left$/)).toBeNull();
+    expect(Array.from(container.querySelectorAll('div')).some((element) => String(element.className).includes('grid-rows-[1.25rem_2.25rem]'))).toBe(true);
+    expect(within(card).getByText('Limited-time free offer on Steam.')).toBeTruthy();
   });
 
   it('keeps cached offers visible through a failed background refresh and refreshes on tab focus', async () => {

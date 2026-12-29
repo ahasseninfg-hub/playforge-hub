@@ -69,7 +69,7 @@ describe('freeGamesService', () => {
     await getFreeGamesData();
     clearFreeGamesCache();
 
-    window.localStorage.setItem('playforge.free-games.cache.v1', JSON.stringify({ cachedAt: Date.now() - FREE_GAMES_CACHE_TTL_MS - 1, data: sampleData }));
+    window.localStorage.setItem('playforge.free-games.cache.v2', JSON.stringify({ cachedAt: Date.now() - FREE_GAMES_CACHE_TTL_MS - 1, data: sampleData }));
 
     expect(getCachedFreeGamesData()).toMatchObject({ ...sampleData, stale: true });
   });
