@@ -15,13 +15,15 @@ import { SavedGameButton } from '../components/SavedGameButton';
 import { getPlatformLabel } from '../config/platforms';
 import { useLanguage } from '../contexts/LanguageContext';
 import { dataProvider } from '../services/dataProvider';
+import { getDeveloperPublishedGameByRoute } from '../services/gameSubmissionService';
 import { useSavedGames } from '../hooks/useSavedGames';
-import type { ExternalGame } from '../types';
+import type { DeveloperPublishedGame, ExternalGame } from '../types';
 import { useFavorites } from '../utils/favorites';
 import { formatPlaytimeLabel } from '../utils/formatPlaytimeLabel';
 import { getSimilarGamesForExternal } from '../utils/recommendations';
 import { getSafeExternalGameUrl } from '../utils/externalGameUrl';
 import { getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
+import { readOptionalGameDetails } from '../utils/gameDetails';
 import {
   DeveloperGameAttribution,
   DeveloperGameCommentsSection,
@@ -29,6 +31,51 @@ import {
   useDeveloperPublishedGame,
 } from '../components/DeveloperGameInteractions';
 import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
+
+function fromPublishedWebGame(game: DeveloperPublishedGame, slug: string, route: string): ExternalGame | null {
+  if (game.platform !== 'web' || game.published_route !== route || !/^\/game\/[A-Za-z0-9_%.-]+$/.test(route)) {
+    return null;
+  }
+
+  const metadata = game.platform_meta ?? {};
+  const optionalDetails = readOptionalGameDetails(metadata);
+  const metadataText = (key: string, fallback: string) => {
+    const value = metadata[key];
+    return typeof value === 'string' && value.trim() ? value : fallback;
+  };
+
+  return {
+    id: game.published_game_id || game.id,
+    slug,
+    title_en: game.title,
+    title_ar: metadataText('title_ar', game.title),
+    summary_en: metadataText('summary_en', game.description),
+    summary_ar: metadataText('summary_ar', game.description),
+    guide_en: '',
+    guide_ar: '',
+    tips_en: [],
+    tips_ar: [],
+    controls_json: [],
+    controls: optionalDetails.controls,
+    external_url: game.game_url,
+    platform: 'Web',
+    genre: game.genre,
+    genres: [game.genre],
+    ...(optionalDetails.difficulty ? { difficulty: optionalDetails.difficulty } : {}),
+    ...(optionalDetails.estimated_duration
+      ? { estimated_duration: optionalDetails.estimated_duration, playtime_label: optionalDetails.estimated_duration }
+      : {}),
+    cover_url: game.cover_image_url,
+    screenshots: [],
+    tags: Array.isArray(game.tags) ? game.tags : [],
+    created_at: game.created_at,
+    playMode: 'external',
+    category: 'browser',
+    allow_iframe: false,
+    embeddable: false,
+    rating: typeof metadata.rating === 'number' ? metadata.rating : 4.5,
+  };
+}
 
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -74,9 +121,19 @@ export const ExternalGameDetailPage: React.FC = () => {
 
     dataProvider.listExternalGames()
       .catch(() => [])
-      .then((games) => {
+      .then(async (games) => {
         if (!active) return;
-        const foundExt = games.find((game) => game.slug === slug) ?? null;
+        let foundExt = games.find((game) => game.slug === slug) ?? null;
+        if (!foundExt) {
+          try {
+            const route = `/game/${encodeURIComponent(slug)}`;
+            const publishedGame = await getDeveloperPublishedGameByRoute(route);
+            if (active && publishedGame) foundExt = fromPublishedWebGame(publishedGame, slug, route);
+          } catch {
+            // A missing public developer-game record should preserve the regular not-found state.
+          }
+        }
+        if (!active) return;
         setExternalGame(foundExt);
         setActiveShot(0);
 
