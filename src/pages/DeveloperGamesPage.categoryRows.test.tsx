@@ -56,10 +56,12 @@ describe('Developer Games category rows', () => {
     expect(within(older.closest('article') as HTMLElement).queryByText('1')).toBeNull();
     expect(within(popular.closest('article') as HTMLElement).getByText('10 likes')).toBeTruthy();
     expect(within(shelf as HTMLElement).getByRole('button', { name: 'View category' })).toBeTruthy();
-    expect((shelf as HTMLElement).querySelector('.pf-carousel-track')?.className).toContain('md:px-12');
+    expect((shelf as HTMLElement).querySelector('.pf-carousel-track')?.className).toContain('snap-proximity');
+    expect((shelf as HTMLElement).querySelector('.pf-carousel-track')?.className).toContain('items-stretch');
+    expect((older.closest('article') as HTMLElement).className).toContain('h-[34.5rem]');
   });
 
-  it('orders category shelves by latest approval and reorders after refreshed games arrive', async () => {
+  it('keeps action and adventure immediately after newest while other shelves follow latest approval', async () => {
     const newlyApproved = {
       ...games[0], id: 'new-action', title: 'New Action', published_route: '/game/new-action',
       published_game_id: 'new-action-row', created_at: '2026-12-31', approved_at: '2027-01-01',
@@ -69,7 +71,7 @@ describe('Developer Games category rows', () => {
 
     const puzzleHeading = await screen.findByRole('heading', { name: 'Puzzle & Brain' });
     const actionHeading = screen.getByRole('heading', { name: 'Action & Adventure' });
-    expect(puzzleHeading.compareDocumentPosition(actionHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actionHeading.compareDocumentPosition(puzzleHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     fireEvent(window, new Event('focus'));
     await waitFor(() => expect(mocks.listDeveloperPublishedGames).toHaveBeenCalledTimes(2));
@@ -91,6 +93,7 @@ describe('Developer Games category rows', () => {
     expect(await screen.findByRole('heading', { name: 'Newest Developer Games' })).toBeTruthy();
     expect(screen.queryByText('Older Action')).toBeNull();
     expect(await screen.findAllByText('Brain game')).toHaveLength(2);
+    expect(screen.queryByRole('heading', { name: 'Action & Adventure' })).toBeNull();
   });
 
   it('hides the newest shelf for a category selection and active search', async () => {

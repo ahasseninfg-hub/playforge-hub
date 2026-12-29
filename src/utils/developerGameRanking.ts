@@ -67,11 +67,13 @@ export function sortDeveloperGameCategoryRows<T extends { category: UnifiedCateg
     (latest, entry) => Math.max(latest, recencyValue(entry.game)),
     0,
   );
-  return [...rows].filter((row) => row.games.length > 0).sort((a, b) =>
-    latestTimestamp(b) - latestTimestamp(a)
-    || b.games.length - a.games.length
-    || a.category.localeCompare(b.category, 'en')
-  );
+  return [...rows].filter((row) => row.games.length > 0).sort((a, b) => {
+    if (a.category === 'action_adventure' && b.category !== 'action_adventure') return -1;
+    if (b.category === 'action_adventure' && a.category !== 'action_adventure') return 1;
+    return latestTimestamp(b) - latestTimestamp(a)
+      || b.games.length - a.games.length
+      || a.category.localeCompare(b.category, 'en');
+  });
 }
 
 export function rankDeveloperGames(

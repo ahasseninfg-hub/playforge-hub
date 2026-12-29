@@ -75,7 +75,7 @@ describe('developer games like ranking', () => {
     ]);
   });
 
-  it('moves the category with the newest game first, then breaks ties by size and category key', () => {
+  it('pins action and adventure first, then orders remaining categories by recency, size, and key', () => {
     const makeEntry = (id: string, category: RankedDeveloperGame['category'], approvedAt: string): RankedDeveloperGame => ({
       game: { ...game(id, category, '2026-01-01T00:00:00Z', id), approved_at: approvedAt },
       category,
@@ -90,11 +90,16 @@ describe('developer games like ranking', () => {
     ];
 
     expect(sortDeveloperGameCategoryRows(rows).map(({ category }) => category)).toEqual([
-      'puzzle_brain', 'sports_racing', 'action_adventure',
+      'action_adventure', 'puzzle_brain', 'sports_racing',
     ]);
     expect(sortDeveloperGameCategoryRows(rows.map((row) => row.category === 'sports_racing'
       ? { ...row, games: [makeEntry('sports-a', 'sports_racing', '2027-01-01T00:00:00Z'), ...row.games] }
-      : row)).map(({ category }) => category)[0]).toBe('sports_racing');
+      : row)).map(({ category }) => category)).toEqual([
+      'action_adventure', 'sports_racing', 'puzzle_brain',
+    ]);
+    expect(sortDeveloperGameCategoryRows(rows.map((row) => row.category === 'action_adventure'
+      ? { ...row, games: [] }
+      : row)).map(({ category }) => category)).toEqual(['puzzle_brain', 'sports_racing']);
   });
 
   it('gates counts below ten and formats visible English and Arabic plurals', () => {
