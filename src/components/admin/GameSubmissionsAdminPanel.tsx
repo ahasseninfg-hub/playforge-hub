@@ -14,10 +14,11 @@ import { isSafeAdminCoverUrl } from '../../utils/adminCoverUpload';
 import { validateGameSubmission } from '../../utils/gameSubmission';
 import { gameFromSubmission } from '../../utils/gameSubmissionPublish';
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../../utils/gameDetails';
-import { getSubmissionRoute, listGameSubmissionsForReview, updateGameSubmission } from '../../services/gameSubmissionService';
+import { getSubmissionRoute, listGameSubmissionsForReview, listSubmissionReferralSourcesForAdmin, updateGameSubmission } from '../../services/gameSubmissionService';
 import { previewGameSubmissionEmail, sendGameSubmissionEmail } from '../../services/featuredDeveloperGamesService';
 import { formatGameSubmissionError, getPendingCountAfterReview } from '../../utils/gameSubmissionErrors';
-import { getUnifiedCategoryLabel, normalizeUnifiedCategory, preserveLegacyGenreAsTag, UNIFIED_CATEGORIES } from '../../utils/unifiedCategories';
+import { normalizeUnifiedCategory, preserveLegacyGenreAsTag } from '../../utils/unifiedCategories';
+import { UnifiedCategorySelect } from '../UnifiedCategorySelect';
 import { createSubmissionDraftUpdates, filterGameSubmissions, getSubmissionEmailErrorMessage, getSubmissionFilterCounts, type SubmissionReviewPlatformFilter, type SubmissionReviewStatusFilter } from '../../utils/gameSubmissionReview';
 import { SubmissionLoadErrorBanner } from './GameSubmissionStatus';
 import { GameSubmissionActions } from './GameSubmissionActions';
@@ -25,6 +26,7 @@ import { GameSubmissionSummary } from './GameSubmissionSummary';
 import { OptionalGameDetailsFields } from './OptionalGameDetailsFields';
 import { DeveloperEmailComposer } from './DeveloperEmailComposer';
 import { getFeaturedEmailLanguage, type FeaturedDeveloperEmailPreview, type FeaturedEmailLanguage } from '../../utils/featuredDeveloperGames';
+import { getSubmissionReferralBreakdown, type SubmissionReferralSource } from '../../utils/submissionReferralSource';
 
 type StatusFilter = SubmissionReviewStatusFilter;
 type PlatformFilter = SubmissionReviewPlatformFilter;
@@ -49,6 +51,9 @@ export const GameSubmissionsAdminPanel: React.FC<{
   const [platform, setPlatform] = useState<PlatformFilter>('all');
   const [status, setStatus] = useState<StatusFilter>('pending');
   const [search, setSearch] = useState('');
+  const [referralFilter, setReferralFilter] = useState<SubmissionReferralSource | 'all'>('all');
+  const [showReferralBreakdown, setShowReferralBreakdown] = useState(false);
+  const [referralSourcesAvailable, setReferralSourcesAvailable] = useState<boolean | null>(null);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<GameSubmission | null>(null);
   const [editingMode, setEditingMode] = useState<EditingMode>('edit');
@@ -74,10 +79,18 @@ export const GameSubmissionsAdminPanel: React.FC<{
     setLoading(true);
     setLoadError(null);
     try {
-      const all = await listGameSubmissionsForReview();
+      const [all, referralResult] = await Promise.all([
+        listGameSubmissionsForReview(),
+        listSubmissionReferralSourcesForAdmin().catch(() => ({ sources: [], available: false })),
+      ]);
       if (requestVersion !== refreshVersion.current) return;
       const uniqueRows = [...new Map(all.map((item) => [item.id, item])).values()];
-      setRows(uniqueRows);
+      const sourcesBySubmission = new Map(referralResult.sources.map((source) => [source.submission_id, source]));
+      setRows(uniqueRows.map((item) => {
+        const source = sourcesBySubmission.get(item.id);
+        return { ...item, referral_source: source?.referral_source ?? null, referral_source_other: source?.referral_source_other ?? null };
+      }));
+      setReferralSourcesAvailable(referralResult.available);
       onPendingCountChange(uniqueRows.filter((item) => item.status === 'pending').length);
     } catch (error) {
       if (requestVersion !== refreshVersion.current) return;
@@ -100,12 +113,15 @@ export const GameSubmissionsAdminPanel: React.FC<{
     };
   }, [refresh, user?.id]);
 
-  const filtered = useMemo(() => filterGameSubmissions(rows, platform, status, search), [rows, platform, status, search]);
+  const filtered = useMemo(() => filterGameSubmissions(rows, platform, status, search)
+    .filter((item) => referralFilter === 'all' || item.referral_source === referralFilter), [rows, platform, status, search, referralFilter]);
   const filterCounts = useMemo(() => getSubmissionFilterCounts(rows, search), [rows, search]);
+  const referralBreakdown = useMemo(() => getSubmissionReferralBreakdown(rows), [rows]);
+  const referralSourceCount = referralBreakdown.totalResponses;
   const pageCount = Math.max(1, Math.ceil(filtered.length / 24));
   const visibleRows = filtered.slice((page - 1) * 24, page * 24);
 
-  useEffect(() => { setPage(1); }, [platform, status, search]);
+  useEffect(() => { setPage(1); }, [platform, status, search, referralFilter]);
   useEffect(() => { if (page > pageCount) setPage(pageCount); }, [page, pageCount]);
 
   const saveEdits = async () => {
@@ -127,7 +143,9 @@ export const GameSubmissionsAdminPanel: React.FC<{
     setSaving(true);
     try {
       const stored = await updateGameSubmission(draft.id, createSubmissionDraftUpdates(draft));
-      setRows((current) => current.map((item) => item.id === stored.id ? stored : item));
+      setRows((current) => current.map((item) => item.id === stored.id
+        ? { ...stored, referral_source: item.referral_source ?? null, referral_source_other: item.referral_source_other ?? null }
+        : item));
       setEditing(null);
       setPlatformMetaError('');
       const section = stored.platform === 'pc' ? 'pc_games' : stored.platform === 'mobile' ? 'mobile_games' : 'web_games';
@@ -301,10 +319,15 @@ export const GameSubmissionsAdminPanel: React.FC<{
         published_game_id: publishedId,
         published_route: publishedRoute,
       });
-      setRows((current) => current.map((row) => row.id === updated.id ? updated : row));
+      const updatedWithReferral = {
+        ...updated,
+        referral_source: item.referral_source ?? null,
+        referral_source_other: item.referral_source_other ?? null,
+      };
+      setRows((current) => current.map((row) => row.id === updated.id ? updatedWithReferral : row));
       onPendingCountChange(getPendingCountAfterReview(rows, updated.id, decision));
       setPlatformMetaError('');
-      const emailItem = { ...updated, review_note: savedReviewNote };
+      const emailItem = { ...updatedWithReferral, review_note: savedReviewNote };
       await sendSubmissionNotification(emailItem, decision, true);
       const section = item.platform === 'pc' ? 'pc_games' : item.platform === 'mobile' ? 'mobile_games' : 'web_games';
       void logAdminActivity({ section, action: decision === 'approved' ? 'create' : 'update', targetId: item.id, targetTitle: item.title, details: { submission: decision } });
@@ -348,6 +371,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
 
   const platformLabels: Record<GameSubmissionPlatform, [string, string]> = { pc: ['ألعاب PC', 'PC Games'], mobile: ['ألعاب الهاتف', 'Mobile Games'], web: ['ألعاب الويب', 'Web Games'] };
   const statusLabels: Record<StatusFilter, [string, string]> = { pending: ['قيد المراجعة', 'Pending'], approved: ['مقبولة', 'Approved'], rejected: ['مرفوضة', 'Rejected'], all: ['الكل', 'All'] };
+  const referralLabels: Record<SubmissionReferralSource, [string, string]> = { reddit: ['Reddit', 'Reddit'], discord: ['Discord', 'Discord'], itch_io: ['itch.io', 'itch.io'], other: ['منصة أخرى', 'Other'] };
   const inputClass = 'mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)] focus:outline-none text-base sm:text-sm';
   const platformOptions = (['pc', 'mobile', 'web'] as const).filter((value) => isOwner || scopes[PLATFORM_SCOPE[value]]);
   const emailComposer = editing && editingMode !== 'edit' ? <DeveloperEmailComposer
@@ -381,11 +405,34 @@ export const GameSubmissionsAdminPanel: React.FC<{
       <p>{text('صلاحية عرض موسعة: تظهر الطلبات من جميع المنصات، وتظل إجراءات التعديل والمراجعة والنشر متاحة فقط للمنصات المعيّنة لحسابك.', 'Expanded viewing access: submissions from all platforms are visible, while editing, review, and publishing remain limited to platforms assigned to your account.')}</p>
     </aside>}
 
-    <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1" role="group" aria-label={text('تصفية المنصة', 'Filter by platform')}>
+    <div className="scrollbar-none flex flex-wrap gap-2 pb-1" role="group" aria-label={text('تصفية المنصة', 'Filter by platform')}>
       {(['all', 'pc', 'mobile', 'web'] as const).map((value) => <button key={value} type="button" aria-pressed={platform === value} onClick={() => setPlatform(value)} className={`min-h-11 shrink-0 rounded-lg border px-3 text-xs font-bold ${platform === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}>
         <span className="inline-flex items-center gap-1.5">{value === 'all' ? text('الكل', 'All') : text(...platformLabels[value])}<span dir="ltr" className="inline-block font-mono tabular-nums">{filterCounts.platforms[value]}</span></span>
       </button>)}
+      <button type="button" aria-pressed={showReferralBreakdown} onClick={() => setShowReferralBreakdown((visible) => !visible)} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold ${showReferralBreakdown ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}>
+        {text('من أين أتى المطورون', 'Developer Sources')}<span dir="ltr" className="font-mono tabular-nums">{referralSourceCount}</span>
+      </button>
     </div>
+    {showReferralBreakdown && <section aria-label={text('مصادر المطورين', 'Developer sources breakdown')} className="space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div><h3 className="font-display font-bold">{text('من أين أتى المطورون', 'Where Developers Came From')}</h3><p className="mt-1 text-xs text-[var(--text-secondary)]">{text(`إجابات مسجلة: ${referralBreakdown.totalResponses} · لم يُحدد / قديم: ${referralBreakdown.withoutSource}`, `Recorded responses: ${referralBreakdown.totalResponses} · Unspecified / legacy: ${referralBreakdown.withoutSource}`)}</p></div>
+        <button type="button" onClick={() => setShowReferralBreakdown(false)} className="min-h-11 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold">{text('العودة للطلبات', 'Back to submissions')}</button>
+      </header>
+      {referralSourcesAvailable === false && <p role="status" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{text('تُعرض الإحالات بعد تطبيق ترحيل add_submission_referral_source.sql ومنح صلاحية مراجعة الطلبات.', 'Referral details appear after applying add_submission_referral_source.sql and granting submission-review access.')}</p>}
+      {referralSourcesAvailable && referralBreakdown.totalResponses === 0 && <p className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs text-[var(--text-secondary)]">{text('لا توجد مصادر إحالة مسجلة بعد.', 'No referral sources have been recorded yet.')}</p>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(['reddit', 'discord', 'itch_io', 'other'] as const).map((source) => {
+          const count = referralBreakdown.counts[source];
+          const percent = referralBreakdown.totalResponses ? Math.round(count / referralBreakdown.totalResponses * 100) : 0;
+          return <button key={source} type="button" onClick={() => { setReferralFilter(source); setShowReferralBreakdown(false); }} className="min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-start hover:border-[var(--accent)]">
+            <span className="flex items-center justify-between gap-2 text-xs font-semibold"><span>{text(...referralLabels[source])}</span><bdi dir="ltr" className="tabular-nums">{count} · {percent}%</bdi></span>
+            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-high)]"><span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${percent}%` }} /></span>
+          </button>;
+        })}
+      </div>
+      {referralBreakdown.customAnswers.length > 0 && <div className="space-y-2"><h4 className="text-xs font-bold text-[var(--text-secondary)]">{text('إجابات «منصة أخرى»', 'Custom “Other” answers')}</h4><ul className="flex flex-wrap gap-2">{referralBreakdown.customAnswers.map(({ value, count }) => <li key={value} className="max-w-full break-words rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"><bdi dir="auto">{value}</bdi><bdi dir="ltr" className="ms-2 tabular-nums text-[var(--text-secondary)]">{count}</bdi></li>)}</ul></div>}
+    </section>}
+    {referralFilter !== 'all' && <p className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)] p-2 text-xs text-[var(--accent)]"><span>{text('تصفية المصدر:', 'Source filter:')} {text(...referralLabels[referralFilter])}</span><button type="button" onClick={() => setReferralFilter('all')} className="min-h-9 rounded-md border border-current px-2 font-semibold">{text('مسح', 'Clear')}</button></p>}
     <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1" role="group" aria-label={text('تصفية الحالة', 'Filter by status')}>
       {(['pending', 'approved', 'rejected', 'all'] as const).map((value) => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${status === value ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)]'}`}>
         <span className="inline-flex items-center gap-1.5">{text(...statusLabels[value])}<span dir="ltr" className="inline-block font-mono tabular-nums">{filterCounts.statuses[value]}</span></span>
@@ -400,7 +447,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
       : loading ? <p className="py-8 text-center text-sm text-[var(--text-secondary)]" role="status">{text('جارٍ تحميل الطلبات…', 'Loading submissions…')}</p>
         : filtered.length === 0 ? <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-6 text-center">
           <p className="text-sm text-[var(--text-secondary)]">{rows.length === 0 ? text('لا توجد طلبات ألعاب حتى الآن.', 'There are no game submissions yet.') : text('لا توجد طلبات تطابق البحث أو عوامل التصفية.', 'No submissions match the current search or filters.')}</p>
-          {rows.length > 0 && <button type="button" onClick={() => { setPlatform('all'); setStatus('all'); setSearch(''); }} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--accent)]">{text('إعادة ضبط الفلاتر', 'Reset filters')}</button>}
+          {rows.length > 0 && <button type="button" onClick={() => { setPlatform('all'); setStatus('all'); setSearch(''); setReferralFilter('all'); }} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-sm font-semibold text-[var(--accent)]">{text('إعادة ضبط الفلاتر', 'Reset filters')}</button>}
         </div>
           : <div className="space-y-4">{visibleRows.map((item) => {
             const isEditing = editing?.id === item.id;
@@ -428,7 +475,7 @@ export const GameSubmissionsAdminPanel: React.FC<{
                   <label className="text-xs font-semibold">{text('العنوان', 'Title')}<input dir="ltr" value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} className={`${inputClass} text-left`} /></label>
                   <label className="text-xs font-semibold">{text('المطور', 'Developer')}<input dir="auto" value={editing.developer_name} onChange={(event) => setEditing({ ...editing, developer_name: event.target.value })} className={inputClass} /></label>
                   <label className="text-xs font-semibold">{text('المنصة', 'Platform')}<select value={editing.platform} onChange={(event) => setEditing({ ...editing, platform: event.target.value as GameSubmissionPlatform })} className={inputClass}>{platformOptions.map((value) => <option key={value} value={value}>{text(...platformLabels[value])}</option>)}</select></label>
-                  <label className="text-xs font-semibold">{text('التصنيف', 'Category')}<select value={normalizeUnifiedCategory(editing.genre)} onChange={(event) => setEditing({ ...editing, genre: event.target.value })} className={inputClass}>{UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, isArabic ? 'ar' : 'en')}</option>)}</select></label>
+                  <label className="text-xs font-semibold">{text('التصنيف', 'Category')}<UnifiedCategorySelect className="mt-1" value={editing.genre} language={isArabic ? 'ar' : 'en'} ariaLabel={text('التصنيف', 'Category')} onChange={(category) => { if (category !== 'all') setEditing({ ...editing, genre: category }); }} /></label>
                 </div>
                 <label className="block text-xs font-semibold">{text('الوسوم، افصل بينها بفاصلة', 'Tags, comma separated')}<input dir="ltr" value={editing.tags.join(', ')} onChange={(event) => setEditing({ ...editing, tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 12) })} className={`${inputClass} text-left`} /></label>
                 <label className="block text-xs font-semibold">{text('الوصف', 'Description')}<textarea dir="ltr" rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} className={`${inputClass} min-h-24 p-3 text-left`} /></label>

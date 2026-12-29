@@ -80,7 +80,8 @@ import { isSafeDeveloperRightsGamePageUrl, parseDeveloperRightsTicket } from '..
 import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
 import { getGameHeroPlacement, type HeroCatalogGame } from '../utils/gameHeroPlacements';
 import { setGameHeroPlacement } from '../services/gameHeroPlacementService';
-import { getUnifiedCategoryLabel, normalizeUnifiedCategory, preserveLegacyGenreAsTag, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
+import { normalizeUnifiedCategory, preserveLegacyGenreAsTag } from '../utils/unifiedCategories';
+import { UnifiedCategorySelect } from '../components/UnifiedCategorySelect';
 
 type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'featured-games' | 'hero-placements' | 'developer-email' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
 const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'featured-games', 'hero-placements', 'developer-email', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
@@ -1276,7 +1277,7 @@ export const AdminDashboard: React.FC = () => {
               const { game } = entry;
               return (
                 <article key={`${game.catalog}:${game.slug}`} className="min-w-0 max-w-full space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-3">
-                  <AdminCatalogIdentity game={game} />
+                  <AdminCatalogIdentity game={game} language={lang} />
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
                     <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-1">
                       {game.catalog === 'pc_official' ? txt('PC رسمية', 'Official PC') : 'Web Arcade'}
@@ -1335,7 +1336,7 @@ export const AdminDashboard: React.FC = () => {
               <label className="block text-xs font-semibold">Title (English)<input dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required value={form.title_en} onChange={(event) => updateForm('title_en', event.target.value)} /></label>
               <label className="block text-xs font-semibold">العنوان بالعربية<input required value={form.title_ar} onChange={(event) => updateForm('title_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-sm" /></label>
               <label className="block text-xs font-semibold">Slug<input dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" required value={form.slug} onChange={(event) => updateForm('slug', event.target.value)} /></label>
-              <label className="block text-xs font-semibold">{txt('التصنيف', 'Category')}<select value={normalizeUnifiedCategory(form.genre)} onChange={(event) => updateForm('genre', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-base sm:text-sm">{UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, lang)}</option>)}</select></label>
+              <label className="block text-xs font-semibold">{txt('التصنيف', 'Category')}<UnifiedCategorySelect className="mt-1" value={form.genre} language={lang} ariaLabel={txt('التصنيف', 'Category')} onChange={(value) => { if (value !== 'all') updateForm('genre', value); }} /></label>
             </div>
             <label className="block text-xs font-semibold">Description (English)<textarea dir="ltr" rows={2} value={form.summary_en} onChange={(event) => updateForm('summary_en', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-base sm:text-sm" /></label>
             <label className="block text-xs font-semibold">الوصف بالعربية<textarea dir="rtl" rows={2} value={form.summary_ar} onChange={(event) => updateForm('summary_ar', event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-base sm:text-sm" /></label>

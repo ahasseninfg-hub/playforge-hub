@@ -16,7 +16,14 @@ describe('admin catalog identity row', () => {
     expect(markup).toContain('h-14 w-24 shrink-0 overflow-hidden');
     expect(markup).toContain('min-w-0 flex-1 flex-col justify-center');
     expect(markup).toContain('text-[var(--text-primary)]');
-    for (const text of ['Krunker.io', 'كرونكر', 'krunker-io', 'Shooter', 'krunker.io']) expect(markup).toContain(text);
+    for (const text of ['Krunker.io', 'كرونكر', 'krunker-io', 'Action &amp; Adventure', 'krunker.io']) expect(markup).toContain(text);
+    expect(markup).not.toContain('Shooter');
+  });
+
+  it('localizes a legacy genre on admin cards', () => {
+    const markup = renderToStaticMarkup(<AdminCatalogIdentity game={game} language="ar" />);
+    expect(markup).toContain('أكشن ومغامرات');
+    expect(markup).not.toContain('Shooter');
   });
 
   it('uses Arabic title, then slug, as visible fallbacks when English and Arabic names are missing', () => {

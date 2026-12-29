@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DeveloperPublishedGame } from '../types';
-import { rankDeveloperGames, rankForDeveloperGame } from './developerGameRanking';
+import { rankDeveloperGames, rankForDeveloperGame, sortNewestDeveloperGames } from './developerGameRanking';
 
 function game(id: string, genre: string, createdAt: string, routeSlug: string): DeveloperPublishedGame {
   return {
@@ -35,5 +35,20 @@ describe('developer games like ranking', () => {
     ];
     expect(rankForDeveloperGame(games, { first: 3, second: 2 }, 'second')?.rank).toBe(2);
     expect(rankForDeveloperGame(games, { first: 3, second: 4 }, 'second')?.rank).toBe(1);
+  });
+
+  it('uses approval time before created time for likes ties and sorts newest independently of likes', () => {
+    const games = [
+      { ...game('older-approved', 'Action', '2026-12-20T00:00:00Z', 'older'), approved_at: '2026-12-21T00:00:00Z' },
+      { ...game('newer-approved', 'Adventure', '2026-12-01T00:00:00Z', 'newer'), approved_at: '2026-12-28T00:00:00Z' },
+      { ...game('created-fallback', 'Action', '2026-12-27T00:00:00Z', 'fallback'), approved_at: null },
+    ];
+    const ranked = rankDeveloperGames(games, { 'older-approved': 1, 'newer-approved': 1, 'created-fallback': 1 });
+    expect(ranked.filter((entry) => entry.category === 'action_adventure').map((entry) => entry.game.id)).toEqual([
+      'newer-approved', 'created-fallback', 'older-approved',
+    ]);
+    expect(sortNewestDeveloperGames(games).map((entry) => entry.id)).toEqual([
+      'newer-approved', 'created-fallback', 'older-approved',
+    ]);
   });
 });

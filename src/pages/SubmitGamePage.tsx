@@ -14,7 +14,9 @@ import { parseSafeSubmissionUrl, submissionPlatformFromQuery, validateGameSubmis
 import { formatGameSubmissionError } from '../utils/gameSubmissionErrors';
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, type OptionalGameDetails } from '../utils/gameDetails';
 import { getSubmissionContactEmail, listMyGameSubmissions, submitGameSubmission, uploadGameSubmissionCover } from '../services/gameSubmissionService';
-import { getUnifiedCategoryLabel, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
+import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
+import { UnifiedCategorySelect } from '../components/UnifiedCategorySelect';
+import { sanitizeReferralSourceOther, type SubmissionReferralSource } from '../utils/submissionReferralSource';
 
 export const SubmitGamePage: React.FC = () => {
   const { lang, t } = useLanguage();
@@ -32,6 +34,8 @@ export const SubmitGamePage: React.FC = () => {
   const [descriptionAr, setDescriptionAr] = useState('');
   const [genre, setGenre] = useState('arcade_casual');
   const [tags, setTags] = useState('');
+  const [referralSource, setReferralSource] = useState<SubmissionReferralSource | null>(null);
+  const [referralSourceOther, setReferralSourceOther] = useState('');
   const [gameUrl, setGameUrl] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
   const [store, setStore] = useState('Steam');
@@ -139,6 +143,8 @@ export const SubmitGamePage: React.FC = () => {
         ...(platform === 'web' ? { mobileFriendly } : {}),
         ...optionalDetailsToMetadata(gameDetails),
       };
+      const cleanReferralOther = sanitizeReferralSourceOther(referralSourceOther);
+      const selectedReferralSource = referralSource === 'other' && !cleanReferralOther ? null : referralSource;
       const result = await submitGameSubmission({
         user_id: user.id,
         developer_name: developerName.trim(),
@@ -151,11 +157,18 @@ export const SubmitGamePage: React.FC = () => {
         game_url: gameUrl.trim(),
         cover_image_url: coverUrl.trim(),
         platform_meta: platformMeta,
+        ...(selectedReferralSource ? {
+          referral_source: selectedReferralSource,
+          referral_source_other: selectedReferralSource === 'other' ? cleanReferralOther : null,
+        } : {}),
       });
-      setSubmissions((current) => [result, ...current]);
+      setSubmissions((current) => [result.submission, ...current]);
       setTitle(''); setTitleAr(''); setDescription(''); setDescriptionAr(''); setTags(''); setGameUrl(''); setCoverUrl(''); setSecondaryUrl('');
+      setReferralSource(null); setReferralSourceOther('');
       setGameDetails(emptyOptionalGameDetails());
-      showToast(text('تم استلام طلبك للمراجعة.', 'Your submission was sent for review.'), 'success');
+      showToast(result.referralSourceSaved
+        ? text('تم استلام طلبك للمراجعة.', 'Your submission was sent for review.')
+        : text('تم استلام طلبك، لكن لم يُحفظ مصدر الإحالة لأن تحديث قاعدة البيانات لم يُطبّق بعد.', 'Your submission was received, but its referral source was not saved because the database update is not applied yet.'), result.referralSourceSaved ? 'success' : 'info');
     } catch (submitError) {
       const message = submitError instanceof Error ? submitError.message : '';
       setError(/five pending/i.test(message)
@@ -213,7 +226,7 @@ export const SubmitGamePage: React.FC = () => {
           <label className="text-sm font-semibold">{text('اسم اللعبة', 'Game title')}<input dir="ltr" required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
           <label className="text-sm font-semibold">{text('اسم المطور / الاستوديو', 'Developer / Studio')}<input dir="auto" required maxLength={80} value={developerName} onChange={(event) => setDeveloperName(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>
           <label className="text-sm font-semibold">{text('البريد للإشعارات', 'Notification email')}<input dir="ltr" required type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
-          <label className="text-sm font-semibold">{text('التصنيف', 'Category')}<select value={genre} onChange={(event) => setGenre(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm">{UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, lang)}</option>)}</select></label>
+          <label className="text-sm font-semibold">{text('التصنيف', 'Category')}<UnifiedCategorySelect className="mt-1" value={genre} language={lang} ariaLabel={text('التصنيف', 'Category')} onChange={(value) => { if (value !== 'all') setGenre(value); }} /></label>
           <label className="text-sm font-semibold">{text('العنوان بالعربية (اختياري)', 'Arabic title (optional)')}<input dir="rtl" value={titleAr} onChange={(event) => setTitleAr(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" /></label>
           <label className="text-sm font-semibold">{text('وسوم، افصل بينها بفاصلة', 'Tags, comma separated')}<input dir="ltr" value={tags} onChange={(event) => setTags(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-base sm:text-sm" /></label>
         </div>
@@ -237,7 +250,29 @@ export const SubmitGamePage: React.FC = () => {
         <AdminCoverImageField value={coverUrl} onChange={setCoverUrl} onUpload={uploadCover} isArabic={isArabic} uploading={uploading} compression={compression} />
         <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs leading-5 text-[var(--text-secondary)]">{text('تُقبل خمسة طلبات قيد المراجعة كحد أقصى. لا نستخدم إطارات خارجية.', 'Up to five pending submissions are allowed per account. External game frames are not used.')}</p>
         {error && <p role="alert" className="break-words rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
-        <button type="submit" disabled={submitting || uploading} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[var(--accent)] px-5 font-bold text-[var(--on-accent)] disabled:opacity-60">{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{text('إرسال للمراجعة', 'Submit for review')}</button>
+        <div className="grid items-end gap-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <section className="min-w-0">
+            <h2 className="text-sm font-bold">{text('من أين سمعت عنا؟ (اختياري)', 'Where did you hear about us? (Optional)')}</h2>
+            <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{text('اختيار المنصة التي عرفتنا منها يساعدنا على تطوير الموقع والوصول لمزيد من المطوّرين.', 'Picking where you found us helps us improve and reach more developers.')}</p>
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={text('مصدر معرفة الموقع', 'How you heard about us')}>
+              {([
+                ['reddit', 'Reddit'],
+                ['discord', 'Discord'],
+                ['itch_io', 'itch.io'],
+                ['other', text('منصة أخرى', 'Other')],
+              ] as Array<[SubmissionReferralSource, string]>).map(([source, label]) => <button key={source} type="button" aria-pressed={referralSource === source} onClick={() => {
+                const next = referralSource === source ? null : source;
+                setReferralSource(next);
+                if (next !== 'other') setReferralSourceOther('');
+              }} className={`inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold transition ${referralSource === source ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}>{label}</button>)}
+            </div>
+            {referralSource === 'other' && <label className="mt-3 block max-w-md text-xs font-semibold">{text('اسم المنصة', 'Platform name')}
+              <input type="text" maxLength={60} enterKeyHint="done" value={referralSourceOther} onChange={(event) => setReferralSourceOther(sanitizeReferralSourceOther(event.target.value))} placeholder={text('اكتب اسم المنصة (مثلاً: YouTube أو X)', 'Platform name (e.g., YouTube or X)')} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-base sm:text-sm" />
+              <span className="mt-1 block text-end font-normal text-[var(--text-tertiary)]"><bdi dir="ltr" className="tabular-nums">{referralSourceOther.length} / 60</bdi></span>
+            </label>}
+          </section>
+          <button type="submit" disabled={submitting || uploading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 font-bold text-[var(--on-accent)] disabled:opacity-60">{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{text('إرسال للمراجعة', 'Submit for review')}</button>
+        </div>
       </form>
 
       <aside className="space-y-5">
@@ -245,7 +280,7 @@ export const SubmitGamePage: React.FC = () => {
           <div className="aspect-video bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">
             {isSafeAdminCoverUrl(coverUrl) && coverUrl ? <img src={coverUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : <div className="flex h-full items-center justify-center text-violet-300"><Gamepad2 className="h-12 w-12" /></div>}
           </div>
-          <div className="space-y-2 p-4"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--accent)]">{text(...platformLabels[platform])}</span><h2 className="font-display text-xl font-bold">{title || text('اسم لعبتك', 'Your game title')}</h2><p className="text-sm text-[var(--text-secondary)]">{developerName || text('اسم المطور', 'Developer name')} · {genre}</p><p className="line-clamp-4 text-sm leading-6 text-[var(--text-secondary)]">{description || text('سيظهر وصف اللعبة هنا.', 'Your game description appears here.')}</p>{parseSafeSubmissionUrl(gameUrl) && <a href={gameUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--accent)]">{text('معاينة الرابط الرسمي', 'Preview official link')}<ExternalLink className="h-4 w-4" /></a>}</div>
+          <div className="space-y-2 p-4"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--accent)]">{text(...platformLabels[platform])}</span><h2 className="font-display text-xl font-bold">{title || text('اسم لعبتك', 'Your game title')}</h2><p className="text-sm text-[var(--text-secondary)]">{developerName || text('اسم المطور', 'Developer name')} · {getUnifiedCategoryLabel(genre, lang)}</p><p className="line-clamp-4 text-sm leading-6 text-[var(--text-secondary)]">{description || text('سيظهر وصف اللعبة هنا.', 'Your game description appears here.')}</p>{parseSafeSubmissionUrl(gameUrl) && <a href={gameUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--accent)]">{text('معاينة الرابط الرسمي', 'Preview official link')}<ExternalLink className="h-4 w-4" /></a>}</div>
         </section>
         <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4">
           <div className="flex items-center justify-between gap-2"><h2 className="font-display font-bold">{text('طلباتي', 'My submissions')}</h2><Link to="/profile" className="text-xs font-semibold text-[var(--accent)]">{text('الملف الشخصي', 'Profile')}</Link></div>

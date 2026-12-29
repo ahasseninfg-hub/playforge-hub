@@ -54,7 +54,9 @@ export function useFavorites() {
   }, []);
 
   const toggleFavorite = useCallback((gameId: string): boolean => {
-    return toggleFavoriteId(gameId);
+    const favorited = toggleFavoriteId(gameId);
+    setFavoriteIds(readFavoriteIds());
+    return favorited;
   }, []);
 
   const isFavorite = useCallback(

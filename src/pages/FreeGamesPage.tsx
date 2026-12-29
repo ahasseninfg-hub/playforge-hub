@@ -13,7 +13,8 @@ import {
 import type { ManagedGame } from '../types';
 import { getFreeToGameSlug } from '../utils/pcGameCatalog';
 import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
-import { getUnifiedCategoryLabel, legacyCategoryParam, legacyGenreMatchesCategory, UNIFIED_CATEGORIES } from '../utils/unifiedCategories';
+import { getUnifiedCategoryLabel, legacyCategoryParam, legacyGenreMatchesCategory } from '../utils/unifiedCategories';
+import { UnifiedCategorySelect } from '../components/UnifiedCategorySelect';
 import { isDeveloperSubmittedManagedGame } from '../utils/catalogSeparation';
 
 type FreeGamesTab = 'live' | 'upcoming' | 'library';
@@ -450,10 +451,7 @@ export const FreeGamesPage: React.FC = () => {
               </label>
               <ResponsiveFilters id="free-games-library-filters" isArabic={isArabic} activeCount={countActiveFilters([genre, lowEndOnly])} className="mt-2">
                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <select aria-label={copy.allGenres} value={genre} onChange={(event) => selectGenre(event.target.value)} className="min-h-11 min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-container)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none">
-                    <option value="">{copy.allGenres}</option>
-                    {UNIFIED_CATEGORIES.map(({ key }) => <option key={key} value={key}>{getUnifiedCategoryLabel(key, lang)}</option>)}
-                  </select>
+                  <UnifiedCategorySelect value={genre || 'all'} language={lang} includeAll allLabel={copy.allGenres} ariaLabel={copy.allGenres} onChange={(value) => selectGenre(value === 'all' ? '' : value)} className="min-w-0" />
                   <button type="button" role="switch" aria-checked={lowEndOnly} onClick={() => setLowEndOnly((value) => !value)} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${lowEndOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'}`}>
                     <span className={`h-2 w-2 rounded-full ${lowEndOnly ? 'bg-[var(--accent)] shadow-[0_0_10px_var(--accent-soft)]' : 'bg-[var(--text-tertiary)]'}`} />{copy.lowEnd}
                   </button>

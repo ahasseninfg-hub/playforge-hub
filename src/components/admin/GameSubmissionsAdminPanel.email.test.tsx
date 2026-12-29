@@ -9,6 +9,7 @@ import { GameSubmissionsAdminPanel } from './GameSubmissionsAdminPanel';
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  listReferralSources: vi.fn(),
   update: vi.fn(),
   preview: vi.fn(),
   send: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('../../services/supabaseClient', () => ({ supabase: null }));
 vi.mock('../../services/gameSubmissionService', () => ({
   getSubmissionRoute: (_platform: string, slug: string) => `/game/${slug}`,
   listGameSubmissionsForReview: mocks.list,
+  listSubmissionReferralSourcesForAdmin: mocks.listReferralSources,
   updateGameSubmission: mocks.update,
 }));
 vi.mock('../../services/featuredDeveloperGamesService', () => ({
@@ -109,6 +111,7 @@ function renderPanel(isArabic = false) {
 describe('Game Submissions email composer', () => {
   beforeEach(() => {
     mocks.list.mockResolvedValue([pendingSubmission]);
+    mocks.listReferralSources.mockResolvedValue({ sources: [], available: true });
     mocks.update.mockImplementation(async (id: string, updates: Partial<GameSubmission>) => ({ ...pendingSubmission, ...updates, id }));
     mocks.saveManagedGame.mockResolvedValue({ id: 'managed-star-trail' });
     mocks.preview.mockResolvedValue({
@@ -168,6 +171,26 @@ describe('Game Submissions email composer', () => {
     ));
   });
 
+  it('uses the five unified categories when editing and preserves legacy category text as a tag', async () => {
+    const legacySubmission = { ...pendingSubmission, genre: 'Action', tags: ['fps'] };
+    mocks.list.mockResolvedValueOnce([legacySubmission]);
+    mocks.update.mockImplementationOnce(async (id: string, updates: Partial<GameSubmission>) => ({ ...legacySubmission, ...updates, id }));
+    renderPanel();
+    await screen.findByText('Star Trail');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    const category = await screen.findByRole('combobox', { name: 'Category' }) as HTMLSelectElement;
+    expect(category.value).toBe('action_adventure');
+    expect(Array.from(category.options).map((option) => option.value)).toEqual([
+      'action_adventure', 'arcade_casual', 'puzzle_brain', 'strategy_rpg', 'sports_racing',
+    ]);
+    expect((screen.getByLabelText('Tags, comma separated') as HTMLInputElement).value).toBe('fps, Action');
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft Edits' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(legacySubmission.id, expect.objectContaining({
+      genre: 'action_adventure', tags: ['fps', 'Action'],
+    })));
+  });
+
   it('defaults the composer to Arabic when the game submission contains Arabic text', async () => {
     const arabicSubmission = { ...pendingSubmission, title: 'مغامرة النجوم', description: 'لعبة ألغاز قصيرة' };
     mocks.list.mockResolvedValueOnce([arabicSubmission]);
@@ -176,6 +199,43 @@ describe('Game Submissions email composer', () => {
     fireEvent.click(screen.getByRole('button', { name: /قبول ونشر/ }));
     const arabicLanguageButton = await screen.findByRole('button', { name: en.adminFeaturedGames.arabic });
     expect(arabicLanguageButton.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows source counts, groups custom answers, and filters to a selected source', async () => {
+    mocks.list.mockResolvedValueOnce([
+      pendingSubmission,
+      { ...pendingSubmission, id: 'other-submission', title: 'YouTube One' },
+      { ...pendingSubmission, id: 'another-submission', title: 'YouTube Two' },
+    ]);
+    mocks.listReferralSources.mockResolvedValue({
+      sources: [
+        { submission_id: pendingSubmission.id, referral_source: 'reddit', referral_source_other: null },
+          { submission_id: 'other-submission', referral_source: 'other', referral_source_other: 'YouTube' },
+      { submission_id: 'another-submission', referral_source: 'other', referral_source_other: ' youtube ' },
+      ],
+      available: true,
+    });
+    renderPanel();
+    await screen.findByText('Star Trail');
+    fireEvent.click(screen.getByRole('button', { name: /Developer Sources/ }));
+
+    expect(await screen.findByText('Recorded responses: 3 · Unspecified / legacy: 0')).toBeTruthy();
+    const customAnswers = screen.getByRole('heading', { name: 'Custom “Other” answers' }).parentElement as HTMLElement;
+    const groupedAnswer = within(customAnswers).getByRole('listitem');
+    expect(groupedAnswer.textContent).toContain('YouTube');
+    expect(groupedAnswer.textContent).toContain('2');
+    fireEvent.click(screen.getByRole('button', { name: /Reddit.*1.*33%/ }));
+    expect(await screen.findByText('Source filter: Reddit')).toBeTruthy();
+    expect(screen.getByText('Star Trail')).toBeTruthy();
+  });
+
+  it('handles the pre-migration state without blocking the submissions list', async () => {
+    mocks.listReferralSources.mockResolvedValue({ sources: [], available: false });
+    renderPanel();
+    await screen.findByText('Star Trail');
+    fireEvent.click(screen.getByRole('button', { name: /Developer Sources/ }));
+    expect(await screen.findByText(/Referral details appear after applying add_submission_referral_source.sql/)).toBeTruthy();
+    expect(screen.getByText('Star Trail')).toBeTruthy();
   });
 
   it('keeps rejection reason in the database, previews the email note, and does not roll back the saved decision on email failure', async () => {

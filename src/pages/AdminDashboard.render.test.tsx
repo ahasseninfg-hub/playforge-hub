@@ -51,6 +51,7 @@ const mocks = vi.hoisted(() => {
     countPendingGameSubmissions: vi.fn().mockResolvedValue(0),
     countNewFeaturedPromotionRequestsForAdmin: vi.fn().mockResolvedValue(0),
     listGameSubmissionsForReview: vi.fn().mockResolvedValue([]),
+    listSubmissionReferralSourcesForAdmin: vi.fn().mockResolvedValue({ sources: [], available: true }),
     getBuiltInMobileGameCatalog: vi.fn().mockResolvedValue([]),
     sendDeveloperRightsDecisionEmail: vi.fn().mockResolvedValue({ sent: true, emailStatus: 'sent' }),
     realtimeHandlers,
@@ -78,6 +79,7 @@ vi.mock('../services/gameSubmissionService', () => ({
   countPendingGameSubmissions: mocks.countPendingGameSubmissions,
   listDeveloperPublishedGames: vi.fn().mockResolvedValue([]),
   listGameSubmissionsForReview: mocks.listGameSubmissionsForReview,
+  listSubmissionReferralSourcesForAdmin: mocks.listSubmissionReferralSourcesForAdmin,
   getSubmissionRoute: (platform: string, slug: string) => `/${platform}/${slug}`,
   updateGameSubmission: vi.fn(),
 }));

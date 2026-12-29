@@ -24,6 +24,7 @@ const input: NewGameSubmission = {
 function makeClient(options: {
   session?: { access_token: string; user: { id: string }; expires_at: number } | null;
   insertError?: { code: string; message: string };
+  insertErrors?: Array<{ code: string; message: string } | null>;
 } = {}) {
   const row: GameSubmission = {
     ...input,
@@ -38,11 +39,12 @@ function makeClient(options: {
     created_at: '2026-12-22T00:00:00.000Z',
     updated_at: '2026-12-22T00:00:00.000Z',
   };
-  const single = vi.fn(async () => options.insertError
-    ? { data: null, error: options.insertError }
-    : { data: row, error: null });
+  const single = vi.fn(async () => {
+    const error = options.insertErrors ? options.insertErrors.shift() ?? null : options.insertError ?? null;
+    return error ? { data: null, error } : { data: row, error: null };
+  });
   const select = vi.fn(() => ({ single }));
-  const insert = vi.fn(() => ({ select }));
+  const insert = vi.fn((payload: unknown) => ({ select, payload }));
   const from = vi.fn(() => ({ insert }));
   const auth = {
     getSession: vi.fn(async () => ({
@@ -68,10 +70,11 @@ describe('game submission persistence', () => {
   it('inserts the schema fields for the authenticated user and requires a returned pending row', async () => {
     const mock = makeClient();
     const result = await submitGameSubmissionWithClient(mock.client, input);
-    expect(result.id).toBe('submission-1');
+    expect(result.submission.id).toBe('submission-1');
+    expect(result.referralSourceSaved).toBe(true);
     expect(mock.from).toHaveBeenCalledWith('game_submissions');
     expect(mock.insert).toHaveBeenCalledWith({ ...input, status: 'pending' });
-    expect(mock.select).toHaveBeenCalledWith('*');
+    expect(mock.select).toHaveBeenCalledWith(expect.stringContaining('created_at,updated_at'));
     expect(mock.single).toHaveBeenCalledOnce();
   });
 
@@ -91,5 +94,22 @@ describe('game submission persistence', () => {
     } });
     await expect(submitGameSubmissionWithClient(mismatched.client, input)).rejects.toThrow('auth_user_mismatch');
     expect(mismatched.insert).not.toHaveBeenCalled();
+  });
+
+  it('retries without optional referral fields if the additive migration is not applied', async () => {
+    const mock = makeClient({ insertErrors: [
+      { code: 'PGRST204', message: "Could not find the 'referral_source' column in the schema cache" },
+      null,
+    ] });
+    const result = await submitGameSubmissionWithClient(mock.client, {
+      ...input,
+      referral_source: 'other',
+      referral_source_other: 'YouTube',
+    });
+    expect(mock.insert).toHaveBeenCalledTimes(2);
+    expect(mock.insert.mock.calls[0][0]).toMatchObject({ referral_source: 'other', referral_source_other: 'YouTube' });
+    expect(mock.insert.mock.calls[1][0]).not.toHaveProperty('referral_source');
+    expect(result.submission.id).toBe('submission-1');
+    expect(result.referralSourceSaved).toBe(false);
   });
 });

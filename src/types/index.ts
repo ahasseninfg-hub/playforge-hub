@@ -189,6 +189,7 @@ export interface Profile {
 
 export type GameSubmissionPlatform = 'pc' | 'mobile' | 'web';
 export type GameSubmissionStatus = 'pending' | 'approved' | 'rejected';
+export type GameSubmissionReferralSource = 'reddit' | 'discord' | 'itch_io' | 'other';
 
 export interface GameSubmission {
   id: string;
@@ -212,6 +213,8 @@ export interface GameSubmission {
   email_notification_status: string;
   created_at: string;
   updated_at: string;
+  referral_source?: GameSubmissionReferralSource | null;
+  referral_source_other?: string | null;
 }
 
 export type DeveloperEmailSourceType = 'submission' | 'promotion_request' | 'manual';
@@ -248,9 +251,10 @@ export interface DeveloperEmailLog {
   created_at: string;
 }
 
-export interface DeveloperPublishedGame extends Omit<GameSubmission, 'user_id' | 'contact_email' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'email_notification_status' | 'status'> {
+export interface DeveloperPublishedGame extends Omit<GameSubmission, 'user_id' | 'contact_email' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'email_notification_status' | 'status' | 'referral_source' | 'referral_source_other'> {
   profile_username: string;
   profile_display_name: string;
+  approved_at?: string | null;
 }
 
 export interface CommunityGame {

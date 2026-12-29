@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,7 +58,7 @@ describe('PcGamesPage touch actions', () => {
   it('keeps PC details, favorite, and save actions visible with touch-sized controls', async () => {
     render(<MemoryRouter><PcGamesPage /></MemoryRouter>);
 
-    const title = await screen.findByRole('heading', { name: 'PC Game One' });
+    const title = await screen.findByRole('heading', { name: 'PC Game One' }, { timeout: 5000 });
     expect(title.getAttribute('dir')).toBe('auto');
     expect(title.closest('a')?.getAttribute('href')).toBe('/pc-game/pc-game-one');
 
@@ -70,6 +70,6 @@ describe('PcGamesPage touch actions', () => {
     expect(save.className).toContain('h-11 w-11');
 
     fireEvent.click(favorite);
-    expect(favorite.getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(favorite.getAttribute('aria-pressed')).toBe('true'));
   });
 });

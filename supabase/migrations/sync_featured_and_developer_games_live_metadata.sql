@@ -67,7 +67,8 @@ select
     submission.published_route
   ) as published_route,
   submission.created_at,
-  greatest(submission.updated_at, coalesce(live_game.updated_at, submission.updated_at)) as updated_at
+  greatest(submission.updated_at, coalesce(live_game.updated_at, submission.updated_at)) as updated_at,
+  submission.reviewed_at as approved_at
 from public.game_submissions as submission
 left join public.profiles as profile on profile.id = submission.user_id
 left join lateral (

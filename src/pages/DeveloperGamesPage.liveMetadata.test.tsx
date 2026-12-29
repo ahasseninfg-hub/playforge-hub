@@ -61,12 +61,12 @@ describe('DeveloperGamesPage live metadata refresh', () => {
       })]);
     const { container } = render(<MemoryRouter><DeveloperGamesPage /></MemoryRouter>);
 
-    expect(await screen.findByRole('heading', { name: 'Updated Live Game' })).toBeTruthy();
+    expect(await screen.findAllByRole('heading', { name: 'Updated Live Game' })).toHaveLength(2);
     act(() => window.dispatchEvent(new Event('focus')));
 
-    expect(await screen.findByRole('heading', { name: 'Freshly Edited Title' })).toBeTruthy();
-    expect(screen.getByText('Freshly edited description.')).toBeTruthy();
-    expect(screen.getByText('Fresh Studio')).toBeTruthy();
+    expect(await screen.findAllByRole('heading', { name: 'Freshly Edited Title' })).toHaveLength(2);
+    expect(screen.getAllByText('Freshly edited description.')).toHaveLength(2);
+    expect(screen.getAllByText('Fresh Studio')).toHaveLength(2);
     const cover = container.querySelector('img');
     expect(cover?.getAttribute('src')).toContain('fresh-cover.webp');
     expect(cover?.getAttribute('src')).toContain('pfh=2026-12-26T14%3A01%3A02.654321Z');

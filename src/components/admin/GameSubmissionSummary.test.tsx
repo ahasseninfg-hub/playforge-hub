@@ -25,6 +25,14 @@ describe('admin game submission card', () => {
     expect(markup).toContain('بانتظار الإرسال');
   });
 
+  it('renders the admin-only referral source as a plain-text badge when present', () => {
+    const markup = renderToStaticMarkup(<GameSubmissionSummary item={{ ...submission, referral_source: 'other', referral_source_other: '<img src=x>' }} isArabic />);
+    expect(markup).toContain('المصدر: منصة أخرى');
+    expect(markup).toContain('&lt;img src=x&gt;');
+    expect(markup).not.toContain('<img src=x>');
+    expect(renderToStaticMarkup(<GameSubmissionSummary item={submission} isArabic />)).not.toContain('المصدر:');
+  });
+
   it('renders visible pending controls and a retry action for reviewed failed notifications', () => {
     const pending = renderToStaticMarkup(<GameSubmissionActions item={submission} isArabic canReview onEdit={() => undefined} onApprove={() => undefined} onReject={() => undefined} onRetryEmail={() => undefined} />);
     expect(pending).toContain('تعديل البيانات');

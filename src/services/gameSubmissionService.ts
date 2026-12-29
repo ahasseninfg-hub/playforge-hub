@@ -1,8 +1,33 @@
-import type { DeveloperPublishedGame, GameSubmission, GameSubmissionPlatform } from '../types';
+import type { DeveloperPublishedGame, GameSubmission, GameSubmissionPlatform, GameSubmissionReferralSource } from '../types';
 import { compressImageToWebP } from '../utils/imageCompressor';
 import { formatGameSubmissionError } from '../utils/gameSubmissionErrors';
 import { supabase } from './supabaseClient';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sanitizeReferralSourceOther, SUBMISSION_REFERRAL_SOURCES } from '../utils/submissionReferralSource';
+
+const GAME_SUBMISSION_SAFE_SELECT = 'id,user_id,developer_name,contact_email,platform,title,description,genre,tags,game_url,cover_image_url,platform_meta,status,review_note,reviewed_by,reviewed_at,published_game_id,published_route,email_notification_status,created_at,updated_at';
+
+export interface SubmitGameSubmissionResult {
+  submission: GameSubmission;
+  referralSourceSaved: boolean;
+}
+
+export interface AdminSubmissionReferralSource {
+  submission_id: string;
+  referral_source: GameSubmissionReferralSource;
+  referral_source_other: string | null;
+}
+
+function isMissingReferralSourceColumn(error: { code?: string; message?: string }): boolean {
+  const message = error.message ?? '';
+  return /referral_source/i.test(message)
+    && (error.code === '42703' || error.code === 'PGRST204');
+}
+
+function isMissingReferralSourceRpc(error: { code?: string; message?: string }): boolean {
+  return error.code === 'PGRST202' || error.code === '42883'
+    || /get_game_submission_referral_sources_admin.*(not found|schema cache)|could not find the function/i.test(error.message ?? '');
+}
 
 export type NewGameSubmission = Omit<GameSubmission,
   'id' | 'status' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'published_game_id'
@@ -42,14 +67,14 @@ export async function uploadGameSubmissionCover(file: File, userId: string): Pro
   };
 }
 
-export async function submitGameSubmission(input: NewGameSubmission): Promise<GameSubmission> {
+export async function submitGameSubmission(input: NewGameSubmission): Promise<SubmitGameSubmissionResult> {
   return submitGameSubmissionWithClient(requireSupabase(), input);
 }
 
 export async function submitGameSubmissionWithClient(
   client: SupabaseClient,
   input: NewGameSubmission,
-): Promise<GameSubmission> {
+): Promise<SubmitGameSubmissionResult> {
   let { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw new Error(`auth_session_error: ${formatGameSubmissionError(sessionError)}`);
   let session = sessionData.session;
@@ -83,22 +108,32 @@ export async function submitGameSubmissionWithClient(
     cover_image_url: input.cover_image_url,
     platform_meta: input.platform_meta,
     status: 'pending' as const,
+    ...(input.referral_source && SUBMISSION_REFERRAL_SOURCES.includes(input.referral_source)
+      ? {
+        referral_source: input.referral_source,
+        referral_source_other: input.referral_source === 'other'
+          ? sanitizeReferralSourceOther(input.referral_source_other ?? '') || null
+          : null,
+      }
+      : {}),
   };
-  const { data, error } = await client
-    .from('game_submissions')
-    .insert(payload)
-    .select('*')
-    .single();
+  const { referral_source: referralSource, ...submissionPayload } = payload;
+  let referralSourceSaved = !referralSource;
+  let { data, error } = await client.from('game_submissions').insert(payload).select(GAME_SUBMISSION_SAFE_SELECT).single();
+  if (error && referralSource && isMissingReferralSourceColumn(error)) {
+    referralSourceSaved = false;
+    ({ data, error } = await client.from('game_submissions').insert(submissionPayload).select(GAME_SUBMISSION_SAFE_SELECT).single());
+  }
   if (error) throw new Error(formatGameSubmissionError(error));
   if (!data?.id || data.status !== 'pending' || !data.created_at) {
     throw new Error('submission_not_confirmed: Supabase did not return a persisted pending submission.');
   }
-  return data as GameSubmission;
+  return { submission: data as GameSubmission, referralSourceSaved };
 }
 
 export async function listMyGameSubmissions(userId: string): Promise<GameSubmission[]> {
   const client = requireSupabase();
-  const { data, error } = await client.from('game_submissions').select('*').eq('user_id', userId).order('created_at', { ascending: false });
+  const { data, error } = await client.from('game_submissions').select(GAME_SUBMISSION_SAFE_SELECT).eq('user_id', userId).order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as GameSubmission[];
 }
@@ -136,9 +171,22 @@ export async function getDeveloperTotalGameLikes(userId: string): Promise<number
 
 export async function listGameSubmissionsForReview(): Promise<GameSubmission[]> {
   const client = requireSupabase();
-  const { data, error } = await client.from('game_submissions').select('*').order('created_at', { ascending: false });
+  const { data, error } = await client.from('game_submissions').select(GAME_SUBMISSION_SAFE_SELECT).order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as GameSubmission[];
+}
+
+export async function listSubmissionReferralSourcesForAdmin(): Promise<{
+  sources: AdminSubmissionReferralSource[];
+  available: boolean;
+}> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_game_submission_referral_sources_admin');
+  if (error) {
+    if (isMissingReferralSourceRpc(error)) return { sources: [], available: false };
+    throw error;
+  }
+  return { sources: (data ?? []) as AdminSubmissionReferralSource[], available: true };
 }
 
 export async function countPendingGameSubmissions(): Promise<number> {
@@ -157,7 +205,7 @@ export async function updateGameSubmission(
   updates: Partial<Pick<GameSubmission, 'developer_name' | 'platform' | 'title' | 'description' | 'genre' | 'tags' | 'game_url' | 'cover_image_url' | 'platform_meta' | 'status' | 'review_note' | 'reviewed_by' | 'reviewed_at' | 'published_game_id' | 'published_route' | 'email_notification_status'>>,
 ): Promise<GameSubmission> {
   const client = requireSupabase();
-  const { data, error } = await client.from('game_submissions').update(updates).eq('id', submissionId).select('*').single();
+  const { data, error } = await client.from('game_submissions').update(updates).eq('id', submissionId).select(GAME_SUBMISSION_SAFE_SELECT).single();
   if (error) throw error;
   return data as GameSubmission;
 }

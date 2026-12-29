@@ -19,16 +19,28 @@ function gameSlug(game: DeveloperPublishedGame): string {
   return (routeSlug || game.published_game_id || game.id).toLocaleLowerCase();
 }
 
-function createdAtValue(game: DeveloperPublishedGame): number {
-  const timestamp = Date.parse(game.created_at);
-  return Number.isFinite(timestamp) ? timestamp : 0;
+function recencyValue(game: DeveloperPublishedGame): number {
+  for (const value of [game.approved_at, game.created_at, game.updated_at]) {
+    if (typeof value !== 'string') continue;
+    const timestamp = Date.parse(value);
+    if (Number.isFinite(timestamp)) return timestamp;
+  }
+  return 0;
 }
 
 function compareRank(a: RankedDeveloperGame, b: RankedDeveloperGame): number {
   return b.likesCount - a.likesCount
-    || createdAtValue(b.game) - createdAtValue(a.game)
+    || recencyValue(b.game) - recencyValue(a.game)
     || gameSlug(a.game).localeCompare(gameSlug(b.game), 'en')
     || a.game.id.localeCompare(b.game.id, 'en');
+}
+
+export function sortNewestDeveloperGames(games: readonly DeveloperPublishedGame[]): DeveloperPublishedGame[] {
+  return [...games].sort((a, b) =>
+    recencyValue(b) - recencyValue(a)
+    || gameSlug(a).localeCompare(gameSlug(b), 'en')
+    || a.id.localeCompare(b.id, 'en')
+  );
 }
 
 export function rankDeveloperGames(

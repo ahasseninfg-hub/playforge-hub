@@ -1,5 +1,6 @@
 import type { ManagedGame } from '../types';
 import type { MobileGame, MobileGameGenre, MobileGameMode, MobileOrientation, MobilePlatform, MobilePricing } from '../types/mobileGame';
+import { normalizeUnifiedCategory, preserveLegacyGenreAsTag } from './unifiedCategories';
 
 const NON_OFFICIAL_HOSTS = ['crazygames.com', 'poki.com', 'gamepix.com', 'y8.com', 'kizi.com', 'miniclip.com', 'now.gg', 'apkpure.com', 'apkmirror.com'];
 
@@ -76,6 +77,8 @@ export function mobileFormToMetadata(form: MobileAdminForm, common: Pick<MobileG
 
 export function mobileGameToManagedGame(game: MobileGame, existing?: ManagedGame, screenshots?: string[]): ManagedGame {
   const playUrl = game.officialLinks.webPlay || game.officialLinks.googlePlay || game.officialLinks.appStore || game.officialLinks.officialSite || '';
+  const genreAliases = preserveLegacyGenreAsTag(game.genre, game.genreAliases ?? []);
+  const mobileGame = { ...game, genreAliases };
   return {
     ...(existing?.id ? { id: existing.id } : {}),
     catalog: 'mobile_official',
@@ -84,8 +87,8 @@ export function mobileGameToManagedGame(game: MobileGame, existing?: ManagedGame
     title_ar: game.title,
     summary_en: game.summary_en,
     summary_ar: game.summary_ar,
-    genre: game.genre,
-    tags: [...game.platforms],
+    genre: normalizeUnifiedCategory(game.genre),
+    tags: [...new Set([...game.platforms, ...genreAliases])],
     screenshots: screenshots ?? existing?.screenshots ?? [],
     rating: game.rating ?? 4.5,
     play_url: playUrl,
@@ -93,7 +96,7 @@ export function mobileGameToManagedGame(game: MobileGame, existing?: ManagedGame
     featured_hero: game.featured === true,
     hidden: game.hidden === true,
     allow_iframe: false,
-    payload: { mobileGame: { ...game }, allow_iframe: false, embeddable: false },
+    payload: { mobileGame, allow_iframe: false, embeddable: false },
   };
 }
 

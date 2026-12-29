@@ -4,9 +4,11 @@ import type { ManagedGame } from '../../types';
 import { GameCoverImage } from '../GameCoverImage';
 import { isSafeAdminCoverUrl } from '../../utils/adminCoverUpload';
 import { getAdminCatalogCardDetails } from '../../utils/adminCatalogDisplay';
+import { getUnifiedCategoryLabel, type UnifiedCategoryLanguage } from '../../utils/unifiedCategories';
 
-export const AdminCatalogIdentity: React.FC<{ game: ManagedGame }> = ({ game }) => {
+export const AdminCatalogIdentity: React.FC<{ game: ManagedGame; language?: UnifiedCategoryLanguage }> = ({ game, language = 'en' }) => {
   const details = getAdminCatalogCardDetails(game);
+  const categoryLabel = getUnifiedCategoryLabel(game.genre, language);
   const safeCover = game.cover_url && isSafeAdminCoverUrl(game.cover_url) ? game.cover_url : '';
 
   return (
@@ -34,7 +36,7 @@ export const AdminCatalogIdentity: React.FC<{ game: ManagedGame }> = ({ game }) 
         <p className="flex min-w-0 flex-wrap gap-x-1 text-xs text-[var(--text-secondary)]">
           {details.secondaryTitle && <bdi className="truncate" dir="rtl">{details.secondaryTitle}</bdi>}
           {details.slug && <bdi className="truncate" dir="ltr">{details.slug}</bdi>}
-          {details.genre && <span className="truncate">· {details.genre}</span>}
+          {details.genre && <span className="truncate">· {categoryLabel}</span>}
           {details.domain && <bdi className="truncate" dir="ltr">· {details.domain}</bdi>}
         </p>
       </div>

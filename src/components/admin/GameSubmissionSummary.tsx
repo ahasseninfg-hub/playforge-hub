@@ -92,6 +92,11 @@ export const GameSubmissionSummary: React.FC<{
       ? 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300'
       : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300';
   const metaRows = submissionMetaRows(item.platform_meta ?? {}, isArabic);
+  const referralLabel = item.referral_source === 'other'
+    ? text('منصة أخرى', 'Other')
+    : item.referral_source === 'itch_io' ? 'itch.io'
+      : item.referral_source === 'discord' ? 'Discord'
+        : item.referral_source === 'reddit' ? 'Reddit' : '';
 
   return <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-3 text-[var(--text-primary)] sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
     <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950">
@@ -105,6 +110,7 @@ export const GameSubmissionSummary: React.FC<{
         <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{text(...PLATFORM_LABELS[item.platform])}</span>
         <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${statusStyle}`}>{statusLabel}</span>
         <span className="rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">{getUnifiedCategoryLabel(item.genre, isArabic ? 'ar' : 'en')}</span>
+        {referralLabel && <span className="rounded-full border border-violet-400/20 bg-violet-400/5 px-2.5 py-1 text-[10px] font-semibold text-violet-200">{text('المصدر:', 'Source:')} {referralLabel}{item.referral_source === 'other' && item.referral_source_other ? <> — <bdi dir="auto">{item.referral_source_other}</bdi></> : null}</span>}
       </div>
 
       <div className="min-w-0">

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -18,9 +18,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { DeveloperGamesPage } from './DeveloperGamesPage';
 
 const games = [
-  { id: 'old', developer_name: 'Studio', profile_username: 'studio', profile_display_name: 'Studio', platform: 'web', title: 'Older Action', description: 'Game', genre: 'Action', tags: [], game_url: 'https://games.example/old', cover_image_url: '', platform_meta: {}, published_game_id: 'old-row', published_route: '/game/old', created_at: '2026-01-01', updated_at: '2026-01-01' },
-  { id: 'popular', developer_name: 'Studio', profile_username: 'studio', profile_display_name: 'Studio', platform: 'web', title: 'Popular Adventure', description: 'Game', genre: 'Adventure', tags: [], game_url: 'https://games.example/popular', cover_image_url: '', platform_meta: {}, published_game_id: 'popular-row', published_route: '/game/popular', created_at: '2026-02-01', updated_at: '2026-02-01' },
-  { id: 'puzzle', developer_name: 'Studio', profile_username: 'studio', profile_display_name: 'Studio', platform: 'pc', title: 'Brain game', description: 'Game', genre: 'Memory', tags: [], game_url: 'https://games.example/brain', cover_image_url: '', platform_meta: {}, published_game_id: 'puzzle-row', published_route: '/pc-game/brain', created_at: '2026-03-01', updated_at: '2026-03-01' },
+  { id: 'old', developer_name: 'Studio', profile_username: 'studio', profile_display_name: 'Studio', platform: 'web', title: 'Older Action', description: 'Game', genre: 'Action', tags: [], game_url: 'https://games.example/old', cover_image_url: '', platform_meta: {}, published_game_id: 'old-row', published_route: '/game/old', created_at: '2026-01-01', updated_at: '2026-01-01', approved_at: '2026-12-28' },
+  { id: 'popular', developer_name: 'Studio', profile_username: 'studio', profile_display_name: 'Studio', platform: 'web', title: 'Popular Adventure', description: 'Game', genre: 'Adventure', tags: [], game_url: 'https://games.example/popular', cover_image_url: '', platform_meta: {}, published_game_id: 'popular-row', published_route: '/game/popular', created_at: '2026-02-01', updated_at: '2026-02-01', approved_at: '2026-12-20' },
+  { id: 'puzzle', developer_name: 'Studio', profile_username: 'studio', profile_display_name: 'Studio', platform: 'pc', title: 'Brain game', description: 'Game', genre: 'Memory', tags: [], game_url: 'https://games.example/brain', cover_image_url: '', platform_meta: {}, published_game_id: 'puzzle-row', published_route: '/pc-game/brain', created_at: '2026-03-01', updated_at: '2026-03-01', approved_at: '2026-12-24' },
 ];
 
 describe('Developer Games category rows', () => {
@@ -38,8 +38,8 @@ describe('Developer Games category rows', () => {
     expect(within(tabs).getAllByRole('tab')).toHaveLength(4);
     const row = await screen.findByRole('heading', { name: 'Action & Adventure' });
     expect(row).toBeTruthy();
-    expect(screen.getByText('Popular Adventure')).toBeTruthy();
-    expect(screen.getByText('Older Action')).toBeTruthy();
+    expect(within(row.closest('section') as HTMLElement).getByText('Popular Adventure')).toBeTruthy();
+    expect(within(row.closest('section') as HTMLElement).getByText('Older Action')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Puzzle & Brain' })).toBeNull();
   });
 
@@ -53,5 +53,31 @@ describe('Developer Games category rows', () => {
     const older = within(shelf as HTMLElement).getByRole('heading', { name: 'Older Action' });
     await waitFor(() => expect(popular.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
     expect(within(popular.closest('article') as HTMLElement).getByText('5')).toBeTruthy();
+  });
+
+  it('shows a five-card-capable newest shelf before category rows, independent of likes and respecting platform filters', async () => {
+    render(<MemoryRouter><DeveloperGamesPage /></MemoryRouter>);
+    const newestHeading = await screen.findByRole('heading', { name: 'Newest Developer Games' });
+    const newestShelf = newestHeading.closest('section') as HTMLElement;
+    const newestTitles = within(newestShelf).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    expect(newestTitles.slice(1)).toEqual(['Older Action', 'Brain game', 'Popular Adventure']);
+    expect(within(newestShelf).getAllByText('New')).toHaveLength(3);
+    const categoryHeading = screen.getByRole('heading', { name: 'Action & Adventure' });
+    expect(newestHeading.compareDocumentPosition(categoryHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    cleanup();
+    render(<MemoryRouter initialEntries={['/developer-games?platform=pc']}><DeveloperGamesPage /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Newest Developer Games' })).toBeTruthy();
+    expect(screen.queryByText('Older Action')).toBeNull();
+    expect(await screen.findAllByText('Brain game')).toHaveLength(2);
+  });
+
+  it('hides the newest shelf for a category selection and active search', async () => {
+    render(<MemoryRouter initialEntries={['/developer-games?genre=Action']}><DeveloperGamesPage /></MemoryRouter>);
+    await screen.findByRole('heading', { name: 'Action & Adventure' });
+    expect(screen.queryByRole('heading', { name: 'Newest Developer Games' })).toBeNull();
+    const search = screen.getByPlaceholderText('Search game, developer, or genre');
+    fireEvent.change(search, { target: { value: 'Popular' } });
+    expect(screen.queryByRole('heading', { name: 'Newest Developer Games' })).toBeNull();
   });
 });
