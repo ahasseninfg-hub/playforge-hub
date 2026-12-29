@@ -27,6 +27,9 @@ import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { compressImageToWebP, type ImageCompressionResult } from '../utils/imageCompressor';
 import { buildFeaturedPromotionProfileLink } from '../utils/featuredPromotionRequests';
 import { resolveSavedGameRows, type SavedGameDisplay } from '../utils/savedGames';
+import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
+import type { HeroCatalogGame } from '../utils/gameHeroPlacements';
+import { isSafeDeveloperGameRoute, resolveDeveloperGameDestination } from '../utils/developerGameDestination';
 
 export const UserProfilePage: React.FC = () => {
   const { username } = useParams<{ username?: string }>();
@@ -37,6 +40,7 @@ export const UserProfilePage: React.FC = () => {
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [developerGames, setDeveloperGames] = useState<DeveloperPublishedGame[]>([]);
+  const [liveDeveloperCatalog, setLiveDeveloperCatalog] = useState<HeroCatalogGame[] | null>(null);
   const [mySubmissions, setMySubmissions] = useState<GameSubmission[]>([]);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
   const [totalGameLikes, setTotalGameLikes] = useState(0);
@@ -49,6 +53,20 @@ export const UserProfilePage: React.FC = () => {
   const [savedCatalogAttempt, setSavedCatalogAttempt] = useState(0);
   const isOwner = user?.id === profile?.id;
   const savedGamesState = useSavedGames({ enabled: isOwner });
+
+  useEffect(() => {
+    let active = true;
+    const hasMissingOrInvalidRoute = developerGames.some((game) => !isSafeDeveloperGameRoute(game.published_route, game.platform));
+    if (!hasMissingOrInvalidRoute) {
+      setLiveDeveloperCatalog([]);
+      return () => { active = false; };
+    }
+    setLiveDeveloperCatalog(null);
+    void listLiveHeroCatalogGames(true)
+      .then((games) => { if (active) setLiveDeveloperCatalog(games); })
+      .catch(() => { if (active) setLiveDeveloperCatalog([]); });
+    return () => { active = false; };
+  }, [developerGames]);
 
   const [editOpen, setEditOpen] = useState(false);
   const editDialogRef = useRef<HTMLDivElement>(null);
@@ -434,10 +452,13 @@ export const UserProfilePage: React.FC = () => {
         /> : <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{developerGames.map((game) => {
           const titleAr = game.platform_meta.title_ar;
           const summaryAr = game.platform_meta.summary_ar;
-          const route = game.published_route;
+          const destination = resolveDeveloperGameDestination(game, liveDeveloperCatalog);
+          const platformLabel = game.platform === 'web'
+            ? (lang === 'ar' ? 'متصفح' : 'Browser')
+            : game.platform === 'pc' ? 'PC' : (lang === 'ar' ? 'هاتف' : 'Mobile');
           return <article key={game.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-[var(--surface-container)] dark:border-white/10">
             <div className="aspect-video bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950"><img src={game.cover_image_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /></div>
-            <div className="space-y-2 p-4"><span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{game.platform}</span><h3 className="font-display text-lg font-bold">{lang === 'ar' && typeof titleAr === 'string' ? titleAr : game.title}</h3><p className="line-clamp-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{lang === 'ar' && typeof summaryAr === 'string' ? summaryAr : game.description}</p><div className="flex flex-wrap gap-x-4 gap-y-1">{route && <Link to={route} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)]">{lang === 'ar' ? 'عرض اللعبة' : 'View game'}</Link>}{isOwner && route && <Link to={buildFeaturedPromotionProfileLink({ id: game.id, title: game.title, published_route: route })} className="inline-flex min-h-11 items-center font-semibold text-violet-400 hover:text-violet-300">{t.profile.requestSpotlight}</Link>}</div></div>
+            <div className="space-y-2 p-4"><span className="inline-flex min-h-7 items-center rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent)]">{platformLabel}</span><h3 dir="auto" className="break-words font-display text-lg font-bold">{lang === 'ar' && typeof titleAr === 'string' ? titleAr : game.title}</h3><p dir="auto" className="line-clamp-3 break-words text-sm leading-6 text-slate-600 dark:text-slate-300">{lang === 'ar' && typeof summaryAr === 'string' ? summaryAr : game.description}</p><div className="flex flex-wrap gap-x-4 gap-y-1">{destination?.kind === 'internal' && <Link to={destination.href} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)]">{lang === 'ar' ? 'عرض اللعبة' : 'View game'}</Link>}{destination?.kind === 'external' && <a href={destination.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)]">{lang === 'ar' ? 'عرض اللعبة' : 'View game'}</a>}{!destination && <span className="inline-flex min-h-11 items-center text-xs text-slate-500 dark:text-slate-400">{lang === 'ar' ? 'اللعبة غير متاحة حالياً' : 'Game currently unavailable'}</span>}{isOwner && destination?.kind === 'internal' && <Link to={buildFeaturedPromotionProfileLink({ id: game.id, title: game.title, published_route: destination.href })} className="inline-flex min-h-11 items-center font-semibold text-violet-400 hover:text-violet-300">{t.profile.requestSpotlight}</Link>}</div></div>
           </article>;
         })}</div>}
       </section>}

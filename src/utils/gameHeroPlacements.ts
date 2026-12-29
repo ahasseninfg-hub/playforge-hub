@@ -11,6 +11,7 @@ export interface GameHeroPlacement {
 }
 
 export interface HeroCatalogGame {
+  id?: string;
   catalog: ManagedGameCatalog;
   slug: string;
   titleEn: string;

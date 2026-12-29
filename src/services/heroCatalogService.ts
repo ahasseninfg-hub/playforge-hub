@@ -8,6 +8,7 @@ import { mergeVisiblePcGameCatalog } from '../utils/pcGameCatalog';
 import type { HeroCatalogGame } from '../utils/gameHeroPlacements';
 
 const webHeroGame = (game: ExternalGame): HeroCatalogGame => ({
+  id: game.id,
   catalog: 'web_arcade',
   slug: game.slug,
   titleEn: game.title_en,
@@ -25,6 +26,7 @@ const webHeroGame = (game: ExternalGame): HeroCatalogGame => ({
 });
 
 const pcHeroGame = (game: PcGameDetail): HeroCatalogGame => ({
+  id: game.id,
   catalog: 'pc_official',
   slug: game.slug,
   titleEn: game.titleEn,
@@ -41,6 +43,7 @@ const pcHeroGame = (game: PcGameDetail): HeroCatalogGame => ({
 });
 
 const mobileHeroGame = (game: MobileGame): HeroCatalogGame => ({
+  id: game.id,
   catalog: 'mobile_official',
   slug: game.slug,
   titleEn: game.title,
