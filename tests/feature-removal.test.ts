@@ -41,11 +41,13 @@ describe('retired challenge surfaces and serverless budget', () => {
     expect(read('public/sitemap.xml')).not.toMatch(/pc-deals|steam-updates/);
   });
 
-  it('keeps Free Games feed requests network-first and marks cached fallback responses stale', () => {
+  it('bypasses the service worker for every API request', () => {
     const serviceWorker = read('public/sw.js');
-    expect(serviceWorker).toContain("new URL(request.url).pathname !== '/api/free-games'");
-    expect(serviceWorker).toContain('if (response.status >= 500) return cachedFallback();');
-    expect(serviceWorker).toContain('stale: true');
+    expect(serviceWorker).toContain("url.pathname.startsWith('/api/')");
+    expect(serviceWorker).not.toContain('READ_ONLY_FEEDS');
+    expect(serviceWorker).not.toContain('feedNetworkFirst');
+    expect(serviceWorker).toContain("const STATIC_CACHE = 'playforge-static-v5'");
+    expect(serviceWorker).toContain("const RUNTIME_CACHE = 'playforge-runtime-v5'");
   });
 
   it('removes retired page bundles and preserves the safe community player and homepage spotlight', () => {

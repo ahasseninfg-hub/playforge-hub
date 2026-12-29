@@ -68,6 +68,7 @@ describe('live developer-game metadata migration', () => {
   });
 
   it('keeps Supabase RPCs outside the service worker cache', () => {
-    expect(serviceWorker).toMatch(/url\.origin !== self\.location\.origin \|\| isSupabaseRequest\(url\)/);
+    expect(serviceWorker).toContain("url.pathname.startsWith('/api/')");
+    expect(serviceWorker).toContain('isSupabaseRequest(url)');
   });
 });

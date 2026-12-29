@@ -37,7 +37,7 @@ describe('PlayForge Hub social and fallback image branding', () => {
     expect(read('api/og-meta.ts')).toContain('og-playforge.png?v=2');
     expect(read('src/utils/seo.ts')).toContain('og-playforge.png?v=2');
     expect(read('public/sw.js')).toContain("'/og-playforge.png?v=2'");
-    expect(read('public/sw.js')).toContain("playforge-static-v4");
+    expect(read('public/sw.js')).toContain("playforge-static-v5");
   });
 
   it('updates all existing PC, Web, and Mobile catalog fallback image references', () => {

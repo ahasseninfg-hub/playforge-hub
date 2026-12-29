@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'playforge-static-v4';
-const RUNTIME_CACHE = 'playforge-runtime-v4';
+const STATIC_CACHE = 'playforge-static-v5';
+const RUNTIME_CACHE = 'playforge-runtime-v5';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -9,9 +9,7 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
   '/og-playforge.png?v=2',
 ];
-const READ_ONLY_FEEDS = new Set(['/api/free-games', '/api/pc-pulse']);
 const CATALOG_FILES = new Set(['/data/pc-games.json', '/data/web-games.json', '/data/mobile-games.json']);
-const NEVER_CACHE_API = new Set(['/api/broadcast-radar', '/api/daily-trivia']);
 const CACHE_PREFIX = 'playforge-';
 
 self.addEventListener('install', (event) => {
@@ -30,8 +28,7 @@ function isSupabaseRequest(url) {
 }
 
 function isNeverCachePath(pathname) {
-  return pathname === '/forge-admin' || pathname.startsWith('/forge-admin/')
-    || NEVER_CACHE_API.has(pathname);
+  return pathname === '/forge-admin' || pathname.startsWith('/forge-admin/');
 }
 
 function isStaticAsset(url, request) {
@@ -73,39 +70,6 @@ async function staticCacheFirst(request) {
   return cached || refresh;
 }
 
-async function feedNetworkFirst(request) {
-  const cache = await caches.open(RUNTIME_CACHE);
-  const cachedFallback = async () => {
-    const cached = await cache.match(request);
-    if (!cached) return Response.error();
-    if (new URL(request.url).pathname !== '/api/free-games') return cached;
-    try {
-      const payload = await cached.clone().json();
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return cached;
-      const headers = new Headers(cached.headers);
-      headers.delete('content-length');
-      return new Response(JSON.stringify({ ...payload, stale: true }), {
-        status: cached.status,
-        statusText: cached.statusText,
-        headers,
-      });
-    } catch {
-      return cached;
-    }
-  };
-  try {
-    const response = await fetch(request);
-    if (response.ok && response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
-      await cache.put(request, response.clone());
-      return response;
-    }
-    if (response.status >= 500) return cachedFallback();
-    return response;
-  } catch {
-    return cachedFallback();
-  }
-}
-
 async function catalogNetworkFirst(request) {
   const cache = await caches.open(RUNTIME_CACHE);
   try {
@@ -123,14 +87,10 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || isSupabaseRequest(url) || isNeverCachePath(url.pathname)) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || isSupabaseRequest(url) || isNeverCachePath(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(navigationNetworkFirst(request));
-    return;
-  }
-  if (READ_ONLY_FEEDS.has(url.pathname)) {
-    event.respondWith(feedNetworkFirst(request));
     return;
   }
   if (CATALOG_FILES.has(url.pathname)) {
