@@ -459,8 +459,8 @@ export const PlayGamePage: React.FC = () => {
                     {t.styles[game.art_style] ?? game.art_style}
                   </span>
                 </div>
-                <h1 className="mt-2.5 font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
-                  {game.title}
+                <h1 className="mt-2.5 break-words font-display text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
+                  <bdi dir="auto">{game.title}</bdi>
                 </h1>
               </div>
 
@@ -521,7 +521,7 @@ export const PlayGamePage: React.FC = () => {
                     key={tag}
                     className="rounded-lg border border-slate-200/70 bg-slate-100/80 px-2.5 py-1 text-xs font-medium text-slate-600 dark:border-white/[0.06] dark:bg-white/[0.04] dark:text-slate-300"
                   >
-                    #{tag}
+                    <bdi dir="ltr">#{tag}</bdi>
                   </span>
                 ))}
               </div>

@@ -42,7 +42,7 @@ export const OptionalGameDetailsFields: React.FC<{
       <fieldset className="space-y-2">
         <legend className="mb-2 text-xs font-semibold">{text('أزرار التحكم', 'Controls')}</legend>
         <div className="flex flex-wrap gap-2">
-          {CONTROL_PRESETS.map((preset) => <button key={preset.key} type="button" onClick={() => addPreset(preset)} className="min-h-10 rounded-full border border-[var(--border-hairline)] px-3 text-xs font-semibold hover:border-[var(--accent)]">{preset.key}</button>)}
+          {CONTROL_PRESETS.map((preset) => <button key={preset.key} type="button" onClick={() => addPreset(preset)} className="min-h-11 rounded-full border border-[var(--border-hairline)] px-3 text-xs font-semibold hover:border-[var(--accent)]">{preset.key}</button>)}
         </div>
         {value.controls.map((control, index) => <div key={`${index}-${control.key}`} className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,.7fr)_minmax(0,1.3fr)_auto]">
           <label className="min-w-0 text-[11px] font-semibold">{text('المفتاح', 'Key')}<input maxLength={40} value={control.key} aria-label={text(`مفتاح التحكم ${index + 1}`, `Control key ${index + 1}`)} onChange={(event) => onChange({ ...value, controls: value.controls.map((item, itemIndex) => itemIndex === index ? { ...item, key: event.target.value } : item) })} className={`${inputClass} mt-1`} /></label>
@@ -50,7 +50,7 @@ export const OptionalGameDetailsFields: React.FC<{
           <button type="button" onClick={() => onChange({ ...value, controls: value.controls.filter((_, itemIndex) => itemIndex !== index) })} aria-label={text('إزالة التحكم', 'Remove control')} className="inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-lg border border-[var(--border-hairline)] text-rose-500"><Trash2 aria-hidden="true" className="h-4 w-4" /></button>
           <label className="min-w-0 text-[11px] font-semibold sm:col-span-2">{text('الإجراء بالعربية (اختياري)', 'Arabic action (optional)')}<input maxLength={120} value={control.actionAr ?? ''} aria-label={text(`الإجراء العربي ${index + 1}`, `Arabic action ${index + 1}`)} onChange={(event) => onChange({ ...value, controls: value.controls.map((item, itemIndex) => itemIndex === index ? { ...item, actionAr: event.target.value } : item) })} className={`${inputClass} mt-1`} /></label>
         </div>)}
-        <button type="button" disabled={value.controls.length >= 12} onClick={() => onChange({ ...value, controls: [...value.controls, { key: '', action: '' }].slice(0, 12) })} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent)] disabled:opacity-50"><Plus aria-hidden="true" className="h-3.5 w-3.5" />{text('إضافة زر تحكم', 'Add Control')}</button>
+        <button type="button" disabled={value.controls.length >= 12} onClick={() => onChange({ ...value, controls: [...value.controls, { key: '', action: '' }].slice(0, 12) })} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent)] disabled:opacity-50"><Plus aria-hidden="true" className="h-3.5 w-3.5" />{text('إضافة زر تحكم', 'Add Control')}</button>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block min-w-0 text-xs font-semibold">{text('الصعوبة', 'Difficulty')}<select value={difficulty} onChange={(event) => onChange({ ...value, difficulty: (event.target.value || undefined) as DifficultyLevel | undefined })} className={`${inputClass} mt-1`}>

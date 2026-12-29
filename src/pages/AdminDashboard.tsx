@@ -1153,8 +1153,8 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       <div className="relative min-w-0 max-w-full">
-        {tabStripOverflow.left && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('left')} aria-label={getAdminTabLogicalAction('left', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute left-0 top-0 z-20 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronLeft className="h-4 w-4" /></button></>}
-        {tabStripOverflow.right && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('right')} aria-label={getAdminTabLogicalAction('right', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute right-0 top-0 z-20 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronRight className="h-4 w-4" /></button></>}
+        {tabStripOverflow.left && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('left')} aria-label={getAdminTabLogicalAction('left', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute left-0 top-0 z-20 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronLeft className="h-4 w-4" /></button></>}
+        {tabStripOverflow.right && <><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[var(--bg-canvas)] to-transparent" /><button type="button" onClick={() => scrollTabStrip('right')} aria-label={getAdminTabLogicalAction('right', isArabic ? 'rtl' : 'ltr') === 'previous' ? txt('التمرير إلى التبويبات السابقة', 'Scroll toward previous tabs') : txt('التمرير إلى التبويبات التالية', 'Scroll toward next tabs')} className="absolute right-0 top-0 z-20 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)]/95 text-[var(--text-secondary)] shadow-sm hover:text-[var(--accent)]"><ChevronRight className="h-4 w-4" /></button></>}
       <nav ref={tabStripRef} onPointerDown={handleTabPointerDown} onWheel={(event) => {
         const element = tabStripRef.current;
         if (!element || element.scrollWidth <= element.clientWidth) return;
@@ -1778,8 +1778,8 @@ export const AdminDashboard: React.FC = () => {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="break-words font-semibold">{txt(...typeLabel[ticket.type])}{developerRights && <span className="ms-2 inline-flex max-w-full rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">{developerRights.action === 'claim' ? txt('حقوق المطورين · نقل ملكية', 'Developer Rights · Claim') : txt('حقوق المطورين · طلب إزالة', 'Developer Rights · Removal')}</span>}</p>
-                      <p className="mt-1 break-all text-xs text-[var(--text-secondary)]">
-                        {ticket.name || txt('بدون اسم', 'No name')} · {ticket.email} · {new Date(ticket.created_at).toLocaleString(isArabic ? 'ar' : 'en')}
+                      <p className="mt-1 break-words text-xs text-[var(--text-secondary)]">
+                        <bdi dir="auto">{ticket.name || txt('بدون اسم', 'No name')}</bdi> · <bdi dir="ltr">{ticket.email}</bdi> · <time dir="ltr" className="inline-block tabular-nums">{new Date(ticket.created_at).toLocaleString(isArabic ? 'ar' : 'en')}</time>
                       </p>
                     </div>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}`}>
@@ -1797,7 +1797,7 @@ export const AdminDashboard: React.FC = () => {
                       <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3">
                         <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('اسم اللعبة', 'Game name')}</p>
                         <p className="mt-1 break-words text-sm font-semibold">{developerRights.gameName || txt('غير محدد', 'Not provided')}</p>
-                        {isSafeDeveloperRightsGamePageUrl(developerRights.gamePageUrl) && <a href={developerRights.gamePageUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-8 items-center text-xs font-semibold text-[var(--accent)] hover:underline">{txt('فتح صفحة اللعبة', 'Open Game Page')}</a>}
+                        {isSafeDeveloperRightsGamePageUrl(developerRights.gamePageUrl) && <a href={developerRights.gamePageUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-[var(--accent)] hover:underline">{txt('فتح صفحة اللعبة', 'Open Game Page')}</a>}
                       </div>
                       {developerRights.action === 'claim' && developerRights.username && <div className="min-w-0 rounded-lg border border-[var(--border-hairline)] bg-white/[0.02] p-3">
                         <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]">{txt('اسم مستخدم PlayForge Hub المستهدف', 'Target PlayForge Hub username')}</p>
@@ -1831,29 +1831,29 @@ export const AdminDashboard: React.FC = () => {
                     <p className="text-xs font-bold text-[var(--text-secondary)]">{txt('صورة إثبات الملكية الخاصة', 'Private ownership proof screenshot')}</p>
                     {ticket.proof_image_url ? <>
                       <img src={ticket.proof_image_url} alt={txt('معاينة صورة إثبات الملكية', 'Ownership proof screenshot preview')} className="max-h-56 w-full rounded-lg border border-white/10 bg-black/20 object-contain" />
-                      <a href={ticket.proof_image_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold">
+                      <a href={ticket.proof_image_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold">
                         {txt('فتح بالحجم الكامل', 'Open full-size proof image')}
                       </a>
                     </> : <p role="status" className="text-xs text-[var(--text-tertiary)]">{txt('تعذر إنشاء رابط آمن للصورة.', 'A secure preview link could not be created.')}</p>}
-                    <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void deleteTicketProof(ticket)} className="min-h-10 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-300 disabled:opacity-50">
+                    <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void deleteTicketProof(ticket)} className="min-h-11 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-300 disabled:opacity-50">
                       {ticketActionId === ticket.id ? txt('جارٍ الحذف...', 'Deleting...') : txt('حذف صورة الإثبات', 'Delete proof image')}
                     </button>
                   </div>}
                   <div className="flex flex-wrap gap-2">
                     {canDecide && <>
-                      <button type="button" disabled={ticketActionId === ticket.id} onClick={() => setDecisionModal({ ticket, decision: developerRights!.action })} className="inline-flex min-h-10 items-center rounded-md bg-violet-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                      <button type="button" disabled={ticketActionId === ticket.id} onClick={() => setDecisionModal({ ticket, decision: developerRights!.action })} className="inline-flex min-h-11 items-center rounded-md bg-violet-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
                         {developerRights?.action === 'claim' ? txt('موافقة ونقل الملكية', 'Approve & Transfer Ownership') : txt('موافقة وحذف اللعبة', 'Approve & Remove Game')}
                       </button>
-                      <button type="button" disabled={ticketActionId === ticket.id} onClick={() => setDecisionModal({ ticket, decision: 'reject' })} className="min-h-10 rounded-md border border-rose-500/30 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">{txt('رفض الطلب', 'Reject Request')}</button>
+                      <button type="button" disabled={ticketActionId === ticket.id} onClick={() => setDecisionModal({ ticket, decision: 'reject' })} className="min-h-11 rounded-md border border-rose-500/30 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">{txt('رفض الطلب', 'Reject Request')}</button>
                     </>}
-                    {!developerRights && <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void toggleTicketStatus(ticket)} className="rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-50">
+                    {!developerRights && <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void toggleTicketStatus(ticket)} className="inline-flex min-h-11 items-center rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-50">
                       {ticket.status === 'new' ? txt('تمت المعالجة', 'Mark processed') : txt('إعادة فتح', 'Reopen')}
                     </button>}
-                    <a href={replyHref} className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--on-accent)]">
+                    <a href={replyHref} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--on-accent)]">
                       <Mail className="h-3.5 w-3.5" />
                       {txt('رد عبر البريد', 'Reply by email')}
                     </a>
-                    <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void deleteTicket(ticket)} className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/30 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">
+                    <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void deleteTicket(ticket)} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-rose-500/30 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">
                       <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                       {txt('حذف الرسالة', 'Delete ticket')}
                     </button>

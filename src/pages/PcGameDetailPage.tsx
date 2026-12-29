@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { GameDetailsCard } from '../components/GameDetailsCard';
 import { SavedGameButton } from '../components/SavedGameButton';
+import { GameFavoriteButton } from '../components/GameFavoriteButton';
 import { PcSpecChecker } from '../components/PcSpecChecker';
 import { SteamUpdatesWidget } from '../components/PcPulsePanels';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -324,10 +325,10 @@ export const PcGameDetailPage: React.FC = () => {
                 {game.tags.map((tag) => <span key={tag} className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"><bdi dir="ltr">#{tag}</bdi></span>)}
               </div>
               {(game.publisher || game.developer) && (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {game.publisher && <span>{isArabic ? 'الناشر' : 'Publisher'}: {game.publisher}</span>}
+                <p className="break-words text-xs text-[var(--text-secondary)]">
+                  {game.publisher && <span>{isArabic ? 'الناشر' : 'Publisher'}: <bdi dir="auto">{game.publisher}</bdi></span>}
                   {game.publisher && game.developer && <span> · </span>}
-                  {game.developer && <span>{isArabic ? 'المطور' : 'Developer'}: {game.developer}</span>}
+                  {game.developer && <span>{isArabic ? 'المطور' : 'Developer'}: <bdi dir="auto">{game.developer}</bdi></span>}
                 </p>
               )}
               {primaryStore && (
@@ -348,7 +349,7 @@ export const PcGameDetailPage: React.FC = () => {
                 {isArabic ? 'روابط المتاجر الرسمية فقط — تفتح في نافذة جديدة.' : 'Official storefront links only — each opens in a new tab.'}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                {developerGame && <DeveloperGameLikeButton game={developerGame} />}
+                {developerGame ? <DeveloperGameLikeButton game={developerGame} /> : <GameFavoriteButton gameId={`pc:${game.slug}`} />}
                 {game.source !== 'freetogame' && <SavedGameButton
                   size="regular"
                   saved={savedGames.isSaved('pc_official', game.slug)}
@@ -364,7 +365,7 @@ export const PcGameDetailPage: React.FC = () => {
           <div className="space-y-8 lg:col-span-2">
             <section>
               <h2 className="mb-3 font-display text-xl font-bold">{isArabic ? 'نبذة عن اللعبة' : 'About this game'}</h2>
-              <p className="max-w-prose whitespace-pre-line text-[15px] leading-relaxed text-[var(--text-secondary)]">{summary || (isArabic ? 'لا يوجد وصف متاح حالياً.' : 'No description is available yet.')}</p>
+              <p dir="auto" className="max-w-prose break-words whitespace-pre-line text-[15px] leading-relaxed text-[var(--text-secondary)]">{summary || (isArabic ? 'لا يوجد وصف متاح حالياً.' : 'No description is available yet.')}</p>
             </section>
             <GameDetailsCard controls={game.controls} difficulty={game.difficulty} estimatedDuration={game.estimated_duration} isArabic={isArabic} />
             {safeStoreLinks.length > 0 && (
@@ -440,9 +441,9 @@ export const PcGameDetailPage: React.FC = () => {
 
       {lightboxOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label={isArabic ? 'معرض صور اللعبة' : 'Game image gallery'} onClick={() => setLightboxOpen(false)}>
-          <button type="button" onClick={() => setLightboxOpen(false)} aria-label={isArabic ? 'إغلاق' : 'Close'} className="absolute end-4 top-4 z-10 rounded-full border border-white/20 bg-black/50 p-2 text-white"><X className="h-5 w-5" /></button>
-          <div className="relative max-h-[90vh] max-w-6xl" onClick={(event) => event.stopPropagation()}>
-            <GameCoverImage src={selectedImage} title={game.titleEn} alt={title} loading="eager" imageWidth={1800} className="max-h-[85vh] w-full rounded-xl object-contain" />
+          <button type="button" onClick={() => setLightboxOpen(false)} aria-label={isArabic ? 'إغلاق' : 'Close'} className="absolute end-4 top-4 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white"><X className="h-5 w-5" /></button>
+          <div className="relative max-h-[90dvh] w-full max-w-6xl overflow-y-auto overscroll-contain" onClick={(event) => event.stopPropagation()}>
+            <GameCoverImage src={selectedImage} title={game.titleEn} alt={title} loading="eager" imageWidth={1800} className={`w-full rounded-xl object-contain ${images.length > 1 ? 'max-h-[64dvh]' : 'max-h-[72dvh]'}`} />
             {images.length > 1 && (
               <div className="mt-3 flex justify-center gap-2">
                 {images.map((image, index) => <button key={`${image}-lightbox`} type="button" aria-label={`${index + 1}`} aria-pressed={activeShot === index} onClick={() => setActiveShot(index)} className={`h-12 w-20 overflow-hidden rounded-md border-2 ${activeShot === index ? 'border-[var(--accent)]' : 'border-transparent opacity-60'}`}><GameCoverImage src={image} title={game.titleEn} alt="" className="h-full w-full object-cover" /></button>)}

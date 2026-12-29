@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileGamesPage } from './MobileGamesPage';
@@ -11,12 +11,14 @@ const mocks = vi.hoisted(() => ({
   listLiveHeroCatalogGames: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en' }) }));
+vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en', t: {
+  profile: { saveGame: 'Save game', removeSavedGame: 'Remove saved game' },
+  explore: { addToFavorite: 'Add to favorites', removeFavorite: 'Remove from favorites' },
+} }) }));
 vi.mock('../services/mobileGameService', () => ({ getMobileGameCatalog: mocks.getMobileGameCatalog }));
 vi.mock('../services/heroCatalogService', () => ({ listLiveHeroCatalogGames: mocks.listLiveHeroCatalogGames }));
 vi.mock('../hooks/useGameHeroPlacements', () => ({ useGameHeroPlacements: () => ({ placements: [] }) }));
 vi.mock('../hooks/useSavedGames', () => ({ useSavedGames: () => ({ isSaved: () => false, isPending: () => false, toggleSavedGame: vi.fn() }) }));
-vi.mock('../components/SavedGameButton', () => ({ SavedGameButton: () => null }));
 vi.mock('../services/catalogInvalidation', () => ({ CATALOG_UPDATED_EVENT: 'playforge:catalog-updated' }));
 
 const games = Array.from({ length: 30 }, (_, index) => ({
@@ -61,5 +63,21 @@ describe('MobileGamesPage filters', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Open PC catalog' }));
     await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+  }, 10000);
+
+  it('keeps Mobile card details, favorite, and save actions visible with touch-sized controls', async () => {
+    render(<MemoryRouter><MobileGamesPage /></MemoryRouter>);
+
+    const title = await screen.findByRole('heading', { name: 'Mobile Game 1' });
+    expect(title.getAttribute('dir')).toBe('auto');
+    expect(title.closest('a')?.getAttribute('href')).toBe('/mobile-games/mobile-1');
+
+    const card = title.closest('article');
+    expect(card).not.toBeNull();
+    const favorite = within(card as HTMLElement).getByRole('button', { name: 'Add to favorites' });
+    const save = within(card as HTMLElement).getByRole('button', { name: 'Save game' });
+    expect(favorite.getAttribute('aria-pressed')).toBe('false');
+    expect(favorite.className).toContain('h-11 w-11');
+    expect(save.className).toContain('h-11 w-11');
   });
 });

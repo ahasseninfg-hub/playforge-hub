@@ -20,6 +20,7 @@ import { filterMobileGames, paginateMobileGames, type MobileGameModeFilter, type
 import { ResponsiveFilters, countActiveFilters } from '../components/ResponsiveFilters';
 import { ResponsivePagination } from '../components/ResponsivePagination';
 import { SavedGameButton } from '../components/SavedGameButton';
+import { GameFavoriteButton } from '../components/GameFavoriteButton';
 import { getMobileScrollBehavior } from '../utils/mobileLayout';
 import { HeroShowcase } from '../components/HeroShowcase';
 import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
@@ -75,10 +76,10 @@ function MobileGameCard({ game, isArabic, saved, savePending, onToggleSave }: { 
     </Link>
     <div className="space-y-3 p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--accent)]">{isArabic ? genreLabels[game.genre].ar : genreLabels[game.genre].en}</p><h2 className="mt-1 line-clamp-1 font-display text-base font-bold text-[var(--text-primary)]">{title}</h2><p className="mt-0.5 truncate text-[11px] text-[var(--text-tertiary)]">{game.developer}</p></div>
-        <div className="flex shrink-0 items-center gap-2">{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" />{game.rating.toFixed(1)}</span>}<SavedGameButton saved={saved} pending={savePending} onClick={onToggleSave} /></div>
+        <div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--accent)]">{isArabic ? genreLabels[game.genre].ar : genreLabels[game.genre].en}</p><Link to={`/mobile-games/${game.slug}`} className="mt-1 block min-h-11"><h2 dir="auto" className="line-clamp-2 break-words font-display text-base font-bold text-[var(--text-primary)]">{title}</h2></Link><p dir="auto" className="mt-0.5 line-clamp-1 break-words text-[11px] text-[var(--text-tertiary)]">{game.developer}</p></div>
+        <div className="flex shrink-0 items-center gap-2">{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500"><Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" /><bdi dir="ltr" className="tabular-nums">{game.rating.toFixed(1)}</bdi></span>}<GameFavoriteButton gameId={`mobile:${game.slug}`} /><SavedGameButton size="regular" saved={saved} pending={savePending} onClick={onToggleSave} /></div>
       </div>
-      <p className="line-clamp-2 min-h-10 text-xs leading-5 text-[var(--text-secondary)]">{summary}</p>
+      <p dir="auto" className="line-clamp-2 min-h-10 break-words text-xs leading-5 text-[var(--text-secondary)]">{summary}</p>
       <div className="flex flex-wrap gap-1.5 text-[10px] text-[var(--text-tertiary)]">
         {game.platforms.map((platform) => <span key={platform} className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1">{platform === 'android' ? 'Android' : platform === 'ios' ? 'iOS' : (isArabic ? 'متصفح الهاتف' : 'Mobile web')}</span>)}
         {game.offlinePlayable && <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1"><WifiOff aria-hidden="true" className="h-3 w-3" />{isArabic ? 'دون اتصال' : 'Offline'}</span>}

@@ -260,7 +260,7 @@ export const UserProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+    <div className="mx-auto min-w-0 max-w-7xl space-y-8 px-4 py-8 sm:px-6">
       {/* Profile Header with Ambient Banner */}
       <div className="glass-surface relative overflow-hidden rounded-3xl border border-slate-200/90 p-6 dark:border-white/10 sm:p-8">
         <div
@@ -269,7 +269,7 @@ export const UserProfilePage: React.FC = () => {
         />
 
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-4">
+          <div className="flex min-w-0 items-start gap-4">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--accent)] font-display text-2xl font-bold text-[var(--on-accent)]">
               {profile.avatar_url ? (
                 <img
@@ -285,8 +285,8 @@ export const UserProfilePage: React.FC = () => {
                 profile.display_name.slice(0, 1).toUpperCase()
               )}
             </div>
-            <div>
-              <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+            <div className="min-w-0">
+              <h1 className="break-words font-display text-2xl font-extrabold text-slate-900 dark:text-white">
                 {profile.display_name}
               </h1>
               <p dir="ltr" className="text-start text-sm font-semibold text-violet-600 dark:text-violet-400">
@@ -298,7 +298,7 @@ export const UserProfilePage: React.FC = () => {
                   {profile.bio}
                 </p>
               )}
-              <div className="tabular-nums mt-3 flex items-center gap-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <div className="tabular-nums mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <span>
                   <strong className="text-slate-900 dark:text-white">{followCounts.followers}</strong>{' '}
                   {t.profile.followers}
@@ -316,7 +316,7 @@ export const UserProfilePage: React.FC = () => {
               <button
                 type="button"
                 onClick={openEditModal}
-                className="btn-tactile inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-violet-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200"
+                className="btn-tactile inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-4 text-xs font-bold text-slate-700 hover:border-violet-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200"
               >
                 <Edit3 className="h-4 w-4" />
                 <span>{t.profile.editProfile}</span>
@@ -325,7 +325,7 @@ export const UserProfilePage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleToggleFollow}
-                className={`btn-tactile inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold ${
+                className={`btn-tactile inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-xs font-bold ${
                   following
                     ? 'border border-slate-200 bg-slate-100 text-slate-700 dark:border-white/15 dark:bg-white/10 dark:text-white'
                     : 'bg-[var(--accent)] text-[var(--on-accent)]'
@@ -389,11 +389,13 @@ export const UserProfilePage: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200/80 dark:border-white/10">
+      <div role="tablist" aria-label={lang === 'ar' ? 'أقسام الملف الشخصي' : 'Profile sections'} className="scrollbar-none flex min-w-0 max-w-full snap-x gap-1 overflow-x-auto touch-pan-x border-b border-slate-200/80 dark:border-white/10">
         <button
           type="button"
           onClick={() => setActiveTab('developer-games')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${activeTab === 'developer-games' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}
+          role="tab"
+          aria-selected={activeTab === 'developer-games'}
+          className={`inline-flex min-h-11 min-w-max shrink-0 snap-start items-center gap-2 border-b-2 px-4 text-sm font-bold transition ${activeTab === 'developer-games' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}
         >
           <Gamepad2 className="h-4 w-4" />
           <span>{lang === 'ar' ? 'ألعاب من تطويره' : 'Developed Games'}</span>
@@ -401,14 +403,18 @@ export const UserProfilePage: React.FC = () => {
         {isOwner && <button
           type="button"
           onClick={() => setActiveTab('submissions')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${activeTab === 'submissions' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}
+          role="tab"
+          aria-selected={activeTab === 'submissions'}
+          className={`inline-flex min-h-11 min-w-max shrink-0 snap-start items-center gap-2 border-b-2 px-4 text-sm font-bold transition ${activeTab === 'submissions' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}
         >
           <span>{lang === 'ar' ? 'حالة طلباتي' : 'My submissions'}</span>
         </button>}
         {isOwner && <button
           type="button"
           onClick={() => setActiveTab('saved-games')}
-          className={`inline-flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-bold transition ${
+          role="tab"
+          aria-selected={activeTab === 'saved-games'}
+          className={`inline-flex min-h-11 min-w-max shrink-0 snap-start items-center gap-2 border-b-2 px-5 text-sm font-bold transition ${
             activeTab === 'saved-games'
               ? 'border-[var(--accent)] text-[var(--accent)]'
               : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
@@ -462,7 +468,7 @@ export const UserProfilePage: React.FC = () => {
             aria-modal="true"
             aria-labelledby="edit-profile-title"
             tabIndex={-1}
-            className="glass-surface w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#0F172A]"
+            className="glass-surface max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-white/15 dark:bg-[#0F172A] sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
@@ -472,7 +478,8 @@ export const UserProfilePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                aria-label={t.common.close}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -514,7 +521,7 @@ export const UserProfilePage: React.FC = () => {
                   required
                   value={editDisplay}
                   onChange={(e) => setEditDisplay(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-white"
+                  className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-white sm:text-sm"
                 />
               </div>
               <div>
@@ -527,7 +534,7 @@ export const UserProfilePage: React.FC = () => {
                   minLength={3}
                   value={editUsername}
                   onChange={(e) => setEditUsername(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-white"
+                  className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-white sm:text-sm"
                 />
               </div>
               <div>
@@ -538,7 +545,7 @@ export const UserProfilePage: React.FC = () => {
                   rows={3}
                   value={editBio}
                   onChange={(e) => setEditBio(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-white"
+                  className="min-h-24 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-base text-slate-900 focus:border-violet-500 focus:outline-none dark:border-white/10 dark:bg-[var(--bg-canvas)] dark:text-white sm:text-sm"
                 />
               </div>
 
@@ -546,14 +553,14 @@ export const UserProfilePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setEditOpen(false)}
-                  className="btn-tactile rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300"
+                  className="btn-tactile min-h-11 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300"
                 >
                   {t.common.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="btn-tactile inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-50"
+                  className="btn-tactile inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-50"
                 >
                   {savingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>{t.profile.saveProfile}</span>

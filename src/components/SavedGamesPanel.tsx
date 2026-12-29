@@ -45,7 +45,7 @@ export const SavedGamesPanel: React.FC<SavedGamesPanelProps> = ({ games, loading
               type="button"
               aria-pressed={filter === item.id}
               onClick={() => setFilter(item.id)}
-              className={`inline-flex min-h-10 items-center rounded-full border px-3 text-xs font-semibold transition ${filter === item.id ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold transition ${filter === item.id ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-[var(--accent)]'}`}
             >
               {item.label}
             </button>
@@ -107,7 +107,7 @@ export const SavedGamesPanel: React.FC<SavedGamesPanelProps> = ({ games, loading
                     type="button"
                     onClick={() => onRemove(game)}
                     aria-label={`${t.profile.removeSavedGame}: ${title}`}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-rose-400/20 px-3 text-xs font-semibold text-rose-300 transition hover:border-rose-400/50 hover:bg-rose-400/10"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-rose-400/20 px-3 text-xs font-semibold text-rose-300 transition hover:border-rose-400/50 hover:bg-rose-400/10"
                   >
                     <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />{lang === 'ar' ? 'إزالة' : 'Remove'}
                   </button>

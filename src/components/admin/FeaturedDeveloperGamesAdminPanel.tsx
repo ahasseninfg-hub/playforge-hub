@@ -517,8 +517,8 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
       </header>
 
       <div role="tablist" aria-label={copy.title} className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
-        <button type="button" role="tab" aria-selected={activePanel === 'slots'} onClick={() => setActivePanel('slots')} className={`min-h-10 rounded-lg px-3 text-xs font-bold transition ${activePanel === 'slots' ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>{copy.slotsTab}</button>
-        <button type="button" role="tab" aria-selected={activePanel === 'requests'} onClick={() => setActivePanel('requests')} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-xs font-bold transition ${activePanel === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+        <button type="button" role="tab" aria-selected={activePanel === 'slots'} onClick={() => setActivePanel('slots')} className={`min-h-11 rounded-lg px-3 text-xs font-bold transition ${activePanel === 'slots' ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>{copy.slotsTab}</button>
+        <button type="button" role="tab" aria-selected={activePanel === 'requests'} onClick={() => setActivePanel('requests')} className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-xs font-bold transition ${activePanel === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
           {copy.promotionRequestsTab}
           {newPromotionRequestCount > 0 && <span className="rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[10px] tabular-nums text-rose-200">{newPromotionRequestCount}</span>}
         </button>
@@ -695,7 +695,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
       {activePanel === 'requests' && <section aria-label={copy.promotionRequestsTab} className="space-y-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label={copy.statusLabel}>
           {(['all', 'new', 'reviewing', 'accepted', 'declined'] as const).map((status) => (
-            <button key={status} type="button" aria-pressed={requestFilter === status} onClick={() => setRequestFilter(status)} className={`min-h-10 rounded-full border px-3 text-xs font-bold transition ${requestFilter === status ? 'border-violet-400/40 bg-violet-600 text-white' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:border-violet-400/25 hover:text-white'}`}>{copy.requestFilters[status]}</button>
+            <button key={status} type="button" aria-pressed={requestFilter === status} onClick={() => setRequestFilter(status)} className={`min-h-11 rounded-full border px-3 text-xs font-bold transition ${requestFilter === status ? 'border-violet-400/40 bg-violet-600 text-white' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:border-violet-400/25 hover:text-white'}`}>{copy.requestFilters[status]}</button>
           ))}
         </div>
         {filteredPromotionRequests.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-slate-400">{copy.noPromotionRequests}</p> : (
@@ -727,7 +727,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                   <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="break-words font-display text-base font-extrabold text-white">{request.game_title}</h3>
-                      {gameUrlIsSafe && <a href={request.game_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-9 max-w-full items-center gap-1.5 break-all text-xs text-violet-300 hover:text-violet-200"><ExternalLink className="h-3.5 w-3.5 shrink-0" />{copy.requestGameLink}</a>}
+                      {gameUrlIsSafe && <a href={request.game_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 max-w-full items-center gap-1.5 break-all text-xs text-violet-300 hover:text-violet-200"><ExternalLink className="h-3.5 w-3.5 shrink-0" />{copy.requestGameLink}</a>}
                     </div>
                     <span className="rounded-full border border-violet-400/20 bg-violet-500/10 px-2.5 py-1 text-[10px] font-bold text-violet-200">{copy.requestTypes[request.request_type]}</span>
                   </div>
@@ -735,15 +735,15 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                     <span className={`rounded-full border px-2.5 py-1 font-bold ${linkedGameUrl ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-200' : 'border-amber-400/20 bg-amber-500/10 text-amber-100'}`}>
                       {linkedGameUrl ? copy.linkedGameStatus : copy.legacyGameStatus}
                     </span>
-                    {linkedGameUrl && <a href={linkedGameUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 font-semibold text-slate-200 hover:border-violet-400/30 hover:text-violet-100"><ExternalLink className="h-3.5 w-3.5" />{copy.openPublishedGame}</a>}
-                    {canAssign && <button type="button" onClick={() => handleAssignPromotionRequest(request)} className="min-h-9 rounded-lg border border-violet-400/25 px-2.5 font-bold text-violet-200 hover:bg-violet-500/10">{copy.addToActiveSlots}</button>}
+                    {linkedGameUrl && <a href={linkedGameUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 font-semibold text-slate-200 hover:border-violet-400/30 hover:text-violet-100"><ExternalLink className="h-3.5 w-3.5" />{copy.openPublishedGame}</a>}
+                    {canAssign && <button type="button" onClick={() => handleAssignPromotionRequest(request)} className="min-h-11 rounded-lg border border-violet-400/25 px-2.5 font-bold text-violet-200 hover:bg-violet-500/10">{copy.addToActiveSlots}</button>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
                     <span className="rounded-full border border-white/10 bg-black/20 px-2.5 py-1">{copy.requestDuration.replace('{days}', String(request.duration_days))}</span>
                     {request.budget_offer && <span className="max-w-full break-words rounded-full border border-white/10 bg-black/20 px-2.5 py-1">{copy.budgetOffer}: <bdi dir="auto">{request.budget_offer}</bdi></span>}
                     <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-black/20 px-2.5 py-1">
                       {copy.contactChannels[request.contact_channel]}: <bdi dir={request.contact_channel === 'email' ? 'ltr' : 'auto'} className="max-w-[13rem] break-all font-semibold">{request.contact_value}</bdi>
-                      <button type="button" aria-label={`${copy.copyContact}: ${request.contact_value}`} onClick={() => void handleCopyPromotionContact(request.contact_value)} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-violet-300 hover:bg-violet-500/10"><Copy className="h-3.5 w-3.5" />{copy.copyContact}</button>
+                      <button type="button" aria-label={`${copy.copyContact}: ${request.contact_value}`} onClick={() => void handleCopyPromotionContact(request.contact_value)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-1.5 text-violet-300 hover:bg-violet-500/10"><Copy className="h-3.5 w-3.5" />{copy.copyContact}</button>
                     </span>
                   </div>
                   {request.notes && <p dir="auto" className="whitespace-pre-wrap break-words rounded-xl border border-white/5 bg-black/15 p-3 text-sm leading-6 text-slate-300">{request.notes}</p>}
@@ -791,7 +791,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                   />}
                   {decisionStatus && request.contact_channel !== 'email' && <p className="rounded-xl border border-amber-400/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">{copy.emailContactUnavailable}</p>}
                   <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-2">
-                    <button type="button" disabled={savingRequestId === request.id || draft.previewLoading} onClick={() => void handleSavePromotionRequest(request)} className="min-h-10 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-60">{savingRequestId === request.id ? copy.saving : draft.sendNotification && decisionStatus && request.contact_channel === 'email' ? copy.saveDecisionWithEmail : copy.saveInternalOnly}</button>
+                    <button type="button" disabled={savingRequestId === request.id || draft.previewLoading} onClick={() => void handleSavePromotionRequest(request)} className="min-h-11 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-60">{savingRequestId === request.id ? copy.saving : draft.sendNotification && decisionStatus && request.contact_channel === 'email' ? copy.saveDecisionWithEmail : copy.saveInternalOnly}</button>
                   </div>
                 </article>
               );

@@ -80,7 +80,7 @@ export const DeveloperRightsDecisionModal: React.FC<{
             </h2>
             <p className="mt-1 break-words text-sm text-[var(--text-secondary)]">{title}</p>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} aria-label={text('إغلاق', 'Close')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] text-[var(--text-secondary)] disabled:opacity-50"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} disabled={saving} aria-label={text('إغلاق', 'Close')} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] text-[var(--text-secondary)] disabled:opacity-50"><X className="h-4 w-4" /></button>
         </div>
 
         {isClaim && <label className="block text-sm font-semibold">
@@ -93,7 +93,7 @@ export const DeveloperRightsDecisionModal: React.FC<{
           <label htmlFor="developer-rights-rejection-reason" className="block text-sm font-semibold">{text('سبب الرفض (اختياري)', 'Rejection reason (optional)')}</label>
           <textarea id="developer-rights-rejection-reason" maxLength={500} rows={3} value={note} onChange={(event) => setNote(event.target.value)} className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-base sm:text-sm" />
           <div className="flex flex-wrap gap-2">
-            {REJECTION_REASONS.map((reason) => <button key={reason.en} type="button" onClick={() => setNote(parsed?.language === 'ar' ? reason.ar : reason.en)} className="min-h-9 rounded-full border border-[var(--border-hairline)] px-3 py-1 text-start text-xs text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]">{text(reason.ar, reason.en)}</button>)}
+            {REJECTION_REASONS.map((reason) => <button key={reason.en} type="button" onClick={() => setNote(parsed?.language === 'ar' ? reason.ar : reason.en)} className="min-h-11 rounded-full border border-[var(--border-hairline)] px-3 py-1 text-start text-xs text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]">{text(reason.ar, reason.en)}</button>)}
           </div>
         </section>}
 

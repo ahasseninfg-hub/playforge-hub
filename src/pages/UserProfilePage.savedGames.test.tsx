@@ -43,8 +43,10 @@ vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en'
     savedLoadFailed: 'Could not load saved games.', retrySavedGames: 'Retry',
     savedGamesEmpty: 'No saved games yet', savedGamesEmptyHint: 'Save a game to see it here.',
     unavailableSavedGame: 'This game is unavailable.', removeSavedGame: 'Remove from saved games',
-    followers: 'Followers', followingCount: 'Following', editProfile: 'Edit Profile',
+    followers: 'Followers', followingCount: 'Following', editProfile: 'Edit Profile', editModalTitle: 'Edit Creator Profile',
+    displayName: 'Display Name', username: 'Username', bio: 'Bio', saveProfile: 'Save profile',
   },
+  common: { cancel: 'Cancel', close: 'Close' },
   auth: { signInTitle: 'Sign in', subtitleDefault: 'Sign in' },
   nav: { signIn: 'Sign in', explore: 'Explore' },
 } }) }));
@@ -89,7 +91,7 @@ describe('UserProfilePage saved-games privacy and integration', () => {
 
   it('shows saved games to the profile owner and resolves them against live catalog data', async () => {
     renderProfile();
-    const savedTab = await screen.findByRole('button', { name: 'Saved Games (1)' });
+    const savedTab = await screen.findByRole('tab', { name: 'Saved Games (1)' });
     fireEvent.click(savedTab);
 
     expect(await screen.findByText('Narrow One live')).toBeTruthy();
@@ -102,7 +104,21 @@ describe('UserProfilePage saved-games privacy and integration', () => {
 
     await screen.findByRole('heading', { name: 'Owner' });
     await waitFor(() => expect(useSavedGames).toHaveBeenLastCalledWith({ enabled: false }));
-    expect(screen.queryByRole('button', { name: /Saved Games/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Saved Games/ })).toBeNull();
     expect(screen.queryByText('Narrow One live')).toBeNull();
+  });
+
+  it('keeps profile tabs scrollable and the edit dialog within a scrollable mobile viewport', async () => {
+    renderProfile();
+
+    const tabList = await screen.findByRole('tablist', { name: 'Profile sections' });
+    expect(tabList.className).toContain('overflow-x-auto');
+    expect(tabList.querySelector('[role="tab"]')?.className).toContain('min-h-11');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit Creator Profile' });
+    expect(dialog.className).toContain('max-h-[90dvh]');
+    expect(dialog.className).toContain('overflow-y-auto');
+    expect(screen.getByRole('button', { name: 'Close' }).className).toContain('h-11');
   });
 });

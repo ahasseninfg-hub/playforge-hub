@@ -111,9 +111,7 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
         </div>
 
         <div
-          className={`absolute top-2.5 end-2.5 z-30 flex items-center gap-1.5 transition-opacity duration-150 ${
-            favorited || saved ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
-          }`}
+          className="absolute top-2.5 end-2.5 z-30 flex items-center gap-2"
         >
           <button
             type="button"
@@ -123,7 +121,8 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
               toggleFavorite(game.id);
             }}
             aria-label={favorited ? t.explore.removeFavorite : t.explore.addToFavorite}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-md border backdrop-blur-sm transition-colors ${
+            aria-pressed={favorited}
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border backdrop-blur-sm transition-colors ${
               favorited
                 ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'border-white/15 bg-[#090B0E]/75 text-[#F5F7FA] hover:border-white/40'
@@ -133,6 +132,7 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
           </button>
 
           <SavedGameButton
+            size="regular"
             saved={saved}
             pending={savePending}
             onClick={(event) => {
@@ -140,7 +140,7 @@ export const ExternalGameCard: React.FC<ExternalGameCardProps> = ({
               event.stopPropagation();
               onToggleSave(game);
             }}
-            className="rounded-md border-white/15 bg-[#090B0E]/75 text-[#F5F7FA] backdrop-blur-sm hover:border-white/40"
+            className="rounded-lg border-white/15 bg-[#090B0E]/75 text-[#F5F7FA] backdrop-blur-sm hover:border-white/40"
           />
         </div>
       </div>

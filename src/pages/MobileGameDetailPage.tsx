@@ -6,6 +6,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { GameDetailsCard } from '../components/GameDetailsCard';
 import { SavedGameButton } from '../components/SavedGameButton';
+import { GameFavoriteButton } from '../components/GameFavoriteButton';
 import { dataProvider } from '../services/dataProvider';
 import { useSavedGames } from '../hooks/useSavedGames';
 import { getMobileGameCatalog, isMobileGameOfficialLink } from '../services/mobileGameService';
@@ -92,12 +93,12 @@ export const MobileGameDetailPage: React.FC = () => {
     <Link to="/mobile-games" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] transition hover:text-[var(--accent)]"><ArrowLeft aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />{isArabic ? 'كل ألعاب الهاتف' : 'All Mobile Games'}</Link>
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
       <div className="relative min-h-64 overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-gradient-to-br from-violet-950 via-slate-950 to-indigo-950 sm:min-h-[420px]">
-        {game.coverUrl && !imageFailed ? <img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover" /> : <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-6 text-center text-violet-200 sm:min-h-[420px]"><Gamepad2 aria-hidden="true" className="h-14 w-14" /><span className="font-display text-2xl font-extrabold">{game.title}</span></div>}
+        {game.coverUrl && !imageFailed ? <img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover" /> : <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-6 text-center text-violet-200 sm:min-h-[420px]"><Gamepad2 aria-hidden="true" className="h-14 w-14" /><bdi dir="auto" className="font-display text-2xl font-extrabold">{game.title}</bdi></div>}
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/50 to-transparent p-5 pt-20 text-white"><span className="rounded-full border border-white/20 bg-slate-950/70 px-3 py-1 text-xs font-semibold">{isArabic ? genreName[game.genre].ar : genreName[game.genre].en}</span><h1 className="mt-3 break-words font-display text-3xl font-extrabold"><bdi dir="auto">{game.title}</bdi></h1><p dir="ltr" className="mt-1 break-words text-start text-sm text-slate-200">{game.developer}</p>{developerGame && <div className="mt-2"><DeveloperGameAttribution game={developerGame} /></div>}</div>
       </div>
       <div className="space-y-5 rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3"><span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-bold text-[var(--accent)]"><Smartphone aria-hidden="true" className="h-4 w-4" />{game.mode === 'mobile_web' ? (isArabic ? 'متصفح فوري' : 'Instant mobile web') : (isArabic ? 'متجر رسمي' : 'Official store')}</span><div className="flex items-center gap-3">{typeof game.rating === 'number' && <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-500"><Star aria-hidden="true" className="h-4 w-4 fill-current" />{game.rating.toFixed(1)}</span>}{canEditMobileGames && <Link to="/forge-admin?tab=mobile-games" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}</div></div>
-        <p className="text-sm leading-7 text-[var(--text-secondary)]">{isArabic ? game.summary_ar : game.summary_en}</p>
+        <p dir="auto" className="break-words text-sm leading-7 text-[var(--text-secondary)]">{isArabic ? game.summary_ar : game.summary_en}</p>
         <dl className="grid grid-cols-2 gap-3 text-xs">
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3"><dt className="text-[var(--text-tertiary)]">{isArabic ? 'الاتجاه' : 'Orientation'}</dt><dd className="mt-1 font-semibold">{game.orientation === 'portrait' ? (isArabic ? 'عمودي' : 'Portrait') : game.orientation === 'landscape' ? (isArabic ? 'أفقي' : 'Landscape') : (isArabic ? 'عمودي أو أفقي' : 'Portrait or landscape')}</dd></div>
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3"><dt className="text-[var(--text-tertiary)]">{isArabic ? 'الحجم' : 'Size'}</dt><dd className="mt-1 font-semibold">{game.sizeLabel}</dd></div>
@@ -107,7 +108,7 @@ export const MobileGameDetailPage: React.FC = () => {
         <div className="flex flex-wrap gap-2 text-[11px]">{game.offlinePlayable && <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] px-3 py-1.5 text-[var(--text-secondary)]"><WifiOff aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعمل دون اتصال' : 'Offline playable'}</span>}{game.multiplayer && <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] px-3 py-1.5 text-[var(--text-secondary)]"><Users aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'لعب جماعي' : 'Multiplayer'}</span>}</div>
         <ActionLinks game={game} isArabic={isArabic} />
         <div className="flex flex-wrap items-center gap-2">
-          {developerGame && <DeveloperGameLikeButton game={developerGame} />}
+          {developerGame ? <DeveloperGameLikeButton game={developerGame} /> : <GameFavoriteButton gameId={`mobile:${game.slug}`} />}
           <SavedGameButton
             size="regular"
             saved={savedGames.isSaved('mobile_official', game.slug)}

@@ -241,15 +241,15 @@ export const DeveloperEmailAdminPanel: React.FC<{
 
             <fieldset className="space-y-2">
               <legend className="text-xs font-bold text-[var(--text-secondary)]">{copy.templateLabel}</legend>
-              <div className="flex flex-wrap gap-2">{TEMPLATE_KEYS.map((key) => <button key={key} type="button" aria-pressed={templateKey === key} onClick={() => applyTemplate(key)} className={`min-h-10 rounded-full border px-3 text-xs font-semibold ${templateKey === key ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{copy.templates[key].label}</button>)}</div>
+              <div className="flex flex-wrap gap-2">{TEMPLATE_KEYS.map((key) => <button key={key} type="button" aria-pressed={templateKey === key} onClick={() => applyTemplate(key)} className={`min-h-11 rounded-full border px-3 text-xs font-semibold ${templateKey === key ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{copy.templates[key].label}</button>)}</div>
             </fieldset>
 
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <fieldset>
                 <legend className="mb-1 text-xs font-semibold">{copy.emailLanguage}</legend>
-                <div className="grid grid-cols-2 gap-2">{(['ar', 'en'] as const).map((value) => <button key={value} type="button" aria-pressed={language === value} onClick={() => setLanguage(value)} dir={value === 'ar' ? 'rtl' : 'ltr'} className={`min-h-10 rounded-lg border px-2 text-xs font-bold ${language === value ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{value === 'ar' ? copy.arabic : copy.english}</button>)}</div>
+                <div className="grid grid-cols-2 gap-2">{(['ar', 'en'] as const).map((value) => <button key={value} type="button" aria-pressed={language === value} onClick={() => setLanguage(value)} dir={value === 'ar' ? 'rtl' : 'ltr'} className={`min-h-11 rounded-lg border px-2 text-xs font-bold ${language === value ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'}`}>{value === 'ar' ? copy.arabic : copy.english}</button>)}</div>
               </fieldset>
-              <label className="block text-xs font-semibold">{copy.tone}<select value={tone} onChange={(event) => setTone(event.target.value as EmailTone)} className="mt-1 min-h-10 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm">{TONES.map((value) => <option key={value} value={value}>{copy.tones[value]}</option>)}</select></label>
+              <label className="block text-xs font-semibold">{copy.tone}<select value={tone} onChange={(event) => setTone(event.target.value as EmailTone)} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm">{TONES.map((value) => <option key={value} value={value}>{copy.tones[value]}</option>)}</select></label>
             </div>
 
             <label className="block text-xs font-semibold">{copy.subject}<input required minLength={2} maxLength={160} value={subject} onChange={(event) => setSubject(event.target.value)} dir={language === 'ar' ? 'rtl' : 'ltr'} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm" placeholder={copy.subjectPlaceholder} /></label>
@@ -277,7 +277,7 @@ export const DeveloperEmailAdminPanel: React.FC<{
         <section className="min-w-0 space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-container)] p-4 sm:p-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-lg font-bold">{copy.logs}</h2>
-            <button type="button" onClick={() => void refreshLogs()} disabled={logsLoading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${logsLoading ? 'animate-spin' : ''}`} />{logsLoading ? copy.refreshing : copy.refresh}</button>
+            <button type="button" onClick={() => void refreshLogs()} disabled={logsLoading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${logsLoading ? 'animate-spin' : ''}`} />{logsLoading ? copy.refreshing : copy.refresh}</button>
           </div>
           <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,.7fr)]">
             <label className="block min-w-0 text-xs font-semibold">{copy.filter}<select value={logStatus ?? 'all'} onChange={(event) => setLogStatus(event.target.value === 'all' ? null : event.target.value as DeveloperEmailStatus)} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-base sm:text-sm">{(['all', 'sent', 'failed'] as const).map((value) => <option key={value} value={value}>{copy.filters[value]}</option>)}</select></label>
@@ -299,7 +299,7 @@ export const DeveloperEmailAdminPanel: React.FC<{
               <p dir={log.language === 'ar' ? 'rtl' : 'ltr'} className="break-words text-sm font-semibold">{log.subject}</p>
               {log.error_summary && <p className="break-words text-xs text-rose-300">{copy.failedDetail} <code dir="ltr">{log.error_summary}</code></p>}
               <details className="rounded-lg border border-[var(--border-hairline)] px-3 py-2">
-                <summary className="min-h-9 cursor-pointer py-2 text-xs font-semibold text-[var(--accent)]">{copy.details}</summary>
+                <summary className="min-h-11 cursor-pointer py-2 text-xs font-semibold text-[var(--accent)]">{copy.details}</summary>
                 <pre dir={log.language === 'ar' ? 'rtl' : 'ltr'} className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-6 text-[var(--text-secondary)]">{log.body_text}</pre>
               </details>
             </article>)}

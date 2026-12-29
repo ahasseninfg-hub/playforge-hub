@@ -212,8 +212,8 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
       {gateMessage && <div role="status" className="space-y-2 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] p-3 text-xs leading-5 text-amber-100">
         <p>{gateMessage}</p>
         <div className="flex flex-wrap items-center gap-3">
-          {!user && <button type="button" onClick={() => openAuthModal()} className="min-h-9 rounded-lg border border-amber-300/20 px-3 font-bold hover:bg-amber-400/10">{copy.signIn}</button>}
-          <Link to="/submit-game" className="inline-flex min-h-9 items-center rounded-lg px-2 font-bold text-violet-200 underline decoration-violet-400/40 underline-offset-2 hover:text-violet-100">{copy.submitGameLink}</Link>
+          {!user && <button type="button" onClick={() => openAuthModal()} className="min-h-11 rounded-lg border border-amber-300/20 px-3 font-bold hover:bg-amber-400/10">{copy.signIn}</button>}
+          <Link to="/submit-game" className="inline-flex min-h-11 items-center rounded-lg px-2 font-bold text-violet-200 underline decoration-violet-400/40 underline-offset-2 hover:text-violet-100">{copy.submitGameLink}</Link>
         </div>
       </div>}
 
@@ -282,7 +282,7 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
 
       <label className="block text-xs font-bold text-slate-300">
         <span>{copy.notes}</span>
-        <textarea maxLength={500} rows={3} value={values.notes} onChange={(event) => setField('notes', event.target.value)} placeholder={copy.notesPlaceholder} className={`mt-1.5 min-h-24 w-full resize-y rounded-xl border bg-black/20 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none ${errors.notes ? 'border-rose-400/70' : 'border-white/10'}`} aria-invalid={Boolean(errors.notes)} />
+        <textarea maxLength={500} rows={3} value={values.notes} onChange={(event) => setField('notes', event.target.value)} placeholder={copy.notesPlaceholder} className={`mt-1.5 min-h-24 w-full resize-y rounded-xl border bg-black/20 px-3 py-2.5 text-base text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none sm:text-sm ${errors.notes ? 'border-rose-400/70' : 'border-white/10'}`} aria-invalid={Boolean(errors.notes)} />
         <span className="mt-1 block text-end text-[10px] text-slate-500">{copy.characterCount.replace('{count}', String(values.notes.length))}</span>
         {errorFor('notes')}
       </label>

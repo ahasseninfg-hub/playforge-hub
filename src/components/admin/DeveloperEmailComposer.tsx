@@ -79,7 +79,7 @@ export const DeveloperEmailComposer: React.FC<{
           <legend className="mb-2 text-xs font-bold text-slate-300">{copy.emailLanguage}</legend>
           <div className="grid grid-cols-2 gap-2">
             {(['en', 'ar'] as const).map((value) => (
-              <button key={value} type="button" aria-pressed={language === value} onClick={() => onLanguageChange(value)} className={`min-h-10 rounded-lg border px-2 text-xs font-bold transition ${language === value ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-black/20 text-slate-300 hover:border-violet-400/30'}`} dir={value === 'ar' ? 'rtl' : 'ltr'}>
+              <button key={value} type="button" aria-pressed={language === value} onClick={() => onLanguageChange(value)} className={`min-h-11 rounded-lg border px-2 text-xs font-bold transition ${language === value ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-white/10 bg-black/20 text-slate-300 hover:border-violet-400/30'}`} dir={value === 'ar' ? 'rtl' : 'ltr'}>
                 {value === 'ar' ? copy.arabic : copy.english}
               </button>
             ))}
@@ -103,7 +103,7 @@ export const DeveloperEmailComposer: React.FC<{
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wide text-violet-200">
                 {copy.previewSubject}
-                <input value={previewSubject} maxLength={250} onChange={(event) => onPreviewSubjectChange(event.target.value)} dir={language === 'ar' ? 'rtl' : 'ltr'} className="mt-1 min-h-10 w-full rounded-lg border border-white/10 bg-black/20 px-3 text-sm font-semibold normal-case tracking-normal text-white" />
+                <input value={previewSubject} maxLength={250} onChange={(event) => onPreviewSubjectChange(event.target.value)} dir={language === 'ar' ? 'rtl' : 'ltr'} className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-black/20 px-3 text-base font-semibold normal-case tracking-normal text-white sm:text-sm" />
               </label>
             </div>
             <div>
@@ -114,7 +114,7 @@ export const DeveloperEmailComposer: React.FC<{
               {copy.editPreviewNote}
               <textarea value={previewNote} maxLength={1200} onChange={(event) => onPreviewNoteChange(event.target.value)} rows={2} dir={language === 'ar' ? 'rtl' : 'ltr'} className="mt-2 min-h-16 w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-base font-normal leading-6 text-white sm:text-sm" />
             </label>
-            {originalPreviewNote !== undefined && previewNote !== originalPreviewNote && <button type="button" onClick={() => onPreviewNoteChange(originalPreviewNote)} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-violet-200 underline decoration-violet-400/30 underline-offset-2 hover:text-violet-100">{copy.restoreOriginalNote ?? 'Restore original note'}</button>}
+            {originalPreviewNote !== undefined && previewNote !== originalPreviewNote && <button type="button" onClick={() => onPreviewNoteChange(originalPreviewNote)} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-violet-200 underline decoration-violet-400/30 underline-offset-2 hover:text-violet-100">{copy.restoreOriginalNote ?? 'Restore original note'}</button>}
           </div>
         )}
       </div>

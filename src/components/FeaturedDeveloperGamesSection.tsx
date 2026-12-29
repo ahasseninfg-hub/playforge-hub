@@ -84,7 +84,7 @@ export const FeaturedDeveloperGamesSection: React.FC = () => {
           <Link to="/developer-games" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-xs font-bold text-[var(--accent)] hover:underline">
             {copy.explore}{lang === 'ar' ? <ArrowUpLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
           </Link>
-          <button type="button" onClick={() => setPromoteOpen(true)} className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-violet-400/20 bg-violet-500/[0.06] px-3 text-xs font-bold text-violet-200 transition hover:border-violet-400/40 hover:bg-violet-500/10">{copy.promote}</button>
+          <button type="button" onClick={() => setPromoteOpen(true)} className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-violet-400/20 bg-violet-500/[0.06] px-3 text-xs font-bold text-violet-200 transition hover:border-violet-400/40 hover:bg-violet-500/10">{copy.promote}</button>
         </div>
       </div>
       {games.length > 0 ? (

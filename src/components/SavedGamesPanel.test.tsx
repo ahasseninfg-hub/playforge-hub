@@ -39,11 +39,15 @@ describe('SavedGamesPanel', () => {
     expect(screen.getByText('This game is unavailable.')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'PC' }));
+    const pcFilter = screen.getByRole('button', { name: 'PC' });
+    expect(pcFilter.className).toContain('min-h-11');
+    fireEvent.click(pcFilter);
     expect(screen.getByText('Live PC')).toBeTruthy();
     expect(screen.queryByText('Live Narrow One')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove from saved games: Live PC' }));
+    const removeButton = screen.getByRole('button', { name: 'Remove from saved games: Live PC' });
+    expect(removeButton.className).toContain('min-h-11');
+    fireEvent.click(removeButton);
     expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ game_slug: 'pc-game', catalog: 'pc_official' }));
     view.unmount();
   });
