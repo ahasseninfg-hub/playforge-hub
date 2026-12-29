@@ -8,9 +8,24 @@ export interface RankedDeveloperGame {
   rank: number;
 }
 
+export const SHOW_PUBLIC_RANK_BADGES = false;
+export const PUBLIC_LIKE_COUNT_THRESHOLD = 10;
+
 function safeLikeCount(counts: Readonly<Record<string, number>>, id: string): number {
   const count = counts[id];
   return Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0;
+}
+
+export function shouldShowPublicLikeCount(count: number): boolean {
+  return Number.isFinite(count) && count >= PUBLIC_LIKE_COUNT_THRESHOLD;
+}
+
+export function formatPublicLikeCount(count: number, language: 'ar' | 'en'): string {
+  const safeCount = Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0;
+  if (language === 'en') return `${safeCount} ${safeCount === 1 ? 'like' : 'likes'}`;
+  if (safeCount === 1) return 'إعجاب واحد';
+  if (safeCount === 2) return 'إعجابان';
+  return `${safeCount} ${safeCount <= 10 ? 'إعجابات' : 'إعجاباً'}`;
 }
 
 function gameSlug(game: DeveloperPublishedGame): string {
@@ -28,9 +43,9 @@ function recencyValue(game: DeveloperPublishedGame): number {
   return 0;
 }
 
-function compareRank(a: RankedDeveloperGame, b: RankedDeveloperGame): number {
-  return b.likesCount - a.likesCount
-    || recencyValue(b.game) - recencyValue(a.game)
+function compareDisplayOrder(a: RankedDeveloperGame, b: RankedDeveloperGame): number {
+  return recencyValue(b.game) - recencyValue(a.game)
+    || b.likesCount - a.likesCount
     || gameSlug(a.game).localeCompare(gameSlug(b.game), 'en')
     || a.game.id.localeCompare(b.game.id, 'en');
 }
@@ -40,6 +55,22 @@ export function sortNewestDeveloperGames(games: readonly DeveloperPublishedGame[
     recencyValue(b) - recencyValue(a)
     || gameSlug(a).localeCompare(gameSlug(b), 'en')
     || a.id.localeCompare(b.id, 'en')
+  );
+}
+
+export function sortDeveloperGamesForDisplay(games: readonly RankedDeveloperGame[]): RankedDeveloperGame[] {
+  return [...games].sort(compareDisplayOrder);
+}
+
+export function sortDeveloperGameCategoryRows<T extends { category: UnifiedCategoryKey; games: readonly RankedDeveloperGame[] }>(rows: readonly T[]): T[] {
+  const latestTimestamp = (row: T) => row.games.reduce(
+    (latest, entry) => Math.max(latest, recencyValue(entry.game)),
+    0,
+  );
+  return [...rows].filter((row) => row.games.length > 0).sort((a, b) =>
+    latestTimestamp(b) - latestTimestamp(a)
+    || b.games.length - a.games.length
+    || a.category.localeCompare(b.category, 'en')
   );
 }
 
@@ -57,7 +88,7 @@ export function rankDeveloperGames(
 
   const ranked: RankedDeveloperGame[] = [];
   for (const entries of grouped.values()) {
-    entries.sort(compareRank);
+    entries.sort(compareDisplayOrder);
     entries.forEach((entry, index) => {
       entry.rank = index + 1;
       ranked.push(entry);

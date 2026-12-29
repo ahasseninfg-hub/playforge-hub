@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getDeveloperGameLikeCounts, DEVELOPER_GAME_LIKES_UPDATED_EVENT } from '../services/developerGameEngagementService';
 import { listDeveloperPublishedGames } from '../services/gameSubmissionService';
-import { rankForDeveloperGame } from '../utils/developerGameRanking';
+import { rankForDeveloperGame, SHOW_PUBLIC_RANK_BADGES } from '../utils/developerGameRanking';
 import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -12,6 +12,7 @@ export const DeveloperGameRankNotice: React.FC<{ submissionId: string }> = ({ su
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    if (!SHOW_PUBLIC_RANK_BADGES) return;
     let active = true;
     let requestId = 0;
     const refresh = async () => {
@@ -43,6 +44,8 @@ export const DeveloperGameRankNotice: React.FC<{ submissionId: string }> = ({ su
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [submissionId]);
+
+  if (!SHOW_PUBLIC_RANK_BADGES) return null;
 
   const rankedGame = loaded ? rankForDeveloperGame(games, likeCounts, submissionId) : null;
   if (!rankedGame) return null;

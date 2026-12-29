@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   openAuthModal: vi.fn(),
   showToast: vi.fn(),
   toggleGameLike: vi.fn(),
+  likeCount: 3,
 }));
 
 vi.mock('../contexts/AuthContext', () => ({
@@ -26,7 +27,7 @@ vi.mock('../contexts/ToastContext', () => ({
 
 vi.mock('../services/developerGameEngagementService', () => ({
   DEVELOPER_GAME_LIKES_UPDATED_EVENT: 'playforge:developer-game-likes-updated',
-  getDeveloperGameEngagementSummary: vi.fn().mockResolvedValue({ likesCount: 3, commentsCount: 0, liked: false }),
+  getDeveloperGameEngagementSummary: vi.fn().mockImplementation(() => Promise.resolve({ likesCount: mocks.likeCount, commentsCount: 0, liked: false })),
   toggleDeveloperGameLike: (id: string) => mocks.toggleGameLike(id),
   addDeveloperGameComment: vi.fn(),
   deleteDeveloperGameComment: vi.fn(),
@@ -50,6 +51,7 @@ beforeEach(() => {
   mocks.openAuthModal.mockReset();
   mocks.showToast.mockReset();
   mocks.toggleGameLike.mockReset();
+  mocks.likeCount = 3;
 });
 
 describe('DeveloperGameAttribution', () => {
@@ -68,23 +70,33 @@ describe('DeveloperGameAttribution', () => {
 describe('DeveloperGameLikeButton', () => {
   it('prompts unauthenticated visitors to use the existing sign-in flow', async () => {
     render(<DeveloperGameLikeButton game={developerGame} />);
-    const button = await screen.findByRole('button', { name: 'إعجاب باللعبة، 3' });
+    const button = await screen.findByRole('button', { name: 'أعجبني' });
 
     fireEvent.click(button);
 
     expect(mocks.openAuthModal).toHaveBeenCalledWith('default');
     expect(mocks.toggleGameLike).not.toHaveBeenCalled();
+    expect(screen.queryByText('3')).toBeNull();
   });
 
   it('updates the count optimistically and rolls it back if the like request fails', async () => {
     mocks.user = { id: 'viewer-id', display_name: 'Player', avatar_url: null };
     mocks.toggleGameLike.mockRejectedValue(new Error('Could not save like.'));
     render(<DeveloperGameLikeButton game={developerGame} />);
-    const button = await screen.findByRole('button', { name: 'إعجاب باللعبة، 3' });
+    const button = await screen.findByRole('button', { name: 'أعجبني' });
 
     fireEvent.click(button);
-    expect(screen.getByRole('button', { name: 'إعجاب باللعبة، 4' }).getAttribute('aria-pressed')).toBe('true');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'إعجاب باللعبة، 3' }).getAttribute('aria-pressed')).toBe('false'));
+    expect(screen.getByRole('button', { name: 'إزالة الإعجاب' }).getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'أعجبني' }).getAttribute('aria-pressed')).toBe('false'));
+    expect(screen.queryByText('3')).toBeNull();
     expect(mocks.showToast).toHaveBeenCalledWith('Could not save like.', 'error');
+  });
+
+  it('shows a properly pluralized count only after it reaches the public threshold', async () => {
+    mocks.likeCount = 12;
+    render(<DeveloperGameLikeButton game={developerGame} />);
+
+    expect(await screen.findByText('12 إعجاباً')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'أعجبني' })).toBeTruthy();
   });
 });

@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import { dataProvider } from '../services/dataProvider';
+import { formatPublicLikeCount, shouldShowPublicLikeCount } from '../utils/developerGameRanking';
 import {
   addDeveloperGameComment,
   deleteDeveloperGameComment,
@@ -127,11 +128,11 @@ export const DeveloperGameLikeButton: React.FC<{ game: DeveloperGameIdentity }> 
       onClick={() => void toggle()}
       disabled={busy}
       aria-pressed={liked}
-      aria-label={isArabic ? `إعجاب باللعبة، ${likesCount}` : `Like game, ${likesCount}`}
+      aria-label={isArabic ? (liked ? 'إزالة الإعجاب' : 'أعجبني') : (liked ? 'Unlike game' : 'Like game')}
       className={`inline-flex h-11 min-h-11 min-w-16 shrink-0 items-center justify-center gap-2 rounded-lg border px-3 transition-colors disabled:cursor-wait disabled:opacity-70 ${liked ? 'border-rose-400/40 bg-rose-500/10 text-rose-300' : 'border-[var(--border-hairline)] bg-[var(--surface-container)] text-[var(--text-secondary)] hover:border-violet-400/40 hover:text-violet-300'}`}
     >
       <Heart aria-hidden="true" className={`h-4 w-4 transition-transform ${liked ? 'scale-110 fill-current' : ''}`} />
-      <span className="font-mono-tabular text-xs tabular-nums">{likesCount}</span>
+      {shouldShowPublicLikeCount(likesCount) && <span dir={isArabic ? 'auto' : 'ltr'} className="font-mono-tabular text-xs tabular-nums">{formatPublicLikeCount(likesCount, isArabic ? 'ar' : 'en')}</span>}
     </button>
   );
 };

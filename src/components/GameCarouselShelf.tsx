@@ -12,6 +12,7 @@ interface GameCarouselShelfProps {
   viewAllLabel?: string;
   onViewAll?: () => void;
   viewAllTo?: string;
+  reserveArrowSpace?: boolean;
   children: React.ReactNode;
 }
 
@@ -24,6 +25,7 @@ export const GameCarouselShelf: React.FC<GameCarouselShelfProps> = ({
   viewAllLabel,
   onViewAll,
   viewAllTo,
+  reserveArrowSpace = false,
   children,
 }) => {
   const { lang, t } = useLanguage();
@@ -143,7 +145,7 @@ export const GameCarouselShelf: React.FC<GameCarouselShelfProps> = ({
         <div
           ref={trackRef}
           onScroll={updateScrollEdges}
-          className="pf-carousel-track scrollbar-none flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-2 pt-1"
+          className={`pf-carousel-track scrollbar-none flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-2 pt-1 ${reserveArrowSpace ? 'md:px-12' : ''}`}
         >
           {children}
         </div>
