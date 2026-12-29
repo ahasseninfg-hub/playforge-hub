@@ -8,7 +8,7 @@ it('marks the correct core hub active in mobile navigation and exposes current-p
   expect(getMobileNavActiveKey('/mobile-games/clash-royale')).toBe('mobile');
   expect(getMobileNavActiveKey('/pc-game/elden-ring')).toBe('games');
   expect(getMobileNavActiveKey('/developer-games')).toBe('games');
-  expect(getMobileNavActiveKey('/free-games?tab=deals')).toBe('free');
+  expect(getMobileNavActiveKey('/free-games?tab=updates')).toBe('free');
   expect(getMobileNavActiveKey('/ai-radar')).toBeNull();
   expect(getMobileNavActiveKey('/forge-admin')).toBeNull();
   expect(getMobileNavActiveKey('/')).toBe('home');

@@ -24,6 +24,7 @@ interface Giveaway {
   description: string;
   source: 'gamerpower' | 'epic';
   startDate?: string | null;
+  publishedAt?: string | null;
 }
 
 interface FreeToPlayGame {
@@ -44,13 +45,20 @@ interface EpicCatalogGame extends UnknownRecord {
   description?: unknown;
 }
 
-const API_CACHE_CONTROL = 'public, s-maxage=1800, stale-while-revalidate=3600';
+const API_CACHE_CONTROL = 'public, s-maxage=600, stale-while-revalidate=300';
 const SOURCE_TIMEOUT_MS = 7000;
-const GAMERPOWER_URL = 'https://www.gamerpower.com/api/giveaways?type=game&sort-by=popularity';
+const GAMERPOWER_URL = 'https://www.gamerpower.com/api/giveaways?type=game&sort-by=date';
 const EPIC_URL = 'https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US';
 const FREETOGAME_URL = 'https://www.freetogame.com/api/games?platform=pc&sort-by=popularity';
 const EPIC_FREE_GAMES_URL = 'https://store.epicgames.com/free-games';
-const GIVEAWAY_PLATFORM_PRIORITY: FreeGamePlatform[] = ['Steam', 'Epic Games', 'GOG', 'PC', 'itch.io'];
+
+let lastKnownGood: {
+  gamerPower: Giveaway[];
+  epicLive: Giveaway[];
+  epicUpcoming: Giveaway[];
+  freeToPlayPc: FreeToPlayGame[];
+  updatedAt: string;
+} | null = null;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -118,6 +126,7 @@ function mapGamerPower(value: unknown): Giveaway[] {
       claimUrl,
       description: asString(entry.description),
       source: 'gamerpower' as const,
+      publishedAt: asString(entry.published_date) || null,
     }];
   });
 }
@@ -215,15 +224,38 @@ function mapEpicPromotion(game: EpicCatalogGame, offer: UnknownRecord, upcoming:
     claimUrl,
     description: asString(game.description) || 'Limited-time free game on the Epic Games Store.',
     source: 'epic',
+    publishedAt: startDate,
   };
 }
 
-function deduplicateByTitle(games: Giveaway[]): Giveaway[] {
-  const seen = new Set<string>();
+function normalizedTitle(title: string): string {
+  return title.normalize('NFKD').toLocaleLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+function normalizedClaimUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    url.search = '';
+    url.hash = '';
+    url.pathname = url.pathname.replace(/\/+$/, '');
+    return url.href.toLowerCase();
+  } catch {
+    return value.trim().toLowerCase();
+  }
+}
+
+function deduplicateGiveaways(games: Giveaway[]): Giveaway[] {
+  const seenIds = new Set<string>();
+  const seenUrls = new Set<string>();
+  const seenTitles = new Set<string>();
   return games.filter((game) => {
-    const normalized = game.title.normalize('NFKD').toLowerCase().replace(/[\p{Diacritic}\W_]+/gu, '');
-    if (!normalized || seen.has(normalized)) return false;
-    seen.add(normalized);
+    const id = `${game.source}:${game.id.trim().toLowerCase()}`;
+    const url = normalizedClaimUrl(game.claimUrl);
+    const title = normalizedTitle(game.title);
+    if (!title || seenIds.has(id) || seenUrls.has(url) || seenTitles.has(title)) return false;
+    seenIds.add(id);
+    seenUrls.add(url);
+    seenTitles.add(title);
     return true;
   });
 }
@@ -243,7 +275,7 @@ function mapEpic(value: unknown): { live: Giveaway[]; upcoming: Giveaway[] } {
       if (mapped) upcoming.push(mapped);
     }
   }
-  return { live: deduplicateByTitle(live), upcoming: deduplicateByTitle(upcoming) };
+  return { live: deduplicateGiveaways(live), upcoming: deduplicateGiveaways(upcoming) };
 }
 
 function lowEndHeuristic(title: string, genre: string, description: string): boolean {
@@ -275,25 +307,40 @@ function mapFreeToGame(value: unknown): FreeToPlayGame[] {
   });
 }
 
-function storefrontPriority(game: Giveaway): number {
-  return Math.min(...game.platforms.map((platform) => GIVEAWAY_PLATFORM_PRIORITY.indexOf(platform)).filter((index) => index >= 0));
+function parsedDate(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : null;
 }
 
-function giveawayValue(game: Giveaway): number {
-  const price = game.originalPrice || game.worth;
-  if (!price) return 0;
-  const amount = price.replace(/,/g, '').match(/\d+(?:\.\d+)?/)?.[0];
-  return amount ? Number(amount) : 0;
+function isExpired(game: Giveaway, now: number): boolean {
+  const endDate = parsedDate(game.endDate);
+  return endDate !== null && endDate <= now;
 }
 
-function sortLiveGiveaways(games: Giveaway[]): Giveaway[] {
+function filterLiveGiveaways(games: Giveaway[], now: number): Giveaway[] {
+  return games.filter((game) => {
+    if (isExpired(game, now)) return false;
+    const startDate = parsedDate(game.startDate);
+    return startDate === null || startDate <= now;
+  });
+}
+
+function filterUpcomingGiveaways(games: Giveaway[], now: number): Giveaway[] {
+  return games.filter((game) => {
+    if (isExpired(game, now)) return false;
+    const startDate = parsedDate(game.startDate);
+    return startDate === null || startDate > now;
+  });
+}
+
+function sortNewestGiveaways(games: Giveaway[]): Giveaway[] {
   return games
     .map((game, index) => ({ game, index }))
     .sort((a, b) => {
-      const priorityDifference = storefrontPriority(a.game) - storefrontPriority(b.game);
-      if (priorityDifference !== 0) return priorityDifference;
-      const valueDifference = giveawayValue(b.game) - giveawayValue(a.game);
-      return valueDifference || a.index - b.index;
+      const aDate = parsedDate(a.game.publishedAt ?? a.game.startDate) ?? Number.NEGATIVE_INFINITY;
+      const bDate = parsedDate(b.game.publishedAt ?? b.game.startDate) ?? Number.NEGATIVE_INFINITY;
+      return bDate - aDate || a.index - b.index;
     })
     .map(({ game }) => game);
 }
@@ -334,23 +381,64 @@ export default async function handler(
   const gamerPower = gamerPowerMapped.value;
   const epic = epicMapped.value;
   const freeToPlayPc = freeToGameMapped.value;
-  const gamerPowerTitles = new Set(gamerPower.map((game) => game.title.normalize('NFKD').toLowerCase().replace(/[\p{Diacritic}\W_]+/gu, '')));
-  const liveGiveaways = sortLiveGiveaways([
-    ...gamerPower,
-    ...epic.live.filter((game) => !gamerPowerTitles.has(game.title.normalize('NFKD').toLowerCase().replace(/[\p{Diacritic}\W_]+/gu, ''))),
-  ]);
+  const hasSuccess = [gamerPowerMapped.status, epicMapped.status, freeToGameMapped.status].some((status) => status === 'ok');
+  const effectiveGamerPower = gamerPowerMapped.status === 'ok' ? gamerPower : lastKnownGood?.gamerPower ?? [];
+  const effectiveEpicLive = epicMapped.status === 'ok' ? epic.live : lastKnownGood?.epicLive ?? [];
+  const effectiveEpicUpcoming = epicMapped.status === 'ok' ? epic.upcoming : lastKnownGood?.epicUpcoming ?? [];
+  const effectiveFreeToPlayPc = freeToGameMapped.status === 'ok' ? freeToPlayPc : lastKnownGood?.freeToPlayPc ?? [];
+  const updatedAt = hasSuccess ? new Date().toISOString() : lastKnownGood?.updatedAt ?? new Date().toISOString();
+  const gamerPowerTitles = new Set(effectiveGamerPower.map((game) => normalizedTitle(game.title)));
+  const liveGiveaways = sortNewestGiveaways(filterLiveGiveaways(deduplicateGiveaways([
+    ...effectiveGamerPower,
+    ...effectiveEpicLive.filter((game) => !gamerPowerTitles.has(normalizedTitle(game.title))),
+  ]), Date.now()));
+  const upcomingFreebies = sortNewestGiveaways(filterUpcomingGiveaways(effectiveEpicUpcoming, Date.now()));
   const sources = {
     gamerpower: { status: gamerPowerMapped.status },
     epic: { status: epicMapped.status },
     freetogame: { status: freeToGameMapped.status },
   };
-  const hasSuccess = Object.values(sources).some((source) => source.status === 'ok');
-  response.status(hasSuccess ? 200 : 503).json({
+  if (hasSuccess) {
+    lastKnownGood = {
+      gamerPower: effectiveGamerPower,
+      epicLive: effectiveEpicLive,
+      epicUpcoming: effectiveEpicUpcoming,
+      freeToPlayPc: effectiveFreeToPlayPc,
+      updatedAt,
+    };
+    response.status(200).json({
+      updatedAt,
+      liveGiveaways,
+      upcomingFreebies,
+      freeToPlayPc: effectiveFreeToPlayPc,
+      sources,
+      ...(Object.values(sources).some((source) => source.status === 'error') ? { stale: true } : {}),
+    });
+    return;
+  }
+
+  if (lastKnownGood) {
+    response.status(200).json({
+      updatedAt: lastKnownGood.updatedAt,
+      liveGiveaways: sortNewestGiveaways(filterLiveGiveaways(deduplicateGiveaways([
+        ...lastKnownGood.gamerPower,
+        ...lastKnownGood.epicLive.filter((game) => !lastKnownGood!.gamerPower.some((known) => normalizedTitle(known.title) === normalizedTitle(game.title))),
+      ]), Date.now())),
+      upcomingFreebies: sortNewestGiveaways(filterUpcomingGiveaways(lastKnownGood.epicUpcoming, Date.now())),
+      freeToPlayPc: lastKnownGood.freeToPlayPc,
+      sources,
+      stale: true,
+    });
+    return;
+  }
+
+  response.setHeader('Cache-Control', 'no-store');
+  response.status(503).json({
     updatedAt: new Date().toISOString(),
     liveGiveaways,
-    upcomingFreebies: epic.upcoming,
+    upcomingFreebies,
     freeToPlayPc,
     sources,
-    ...(hasSuccess ? {} : { error: 'Free games data is temporarily unavailable.' }),
+    error: 'Free games data is temporarily unavailable.',
   });
 }

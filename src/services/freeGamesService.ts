@@ -13,6 +13,7 @@ export interface FreeGameGiveaway {
   description: string;
   source: 'gamerpower' | 'epic';
   startDate?: string | null;
+  publishedAt?: string | null;
 }
 
 export interface FreeToPlayPcGame {
@@ -37,10 +38,12 @@ export interface FreeGamesData {
     epic: { status: 'ok' | 'error' };
     freetogame: { status: 'ok' | 'error' };
   };
+  stale?: boolean;
 }
 
-const CACHE_TTL_MS = 10 * 60 * 1000;
-let cachedData: { expiresAt: number; data: FreeGamesData } | null = null;
+export const FREE_GAMES_CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_STORAGE_KEY = 'playforge.free-games.cache.v1';
+let cachedData: { cachedAt: number; expiresAt: number; data: FreeGamesData } | null = null;
 let inFlightRequest: Promise<FreeGamesData> | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -59,10 +62,49 @@ function isFreeGamesData(value: unknown): value is FreeGamesData {
   ) {
     return false;
   }
+  if ('stale' in value && typeof value.stale !== 'boolean') return false;
   return ['gamerpower', 'epic', 'freetogame'].every((source) => {
     const status = sources[source];
     return isRecord(status) && (status.status === 'ok' || status.status === 'error');
   });
+}
+
+function readPersistedCache(): { cachedAt: number; expiresAt: number; data: FreeGamesData } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CACHE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || typeof parsed.cachedAt !== 'number' || !isFreeGamesData(parsed.data)) return null;
+    return {
+      cachedAt: parsed.cachedAt,
+      expiresAt: parsed.cachedAt + FREE_GAMES_CACHE_TTL_MS,
+      data: parsed.data,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function getCacheEntry() {
+  if (!cachedData) cachedData = readPersistedCache();
+  return cachedData;
+}
+
+export function getCachedFreeGamesData(): FreeGamesData | null {
+  const entry = getCacheEntry();
+  return entry ? { ...entry.data, ...(entry.expiresAt <= Date.now() ? { stale: true } : {}) } : null;
+}
+
+function storeCache(data: FreeGamesData): void {
+  const cachedAt = Date.now();
+  cachedData = { data, cachedAt, expiresAt: cachedAt + FREE_GAMES_CACHE_TTL_MS };
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({ cachedAt, data }));
+  } catch {
+    // Keep the in-memory cache when browser storage is unavailable or full.
+  }
 }
 
 function preloadTopGiveawayImages(data: FreeGamesData): void {
@@ -78,7 +120,8 @@ function preloadTopGiveawayImages(data: FreeGamesData): void {
 }
 
 export async function getFreeGamesData(forceRefresh = false): Promise<FreeGamesData> {
-  if (!forceRefresh && cachedData && cachedData.expiresAt > Date.now()) return cachedData.data;
+  const previousCache = getCacheEntry();
+  if (!forceRefresh && previousCache && previousCache.expiresAt > Date.now()) return previousCache.data;
   if (inFlightRequest) return inFlightRequest;
 
   const request = (async () => {
@@ -92,13 +135,17 @@ export async function getFreeGamesData(forceRefresh = false): Promise<FreeGamesD
     if (!response.ok || !isFreeGamesData(payload)) {
       throw new Error('Free games data is temporarily unavailable.');
     }
-    cachedData = { data: payload, expiresAt: Date.now() + CACHE_TTL_MS };
+    storeCache(payload);
     preloadTopGiveawayImages(payload);
     return payload;
   })();
   inFlightRequest = request;
   try {
     return await request;
+  } catch (error) {
+    const staleData = getCacheEntry()?.data;
+    if (staleData) return { ...staleData, stale: true };
+    throw error;
   } finally {
     if (inFlightRequest === request) inFlightRequest = null;
   }
@@ -106,4 +153,11 @@ export async function getFreeGamesData(forceRefresh = false): Promise<FreeGamesD
 
 export function clearFreeGamesCache(): void {
   cachedData = null;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(CACHE_STORAGE_KEY);
+    } catch {
+      // Ignore storage access failures while clearing the in-memory cache.
+    }
+  }
 }

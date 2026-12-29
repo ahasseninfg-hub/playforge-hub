@@ -98,6 +98,7 @@ vi.mock('../services/mobileGameService', () => ({
   getBuiltInMobileGameCatalog: mocks.getBuiltInMobileGameCatalog,
 }));
 vi.mock('../services/freeGamesService', () => ({
+  getCachedFreeGamesData: vi.fn().mockReturnValue(null),
   getFreeGamesData: vi.fn().mockResolvedValue({
     updatedAt: new Date(0).toISOString(),
     liveGiveaways: [],
@@ -526,7 +527,7 @@ describe('AdminDashboard mounted render regression', () => {
     const bottomNav = renderSmokePage(<MobileBottomNav pathname="/" lang="en" />);
     const quickNavigation = screen.getByRole('navigation', { name: 'Quick navigation' });
     expect(within(quickNavigation).getAllByRole('link')).toHaveLength(4);
-    expect(within(quickNavigation).getByRole('link', { name: 'Free / Deals' })).toBeTruthy();
+    expect(within(quickNavigation).getByRole('link', { name: 'Free Games' })).toBeTruthy();
     expect(within(quickNavigation).queryByText(/AI Radar/i)).toBeNull();
 
     bottomNav.unmount();
@@ -540,8 +541,8 @@ describe('AdminDashboard mounted render regression', () => {
   it('keeps the Free Games page and its existing giveaway entry intact', async () => {
     renderSmokePage(<FreeGamesPage />, '/free-games');
 
-    expect(await screen.findByRole('heading', { name: 'Free Games, Giveaways & Upcoming Drops' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Free Giveaways' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Free Games' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Free Now/ })).toBeTruthy();
     expect(screen.queryByText(/AI Radar|GitHub Student Pack/i)).toBeNull();
   });
 
@@ -557,7 +558,7 @@ describe('AdminDashboard mounted render regression', () => {
     fireEvent.click(navbar.container.querySelector('button[aria-controls="mobile-navigation-drawer"]')!);
     const drawer = screen.getByRole('navigation', { name: 'قائمة التنقل' });
     expect(within(drawer).queryByText(/رادار AI|عروض وأخبار AI|عروض AI وحزمة الطلاب/)).toBeNull();
-    expect(within(drawer).getByRole('link', { name: 'أخبار المجانيات' })).toBeTruthy();
+    expect(within(drawer).getByRole('link', { name: 'ألعاب مجانية' })).toBeTruthy();
 
     navbar.unmount();
     renderSmokePage(<MobileBottomNav pathname="/" lang="ar" />);

@@ -91,6 +91,8 @@ describe('dynamic social metadata handler', () => {
 
   it('restricts OG rewrites to social crawlers while keeping the SPA fallback last', () => {
     expect(vercelConfig.redirects).toContainEqual({ source: '/web-games', destination: '/web-arcade', statusCode: 301 });
+    expect(vercelConfig.redirects).toContainEqual({ source: '/pc-deals', destination: '/free-games', statusCode: 301 });
+    expect(vercelConfig.redirects).toContainEqual({ source: '/steam-updates', destination: '/free-games', statusCode: 301 });
     expect(vercelConfig.redirects).toContainEqual({ source: '/daily-guess', destination: '/daily-trivia', statusCode: 301 });
     expect(vercelConfig.redirects).toContainEqual({ source: '/weekly-jam', destination: '/web-arcade', statusCode: 301 });
     expect(vercelConfig.redirects).toContainEqual({ source: '/weekly-jam/:path*', destination: '/web-arcade', statusCode: 301 });
@@ -98,10 +100,10 @@ describe('dynamic social metadata handler', () => {
       expect(vercelConfig.redirects).toContainEqual({ source, destination: '/', statusCode: 301 });
     }
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(13);
+    expect(crawlerRules).toHaveLength(9);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
       '/play/:slug', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug', '/daily-trivia',
-      '/free-games', '/free-games', '/pc-deals', '/steam-updates', '/free-games', '/developer-games', '/submit-game',
+      '/free-games', '/developer-games', '/submit-game',
     ]);
     for (const rule of crawlerRules) {
       const userAgent = rule.has?.find((condition) => condition.type === 'header' && condition.key === 'user-agent')?.value;
@@ -170,16 +172,19 @@ describe('dynamic social metadata handler', () => {
   });
 
   it.each([
-    ['/free-games', 'deals', 'PC Game Deals', 'https://www.playforgehub.me/free-games?tab=deals'],
-    ['/free-games', 'updates', 'Official Steam Updates', 'https://www.playforgehub.me/free-games?tab=updates'],
-    ['/pc-deals', undefined, 'PC Game Deals', 'https://www.playforgehub.me/free-games?tab=deals'],
-    ['/steam-updates', undefined, 'Official Steam Updates', 'https://www.playforgehub.me/free-games?tab=updates'],
-  ])('returns tab-specific canonical metadata for %s (%s)', async (route, tab, title, canonical) => {
+    ['/free-games', 'deals'],
+    ['/free-games', 'steam'],
+    ['/free-games', 'updates'],
+    ['/pc-deals', undefined],
+    ['/steam-updates', undefined],
+  ])('returns the canonical Free Games metadata for legacy route %s (%s)', async (route, tab) => {
     const response = await invoke({ route, ...(tab ? { tab } : {}), lang: 'en' });
     expect(response.statusCode).toBe(200);
     expect(response.headers.vary).toBe('User-Agent');
-    expect(response.body).toContain(title);
-    expect(response.body).toContain(`<link rel="canonical" href="${canonical}">`);
+    expect(response.body).toContain('<title>Free Games — PlayForge Hub</title>');
+    expect(response.body).toContain('<link rel="canonical" href="https://www.playforgehub.me/free-games">');
+    expect(response.body).not.toContain('PC Game Deals');
+    expect(response.body).not.toContain('Official Steam Updates');
   });
 
   it.each(['/ai-radar', '/ai-news', '/ai-offers', '/github-student-pack', '/github-student-developer-pack'])('rejects retired social metadata route %s', async (route) => {

@@ -163,8 +163,8 @@ const AppShell: React.FC = () => {
               <Route path="/web-arcade" element={<ExplorePage showHero={false} />} />
               <Route path="/web-games" element={<Navigate to="/web-arcade" replace />} />
               <Route path="/free-games" element={<FreeGamesPage />} />
-              <Route path="/pc-deals" element={<Navigate to="/free-games?tab=deals" replace />} />
-              <Route path="/steam-updates" element={<Navigate to="/free-games?tab=updates" replace />} />
+              <Route path="/pc-deals" element={<Navigate to="/free-games" replace />} />
+              <Route path="/steam-updates" element={<Navigate to="/free-games" replace />} />
               <Route path="/weekly-jam" element={<Navigate to="/web-arcade" replace />} />
               <Route path="/weekly-jam/*" element={<Navigate to="/web-arcade" replace />} />
               <Route path="/daily-guess" element={<Navigate to="/daily-trivia" replace />} />

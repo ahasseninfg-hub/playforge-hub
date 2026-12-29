@@ -27,7 +27,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ pathname, lang
     { key: 'home' as const, to: '/', label: isArabic ? 'الرئيسية' : 'Home', icon: House },
     { key: 'mobile' as const, to: '/mobile-games', label: isArabic ? 'الهاتف' : 'Mobile', icon: Smartphone },
     { key: 'games' as const, to: '/web-arcade', label: isArabic ? 'PC / ويب' : 'PC / Web', icon: Gamepad2 },
-    { key: 'free' as const, to: '/free-games', label: isArabic ? 'مجانيات' : 'Free / Deals', icon: Gift },
+    { key: 'free' as const, to: '/free-games', label: isArabic ? 'ألعاب مجانية' : 'Free Games', icon: Gift },
   ];
 
   return (

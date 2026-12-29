@@ -75,14 +75,34 @@ async function staticCacheFirst(request) {
 
 async function feedNetworkFirst(request) {
   const cache = await caches.open(RUNTIME_CACHE);
+  const cachedFallback = async () => {
+    const cached = await cache.match(request);
+    if (!cached) return Response.error();
+    if (new URL(request.url).pathname !== '/api/free-games') return cached;
+    try {
+      const payload = await cached.clone().json();
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return cached;
+      const headers = new Headers(cached.headers);
+      headers.delete('content-length');
+      return new Response(JSON.stringify({ ...payload, stale: true }), {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers,
+      });
+    } catch {
+      return cached;
+    }
+  };
   try {
     const response = await fetch(request);
     if (response.ok && response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
       await cache.put(request, response.clone());
+      return response;
     }
+    if (response.status >= 500) return cachedFallback();
     return response;
   } catch {
-    return (await cache.match(request)) || Response.error();
+    return cachedFallback();
   }
 }
 

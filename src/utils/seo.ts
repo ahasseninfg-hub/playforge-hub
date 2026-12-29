@@ -9,30 +9,19 @@ export const DEFAULT_SEO_DESCRIPTION_AR =
   'اكتشف ألعاب المطورين المستقلين، والعب ألعاب المتصفح الفورية، وتابع المجانيات الرسمية وألعاب الهاتف، أو أضف لعبتك على PlayForge Hub.';
 export const DEFAULT_SEO_IMAGE = `${CANONICAL_ORIGIN}/og-playforge.png?v=2`;
 const DEFAULT_SEO_IMAGE_ALT = 'PlayForge Hub — Indie Developer Games · Web Arcade';
+const FREE_GAMES_SEO = {
+  en: { title: 'Free Games — PlayForge Hub', description: 'Browse current limited-time free game offers from official stores and explore free-to-play PC games.' },
+  ar: { title: 'ألعاب مجانية — PlayForge Hub', description: 'اكتشف أحدث عروض الألعاب المجانية من المتاجر الرسمية وألعاب الكمبيوتر المجانية باستمرار.' },
+} as const;
 
 export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: string; description: string } {
-  const [pathname, query = ''] = path.split('?', 2);
-  const params = new URLSearchParams(query);
+  const pathname = path.split('?', 1)[0];
   if (pathname === '/privacy') {
     return lang === 'ar'
       ? { title: 'سياسة الخصوصية — PlayForge Hub', description: 'سياسة خصوصية PlayForge Hub، بما في ذلك تسجيل الدخول عبر Google واستخدام البيانات والاحتفاظ بها وحذف الحساب.' }
       : { title: 'Privacy Policy — PlayForge Hub', description: 'PlayForge Hub privacy policy covering Google Sign-In, user data use, retention, and account deletion.' };
   }
-  const freeHubTab: 'deals' | 'updates' | null = pathname === '/pc-deals' ? 'deals'
-    : pathname === '/steam-updates' ? 'updates'
-      : pathname === '/free-games' && params.get('tab') === 'deals' ? 'deals'
-        : pathname === '/free-games' && params.get('tab') === 'updates' ? 'updates'
-          : null;
-  if (freeHubTab) {
-    const metadata = lang === 'ar' ? {
-      deals: { title: 'أقوى تخفيضات PC — PlayForge Hub', description: 'تصفح صفقات ألعاب الكمبيوتر من متاجر الألعاب وتحقق من السعر الرسمي قبل الشراء.' },
-      updates: { title: 'تحديثات Steam الرسمية — PlayForge Hub', description: 'تابع آخر إعلانات وتحديثات ألعاب الكمبيوتر من صفحات Steam الرسمية.' },
-    } : {
-      deals: { title: 'PC Game Deals — PlayForge Hub', description: 'Browse PC game offers from major stores and verify the current price before checkout.' },
-      updates: { title: 'Official Steam Updates — PlayForge Hub', description: 'Follow recent announcements and updates from official Steam game feeds.' },
-    };
-    return metadata[freeHubTab];
-  }
+  if (pathname === '/free-games' || pathname === '/pc-deals' || pathname === '/steam-updates') return FREE_GAMES_SEO[lang];
   if (pathname === '/mobile-games' || pathname.startsWith('/mobile-games/')) {
     const segments = pathname.split('/').filter(Boolean);
     const slug = segments[segments.length - 1];

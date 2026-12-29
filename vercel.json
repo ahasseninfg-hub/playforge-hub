@@ -31,6 +31,16 @@
       "statusCode": 301
     },
     {
+      "source": "/pc-deals",
+      "destination": "/free-games",
+      "statusCode": 301
+    },
+    {
+      "source": "/steam-updates",
+      "destination": "/free-games",
+      "statusCode": 301
+    },
+    {
       "source": "/weekly-jam",
       "destination": "/web-arcade",
       "statusCode": 301
@@ -187,32 +197,6 @@
       "source": "/daily-trivia",
       "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/daily-trivia"
-    },
-    {
-      "source": "/free-games",
-      "has": [
-        { "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" },
-        { "type": "query", "key": "tab", "value": "deals" }
-      ],
-      "destination": "/api/og-meta?route=/free-games&tab=deals"
-    },
-    {
-      "source": "/free-games",
-      "has": [
-        { "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" },
-        { "type": "query", "key": "tab", "value": "updates" }
-      ],
-      "destination": "/api/og-meta?route=/free-games&tab=updates"
-    },
-    {
-      "source": "/pc-deals",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/pc-deals"
-    },
-    {
-      "source": "/steam-updates",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
-      "destination": "/api/og-meta?route=/steam-updates"
     },
     {
       "source": "/free-games",

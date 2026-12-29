@@ -35,11 +35,14 @@ describe('canonical URLs', () => {
     expect(getDefaultSeoMetadata('en', '/github-student-pack').description).not.toMatch(/student pack|AI Radar/i);
   });
 
-  it('uses deal and Steam update titles for the URL-synced Free Games tabs and aliases', () => {
-    expect(getDefaultSeoMetadata('en', '/free-games?tab=deals').title).toContain('PC Game Deals');
-    expect(getDefaultSeoMetadata('ar', '/free-games?tab=updates').title).toContain('تحديثات Steam الرسمية');
-    expect(getDefaultSeoMetadata('en', '/pc-deals').title).toContain('PC Game Deals');
-    expect(getDefaultSeoMetadata('en', '/steam-updates').title).toContain('Official Steam Updates');
+  it('uses focused Free Games metadata for the canonical route, old tabs, and aliases', () => {
+    const canonical = getDefaultSeoMetadata('en', '/free-games');
+    expect(getDefaultSeoMetadata('en', '/free-games?tab=deals')).toEqual(canonical);
+    expect(getDefaultSeoMetadata('en', '/free-games?tab=steam')).toEqual(canonical);
+    expect(getDefaultSeoMetadata('en', '/free-games?tab=updates')).toEqual(canonical);
+    expect(getDefaultSeoMetadata('en', '/pc-deals')).toEqual(canonical);
+    expect(getDefaultSeoMetadata('en', '/steam-updates')).toEqual(canonical);
+    expect(getDefaultSeoMetadata('ar', '/free-games?tab=updates').title).toBe('ألعاب مجانية — PlayForge Hub');
   });
 
   it('uses localized Mobile Games metadata for the hub and game detail routes', () => {

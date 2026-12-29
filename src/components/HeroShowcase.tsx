@@ -523,7 +523,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
             <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-[var(--accent)] motion-reduce:animate-none" />
           </span>
           <span className="max-w-[120px] text-xs font-bold leading-tight text-[var(--text-primary)] sm:max-w-none sm:text-sm">
-            {lang === 'ar' ? 'أخبار المجانيات' : 'Freebies News'}
+            {lang === 'ar' ? 'ألعاب مجانية' : 'Free Games'}
           </span>
         </Link>
 

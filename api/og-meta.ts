@@ -29,7 +29,6 @@ const CRAWLER_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const CHALLENGE_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 const SUPPORTED_STATIC_ROUTES = new Set([
   '/', '/daily-trivia', '/free-games', '/mobile-games', '/pc-games', '/developer-games', '/submit-game',
-  '/pc-deals', '/steam-updates',
 ]);
 const DEFAULT_EN: PageMeta = {
   title: 'PlayForge Hub — Indie Developer Games, Web Arcade & Official Games',
@@ -313,8 +312,8 @@ function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
       image: FALLBACK_IMAGE,
     },
     '/free-games': {
-      title: arabic ? 'ألعاب مجانية وعروض رسمية — PlayForge Hub' : 'Free Games & Official Giveaways — PlayForge Hub',
-      description: arabic ? 'تابع الألعاب المجانية لفترة محدودة والعروض القادمة ومكتبة ألعاب PC المجانية القانونية.' : 'Track limited-time giveaways, upcoming drops, and a library of legal free-to-play PC games.',
+      title: arabic ? 'ألعاب مجانية — PlayForge Hub' : 'Free Games — PlayForge Hub',
+      description: arabic ? 'اكتشف أحدث عروض الألعاب المجانية من المتاجر الرسمية وألعاب الكمبيوتر المجانية باستمرار.' : 'Browse current limited-time free game offers from official stores and explore free-to-play PC games.',
       image: FALLBACK_IMAGE,
     },
     '/mobile-games': {
@@ -334,28 +333,6 @@ function staticMeta(route: string, lang: 'ar' | 'en'): PageMeta {
     },
   };
   return pages[route] ?? (arabic ? DEFAULT_AR : DEFAULT_EN);
-}
-
-type FreeGamesView = 'free' | 'deals' | 'updates';
-
-function freeGamesView(route: string, requestedTab: string): FreeGamesView | null {
-  if (route === '/pc-deals') return 'deals';
-  if (route === '/steam-updates') return 'updates';
-  if (route !== '/free-games') return null;
-  return requestedTab === 'deals' || requestedTab === 'updates' ? requestedTab : 'free';
-}
-
-function freeGamesMeta(view: FreeGamesView, lang: 'ar' | 'en'): PageMeta {
-  const pages: Record<FreeGamesView, PageMeta> = lang === 'ar' ? {
-    free: { title: 'ألعاب مجانية وعروض رسمية — PlayForge Hub', description: 'تابع الألعاب المجانية لفترة محدودة والعروض القادمة ومكتبة ألعاب PC المجانية القانونية.', image: FALLBACK_IMAGE },
-    deals: { title: 'أقوى تخفيضات PC — PlayForge Hub', description: 'تصفح صفقات ألعاب الكمبيوتر من متاجر الألعاب وتحقق من السعر الرسمي قبل الشراء.', image: FALLBACK_IMAGE },
-    updates: { title: 'تحديثات Steam الرسمية — PlayForge Hub', description: 'تابع آخر إعلانات وتحديثات ألعاب الكمبيوتر من صفحات Steam الرسمية.', image: FALLBACK_IMAGE },
-  } : {
-    free: { title: 'Free Games & Official Giveaways — PlayForge Hub', description: 'Track limited-time giveaways, upcoming drops, and a library of legal free-to-play PC games.', image: FALLBACK_IMAGE },
-    deals: { title: 'PC Game Deals — PlayForge Hub', description: 'Browse PC game offers from major stores and verify the current price before checkout.', image: FALLBACK_IMAGE },
-    updates: { title: 'Official Steam Updates — PlayForge Hub', description: 'Follow recent announcements and updates from official Steam game feeds.', image: FALLBACK_IMAGE },
-  };
-  return pages[view];
 }
 
 function renderHtml(meta: PageMeta, canonical: string, lang: 'ar' | 'en'): string {
@@ -398,15 +375,15 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
 
   const query = request.query ?? {};
   const rawRoute = first(query.route);
-  const route = rawRoute.startsWith('/') && !rawRoute.startsWith('//') && rawRoute.length <= 512 && !/[?#\\]/.test(rawRoute)
+  const requestedRoute = rawRoute.startsWith('/') && !rawRoute.startsWith('//') && rawRoute.length <= 512 && !/[?#\\]/.test(rawRoute)
     ? rawRoute.replace(/\/$/, '') || '/'
     : '/';
+  const route = requestedRoute === '/pc-deals' || requestedRoute === '/steam-updates' ? '/free-games' : requestedRoute;
   const lang = first(query.lang) === 'en' ? 'en' : 'ar';
   const beatRaw = first(query.beat);
   const beat = /^\d{1,10}$/.test(beatRaw) ? Number(beatRaw) : null;
   const validBeat = beat !== null && Number.isSafeInteger(beat) && beat > 0 && beat <= 1_000_000_000 ? beat : null;
   const from = cleanText(first(query.from).replace(/[<>]/g, ''), 24).replace(/[^\p{L}\p{N}\s._-]/gu, '').trim();
-  const freeView = freeGamesView(route, first(query.tab));
   let meta: PageMeta;
 
   const playMatch = /^\/play\/([^/]+)$/.exec(route);
@@ -435,15 +412,11 @@ export default async function handler(request: OgMetaRequest, response: OgMetaRe
     }
   } else if (mobileGameMatch && safeSlug(mobileGameMatch[1])) {
     meta = await mobileGameMeta(safeSlug(mobileGameMatch[1]), lang);
-  } else if (freeView) {
-    meta = freeGamesMeta(freeView, lang);
   } else {
     meta = staticMeta(route, lang);
   }
 
-  const canonicalRoute = freeView ? '/free-games' : route;
-  const url = new URL(canonicalRoute, ORIGIN);
-  if (freeView === 'deals' || freeView === 'updates') url.searchParams.set('tab', freeView);
+  const url = new URL(route, ORIGIN);
   if (validBeat !== null && playMatch) url.searchParams.set('beat', String(validBeat));
   if (from && validBeat !== null && playMatch) url.searchParams.set('from', from);
   response.setHeader('Cache-Control', validBeat !== null ? CHALLENGE_CACHE : CRAWLER_CACHE);

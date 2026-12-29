@@ -21,12 +21,31 @@ describe('retired challenge surfaces and serverless budget', () => {
       rewrites: Array<{ source: string; destination: string }>;
     };
     expect(vercel.redirects).toContainEqual({ source: '/daily-guess', destination: '/daily-trivia', statusCode: 301 });
+    expect(vercel.redirects).toContainEqual({ source: '/pc-deals', destination: '/free-games', statusCode: 301 });
+    expect(vercel.redirects).toContainEqual({ source: '/steam-updates', destination: '/free-games', statusCode: 301 });
     expect(vercel.redirects).toContainEqual({ source: '/weekly-jam', destination: '/web-arcade', statusCode: 301 });
     expect(vercel.redirects).toContainEqual({ source: '/weekly-jam/:path*', destination: '/web-arcade', statusCode: 301 });
     expect(vercel.redirects).toContainEqual({ source: '/studio', destination: '/submit-game', statusCode: 301 });
     expect(vercel.redirects).toContainEqual({ source: '/community', destination: '/developer-games', statusCode: 301 });
     expect(vercel.rewrites.some((rule) => ['/daily-guess', '/weekly-jam'].includes(rule.source))).toBe(false);
     expect(read('api/og-meta.ts')).not.toMatch(/daily-guess|weekly-jam|\/studio/i);
+  });
+
+  it('keeps the Free Games route canonical and redirects the retired page aliases', () => {
+    const app = read('src/App.tsx');
+    expect(app).toContain('path="/pc-deals" element={<Navigate to="/free-games" replace />');
+    expect(app).toContain('path="/steam-updates" element={<Navigate to="/free-games" replace />');
+    expect(read('src/i18n/ar.ts')).toContain("freeGames: 'ألعاب مجانية'");
+    expect(read('src/components/HeroShowcase.tsx')).toContain("'ألعاب مجانية' : 'Free Games'");
+    expect(read('public/sitemap.xml')).toContain('https://www.playforgehub.me/free-games');
+    expect(read('public/sitemap.xml')).not.toMatch(/pc-deals|steam-updates/);
+  });
+
+  it('keeps Free Games feed requests network-first and marks cached fallback responses stale', () => {
+    const serviceWorker = read('public/sw.js');
+    expect(serviceWorker).toContain("new URL(request.url).pathname !== '/api/free-games'");
+    expect(serviceWorker).toContain('if (response.status >= 500) return cachedFallback();');
+    expect(serviceWorker).toContain('stale: true');
   });
 
   it('removes retired page bundles and preserves the safe community player and homepage spotlight', () => {
