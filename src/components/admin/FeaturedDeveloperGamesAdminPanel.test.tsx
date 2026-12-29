@@ -14,6 +14,10 @@ const serviceMocks = vi.hoisted(() => ({
   sendFeaturedDeveloperGameEmail: vi.fn(),
   listFeaturedPromotionRequestsForAdmin: vi.fn(),
   updateFeaturedPromotionRequestForAdmin: vi.fn(),
+  notifyFeaturedPromotionRequestsChanged: vi.fn(),
+  previewPromotionDecisionEmail: vi.fn(),
+  sendPromotionDecisionEmail: vi.fn(),
+  recordPromotionDecisionEmailFailure: vi.fn(),
 }));
 const toastMocks = vi.hoisted(() => ({ showToast: vi.fn() }));
 
@@ -21,6 +25,10 @@ vi.mock('../../services/featuredDeveloperGamesService', () => serviceMocks);
 vi.mock('../../services/featuredPromotionRequestService', () => ({
   listFeaturedPromotionRequestsForAdmin: serviceMocks.listFeaturedPromotionRequestsForAdmin,
   updateFeaturedPromotionRequestForAdmin: serviceMocks.updateFeaturedPromotionRequestForAdmin,
+  notifyFeaturedPromotionRequestsChanged: serviceMocks.notifyFeaturedPromotionRequestsChanged,
+  previewPromotionDecisionEmail: serviceMocks.previewPromotionDecisionEmail,
+  sendPromotionDecisionEmail: serviceMocks.sendPromotionDecisionEmail,
+  recordPromotionDecisionEmailFailure: serviceMocks.recordPromotionDecisionEmailFailure,
 }));
 vi.mock('../../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en', t: en }) }));
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => toastMocks }));
@@ -43,6 +51,15 @@ const slotB = {
   description: gameB.description, developer_name: gameB.developer_name, genre: gameB.genre,
   platform: gameB.platform, published_route: gameB.published_route,
 };
+const promotionRequest = {
+  id: 'request-1', user_id: 'developer-1', submission_id: gameB.submission_id,
+  game_title: gameB.title, game_url: 'https://studio.example.com/pocket-racer', request_type: 'cross_promo' as const,
+  duration_days: 14 as const, budget_offer: null, contact_channel: 'email' as const, contact_value: 'dev@studio.example',
+  notes: 'Please consider a launch partnership.', language: 'en' as const, status: 'new' as const, admin_notes: null,
+  last_notified_at: null, last_notification_status: null, last_notification_language: null,
+  last_notification_decision: null, last_notification_error: null,
+  created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+};
 
 describe('FeaturedDeveloperGamesAdminPanel', () => {
   beforeEach(() => {
@@ -62,10 +79,24 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     serviceMocks.sendFeaturedDeveloperGameEmail.mockResolvedValue({ emailSent: true, emailStatus: 'sent', aiPolished: true });
     serviceMocks.listFeaturedPromotionRequestsForAdmin.mockResolvedValue([]);
     serviceMocks.updateFeaturedPromotionRequestForAdmin.mockResolvedValue(undefined);
+    serviceMocks.previewPromotionDecisionEmail.mockResolvedValue({
+      subject: 'An update for Pocket Racer',
+      body: 'Hello. The request is accepted.',
+      bodyBeforeNote: 'Hello.\n',
+      bodyAfterNote: '\nRegards.',
+      editableNote: 'The request is accepted.',
+      aiPolished: true,
+      fallbackUsed: false,
+      recipientEmail: 'dev@studio.example',
+      replyTo: 'playforgehub@playforgehub.me',
+    });
+    serviceMocks.sendPromotionDecisionEmail.mockResolvedValue({ emailSent: true, emailStatus: 'sent', logged: true, notificationStatusSaved: true });
+    serviceMocks.recordPromotionDecisionEmailFailure.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
   });
 
@@ -101,29 +132,26 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
 
   it('filters and updates promotion requests, copies contacts, and prefills a requested game in its slot editor', async () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } });
-    serviceMocks.listFeaturedPromotionRequestsForAdmin.mockResolvedValue([{
-      id: 'request-1', user_id: 'developer-1', submission_id: gameB.submission_id,
-      game_title: gameB.title, game_url: 'https://studio.example.com/pocket-racer', request_type: 'cross_promo',
-      duration_days: 14, budget_offer: null, contact_channel: 'email', contact_value: 'dev@studio.example',
-      notes: 'Please consider a launch partnership.', language: 'en', status: 'new', admin_notes: null,
-      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-    }]);
+    serviceMocks.listFeaturedPromotionRequestsForAdmin.mockResolvedValue([promotionRequest]);
     render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
 
     fireEvent.click(await screen.findByRole('tab', { name: /Promotion Requests/ }));
     expect(await screen.findByText('Pocket Racer')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open game link' }).getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.getByText('Published game on PlayForge Hub')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open game page' }).getAttribute('href')).toBe('https://www.playforgehub.me/mobile-games/pocket-racer');
     fireEvent.click(screen.getByRole('button', { name: /Copy/ }));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('dev@studio.example'));
 
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'reviewing' } });
     fireEvent.change(screen.getByLabelText('Internal admin notes'), { target: { value: 'Reviewed for next slot.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save status internally only' }));
     await waitFor(() => expect(serviceMocks.updateFeaturedPromotionRequestForAdmin).toHaveBeenCalledWith({
       id: 'request-1', status: 'reviewing', adminNotes: 'Reviewed for next slot.',
     }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Assign to Slot' }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'accepted' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Active Slots' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getAllByText('Pocket Racer').length).toBeGreaterThan(0);
     expect(within(dialog).getByRole('button', { name: 'Featured' }).getAttribute('aria-pressed')).toBe('true');
@@ -135,6 +163,76 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
       userId: 'admin-1',
       badgeType: 'featured',
     })));
+  });
+
+  it('previews a decision email without sending and sends only after the decision is saved', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    serviceMocks.listFeaturedPromotionRequestsForAdmin.mockResolvedValue([promotionRequest]);
+    serviceMocks.previewPromotionDecisionEmail.mockResolvedValue({
+      subject: 'An update for Pocket Racer',
+      body: 'Hello.\nThe request has been accepted.',
+      bodyBeforeNote: 'Hello.\n',
+      bodyAfterNote: '\nRegards.',
+      editableNote: 'The request has been accepted.',
+      aiPolished: true,
+      fallbackUsed: false,
+      recipientEmail: 'dev@studio.example',
+      replyTo: 'playforgehub@playforgehub.me',
+    });
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Promotion Requests/ }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'accepted' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: en.adminFeaturedGames.sendNotification }));
+    fireEvent.change(screen.getByPlaceholderText(en.adminFeaturedGames.customNotePlaceholder), { target: { value: 'Please confirm your linked game.' } });
+    fireEvent.click(screen.getByRole('button', { name: en.adminFeaturedGames.polishPreview }));
+
+    expect(await screen.findByDisplayValue('An update for Pocket Racer')).toBeTruthy();
+    expect(screen.getAllByText('dev@studio.example').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('playforgehub@playforgehub.me').length).toBeGreaterThan(0);
+    expect(serviceMocks.previewPromotionDecisionEmail).toHaveBeenCalledWith({
+      requestId: 'request-1', decision: 'accepted', language: 'en', customNote: 'Please confirm your linked game.',
+    });
+    expect(serviceMocks.sendPromotionDecisionEmail).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore original note' }));
+    expect(screen.getByLabelText(en.adminFeaturedGames.editPreviewNote)).toHaveProperty('value', 'Please confirm your linked game.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save decision and email the developer' }));
+    await waitFor(() => expect(serviceMocks.sendPromotionDecisionEmail).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'request-1', decision: 'accepted', language: 'en',
+      preparedNote: 'Please confirm your linked game.', noteAiPolished: false,
+    })));
+    expect(confirm).toHaveBeenCalled();
+    expect(serviceMocks.updateFeaturedPromotionRequestForAdmin).toHaveBeenCalledWith({ id: 'request-1', status: 'accepted', adminNotes: '' });
+    expect(serviceMocks.updateFeaturedPromotionRequestForAdmin.mock.invocationCallOrder[0]).toBeLessThan(serviceMocks.sendPromotionDecisionEmail.mock.invocationCallOrder[0]);
+    expect(toastMocks.showToast).toHaveBeenCalledWith(en.adminFeaturedGames.decisionSavedEmailSent, 'success');
+  });
+
+  it('keeps an accepted/rejected decision saved and displays retry guidance when email delivery fails', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    serviceMocks.listFeaturedPromotionRequestsForAdmin.mockResolvedValue([promotionRequest]);
+    serviceMocks.sendPromotionDecisionEmail.mockResolvedValue({
+      emailSent: false, emailStatus: 'failed', error: 'provider_temporarily_unavailable', logged: true, notificationStatusSaved: true,
+    });
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Promotion Requests/ }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'declined' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: en.adminFeaturedGames.sendNotification }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save decision and email the developer' }));
+
+    await waitFor(() => expect(serviceMocks.updateFeaturedPromotionRequestForAdmin).toHaveBeenCalledWith({ id: 'request-1', status: 'declined', adminNotes: '' }));
+    await waitFor(() => expect(serviceMocks.sendPromotionDecisionEmail).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'request-1', decision: 'declined' })));
+    expect(await screen.findByText(/Email delivery failed/)).toBeTruthy();
+    expect(toastMocks.showToast).toHaveBeenCalledWith(expect.stringContaining('The decision was saved, but email delivery failed.'), 'error');
+  });
+
+  it('labels requests without a linked published game as legacy', async () => {
+    serviceMocks.listFeaturedPromotionRequestsForAdmin.mockResolvedValue([{ ...promotionRequest, submission_id: null }]);
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Promotion Requests/ }));
+    expect(await screen.findByText('Legacy request — no linked site game')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open game page' })).toBeNull();
   });
 
   it('refreshes featured slot cards and picker data when the admin returns to the tab', async () => {

@@ -11,14 +11,22 @@ import {
   sendFeaturedDeveloperGameEmail,
   saveFeaturedDeveloperGameSlot,
 } from '../../services/featuredDeveloperGamesService';
-import { listFeaturedPromotionRequestsForAdmin, updateFeaturedPromotionRequestForAdmin } from '../../services/featuredPromotionRequestService';
-import type { FeaturedPromotionRequest } from '../../services/featuredPromotionRequestService';
+import {
+  listFeaturedPromotionRequestsForAdmin,
+  notifyFeaturedPromotionRequestsChanged,
+  previewPromotionDecisionEmail,
+  recordPromotionDecisionEmailFailure,
+  sendPromotionDecisionEmail,
+  updateFeaturedPromotionRequestForAdmin,
+} from '../../services/featuredPromotionRequestService';
+import type { FeaturedPromotionRequest, PromotionDecisionEmailPreview } from '../../services/featuredPromotionRequestService';
 import {
   calculateFeaturedExpiry,
   filterFeaturedGameCandidates,
   getFeaturedDurationLabel,
   getFeaturedEmailLanguage,
   isFeaturedSlotActive,
+  isSafeFeaturedGameRoute,
   type FeaturedDeveloperEmailPreview,
   type FeaturedDeveloperGameAdminSlot,
   type FeaturedDeveloperGameCandidate,
@@ -30,6 +38,33 @@ import { getSuggestedPromotionBadge, isValidFeaturedPromotionUrl, type FeaturedP
 const SLOT_NUMBERS = [1, 2, 3, 4, 5];
 
 type SlotModalState = { slotNumber: number; mode: 'pick' | 'duration' };
+type PromotionRequestDraft = {
+  status: FeaturedPromotionStatus;
+  adminNotes: string;
+  sendNotification: boolean;
+  emailLanguage: FeaturedEmailLanguage;
+  customNote: string;
+  preview: PromotionDecisionEmailPreview | null;
+  previewSubject: string;
+  previewNote: string;
+  previewBaseNote: string;
+  previewLoading: boolean;
+};
+
+function makePromotionRequestDraft(request: FeaturedPromotionRequest): PromotionRequestDraft {
+  return {
+    status: request.status,
+    adminNotes: request.admin_notes ?? '',
+    sendNotification: false,
+    emailLanguage: request.language,
+    customNote: '',
+    preview: null,
+    previewSubject: '',
+    previewNote: '',
+    previewBaseNote: '',
+    previewLoading: false,
+  };
+}
 
 function emptySlot(slotNumber: number): FeaturedDeveloperGameAdminSlot {
   return {
@@ -105,7 +140,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const [activePanel, setActivePanel] = useState<'slots' | 'requests'>('slots');
   const [promotionRequests, setPromotionRequests] = useState<FeaturedPromotionRequest[]>([]);
   const [requestFilter, setRequestFilter] = useState<'all' | FeaturedPromotionStatus>('all');
-  const [requestDrafts, setRequestDrafts] = useState<Record<string, { status: FeaturedPromotionStatus; adminNotes: string }>>({});
+  const [requestDrafts, setRequestDrafts] = useState<Record<string, PromotionRequestDraft>>({});
   const [search, setSearch] = useState('');
   const [selectedSubmissionId, setSelectedSubmissionId] = useState('');
   const [durationChoice, setDurationChoice] = useState<FeaturedDurationChoice>('7-days');
@@ -130,10 +165,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
     try {
       const requests = await listFeaturedPromotionRequestsForAdmin();
       setPromotionRequests(requests);
-      setRequestDrafts(Object.fromEntries(requests.map((request) => [request.id, {
-        status: request.status,
-        adminNotes: request.admin_notes ?? '',
-      }])));
+      setRequestDrafts(Object.fromEntries(requests.map((request) => [request.id, makePromotionRequestDraft(request)])));
     } catch {
       setPromotionRequests([]);
       setRequestDrafts({});
@@ -313,26 +345,123 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
     }
   };
 
-  const updateRequestDraft = (request: FeaturedPromotionRequest, updates: Partial<{ status: FeaturedPromotionStatus; adminNotes: string }>) => {
-    setRequestDrafts((current) => ({
-      ...current,
-      [request.id]: {
-        status: current[request.id]?.status ?? request.status,
-        adminNotes: current[request.id]?.adminNotes ?? request.admin_notes ?? '',
-        ...updates,
-      },
-    }));
+  const updateRequestDraft = (request: FeaturedPromotionRequest, updates: Partial<PromotionRequestDraft>) => {
+    setRequestDrafts((current) => {
+      const previous = current[request.id] ?? makePromotionRequestDraft(request);
+      const next = { ...previous, ...updates };
+      if (updates.status !== undefined && updates.status !== previous.status) {
+        next.preview = null;
+        next.previewSubject = '';
+        next.previewNote = '';
+        next.previewBaseNote = '';
+      }
+      if (updates.emailLanguage !== undefined || updates.customNote !== undefined) {
+        next.preview = null;
+        next.previewSubject = '';
+        next.previewNote = '';
+        next.previewBaseNote = '';
+      }
+      return { ...current, [request.id]: next };
+    });
+  };
+
+  const handlePromotionEmailPreview = async (request: FeaturedPromotionRequest) => {
+    const draft = requestDrafts[request.id] ?? makePromotionRequestDraft(request);
+    if (draft.status !== 'accepted' && draft.status !== 'declined') return;
+    updateRequestDraft(request, { previewLoading: true });
+    try {
+      const preview = await previewPromotionDecisionEmail({
+        requestId: request.id,
+        decision: draft.status,
+        language: draft.emailLanguage,
+        customNote: draft.customNote,
+      });
+      setRequestDrafts((current) => ({
+        ...current,
+        [request.id]: {
+          ...(current[request.id] ?? draft),
+          preview,
+          previewSubject: preview.subject,
+          previewNote: preview.editableNote,
+          previewBaseNote: preview.editableNote,
+          previewLoading: false,
+        },
+      }));
+    } catch (error) {
+      updateRequestDraft(request, { previewLoading: false });
+      showToast(`${copy.emailPreviewFailed} ${error instanceof Error ? error.message : ''}`.trim(), 'error');
+    }
+  };
+
+  const setPromotionNotificationResult = (request: FeaturedPromotionRequest, decision: 'accepted' | 'declined', language: FeaturedEmailLanguage, status: 'sent' | 'failed', error: string | null) => {
+    const notifiedAt = new Date().toISOString();
+    setPromotionRequests((current) => current.map((entry) => entry.id === request.id ? {
+      ...entry,
+      last_notified_at: notifiedAt,
+      last_notification_status: status,
+      last_notification_language: language,
+      last_notification_decision: decision,
+      last_notification_error: error,
+    } : entry));
+    notifyFeaturedPromotionRequestsChanged();
   };
 
   const handleSavePromotionRequest = async (request: FeaturedPromotionRequest) => {
-    const draft = requestDrafts[request.id] ?? { status: request.status, adminNotes: request.admin_notes ?? '' };
+    const draft = requestDrafts[request.id] ?? makePromotionRequestDraft(request);
+    const decisionStatus = draft.status === 'accepted' || draft.status === 'declined' ? draft.status : null;
+    const shouldSendEmail = Boolean(draft.sendNotification && decisionStatus && request.contact_channel === 'email');
+    if (draft.sendNotification && decisionStatus && request.contact_channel === 'email' && !window.confirm(copy.decisionConfirm)) return;
     setSavingRequestId(request.id);
     try {
       await updateFeaturedPromotionRequestForAdmin({ id: request.id, status: draft.status, adminNotes: draft.adminNotes });
       setPromotionRequests((current) => current.map((entry) => entry.id === request.id
         ? { ...entry, status: draft.status, admin_notes: draft.adminNotes.trim() || null }
         : entry));
-      showToast(copy.requestSaved, 'success');
+      if (!shouldSendEmail || !decisionStatus) {
+        showToast(copy.decisionSavedInternal, 'success');
+        return;
+      }
+
+      try {
+        const result = await sendPromotionDecisionEmail({
+          requestId: request.id,
+          decision: decisionStatus,
+          language: draft.emailLanguage,
+          customNote: draft.customNote,
+          ...(draft.preview ? {
+            preparedNote: draft.previewNote,
+            noteAiPolished: draft.preview.aiPolished && draft.previewNote === draft.previewBaseNote,
+            editedSubject: draft.previewSubject,
+          } : {}),
+        });
+        let notificationStatusSaved = result.notificationStatusSaved;
+        if (!notificationStatusSaved) {
+          try {
+            await recordPromotionDecisionEmailFailure({
+              requestId: request.id,
+              decision: decisionStatus,
+              language: draft.emailLanguage,
+              errorCode: result.emailSent ? 'notification_status_update_failed' : result.error ?? 'email_delivery_failed',
+              status: result.emailStatus,
+            });
+            notificationStatusSaved = true;
+          } catch { /* The decision and delivery outcome remain visible in this session. */ }
+        }
+        setPromotionNotificationResult(request, decisionStatus, draft.emailLanguage, result.emailStatus, result.emailStatus === 'failed' ? result.error ?? 'email_delivery_failed' : null);
+        if (result.emailSent) {
+          showToast(notificationStatusSaved ? copy.decisionSavedEmailSent : copy.decisionSavedEmailLoggedWarning, notificationStatusSaved ? 'success' : 'error');
+        } else {
+          showToast(`${copy.decisionSavedEmailFailed} ${result.error ? getEmailFailureMessage(copy, result.error) : ''}`.trim(), 'error');
+        }
+      } catch (error) {
+        const rawCode = error instanceof Error ? error.message : 'notification_request_failed';
+        const safeCode = /^[A-Za-z0-9_]{2,80}$/.test(rawCode) ? rawCode.toLowerCase() : 'notification_request_failed';
+        try {
+          await recordPromotionDecisionEmailFailure({ requestId: request.id, decision: decisionStatus, language: draft.emailLanguage, errorCode: safeCode });
+        } catch { /* The saved decision remains successful even if status recovery cannot reach Supabase. */ }
+        setPromotionNotificationResult(request, decisionStatus, draft.emailLanguage, 'failed', safeCode);
+        showToast(`${copy.decisionSavedEmailFailed} ${getEmailFailureMessage(copy, safeCode)}`, 'error');
+      }
     } catch {
       showToast(copy.requestSaveFailed, 'error');
     } finally {
@@ -572,9 +701,27 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
         {filteredPromotionRequests.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-slate-400">{copy.noPromotionRequests}</p> : (
           <div className="grid min-w-0 gap-3 lg:grid-cols-2">
             {filteredPromotionRequests.map((request) => {
-              const draft = requestDrafts[request.id] ?? { status: request.status, adminNotes: request.admin_notes ?? '' };
+              const draft = requestDrafts[request.id] ?? makePromotionRequestDraft(request);
               const gameUrlIsSafe = isValidFeaturedPromotionUrl(request.game_url);
               const createdAt = new Date(request.created_at);
+              const linkedGame = request.submission_id
+                ? candidates.find((candidate) => candidate.submission_id === request.submission_id) ?? null
+                : null;
+              const linkedGameUrl = linkedGame && isSafeFeaturedGameRoute(linkedGame.published_route)
+                ? new URL(linkedGame.published_route, 'https://www.playforgehub.me').href
+                : null;
+              const canAssign = Boolean(linkedGame && draft.status === 'accepted'
+                && slots.some((slot) => !slot.submission_id || slot.submission_id === request.submission_id));
+              const decisionStatus = draft.status === 'accepted' || draft.status === 'declined' ? draft.status : null;
+              const notificationDate = request.last_notified_at ? new Date(request.last_notified_at) : null;
+              const hasSentNotificationDate = request.last_notification_status === 'sent'
+                && notificationDate && !Number.isNaN(notificationDate.getTime());
+              const notificationStatusText = request.last_notification_status === 'failed'
+                ? copy.notificationFailed
+                : hasSentNotificationDate ? null : copy.notificationNotSent;
+              const notificationSentParts = copy.notificationSent
+                .replace('{decision}', copy.requestFilters[request.last_notification_decision ?? 'accepted'])
+                .split('{date}');
               return (
                 <article key={request.id} className="min-w-0 space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                   <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
@@ -583,6 +730,13 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                       {gameUrlIsSafe && <a href={request.game_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-9 max-w-full items-center gap-1.5 break-all text-xs text-violet-300 hover:text-violet-200"><ExternalLink className="h-3.5 w-3.5 shrink-0" />{copy.requestGameLink}</a>}
                     </div>
                     <span className="rounded-full border border-violet-400/20 bg-violet-500/10 px-2.5 py-1 text-[10px] font-bold text-violet-200">{copy.requestTypes[request.request_type]}</span>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+                    <span className={`rounded-full border px-2.5 py-1 font-bold ${linkedGameUrl ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-200' : 'border-amber-400/20 bg-amber-500/10 text-amber-100'}`}>
+                      {linkedGameUrl ? copy.linkedGameStatus : copy.legacyGameStatus}
+                    </span>
+                    {linkedGameUrl && <a href={linkedGameUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 font-semibold text-slate-200 hover:border-violet-400/30 hover:text-violet-100"><ExternalLink className="h-3.5 w-3.5" />{copy.openPublishedGame}</a>}
+                    {canAssign && <button type="button" onClick={() => handleAssignPromotionRequest(request)} className="min-h-9 rounded-lg border border-violet-400/25 px-2.5 font-bold text-violet-200 hover:bg-violet-500/10">{copy.addToActiveSlots}</button>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
                     <span className="rounded-full border border-white/10 bg-black/20 px-2.5 py-1">{copy.requestDuration.replace('{days}', String(request.duration_days))}</span>
@@ -593,7 +747,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                     </span>
                   </div>
                   {request.notes && <p dir="auto" className="whitespace-pre-wrap break-words rounded-xl border border-white/5 bg-black/15 p-3 text-sm leading-6 text-slate-300">{request.notes}</p>}
-                  <p className="text-[10px] text-slate-500">{copy.requestCreated}: <span dir="ltr" className="inline-block tabular-nums">{Number.isNaN(createdAt.getTime()) ? request.created_at : createdAt.toLocaleString(isArabic ? 'ar' : 'en-US')}</span></p>
+                  <p className="text-[10px] text-slate-500">{copy.requestCreated}: <bdi dir="ltr" className="inline-block tabular-nums">{Number.isNaN(createdAt.getTime()) ? request.created_at : createdAt.toLocaleString('en-GB')}</bdi></p>
                   <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                     <label className="block min-w-0 text-xs font-bold text-slate-300">
                       <span>{copy.statusLabel}</span>
@@ -603,12 +757,41 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
                     </label>
                     <label className="block min-w-0 text-xs font-bold text-slate-300">
                       <span>{copy.requestAdminNotes}</span>
-                      <textarea maxLength={1000} rows={2} value={draft.adminNotes} onChange={(event) => updateRequestDraft(request, { adminNotes: event.target.value })} className="mt-1.5 min-h-11 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white focus:border-violet-400 focus:outline-none" />
+                      <textarea aria-label={copy.requestAdminNotes} maxLength={1000} rows={2} value={draft.adminNotes} onChange={(event) => updateRequestDraft(request, { adminNotes: event.target.value })} className="mt-1.5 min-h-11 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white focus:border-violet-400 focus:outline-none" />
+                      <span className="mt-1 block text-[10px] leading-4 text-slate-500">{copy.requestInternalNotesHint}</span>
                     </label>
                   </div>
+                  <p role="status" className={`text-xs ${request.last_notification_status === 'failed' ? 'text-rose-200' : request.last_notification_status === 'sent' ? 'text-emerald-200' : 'text-slate-500'}`}>
+                    {copy.emailStatusLabel}: {notificationStatusText ?? <>{notificationSentParts[0]}<bdi dir="ltr" className="inline-block tabular-nums">{notificationDate!.toLocaleString('en-GB')}</bdi>{notificationSentParts[1]}</>}
+                    {request.last_notification_status === 'failed' && request.last_notification_error && <bdi dir="ltr" className="ms-1 text-[10px] text-slate-400">({request.last_notification_error})</bdi>}
+                  </p>
+                  {decisionStatus && request.contact_channel === 'email' && <DeveloperEmailComposer
+                    isArabic={isArabic}
+                    copy={copy}
+                    enabled={draft.sendNotification}
+                    onEnabledChange={(enabled) => updateRequestDraft(request, { sendNotification: enabled })}
+                    language={draft.emailLanguage}
+                    onLanguageChange={(language) => updateRequestDraft(request, { emailLanguage: language })}
+                    customNote={draft.customNote}
+                    onCustomNoteChange={(note) => updateRequestDraft(request, { customNote: note })}
+                    preview={draft.preview}
+                    previewSubject={draft.previewSubject}
+                    onPreviewSubjectChange={(subject) => updateRequestDraft(request, { previewSubject: subject })}
+                    previewNote={draft.previewNote}
+                    onPreviewNoteChange={(note) => updateRequestDraft(request, { previewNote: note })}
+                    previewLoading={draft.previewLoading}
+                    onPreview={() => void handlePromotionEmailPreview(request)}
+                    noteLabel={copy.emailDecisionNote}
+                    previewToLabel={copy.emailToLabel}
+                    previewReplyToLabel={copy.emailReplyToLabel}
+                    previewTo={request.contact_value}
+                    previewReplyTo="playforgehub@playforgehub.me"
+                    originalPreviewNote={draft.customNote}
+                    previewDisabled={savingRequestId === request.id}
+                  />}
+                  {decisionStatus && request.contact_channel !== 'email' && <p className="rounded-xl border border-amber-400/15 bg-amber-500/[0.05] p-3 text-xs leading-5 text-amber-100">{copy.emailContactUnavailable}</p>}
                   <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-2">
-                    {request.submission_id && candidates.some((candidate) => candidate.submission_id === request.submission_id) && <button type="button" onClick={() => handleAssignPromotionRequest(request)} className="min-h-10 rounded-lg border border-violet-400/25 px-3 text-xs font-bold text-violet-200 hover:bg-violet-500/10">{copy.requestAssign}</button>}
-                    <button type="button" disabled={savingRequestId === request.id} onClick={() => void handleSavePromotionRequest(request)} className="min-h-10 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-60">{savingRequestId === request.id ? copy.saving : copy.saveRequest}</button>
+                    <button type="button" disabled={savingRequestId === request.id || draft.previewLoading} onClick={() => void handleSavePromotionRequest(request)} className="min-h-10 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-60">{savingRequestId === request.id ? copy.saving : draft.sendNotification && decisionStatus && request.contact_channel === 'email' ? copy.saveDecisionWithEmail : copy.saveInternalOnly}</button>
                   </div>
                 </article>
               );

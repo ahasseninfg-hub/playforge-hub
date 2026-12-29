@@ -13,6 +13,19 @@ export const PendingSubmissionsBadge: React.FC<{
   return <span aria-label={accessibleLabel} title={accessibleLabel} className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-slate-950">{label}</span>;
 };
 
+export const PendingPromotionRequestsBadge: React.FC<{
+  count: number | null;
+  countError: boolean;
+  isArabic: boolean;
+}> = ({ count, countError, isArabic }) => {
+  if ((count === 0 || count === null) && !countError) return null;
+  const label = countError || count === null ? '!' : count > 99 ? '99+' : String(count);
+  const accessibleLabel = countError || count === null
+    ? isArabic ? 'تعذر تحميل عدد طلبات الإعلان الجديدة' : 'New promotion request count unavailable'
+    : isArabic ? `${count} طلبات ترويج جديدة` : `${count} new promotion requests`;
+  return <span aria-label={accessibleLabel} title={accessibleLabel} className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-slate-950">{label}</span>;
+};
+
 export const SubmissionLoadErrorBanner: React.FC<{
   error: string;
   isArabic: boolean;

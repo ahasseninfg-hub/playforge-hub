@@ -8,17 +8,19 @@ import { en } from '../i18n/en';
 import { PromoteGameForm } from './PromoteGameForm';
 
 const serviceMocks = vi.hoisted(() => ({ submitFeaturedPromotionRequest: vi.fn(), listMyGameSubmissions: vi.fn() }));
+const authMocks = vi.hoisted(() => ({ user: null as { id: string } | null, openAuthModal: vi.fn() }));
 const languageMocks = vi.hoisted(() => ({ lang: 'en' as 'ar' | 'en' }));
 
 vi.mock('../services/featuredPromotionRequestService', () => ({ submitFeaturedPromotionRequest: serviceMocks.submitFeaturedPromotionRequest }));
 vi.mock('../services/gameSubmissionService', () => ({ listMyGameSubmissions: serviceMocks.listMyGameSubmissions }));
-vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: authMocks.user, openAuthModal: authMocks.openAuthModal }) }));
 vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: languageMocks.lang, t: languageMocks.lang === 'ar' ? ar : en }) }));
 
 describe('PromoteGameForm', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    authMocks.user = null;
     languageMocks.lang = 'en';
   });
 
@@ -29,12 +31,35 @@ describe('PromoteGameForm', () => {
     expect(screen.getByLabelText('Game or official page URL')).toHaveProperty('value', 'https://www.playforgehub.me/game/star-trail');
   });
 
-  it('shows bilingual client validation and does not submit incomplete requests', () => {
+  it('keeps the form visible but blocks guests and offers sign-in and game-submission links', () => {
     render(<MemoryRouter><PromoteGameForm /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
 
-    expect(screen.getByText('Please check the highlighted fields.')).toBeTruthy();
-    expect(screen.getAllByRole('alert').length).toBeGreaterThan(1);
+    expect(screen.getByLabelText('Game title')).toBeTruthy();
+    expect(screen.getByText('Please sign in and add your game first in "Submit Your Game" before requesting promotion.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Submit Your Game' }).getAttribute('href')).toBe('/submit-game');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(authMocks.openAuthModal).toHaveBeenCalled();
+    expect(serviceMocks.submitFeaturedPromotionRequest).not.toHaveBeenCalled();
+  });
+
+  it('shows the pending-game explanation and does not submit before publication', async () => {
+    authMocks.user = { id: 'developer-1' };
+    serviceMocks.listMyGameSubmissions.mockResolvedValue([{ id: 'pending-1', status: 'pending' }]);
+    render(<MemoryRouter><PromoteGameForm /></MemoryRouter>);
+
+    expect(await screen.findByText('Your game is currently under review. You can request promotion once it is approved and published on the site.')).toBeTruthy();
+    expect(serviceMocks.submitFeaturedPromotionRequest).not.toHaveBeenCalled();
+  });
+
+  it('blocks signed-in developers who have no added games and links them to game submission', async () => {
+    authMocks.user = { id: 'developer-2' };
+    serviceMocks.listMyGameSubmissions.mockResolvedValue([]);
+    render(<MemoryRouter><PromoteGameForm /></MemoryRouter>);
+
+    expect(await screen.findByText('You need to add your game first in "Submit Your Game" before requesting promotion.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Submit Your Game' }).getAttribute('href')).toBe('/submit-game');
+    fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
     expect(serviceMocks.submitFeaturedPromotionRequest).not.toHaveBeenCalled();
   });
 
@@ -80,8 +105,16 @@ describe('PromoteGameForm', () => {
   });
 
   it('submits the selected fields and confirms success', async () => {
+    authMocks.user = { id: 'developer-1' };
+    serviceMocks.listMyGameSubmissions.mockResolvedValue([{
+      id: '123e4567-e89b-12d3-a456-426614174000',
+      title: 'Star Trail',
+      status: 'approved',
+      published_route: '/game/star-trail',
+    }]);
     serviceMocks.submitFeaturedPromotionRequest.mockResolvedValue({ id: 'request-1', created_at: new Date().toISOString() });
     render(<MemoryRouter initialEntries={['/promote?submissionId=123e4567-e89b-12d3-a456-426614174000&title=Star%20Trail&url=https%3A%2F%2Fwww.playforgehub.me%2Fgame%2Fstar-trail']}><PromoteGameForm /></MemoryRouter>);
+    await waitFor(() => expect((screen.getByLabelText(en.promote.signedInGames) as HTMLSelectElement).value).toBe('123e4567-e89b-12d3-a456-426614174000'));
     fireEvent.change(screen.getByLabelText('Contact detail'), { target: { value: 'dev@studio.example' } });
     fireEvent.change(screen.getByPlaceholderText('Share any useful context for reviewing your request.'), { target: { value: 'Please consider our launch timing.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }));

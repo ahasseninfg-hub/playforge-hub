@@ -16,6 +16,7 @@ export interface DeveloperEmailComposerCopy {
   previewBody: string;
   editPreviewNote: string;
   aiFallback: string;
+  restoreOriginalNote?: string;
 }
 
 export const DeveloperEmailComposer: React.FC<{
@@ -35,6 +36,11 @@ export const DeveloperEmailComposer: React.FC<{
   previewLoading: boolean;
   onPreview: () => void;
   noteLabel?: string;
+  previewToLabel?: string;
+  previewReplyToLabel?: string;
+  previewTo?: string;
+  previewReplyTo?: string;
+  originalPreviewNote?: string;
   previewDisabled?: boolean;
   controlsEnabled?: boolean;
 }> = ({
@@ -54,6 +60,11 @@ export const DeveloperEmailComposer: React.FC<{
   previewLoading,
   onPreview,
   noteLabel,
+  previewToLabel,
+  previewReplyToLabel,
+  previewTo,
+  previewReplyTo,
+  originalPreviewNote,
   previewDisabled = false,
   controlsEnabled = true,
 }) => (
@@ -85,6 +96,10 @@ export const DeveloperEmailComposer: React.FC<{
         {preview && (
           <div className="space-y-3 rounded-xl border border-violet-400/20 bg-violet-950/20 p-3 sm:p-4">
             {preview.fallbackUsed && <p role="status" className="rounded-lg border border-amber-300/15 bg-amber-400/5 px-3 py-2 text-xs leading-5 text-amber-100">{copy.aiFallback}</p>}
+            {previewTo && <div className="space-y-1 text-[11px] text-slate-400">
+              <p>{previewToLabel}: <bdi dir="ltr" className="font-semibold text-slate-200">{previewTo}</bdi></p>
+              {previewReplyTo && <p>{previewReplyToLabel}: <bdi dir="ltr" className="font-semibold text-slate-200">{previewReplyTo}</bdi></p>}
+            </div>}
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wide text-violet-200">
                 {copy.previewSubject}
@@ -99,6 +114,7 @@ export const DeveloperEmailComposer: React.FC<{
               {copy.editPreviewNote}
               <textarea value={previewNote} maxLength={1200} onChange={(event) => onPreviewNoteChange(event.target.value)} rows={2} dir={language === 'ar' ? 'rtl' : 'ltr'} className="mt-2 min-h-16 w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-base font-normal leading-6 text-white sm:text-sm" />
             </label>
+            {originalPreviewNote !== undefined && previewNote !== originalPreviewNote && <button type="button" onClick={() => onPreviewNoteChange(originalPreviewNote)} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-violet-200 underline decoration-violet-400/30 underline-offset-2 hover:text-violet-100">{copy.restoreOriginalNote ?? 'Restore original note'}</button>}
           </div>
         )}
       </div>

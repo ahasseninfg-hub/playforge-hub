@@ -61,9 +61,10 @@ import { GameSubmissionsAdminPanel } from '../components/admin/GameSubmissionsAd
 import { DeveloperEmailAdminPanel } from '../components/admin/DeveloperEmailAdminPanel';
 import { FeaturedDeveloperGamesAdminPanel } from '../components/admin/FeaturedDeveloperGamesAdminPanel';
 import { DeveloperRightsDecisionModal, type DeveloperRightsDecisionInput } from '../components/admin/DeveloperRightsDecisionModal';
-import { PendingSubmissionsBadge } from '../components/admin/GameSubmissionStatus';
+import { PendingPromotionRequestsBadge, PendingSubmissionsBadge } from '../components/admin/GameSubmissionStatus';
 import { PasteImageZone, ImagePasteTargetSwitcher } from '../components/PasteImageZone';
 import { countPendingGameSubmissions } from '../services/gameSubmissionService';
+import { countNewFeaturedPromotionRequestsForAdmin, FEATURED_PROMOTION_REQUESTS_CHANGED } from '../services/featuredPromotionRequestService';
 import { supabase } from '../services/supabaseClient';
 import { isAdminAuditOwner, logAdminActivity } from '../services/adminAuditService';
 import { sendDeveloperRightsDecisionEmail, type DeveloperRightsDecision } from '../services/developerRightsAdminService';
@@ -204,6 +205,8 @@ export const AdminDashboard: React.FC = () => {
   const [pcGames, setPcGames] = useState<AdminCatalogGame[]>([]);
   const [submissionPendingCount, setSubmissionPendingCount] = useState<number | null>(null);
   const [submissionPendingCountError, setSubmissionPendingCountError] = useState(false);
+  const [promotionRequestPendingCount, setPromotionRequestPendingCount] = useState<number | null>(null);
+  const [promotionRequestPendingCountError, setPromotionRequestPendingCountError] = useState(false);
   const [access, setAccess] = useState<AdminAccess | null>(null);
   const [gameSearch, setGameSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<GameStatusFilter>('all');
@@ -512,6 +515,38 @@ export const AdminDashboard: React.FC = () => {
       if (channel) void supabase?.removeChannel(channel);
     };
   }, [canLoadSubmissions, user?.id]);
+
+  const canLoadPromotionRequestCount = Boolean(authorized && access
+    && (access.isOwner || access.scopes.manage_featured_games));
+  useEffect(() => {
+    let active = true;
+    if (!canLoadPromotionRequestCount) {
+      setPromotionRequestPendingCount(null);
+      setPromotionRequestPendingCountError(false);
+      return () => { active = false; };
+    }
+    const refresh = async () => {
+      try {
+        const count = await countNewFeaturedPromotionRequestsForAdmin();
+        if (active) {
+          setPromotionRequestPendingCount(count);
+          setPromotionRequestPendingCountError(false);
+        }
+      } catch {
+        if (active) setPromotionRequestPendingCountError(true);
+      }
+    };
+    void refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener(FEATURED_PROMOTION_REQUESTS_CHANGED, refresh);
+    const timer = window.setInterval(refresh, 30_000);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener(FEATURED_PROMOTION_REQUESTS_CHANGED, refresh);
+      window.clearInterval(timer);
+    };
+  }, [canLoadPromotionRequestCount]);
 
   const isOwner = access?.isOwner ?? false;
   const activeGameScope: AdminScopeKey | null = tab === 'games' ? 'manage_web_games' : tab === 'pc-games' ? 'manage_pc_games' : tab === 'mobile-games' ? 'manage_mobile_games' : null;
@@ -1035,7 +1070,7 @@ export const AdminDashboard: React.FC = () => {
     ...(isOwner || access?.scopes.manage_pc_games ? [{ id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
     ...(canReviewSubmissions ? [{ id: 'submissions' as const, label: txt('طلبات إضافة الألعاب', 'Game Submissions'), icon: <Inbox className="h-4 w-4" />, count: submissionPendingCount, countError: submissionPendingCountError }] : []),
-    ...(canManageFeaturedGames ? [{ id: 'featured-games' as const, label: txt('أفضل ألعاب المطورين', 'Featured Games'), icon: <Star className="h-4 w-4" /> }] : []),
+    ...(canManageFeaturedGames ? [{ id: 'featured-games' as const, label: txt('أفضل ألعاب المطورين', 'Featured Games'), icon: <Star className="h-4 w-4" />, count: promotionRequestPendingCount, countError: promotionRequestPendingCountError }] : []),
     ...(canManageHeroPlacements ? [{ id: 'hero-placements' as const, label: txt('مواضع Hero', 'Hero Placements'), icon: <Star className="h-4 w-4" /> }] : []),
     ...(canSendDeveloperEmails ? [{ id: 'developer-email' as const, label: txt('مراسلة المطورين', 'Developer Email'), icon: <Mail className="h-4 w-4" /> }] : []),
     ...(canManageSettings || canManageAnnouncements ? [{ id: 'settings' as const, label: txt('إعدادات الموقع', 'Site settings'), icon: <Settings className="h-4 w-4" /> }] : []),
@@ -1131,7 +1166,7 @@ export const AdminDashboard: React.FC = () => {
         if (!consumeAdminTabClickSuppression(tabStripDragStateRef.current)) return;
         event.preventDefault();
         event.stopPropagation();
-      }} className={`scrollbar-none flex min-w-0 max-w-full snap-x gap-2 overflow-x-auto touch-pan-x border-b border-[var(--border-hairline)] pb-3 ${tabStripOverflow.left || tabStripOverflow.right ? 'px-12' : ''} ${tabStripDragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`} aria-label={pageTitle}>
+      }} className={`scrollbar-none flex min-w-0 max-w-full snap-x gap-2 overflow-x-auto touch-pan-x border-b border-[var(--border-hairline)] pb-3 ${tabStripOverflow.left || tabStripOverflow.right ? 'px-14' : ''} ${tabStripDragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`} aria-label={pageTitle}>
         {tabs.map((item) => (
           <button
             key={item.id}
@@ -1150,6 +1185,7 @@ export const AdminDashboard: React.FC = () => {
             }`}
           >
             {item.icon}{item.label}{item.id === 'submissions' && <PendingSubmissionsBadge count={item.count ?? null} countError={Boolean(item.countError)} isArabic={isArabic} />}
+            {item.id === 'featured-games' && <PendingPromotionRequestsBadge count={item.count ?? null} countError={Boolean(item.countError)} isArabic={isArabic} />}
             {item.id === 'tickets' && ((item.count ?? null) !== 0 || item.countError) && <span
               aria-label={item.countError || item.count === null
                 ? txt('تعذر تحميل عدد الرسائل الجديدة', 'New ticket count unavailable')

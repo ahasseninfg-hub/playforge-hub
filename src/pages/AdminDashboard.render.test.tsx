@@ -49,6 +49,7 @@ const mocks = vi.hoisted(() => {
       uploadAdminGameAsset: vi.fn(),
     },
     countPendingGameSubmissions: vi.fn().mockResolvedValue(0),
+    countNewFeaturedPromotionRequestsForAdmin: vi.fn().mockResolvedValue(0),
     listGameSubmissionsForReview: vi.fn().mockResolvedValue([]),
     getBuiltInMobileGameCatalog: vi.fn().mockResolvedValue([]),
     sendDeveloperRightsDecisionEmail: vi.fn().mockResolvedValue({ sent: true, emailStatus: 'sent' }),
@@ -78,6 +79,16 @@ vi.mock('../services/gameSubmissionService', () => ({
   listGameSubmissionsForReview: mocks.listGameSubmissionsForReview,
   getSubmissionRoute: (platform: string, slug: string) => `/${platform}/${slug}`,
   updateGameSubmission: vi.fn(),
+}));
+vi.mock('../services/featuredPromotionRequestService', () => ({
+  FEATURED_PROMOTION_REQUESTS_CHANGED: 'playforge:featured-promotion-requests-changed',
+  countNewFeaturedPromotionRequestsForAdmin: mocks.countNewFeaturedPromotionRequestsForAdmin,
+  listFeaturedPromotionRequestsForAdmin: vi.fn().mockResolvedValue([]),
+  updateFeaturedPromotionRequestForAdmin: vi.fn().mockResolvedValue(undefined),
+  notifyFeaturedPromotionRequestsChanged: vi.fn(),
+  previewPromotionDecisionEmail: vi.fn(),
+  sendPromotionDecisionEmail: vi.fn(),
+  recordPromotionDecisionEmailFailure: vi.fn(),
 }));
 vi.mock('../services/mobileGameService', () => ({
   clearMobileGameCatalogCache: vi.fn(),
@@ -197,6 +208,7 @@ describe('AdminDashboard mounted render regression', () => {
       'listSiteSettings', 'listSupportTickets', 'listMobileGamesForAdmin',
     ] as const) mocks.dataProvider[method].mockResolvedValue([]);
     mocks.dataProvider.getCurrentAdminEmail.mockResolvedValue('owner@example.com');
+    mocks.countNewFeaturedPromotionRequestsForAdmin.mockResolvedValue(0);
     mocks.realtimeHandlers.length = 0;
     mocks.sendDeveloperRightsDecisionEmail.mockResolvedValue({ sent: true, emailStatus: 'sent' });
   });
@@ -224,6 +236,29 @@ describe('AdminDashboard mounted render regression', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Game Submissions' })[0]);
     expect(await screen.findByRole('heading', { name: 'Game Submission Review' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('loads the featured promotion pending badge on mount and refreshes it after request changes', async () => {
+    mocks.countNewFeaturedPromotionRequestsForAdmin.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    renderDashboard('featured-games');
+
+    expect(await screen.findByLabelText('1 new promotion requests')).toBeTruthy();
+    expect(mocks.countNewFeaturedPromotionRequestsForAdmin).toHaveBeenCalled();
+    act(() => window.dispatchEvent(new Event('playforge:featured-promotion-requests-changed')));
+    await waitFor(() => expect(screen.queryByLabelText('1 new promotion requests')).toBeNull());
+  });
+
+  it('does not request the promotion badge count from users without featured-game access', async () => {
+    mocks.dataProvider.getAdminAccess.mockResolvedValue({
+      ...access,
+      isOwner: false,
+      scopes: { ...scopes, manage_featured_games: false },
+    });
+    renderDashboard('games');
+
+    expect(await screen.findByRole('heading', { name: 'Web Arcade catalog' })).toBeTruthy();
+    expect(mocks.countNewFeaturedPromotionRequestsForAdmin).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Featured Games/ })).toBeNull();
   });
 
   it('hides the Developer Email tab from delegated moderators until its dedicated scope is granted', async () => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, CheckCircle2, X } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { listMyGameSubmissions } from '../services/gameSubmissionService';
@@ -44,7 +44,7 @@ function fieldError(copy: ReturnType<typeof useLanguage>['t']['promote'], field:
 
 export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
   const { lang, t } = useLanguage();
-  const { user } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const location = useLocation();
   const copy = t.promote;
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -57,6 +57,7 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
     ...getFeaturedPromotionPrefill(location.search),
   }));
   const [myGames, setMyGames] = useState<GameSubmission[]>([]);
+  const [hasPendingGame, setHasPendingGame] = useState(false);
   const [loadingGames, setLoadingGames] = useState(false);
   const [errors, setErrors] = useState<FeaturedPromotionValidationErrors>({});
   const [formMessage, setFormMessage] = useState('');
@@ -75,15 +76,27 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
   useEffect(() => {
     if (!user) {
       setMyGames([]);
+      setHasPendingGame(false);
       return;
     }
     let active = true;
     setLoadingGames(true);
     void listMyGameSubmissions(user.id)
       .then((games) => {
-        if (active) setMyGames(games.filter((game) => game.status === 'approved' && isSafeFeaturedGameRoute(game.published_route)));
+        if (active) {
+          const eligible = games.filter((game) => game.status === 'approved' && isSafeFeaturedGameRoute(game.published_route));
+          setMyGames(eligible);
+          setHasPendingGame(games.some((game) => game.status === 'pending'));
+          setValues((current) => {
+            if (!current.submissionId) return current;
+            const selected = eligible.find((game) => game.id === current.submissionId);
+            return selected && isSafeFeaturedGameRoute(selected.published_route)
+              ? { ...current, submissionId: selected.id, gameTitle: selected.title, gameUrl: new URL(selected.published_route, 'https://www.playforgehub.me').href }
+              : { ...current, submissionId: null };
+          });
+        }
       })
-      .catch(() => { if (active) setMyGames([]); })
+      .catch(() => { if (active) { setMyGames([]); setHasPendingGame(false); } })
       .finally(() => { if (active) setLoadingGames(false); });
     return () => { active = false; };
   }, [user]);
@@ -131,6 +144,22 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
       setSubmitted(true);
       return;
     }
+    if (!user) {
+      setFormMessage(copy.guestGateMessage);
+      return;
+    }
+    if (loadingGames) {
+      setFormMessage(copy.loadingGames);
+      return;
+    }
+    if (myGames.length === 0) {
+      setFormMessage(hasPendingGame ? copy.pendingGameMessage : copy.noEligibleGameMessage);
+      return;
+    }
+    if (!values.submissionId || !myGames.some((game) => game.id === values.submissionId)) {
+      setFormMessage(copy.eligibleGameRequired);
+      return;
+    }
     const nextErrors = validateFeaturedPromotionRequest(values);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -147,7 +176,7 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       if (message.includes('DUPLICATE_REQUEST')) setFormMessage(copy.duplicate);
-      else if (message.includes('SUBMISSION_NOT_OWNED_OR_APPROVED')) setFormMessage(copy.submissionOwnership);
+      else if (message.includes('SUBMISSION_NOT_OWNED_OR_APPROVED') || message.includes('SUBMISSION_GAME_DETAILS_MISMATCH')) setFormMessage(copy.submissionOwnership);
       else setFormMessage(copy.submitFailed);
     } finally {
       submittingRef.current = false;
@@ -159,6 +188,15 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
   const errorFor = (field: FeaturedPromotionField) => errors[field] ? (
     <span role="alert" className="mt-1 block text-xs text-rose-300">{fieldError(copy, field, errors[field]!)}</span>
   ) : null;
+  const gateMessage = !user
+    ? copy.guestGateMessage
+    : loadingGames
+      ? null
+      : myGames.length === 0
+        ? hasPendingGame ? copy.pendingGameMessage : copy.noEligibleGameMessage
+        : !values.submissionId || !myGames.some((game) => game.id === values.submissionId)
+          ? copy.eligibleGameRequired
+          : null;
 
   const form = submitted ? (
     <div className="space-y-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.06] p-5 text-center" role="status" aria-live="polite">
@@ -171,6 +209,14 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
     <form onSubmit={(event) => void handleSubmit(event)} noValidate className="space-y-4">
       <p className="rounded-xl border border-violet-400/15 bg-violet-500/[0.06] p-3 text-xs leading-5 text-slate-300">{copy.valueSummary}</p>
 
+      {gateMessage && <div role="status" className="space-y-2 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] p-3 text-xs leading-5 text-amber-100">
+        <p>{gateMessage}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          {!user && <button type="button" onClick={() => openAuthModal()} className="min-h-9 rounded-lg border border-amber-300/20 px-3 font-bold hover:bg-amber-400/10">{copy.signIn}</button>}
+          <Link to="/submit-game" className="inline-flex min-h-9 items-center rounded-lg px-2 font-bold text-violet-200 underline decoration-violet-400/40 underline-offset-2 hover:text-violet-100">{copy.submitGameLink}</Link>
+        </div>
+      </div>}
+
       {user && <label className="block space-y-1.5 text-xs font-bold text-slate-300">
         <span>{copy.signedInGames}</span>
         <select value={values.submissionId ?? ''} disabled={loadingGames} onChange={(event) => selectGame(event.target.value)} className={inputClass('submissionId')}>
@@ -182,12 +228,12 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <label className="block min-w-0 text-xs font-bold text-slate-300">
           <span>{copy.gameTitle}</span>
-          <input required maxLength={120} value={values.gameTitle} onChange={(event) => setField('gameTitle', event.target.value)} className={`mt-1.5 ${inputClass('gameTitle')}`} aria-invalid={Boolean(errors.gameTitle)} />
+          <input required readOnly={Boolean(values.submissionId)} maxLength={120} value={values.gameTitle} onChange={(event) => setField('gameTitle', event.target.value)} className={`mt-1.5 ${inputClass('gameTitle')}`} aria-invalid={Boolean(errors.gameTitle)} />
           {errorFor('gameTitle')}
         </label>
         <label className="block min-w-0 text-xs font-bold text-slate-300">
           <span>{copy.gameUrl}</span>
-          <input required type="url" maxLength={500} dir="ltr" value={values.gameUrl} placeholder={copy.gameUrlPlaceholder} onChange={(event) => setField('gameUrl', event.target.value)} className={`mt-1.5 text-start ${inputClass('gameUrl')}`} aria-invalid={Boolean(errors.gameUrl)} />
+          <input required readOnly={Boolean(values.submissionId)} type="url" maxLength={500} dir="ltr" value={values.gameUrl} placeholder={copy.gameUrlPlaceholder} onChange={(event) => setField('gameUrl', event.target.value)} className={`mt-1.5 text-start ${inputClass('gameUrl')}`} aria-invalid={Boolean(errors.gameUrl)} />
           {errorFor('gameUrl')}
         </label>
       </div>
@@ -244,7 +290,7 @@ export const PromoteGameForm: React.FC<{ onClose?: () => void }> = ({ onClose })
       <div aria-hidden="true" className="absolute h-px w-px overflow-hidden opacity-0">
         <label>{copy.honeypot}<input ref={honeypotRef} type="text" name="website" autoComplete="off" tabIndex={-1} /></label>
       </div>
-      {formMessage && <p role="alert" className="rounded-lg border border-amber-400/20 bg-amber-500/[0.06] px-3 py-2 text-sm text-amber-200">{formMessage}</p>}
+      {formMessage && formMessage !== gateMessage && <p role="alert" className="rounded-lg border border-amber-400/20 bg-amber-500/[0.06] px-3 py-2 text-sm text-amber-200">{formMessage}</p>}
       <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-3">
         {onClose && <button type="button" disabled={submitting} onClick={onClose} className="min-h-11 rounded-xl border border-white/10 px-4 text-sm font-bold text-slate-300 hover:bg-white/5 disabled:opacity-50">{copy.cancel}</button>}
         <button type="submit" disabled={submitting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-5 text-sm font-bold text-white shadow-lg shadow-violet-950/30 transition hover:-translate-y-0.5 hover:from-violet-500 hover:to-purple-500 disabled:cursor-wait disabled:opacity-60">

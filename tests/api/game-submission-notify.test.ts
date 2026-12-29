@@ -59,6 +59,7 @@ function configureFetch(options: {
   featuredSlotErrorMessage?: string;
   geminiNote?: string;
   submissionEmailRecord?: Record<string, unknown>;
+  promotionRequest?: Record<string, unknown>;
 } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const rows = [{
@@ -115,6 +116,17 @@ function configureFetch(options: {
       return headers?.Prefer === 'return=representation' ? Response.json([{ id: developerRightsTicket.id }]) : Response.json({});
     }
     if (url.includes('/rest/v1/support_tickets?')) return Response.json([options.supportTicket ?? developerRightsTicket]);
+    if (url.includes('/rest/v1/featured_promotion_requests?')) {
+      if (init?.method === 'PATCH') return Response.json({});
+      return Response.json([options.promotionRequest ?? {
+        id: '123e4567-e89b-12d3-a456-426614174002',
+        submission_id: approvedSubmission.id,
+        game_title: 'Star Trail <script>',
+        contact_channel: 'email',
+        contact_value: 'developer@example.com',
+        status: 'accepted',
+      }]);
+    }
     if (url === 'https://api.resend.com/emails') {
       if (options.resendThrow) throw new Error('simulated provider network failure');
       return Response.json({ id: 'email-id' }, { status: options.resendStatus ?? 200 });
@@ -183,6 +195,21 @@ const developerOutreachRequest = (overrides: Record<string, unknown> = {}) => ({
     gameTitle: 'Star Trail',
     subject: 'An update for Star Trail',
     bodyText: 'Hello <script>alert(1)</script>',
+    ...overrides,
+  },
+});
+
+const promotionDecisionRequest = (action: 'preview' | 'send', decision: 'accepted' | 'declined' = 'accepted', overrides: Record<string, unknown> = {}) => ({
+  method: 'POST',
+  headers: { authorization: 'Bearer user-session-token' },
+  body: {
+    mode: 'promotion_decision_notify',
+    action,
+    send: action === 'send',
+    requestId: '123e4567-e89b-12d3-a456-426614174002',
+    decision,
+    language: 'en',
+    customNote: '',
     ...overrides,
   },
 });
@@ -724,5 +751,92 @@ describe('game-submission-notify handler', () => {
     expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(true);
     expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
     expect(JSON.stringify(writer.getBody())).not.toContain('gemini-secret');
+  });
+
+  it('requires manage_featured_games for promotion decision previews and sends', async () => {
+    const { calls } = configureFetch({ featuredScope: false });
+    const writer = responseWriter();
+    await handler(promotionDecisionRequest('preview'), writer.response);
+
+    expect(writer.getStatus()).toBe(403);
+    expect(writer.getBody()).toEqual({ error: 'FEATURED_GAMES_SCOPE_REQUIRED' });
+    expect(calls.some((call) => call.url.includes('/rest/v1/featured_promotion_requests?'))).toBe(false);
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+  });
+
+  it('previews bilingual promotion decisions with the shared AI helper and never sends', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-secret');
+    const { calls } = configureFetch({ polishResult: { subject: 'An ignored subject', bodyText: 'A polite, polished note.' } });
+    const writer = responseWriter();
+    await handler(promotionDecisionRequest('preview', 'declined', {
+      language: 'ar',
+      customNote: 'Please submit the published game first.',
+    }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({
+      preview: true,
+      sent: false,
+      recipientEmail: 'developer@example.com',
+      replyTo: 'playforgehub@playforgehub.me',
+      aiPolished: true,
+      editableNote: 'A polite, polished note.',
+    });
+    expect((writer.getBody() as { body: string }).body).toContain('PlayForge Hub');
+    expect(calls.some((call) => call.url.includes('generativelanguage.googleapis.com'))).toBe(true);
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+    expect(JSON.stringify(writer.getBody())).not.toContain('gemini-secret');
+  });
+
+  it('sends an escaped promotion decision, records an outbox entry, and tracks sent status', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch({});
+    const writer = responseWriter();
+    await handler(promotionDecisionRequest('send', 'accepted', {
+      customNote: 'We are happy to feature this game.',
+      preparedNote: 'We are happy to feature this game.',
+      noteAiPolished: false,
+    }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({ ok: true, emailSent: true, emailStatus: 'sent', logged: true, notificationStatusSaved: true });
+    const emailCall = calls.find((call) => call.url === 'https://api.resend.com/emails');
+    const email = JSON.parse(String(emailCall?.init?.body)) as { to: string[]; reply_to: string; subject: string; html: string; text: string };
+    expect(email.to).toEqual(['developer@example.com']);
+    expect(email.reply_to).toBe('playforgehub@playforgehub.me');
+    expect(email.html).toContain('dir="ltr"');
+    expect(email.html).toContain('&lt;script&gt;');
+    expect(email.html).not.toContain('<script>');
+    const logCall = calls.find((call) => call.url.endsWith('/rest/v1/developer_email_logs') && call.init?.method === 'POST');
+    expect(JSON.parse(String(logCall?.init?.body))).toMatchObject({
+      source_type: 'promotion_request',
+      promotion_request_id: '123e4567-e89b-12d3-a456-426614174002',
+      template_key: 'promotion_followup',
+      status: 'sent',
+    });
+    const requestPatch = calls.find((call) => call.url.includes('/rest/v1/featured_promotion_requests?') && call.init?.method === 'PATCH');
+    expect(JSON.parse(String(requestPatch?.init?.body))).toMatchObject({ last_notification_status: 'sent', last_notification_decision: 'accepted' });
+    expect(JSON.stringify(writer.getBody())).not.toContain('resend-secret');
+  });
+
+  it('does not send to Discord/Telegram contacts and reports delivery failure without leaking provider details', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch({ resendStatus: 500, promotionRequest: {
+      id: '123e4567-e89b-12d3-a456-426614174002', submission_id: null, game_title: 'Old game',
+      contact_channel: 'discord', contact_value: 'developer#1234', status: 'declined',
+    } });
+    const writer = responseWriter();
+    await handler(promotionDecisionRequest('send', 'declined'), writer.response);
+    expect(writer.getStatus()).toBe(422);
+    expect(writer.getBody()).toMatchObject({ error: 'PROMOTION_CONTACT_NOT_EMAIL', contactChannel: 'discord' });
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+
+    const failedCalls = configureFetch({ resendStatus: 500 }).calls;
+    const failedWriter = responseWriter();
+    await handler(promotionDecisionRequest('send'), failedWriter.response);
+    expect(failedWriter.getBody()).toMatchObject({ emailSent: false, emailStatus: 'failed', logged: true, notificationStatusSaved: true });
+    expect(JSON.stringify(failedWriter.getBody())).not.toContain('resend-secret');
+    const failedLog = failedCalls.find((call) => call.url.endsWith('/rest/v1/developer_email_logs') && call.init?.method === 'POST');
+    expect(JSON.parse(String(failedLog?.init?.body))).toMatchObject({ status: 'failed', source_type: 'promotion_request' });
   });
 });
