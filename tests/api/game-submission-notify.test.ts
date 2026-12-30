@@ -149,6 +149,21 @@ const developerRightsRequest = (decision: 'claim' | 'remove' | 'reject') => ({
   body: { supportTicketId: developerRightsTicket.id, decision },
 });
 
+const supportTicketReplyRequest = (mode: 'support_ticket_reply_preview' | 'support_ticket_reply_send', overrides: Record<string, unknown> = {}) => ({
+  method: 'POST',
+  headers: { authorization: 'Bearer user-session-token' },
+  body: {
+    mode,
+    supportTicketId: developerRightsTicket.id,
+    language: 'en',
+    ...(mode === 'support_ticket_reply_preview' ? { draft: 'We will review your request.' } : {
+      subject: 'Re: Support / Suggestion Request',
+      bodyText: 'Thank you for contacting PlayForge Hub.',
+    }),
+    ...overrides,
+  },
+});
+
 const featuredGameRequest = (action: 'featured_game_added' | 'featured_game_preview', overrides: Record<string, unknown> = {}) => ({
   method: 'POST',
   headers: { authorization: 'Bearer user-session-token' },
@@ -838,5 +853,93 @@ describe('game-submission-notify handler', () => {
     expect(JSON.stringify(failedWriter.getBody())).not.toContain('resend-secret');
     const failedLog = failedCalls.find((call) => call.url.endsWith('/rest/v1/developer_email_logs') && call.init?.method === 'POST');
     expect(JSON.parse(String(failedLog?.init?.body))).toMatchObject({ status: 'failed', source_type: 'promotion_request' });
+  });
+
+  it('requires support inbox access before loading a ticket for reply preview or send', async () => {
+    const { calls } = configureFetch({ supportAccess: false });
+    const writer = responseWriter();
+    await handler(supportTicketReplyRequest('support_ticket_reply_preview'), writer.response);
+
+    expect(writer.getStatus()).toBe(403);
+    expect(writer.getBody()).toEqual({ error: 'SUPPORT_INBOX_ACCESS_REQUIRED' });
+    expect(calls.some((call) => call.url.includes('/rest/v1/support_tickets?'))).toBe(false);
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+  });
+
+  it('previews an AI reply using the stored complaint context without sending or returning its private recipient', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-secret');
+    const ticket = {
+      id: developerRightsTicket.id,
+      name: 'Lantern Dynasty team',
+      email: 'private-contact@example.com',
+      ticket_type: 'maintenance',
+      details: 'Lantern Dynasty team needs help with a maintenance issue.',
+    };
+    const { calls } = configureFetch({ supportTicket: ticket, polishResult: { subject: 'Model subject', bodyText: 'A polite reply about the maintenance request.' } });
+    const writer = responseWriter();
+    await handler(supportTicketReplyRequest('support_ticket_reply_preview', { draft: 'Please respond soon.' }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toMatchObject({
+      ok: true,
+      preview: true,
+      sent: false,
+      subject: 'Re: Support / Suggestion Request',
+      bodyText: 'A polite reply about the maintenance request.',
+    });
+    expect(JSON.stringify(writer.getBody())).not.toContain('private-contact@example.com');
+    const geminiCall = calls.find((call) => call.url.includes('generativelanguage.googleapis.com'));
+    const geminiRequest = JSON.parse(String(geminiCall?.init?.body)) as { contents: Array<{ parts: Array<{ text: string }> }> };
+    expect(geminiRequest.contents[0].parts[0].text).toContain(ticket.details);
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
+    expect(JSON.stringify(writer.getBody())).not.toContain('gemini-secret');
+  });
+
+  it('sends an escaped support reply only to the stored ticket email with fixed platform Reply-To', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const ticket = {
+      id: developerRightsTicket.id,
+      name: 'Lantern Dynasty team',
+      email: 'stored-contact@example.com',
+      ticket_type: 'maintenance',
+      details: 'Please help with our account.',
+    };
+    const { calls } = configureFetch({ supportTicket: ticket });
+    const writer = responseWriter();
+    await handler(supportTicketReplyRequest('support_ticket_reply_send', {
+      recipientEmail: 'attacker@example.net',
+      subject: 'Re: <script>Help</script>',
+      bodyText: 'Thanks <script>alert(1)</script> for reaching out.',
+    }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toEqual({ ok: true, emailSent: true, recipientEmail: 'stored-contact@example.com' });
+    const resendCall = calls.find((call) => call.url === 'https://api.resend.com/emails');
+    const message = JSON.parse(String(resendCall?.init?.body)) as { to: string[]; reply_to: string; subject: string; html: string; text: string };
+    expect(message.to).toEqual(['stored-contact@example.com']);
+    expect(message.reply_to).toBe('playforgehub@playforgehub.me');
+    expect(message.subject).toBe('Re: <script>Help</script>');
+    expect(message.html).toContain('dir="ltr"');
+    expect(message.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(message.html).not.toContain('<script>');
+    expect(message.text).toContain('<script>alert(1)</script>');
+    expect(JSON.stringify(writer.getBody())).not.toContain('resend-secret');
+  });
+
+  it('returns a safe delivery failure code when Resend rejects the support reply', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    configureFetch({ resendStatus: 500, supportTicket: {
+      id: developerRightsTicket.id,
+      name: 'Support visitor',
+      email: 'visitor@example.com',
+      ticket_type: 'complaint',
+      details: 'A support question.',
+    } });
+    const writer = responseWriter();
+    await handler(supportTicketReplyRequest('support_ticket_reply_send'), writer.response);
+
+    expect(writer.getStatus()).toBe(502);
+    expect(writer.getBody()).toEqual({ error: 'SUPPORT_REPLY_PROVIDER_TEMPORARILY_UNAVAILABLE' });
+    expect(JSON.stringify(writer.getBody())).not.toContain('resend-secret');
   });
 });

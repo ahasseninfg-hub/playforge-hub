@@ -62,6 +62,7 @@ import { DeveloperGamesAdminPanel } from '../components/admin/DeveloperGamesAdmi
 import { DeveloperEmailAdminPanel } from '../components/admin/DeveloperEmailAdminPanel';
 import { FeaturedDeveloperGamesAdminPanel } from '../components/admin/FeaturedDeveloperGamesAdminPanel';
 import { DeveloperRightsDecisionModal, type DeveloperRightsDecisionInput } from '../components/admin/DeveloperRightsDecisionModal';
+import { SupportTicketReplyComposer } from '../components/admin/SupportTicketReplyComposer';
 import { PendingPromotionRequestsBadge, PendingSubmissionsBadge } from '../components/admin/GameSubmissionStatus';
 import { PasteImageZone, ImagePasteTargetSwitcher } from '../components/PasteImageZone';
 import { countPendingGameSubmissions } from '../services/gameSubmissionService';
@@ -229,6 +230,7 @@ export const AdminDashboard: React.FC = () => {
   const [ticketLoading, setTicketLoading] = useState(false);
   const [ticketCountError, setTicketCountError] = useState(false);
   const [ticketActionId, setTicketActionId] = useState<string | null>(null);
+  const [replyTicketId, setReplyTicketId] = useState<string | null>(null);
   const [decisionModal, setDecisionModal] = useState<{ ticket: SupportTicket; decision: DeveloperRightsDecision } | null>(null);
   const [settings, setSettings] = useState({
     hero_announcement: '',
@@ -1781,9 +1783,6 @@ export const AdminDashboard: React.FC = () => {
                 maintenance: ['طلب صيانة أو اقتراح', 'Maintenance or suggestion'],
               };
               const developerRights = parseDeveloperRightsTicket(ticket.details);
-              const subject = txt(`رسالة PlayForge Hub: ${typeLabel[ticket.type][0]}`, `PlayForge Hub: ${typeLabel[ticket.type][1]}`);
-              const body = `${ticket.name ?? ''}\n${ticket.details}`;
-              const replyHref = `mailto:${encodeURIComponent(ticket.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
               const statusLabel = ticket.status === 'new'
                 ? txt('جديد', 'New')
                 : ticket.status === 'processed'
@@ -1847,7 +1846,7 @@ export const AdminDashboard: React.FC = () => {
                         <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed">{developerRights.additionalNotes}</p>
                       </div>}
                     </div>
-                  ) : <p className="whitespace-pre-line break-words text-sm leading-relaxed">{ticket.details}</p>}
+                  ) : <p dir="auto" className="whitespace-pre-line break-words text-start text-sm leading-relaxed">{ticket.details}</p>}
                   {developerRights && (ticket.status === 'resolved' || ticket.status === 'rejected') && <div className="min-w-0 rounded-lg border border-[var(--accent-soft)] bg-[var(--accent-soft)]/30 p-3 text-sm">
                     <p className="font-semibold">{ticket.status === 'rejected' ? txt('تم رفض الطلب', 'Request rejected') : developerRights.action === 'claim' ? txt('تمت الموافقة ونقل الملكية', 'Ownership transfer approved') : txt('تمت الموافقة على إزالة اللعبة', 'Game removal approved')}</p>
                     {ticket.resolution_target_username && <p className="mt-1 text-xs" dir="ltr">@{ticket.resolution_target_username}</p>}
@@ -1876,15 +1875,25 @@ export const AdminDashboard: React.FC = () => {
                     {!developerRights && <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void toggleTicketStatus(ticket)} className="inline-flex min-h-11 items-center rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs font-semibold disabled:opacity-50">
                       {ticket.status === 'new' ? txt('تمت المعالجة', 'Mark processed') : txt('إعادة فتح', 'Reopen')}
                     </button>}
-                    <a href={replyHref} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--on-accent)]">
+                    <button type="button" aria-expanded={replyTicketId === ticket.id} aria-controls={`support-ticket-reply-${ticket.id}`} onClick={() => setReplyTicketId((current) => current === ticket.id ? null : ticket.id)} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--on-accent)]">
                       <Mail className="h-3.5 w-3.5" />
                       {txt('رد عبر البريد', 'Reply by email')}
-                    </a>
+                    </button>
                     <button type="button" disabled={ticketActionId === ticket.id} onClick={() => void deleteTicket(ticket)} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-rose-500/30 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">
                       <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                       {txt('حذف الرسالة', 'Delete ticket')}
                     </button>
                   </div>
+                  {replyTicketId === ticket.id && <SupportTicketReplyComposer
+                    key={ticket.id}
+                    ticket={ticket}
+                    isArabic={isArabic}
+                    onCancel={() => setReplyTicketId(null)}
+                    onSent={(email) => {
+                      setReplyTicketId(null);
+                      showToast(txt('تم إرسال الرد عبر البريد إلى {email}.', 'Reply email sent to {email}.').replace('{email}', email), 'success');
+                    }}
+                  />}
                 </article>
               );
             })

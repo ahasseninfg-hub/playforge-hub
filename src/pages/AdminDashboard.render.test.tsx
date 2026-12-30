@@ -55,6 +55,8 @@ const mocks = vi.hoisted(() => {
     listSubmissionReferralSourcesForAdmin: vi.fn().mockResolvedValue({ sources: [], available: true }),
     getBuiltInMobileGameCatalog: vi.fn().mockResolvedValue([]),
     sendDeveloperRightsDecisionEmail: vi.fn().mockResolvedValue({ sent: true, emailStatus: 'sent' }),
+    previewSupportTicketReply: vi.fn(),
+    sendSupportTicketReply: vi.fn(),
     realtimeHandlers,
     channel,
     supabase: {
@@ -75,6 +77,10 @@ vi.mock('../services/adminAuditService', () => ({
 }));
 vi.mock('../services/developerRightsAdminService', () => ({
   sendDeveloperRightsDecisionEmail: mocks.sendDeveloperRightsDecisionEmail,
+}));
+vi.mock('../services/supportTicketReplyService', () => ({
+  previewSupportTicketReply: mocks.previewSupportTicketReply,
+  sendSupportTicketReply: mocks.sendSupportTicketReply,
 }));
 vi.mock('../services/gameSubmissionService', () => ({
   countPendingGameSubmissions: mocks.countPendingGameSubmissions,
@@ -218,6 +224,8 @@ describe('AdminDashboard mounted render regression', () => {
     mocks.countNewFeaturedPromotionRequestsForAdmin.mockResolvedValue(0);
     mocks.realtimeHandlers.length = 0;
     mocks.sendDeveloperRightsDecisionEmail.mockResolvedValue({ sent: true, emailStatus: 'sent' });
+    mocks.previewSupportTicketReply.mockResolvedValue({ subject: 'Re: Support request', bodyText: 'Thank you for contacting PlayForge Hub.' });
+    mocks.sendSupportTicketReply.mockResolvedValue({ recipientEmail: 'contact@example.com' });
   });
 
   afterEach(() => {
@@ -419,6 +427,30 @@ describe('AdminDashboard mounted render regression', () => {
 
     expect(await screen.findByText('A secure preview link could not be created.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete proof image' })).toBeTruthy();
+  });
+
+  it('opens the support reply composer inline without launching mailto or sending on click', async () => {
+    mocks.dataProvider.listSupportTickets.mockResolvedValue([{
+      id: 'ticket-reply', name: 'Lantern Dynasty team', email: 'contact@example.com', type: 'maintenance',
+      details: 'Lantern Dynasty team. Please help us with our account.', status: 'new', created_at: '2026-12-25T00:00:00.000Z',
+    }]);
+    renderDashboard('tickets');
+
+    const replyButton = await screen.findByRole('button', { name: 'Reply by email' });
+    fireEvent.click(replyButton);
+
+    expect(await screen.findByRole('heading', { name: 'Reply via Email' })).toBeTruthy();
+    expect(screen.getByText('Lantern Dynasty team. Please help us with our account.').getAttribute('dir')).toBe('auto');
+    expect(screen.getByRole('button', { name: 'English (EN)' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByText('contact@example.com').some((email) => email.getAttribute('dir') === 'ltr')).toBe(true);
+    expect(replyButton.closest('article')?.querySelector('time')?.getAttribute('dir')).toBe('ltr');
+    expect(screen.queryByRole('link', { name: 'Reply by email' })).toBeNull();
+    expect(mocks.previewSupportTicketReply).not.toHaveBeenCalled();
+    expect(mocks.sendSupportTicketReply).not.toHaveBeenCalled();
+    expect(replyButton.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('heading', { name: 'Reply via Email' })).toBeNull();
   });
 
   it('loads the new-ticket tab badge immediately and refreshes it from support-ticket realtime events', async () => {
