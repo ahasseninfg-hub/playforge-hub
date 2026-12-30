@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ExternalLink,
   Heart,
+  Pencil,
   Star,
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
@@ -33,6 +34,7 @@ import {
 import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
 import { DeveloperGameRankNotice } from '../components/DeveloperGameRankNotice';
 import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
+import { useAuth } from '../contexts/AuthContext';
 
 function fromPublishedWebGame(game: DeveloperPublishedGame, slug: string, route: string): ExternalGame | null {
   if (game.platform !== 'web' || game.published_route !== route || !/^\/game\/[A-Za-z0-9_%.-]+$/.test(route)) {
@@ -82,6 +84,7 @@ function fromPublishedWebGame(game: DeveloperPublishedGame, slug: string, route:
 export const ExternalGameDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { lang, t } = useLanguage();
+  const { user } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
   const savedGames = useSavedGames();
   const developerGame = useDeveloperPublishedGame(slug ? `/game/${encodeURIComponent(slug)}` : '');
@@ -90,6 +93,16 @@ export const ExternalGameDetailPage: React.FC = () => {
   const [similarGames, setSimilarGames] = useState<ExternalGame[]>([]);
   const [activeShot, setActiveShot] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [canEditWebGames, setCanEditWebGames] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || !developerGame) { setCanEditWebGames(false); return; }
+    void dataProvider.getAdminAccess().then((access) => {
+      if (active) setCanEditWebGames(access.isOwner || (access.scopes.manage_web_games && access.permissions.can_edit_games));
+    }).catch(() => { if (active) setCanEditWebGames(false); });
+    return () => { active = false; };
+  }, [developerGame?.id, user?.id]);
 
   useEffect(() => {
     const path = `/game/${encodeURIComponent(slug ?? '')}`;
@@ -272,6 +285,7 @@ export const ExternalGameDetailPage: React.FC = () => {
               </h1>
 
               {developerGame && <DeveloperGameAttribution game={developerGame} />}
+              {developerGame && canEditWebGames && <Link to={`/forge-admin?tab=developer-games&edit=${encodeURIComponent(developerGame.id)}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{lang === 'ar' ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}
 
               <div className="flex flex-wrap gap-2">
                 {externalGame.tags.map((tag) => (

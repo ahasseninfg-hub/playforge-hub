@@ -7,6 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   lang: 'en' as 'ar' | 'en',
   getMobileGameCatalog: vi.fn(),
+  getAdminAccess: vi.fn(),
+  user: null as { id: string } | null,
+  developerGame: null as { id: string } | null,
   toggleSavedGame: vi.fn(),
   toggleFavorite: vi.fn(),
   isFavorite: vi.fn(() => false),
@@ -17,8 +20,8 @@ vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: mock
   explore: { addToFavorite: 'Add to favorites', removeFavorite: 'Remove from favorites' },
 } }) }));
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
-vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
-vi.mock('../services/dataProvider', () => ({ dataProvider: {} }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }));
+vi.mock('../services/dataProvider', () => ({ dataProvider: { getAdminAccess: mocks.getAdminAccess } }));
 vi.mock('../services/mobileGameService', () => ({ getMobileGameCatalog: mocks.getMobileGameCatalog, isMobileGameOfficialLink: () => true }));
 vi.mock('../utils/favorites', () => ({ useFavorites: () => ({ isFavorite: mocks.isFavorite, toggleFavorite: mocks.toggleFavorite }) }));
 vi.mock('../hooks/useSavedGames', () => ({ useSavedGames: () => ({
@@ -32,7 +35,7 @@ vi.mock('../components/DeveloperGameInteractions', () => ({
   DeveloperGameAttribution: () => null,
   DeveloperGameCommentsSection: () => null,
   DeveloperGameLikeButton: () => null,
-  useDeveloperPublishedGame: () => null,
+  useDeveloperPublishedGame: () => mocks.developerGame,
 }));
 vi.mock('../components/DeveloperRightsNotice', () => ({ DeveloperRightsNotice: () => null }));
 
@@ -60,8 +63,11 @@ const game = {
 describe('MobileGameDetailPage mobile parity', () => {
   beforeEach(() => {
     mocks.lang = 'en';
+    mocks.user = null;
+    mocks.developerGame = null;
     localStorage.clear();
     mocks.getMobileGameCatalog.mockResolvedValue([game]);
+    mocks.getAdminAccess.mockResolvedValue({ isOwner: true, scopes: { manage_mobile_games: true } });
     mocks.toggleSavedGame.mockClear();
     mocks.toggleFavorite.mockClear();
   });
@@ -114,5 +120,14 @@ describe('MobileGameDetailPage mobile parity', () => {
     const title = container.querySelector('h1')!;
     expect(title.getAttribute('dir')).toBe('rtl');
     expect(title.className).toContain('text-start');
+  });
+
+  it('links developer-origin mobile games directly to the new catalog editor', async () => {
+    mocks.user = { id: 'admin-user' };
+    mocks.developerGame = { id: 'submission-mobile-1' };
+    render(<MemoryRouter initialEntries={['/mobile-games/beamrun']}><Routes><Route path="/mobile-games/:slug" element={<MobileGameDetailPage />} /></Routes></MemoryRouter>);
+
+    const editLink = await screen.findByRole('link', { name: 'Edit in Admin' });
+    expect(editLink.getAttribute('href')).toBe('/forge-admin?tab=developer-games&edit=submission-mobile-1');
   });
 });

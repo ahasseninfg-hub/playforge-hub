@@ -4,13 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const { listExternalGames, getDeveloperPublishedGameByRoute } = vi.hoisted(() => ({
+const { listExternalGames, getDeveloperPublishedGameByRoute, getAdminAccess, developerGame } = vi.hoisted(() => ({
   listExternalGames: vi.fn(),
   getDeveloperPublishedGameByRoute: vi.fn(),
+  getAdminAccess: vi.fn(),
+  developerGame: { id: 'submission-1', platform: 'web', published_route: '/game/beamrun' },
 }));
 
 vi.mock('../services/dataProvider', () => ({
-  dataProvider: { listExternalGames },
+  dataProvider: { listExternalGames, getAdminAccess },
 }));
 
 vi.mock('../services/gameSubmissionService', () => ({
@@ -32,6 +34,7 @@ vi.mock('../contexts/LanguageContext', () => ({
     },
   }),
 }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'admin-user' } }) }));
 
 vi.mock('../utils/favorites', () => ({
   useFavorites: () => ({ isFavorite: () => false, toggleFavorite: vi.fn() }),
@@ -45,7 +48,7 @@ vi.mock('../components/DeveloperGameInteractions', () => ({
   DeveloperGameAttribution: () => null,
   DeveloperGameCommentsSection: () => null,
   DeveloperGameLikeButton: () => null,
-  useDeveloperPublishedGame: () => null,
+  useDeveloperPublishedGame: () => developerGame,
 }));
 
 vi.mock('../components/GameCoverImage', () => ({ GameCoverImage: () => <div data-testid="game-cover" /> }));
@@ -60,6 +63,7 @@ describe('ExternalGameDetailPage developer-published game fallback', () => {
     vi.clearAllMocks();
     Object.defineProperty(window, 'scrollTo', { value: vi.fn(), configurable: true });
     listExternalGames.mockResolvedValue([]);
+    getAdminAccess.mockResolvedValue({ isOwner: true, scopes: { manage_web_games: true } });
     getDeveloperPublishedGameByRoute.mockResolvedValue({
       id: 'submission-1',
       developer_name: 'Studio',
@@ -91,5 +95,7 @@ describe('ExternalGameDetailPage developer-published game fallback', () => {
 
     expect(await screen.findByRole('heading', { name: 'BeamRun' })).toBeTruthy();
     expect(getDeveloperPublishedGameByRoute).toHaveBeenCalledWith('/game/beamrun');
+    const editLink = await screen.findByRole('link', { name: 'Edit in Admin' });
+    expect(editLink.getAttribute('href')).toBe('/forge-admin?tab=developer-games&edit=submission-1');
   });
 });

@@ -60,7 +60,7 @@ export const MobileGameDetailPage: React.FC = () => {
     let active = true;
     if (!user) { setCanEditMobileGames(false); return; }
     void dataProvider.getAdminAccess().then((access) => {
-      if (active) setCanEditMobileGames(access.isOwner || access.scopes.manage_mobile_games);
+      if (active) setCanEditMobileGames(access.isOwner || (access.scopes.manage_mobile_games && access.permissions.can_edit_games));
     }).catch(() => { if (active) setCanEditMobileGames(false); });
     return () => { active = false; };
   }, [user?.id]);
@@ -110,7 +110,7 @@ export const MobileGameDetailPage: React.FC = () => {
         {isArabic ? <ArrowRight aria-hidden="true" className="h-4 w-4" /> : <ArrowLeft aria-hidden="true" className="h-4 w-4" />}
         {developerGame ? (isArabic ? 'ألعاب المطورين' : 'Developer Games') : (isArabic ? 'كل ألعاب الهاتف' : 'All Mobile Games')}
       </Link>
-      {canEditMobileGames && <Link to="/forge-admin?tab=mobile-games" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-400/20 bg-[#17112b]/80 px-3 text-xs font-semibold text-violet-200 transition hover:border-violet-400/50"><Pencil aria-hidden="true" className="h-4 w-4" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}
+      {canEditMobileGames && <Link to={developerGame ? `/forge-admin?tab=developer-games&edit=${encodeURIComponent(developerGame.id)}` : '/forge-admin?tab=mobile-games'} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-400/20 bg-[#17112b]/80 px-3 text-xs font-semibold text-violet-200 transition hover:border-violet-400/50"><Pencil aria-hidden="true" className="h-4 w-4" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}
     </div>
     <section className="relative isolate overflow-hidden rounded-3xl border border-violet-500/25 bg-gradient-to-br from-[#1b1236] via-[#120d22] to-[#0e0a1b] p-4 shadow-[0_20px_60px_-24px_rgba(124,58,237,0.45)] sm:p-7 lg:p-8">
       <div aria-hidden="true" className="pointer-events-none absolute -end-24 -top-24 z-0 h-72 w-72 rounded-full bg-violet-600/20 blur-3xl" />

@@ -3,6 +3,7 @@ import { isSupportedManagedGameCatalog, validateOfficialStoreLinks } from './pcG
 import { normalizeScreenshotUrls } from './screenshotUrls';
 import { validateMobileGameLinks } from './mobileGameAdmin';
 import type { MobileGame } from '../types/mobileGame';
+import { isDeveloperSubmittedManagedGame } from './catalogSeparation';
 
 function validateGameUrl(label: string, value: string): void {
   if (!value.trim()) return;
@@ -21,12 +22,14 @@ export function prepareManagedGameSave(input: ManagedGame): ManagedGame {
   if (!isSupportedManagedGameCatalog(input.catalog)) {
     throw new Error('Unsupported managed game catalog.');
   }
-  const slug = input.slug
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
+  const rawSlug = input.slug.trim();
+  const developerSubmitted = isDeveloperSubmittedManagedGame(input);
+  const slug = developerSubmitted
+    ? rawSlug
+    : rawSlug.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  if (developerSubmitted && (slug.length > 200 || !/^[A-Za-z0-9._%-]+$/.test(slug))) {
+    throw new Error('Developer game slugs must retain a valid published route identifier.');
+  }
   if (!slug || !input.title_en.trim() || !input.title_ar.trim()) {
     throw new Error('A slug and both English and Arabic titles are required.');
   }

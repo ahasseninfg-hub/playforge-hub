@@ -257,6 +257,11 @@ export interface DeveloperPublishedGame extends Omit<GameSubmission, 'user_id' |
   approved_at?: string | null;
 }
 
+export interface AdminDeveloperGame {
+  submission: DeveloperPublishedGame;
+  game: ManagedGame;
+}
+
 export interface CommunityGame {
   id: string;
   slug: string;

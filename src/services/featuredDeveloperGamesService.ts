@@ -162,7 +162,21 @@ export async function listActiveFeaturedDeveloperGames(): Promise<FeaturedDevelo
   if (!supabase) return [];
   const { data, error } = await supabase.rpc('get_active_featured_developer_games');
   if (error) throw error;
-  return (data ?? []) as FeaturedDeveloperGameSlot[];
+  const slots = (data ?? []) as FeaturedDeveloperGameSlot[];
+  if (!slots.length) return slots;
+  const { data: hiddenRows, error: hiddenError } = await supabase.rpc('list_hidden_managed_game_slugs');
+  if (hiddenError) throw hiddenError;
+  const hiddenKeys = new Set((hiddenRows ?? []).flatMap((row: { catalog?: unknown; slug?: unknown }) =>
+    typeof row.catalog === 'string' && typeof row.slug === 'string' ? [`${row.catalog}:${row.slug}`] : []
+  ));
+  return slots.filter((slot) => {
+    const route = /^\/(game|pc-game|mobile-games)\/([^/?#]+)$/.exec(slot.published_route ?? '');
+    if (!route) return true;
+    let slug = route[2];
+    try { slug = decodeURIComponent(slug); } catch { /* Keep the encoded route segment. */ }
+    const catalog = slot.platform === 'pc' ? 'pc_official' : slot.platform === 'mobile' ? 'mobile_official' : 'web_arcade';
+    return !hiddenKeys.has(`${catalog}:${slug}`);
+  });
 }
 
 export async function listFeaturedDeveloperGameSlotsForAdmin(): Promise<FeaturedDeveloperGameAdminSlot[]> {

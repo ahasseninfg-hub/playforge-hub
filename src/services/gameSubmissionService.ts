@@ -144,7 +144,7 @@ export async function listDeveloperPublishedGames(profileUsername?: string): Pro
   if (profileUsername) query = query.eq('profile_username', profileUsername);
   const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []) as DeveloperPublishedGame[];
+  return filterHiddenDeveloperGames((data ?? []) as DeveloperPublishedGame[]);
 }
 
 export async function getDeveloperPublishedGameByRoute(route: string): Promise<DeveloperPublishedGame | null> {
@@ -157,7 +157,26 @@ export async function getDeveloperPublishedGameByRoute(route: string): Promise<D
     .limit(1)
     .maybeSingle();
   if (error) throw error;
-  return (data as DeveloperPublishedGame | null) ?? null;
+  const game = (data as DeveloperPublishedGame | null) ?? null;
+  if (!game) return null;
+  return (await filterHiddenDeveloperGames([game])).length ? game : null;
+}
+
+async function filterHiddenDeveloperGames(games: DeveloperPublishedGame[]): Promise<DeveloperPublishedGame[]> {
+  if (!games.length) return games;
+  const { data, error } = await requireSupabase().rpc('list_hidden_managed_game_slugs');
+  if (error) throw error;
+  const hiddenKeys = new Set((data ?? []).flatMap((row: { catalog?: unknown; slug?: unknown }) =>
+    typeof row.catalog === 'string' && typeof row.slug === 'string' ? [`${row.catalog}:${row.slug}`] : []
+  ));
+  return games.filter((game) => {
+    const route = /^\/(game|pc-game|mobile-games)\/([^/?#]+)$/.exec(game.published_route ?? '');
+    if (!route) return true;
+    let slug = route[2];
+    try { slug = decodeURIComponent(slug); } catch { /* Keep the encoded route segment. */ }
+    const catalog = route[1] === 'pc-game' ? 'pc_official' : route[1] === 'mobile-games' ? 'mobile_official' : 'web_arcade';
+    return !hiddenKeys.has(`${catalog}:${slug}`);
+  });
 }
 
 export async function getDeveloperTotalGameLikes(userId: string): Promise<number> {
@@ -211,10 +230,7 @@ export async function updateGameSubmission(
 }
 
 export async function countPublishedDeveloperGames(profileUsername: string): Promise<number> {
-  const client = requireSupabase();
-  const { count, error } = await client.from('developer_published_game_cards').select('id', { count: 'exact', head: true }).eq('profile_username', profileUsername);
-  if (error) throw error;
-  return count ?? 0;
+  return (await listDeveloperPublishedGames(profileUsername)).length;
 }
 
 export function getSubmissionRoute(platform: GameSubmissionPlatform, slug: string): string {

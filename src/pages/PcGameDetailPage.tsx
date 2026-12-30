@@ -166,7 +166,7 @@ export const PcGameDetailPage: React.FC = () => {
     let active = true;
     if (!user) { setCanEditPcGames(false); return; }
     void dataProvider.getAdminAccess().then((access) => {
-      if (active) setCanEditPcGames(access.isOwner || access.scopes.manage_pc_games);
+      if (active) setCanEditPcGames(access.isOwner || (access.scopes.manage_pc_games && access.permissions.can_edit_games));
     }).catch(() => { if (active) setCanEditPcGames(false); });
     return () => { active = false; };
   }, [user?.id]);
@@ -322,7 +322,7 @@ export const PcGameDetailPage: React.FC = () => {
               </div>
               <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] md:text-[42px]"><bdi dir="auto">{title}</bdi></h1>
               {developerGame && <DeveloperGameAttribution game={developerGame} />}
-              {canEditPcGames && <Link to="/forge-admin?tab=pc-games" className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}
+              {canEditPcGames && <Link to={developerGame ? `/forge-admin?tab=developer-games&edit=${encodeURIComponent(developerGame.id)}` : '/forge-admin?tab=pc-games'} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-semibold text-[var(--accent)]"><Pencil aria-hidden="true" className="h-3.5 w-3.5" />{isArabic ? 'تعديل في الإدارة' : 'Edit in Admin'}</Link>}
               <div className="flex flex-wrap gap-2">
                 {game.tags.map((tag) => <span key={tag} className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-container)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"><bdi dir="ltr">#{tag}</bdi></span>)}
               </div>

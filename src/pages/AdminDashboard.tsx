@@ -58,6 +58,7 @@ import { ResponsivePagination } from '../components/ResponsivePagination';
 import { AdminActivityLogPanel } from '../components/admin/AdminActivityLogPanel';
 import { AdminHelpGuidePanel } from '../components/admin/AdminHelpGuidePanel';
 import { GameSubmissionsAdminPanel } from '../components/admin/GameSubmissionsAdminPanel';
+import { DeveloperGamesAdminPanel } from '../components/admin/DeveloperGamesAdminPanel';
 import { DeveloperEmailAdminPanel } from '../components/admin/DeveloperEmailAdminPanel';
 import { FeaturedDeveloperGamesAdminPanel } from '../components/admin/FeaturedDeveloperGamesAdminPanel';
 import { DeveloperRightsDecisionModal, type DeveloperRightsDecisionInput } from '../components/admin/DeveloperRightsDecisionModal';
@@ -83,8 +84,8 @@ import { setGameHeroPlacement } from '../services/gameHeroPlacementService';
 import { normalizeUnifiedCategory, preserveLegacyGenreAsTag } from '../utils/unifiedCategories';
 import { UnifiedCategorySelect } from '../components/UnifiedCategorySelect';
 
-type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'featured-games' | 'hero-placements' | 'developer-email' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
-const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'featured-games', 'hero-placements', 'developer-email', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
+type AdminTab = 'games' | 'pc-games' | 'mobile-games' | 'submissions' | 'developer-games' | 'featured-games' | 'hero-placements' | 'developer-email' | 'settings' | 'ownership' | 'tickets' | 'audit' | 'guide';
+const ADMIN_TAB_IDS: AdminTab[] = ['games', 'pc-games', 'mobile-games', 'submissions', 'developer-games', 'featured-games', 'hero-placements', 'developer-email', 'settings', 'ownership', 'tickets', 'audit', 'guide'];
 
 function isAdminTab(value: string | null): value is AdminTab {
   return value !== null && ADMIN_TAB_IDS.includes(value as AdminTab);
@@ -335,6 +336,7 @@ export const AdminDashboard: React.FC = () => {
           || (requestedTab === 'pc-games' && result.scopes.manage_pc_games)
           || (requestedTab === 'mobile-games' && result.scopes.manage_mobile_games)
           || (requestedTab === 'submissions' && canViewGameSubmissions(result))
+          || (requestedTab === 'developer-games' && (result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games))
           || (requestedTab === 'featured-games' && result.scopes.manage_featured_games)
           || (requestedTab === 'hero-placements' && (result.scopes.manage_hero_placements || result.scopes.manage_featured_games || result.scopes.manage_web_games || result.scopes.manage_pc_games || result.scopes.manage_mobile_games))
           || (requestedTab === 'developer-email' && result.scopes.send_developer_emails)
@@ -559,6 +561,21 @@ export const AdminDashboard: React.FC = () => {
   const canManageSettings = isOwner || Boolean(access?.scopes.manage_settings);
   const canManageAnnouncements = isOwner || Boolean(access?.scopes.manage_announcements);
   const canManageFeaturedGames = isOwner || Boolean(access?.scopes.manage_featured_games);
+  const canManageDeveloperGames = isOwner || Boolean(access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
+  const developerPlatformAccess = {
+    web: {
+      canAdd: isOwner || Boolean(access?.scopes.manage_web_games && access.permissions.can_add_games),
+      canEdit: isOwner || Boolean(access?.scopes.manage_web_games && access.permissions.can_edit_games),
+    },
+    pc: {
+      canAdd: isOwner || Boolean(access?.scopes.manage_pc_games && access.permissions.can_add_games),
+      canEdit: isOwner || Boolean(access?.scopes.manage_pc_games && access.permissions.can_edit_games),
+    },
+    mobile: {
+      canAdd: isOwner || Boolean(access?.scopes.manage_mobile_games && access.permissions.can_add_games),
+      canEdit: isOwner || Boolean(access?.scopes.manage_mobile_games && access.permissions.can_edit_games),
+    },
+  };
   const canManageHeroPlacements = isOwner || Boolean(access?.scopes.manage_hero_placements || access?.scopes.manage_featured_games || access?.scopes.manage_web_games || access?.scopes.manage_pc_games || access?.scopes.manage_mobile_games);
   const canManageHomepageHero = canManageFeaturedGames || Boolean(access?.scopes.manage_hero_placements);
   const canManageSectionHero = isOwner || Boolean(access?.scopes.manage_hero_placements || access?.scopes[form.catalog === 'web_arcade' ? 'manage_web_games' : 'manage_pc_games']);
@@ -1073,6 +1090,7 @@ export const AdminDashboard: React.FC = () => {
     ...(isOwner || access?.scopes.manage_pc_games ? [{ id: 'pc-games' as const, label: txt('ألعاب PC الرسمية', 'Official PC Games'), icon: <Monitor className="h-4 w-4" /> }] : []),
     ...(isOwner || access?.scopes.manage_mobile_games ? [{ id: 'mobile-games' as const, label: txt('ألعاب الهاتف', 'Mobile Games'), icon: <Smartphone className="h-4 w-4" /> }] : []),
     ...(canReviewSubmissions ? [{ id: 'submissions' as const, label: txt('طلبات إضافة الألعاب', 'Game Submissions'), icon: <Inbox className="h-4 w-4" />, count: submissionPendingCount, countError: submissionPendingCountError }] : []),
+    ...(canManageDeveloperGames ? [{ id: 'developer-games' as const, label: txt('ألعاب المطورين', 'Developer Games'), icon: <Gamepad2 className="h-4 w-4" /> }] : []),
     ...(canManageFeaturedGames ? [{ id: 'featured-games' as const, label: txt('أفضل ألعاب المطورين', 'Featured Games'), icon: <Star className="h-4 w-4" />, count: promotionRequestPendingCount, countError: promotionRequestPendingCountError }] : []),
     ...(canManageHeroPlacements ? [{ id: 'hero-placements' as const, label: txt('مواضع Hero', 'Hero Placements'), icon: <Star className="h-4 w-4" /> }] : []),
     ...(canSendDeveloperEmails ? [{ id: 'developer-email' as const, label: txt('مراسلة المطورين', 'Developer Email'), icon: <Mail className="h-4 w-4" /> }] : []),
@@ -1548,6 +1566,12 @@ export const AdminDashboard: React.FC = () => {
         isOwner={isOwner}
         scopes={access.scopes}
         onPendingCountChange={setSubmissionPendingCount}
+        showToast={showToast}
+      />}
+
+      {tab === 'developer-games' && canManageDeveloperGames && <DeveloperGamesAdminPanel
+        isArabic={isArabic}
+        platformAccess={developerPlatformAccess}
         showToast={showToast}
       />}
 

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const authMocks = vi.hoisted(() => ({ getSession: vi.fn(), from: vi.fn() }));
+const authMocks = vi.hoisted(() => ({ getSession: vi.fn(), from: vi.fn(), rpc: vi.fn() }));
 
 vi.mock('./supabaseClient', () => ({
-  supabase: { auth: { getSession: authMocks.getSession }, from: authMocks.from },
+  supabase: { auth: { getSession: authMocks.getSession }, from: authMocks.from, rpc: authMocks.rpc },
 }));
 
 import {
@@ -12,6 +12,7 @@ import {
   sendGameSubmissionEmail,
   sendFeaturedDeveloperGameEmail,
   saveFeaturedDeveloperGameSlot,
+  listActiveFeaturedDeveloperGames,
 } from './featuredDeveloperGamesService';
 
 describe('featured developer email service', () => {
@@ -34,6 +35,21 @@ describe('featured developer email service', () => {
 
     await saveFeaturedDeveloperGameSlot({ slotNumber: 2, submissionId: 'another-submission', expiresAt: null, userId: 'admin-id' });
     expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ badge_type: 'editorial' }), { onConflict: 'slot_number' });
+  });
+
+  it('filters hidden developer games from active homepage spotlight reads', async () => {
+    authMocks.rpc.mockImplementation(async (name: string) => name === 'get_active_featured_developer_games'
+      ? { data: [
+        { submission_id: 'visible', platform: 'web', published_route: '/game/visible' },
+        { submission_id: 'hidden', platform: 'mobile', published_route: '/mobile-games/hidden' },
+      ], error: null }
+      : { data: [{ catalog: 'mobile_official', slug: 'hidden' }], error: null });
+
+    const active = await listActiveFeaturedDeveloperGames();
+
+    expect(active.map(({ submission_id }) => submission_id)).toEqual(['visible']);
+    expect(authMocks.rpc).toHaveBeenNthCalledWith(1, 'get_active_featured_developer_games');
+    expect(authMocks.rpc).toHaveBeenNthCalledWith(2, 'list_hidden_managed_game_slugs');
   });
 
   it('sends an authenticated preview request and maps the structured response', async () => {

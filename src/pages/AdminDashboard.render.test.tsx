@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => {
       approveDeveloperRightsRemoval: vi.fn().mockResolvedValue(undefined),
       rejectDeveloperRightsRequest: vi.fn().mockResolvedValue(undefined),
       listMobileGamesForAdmin: resolvedArray(),
+      listDeveloperGamesForAdmin: resolvedArray(),
       uploadAdminGameAsset: vi.fn(),
     },
     countPendingGameSubmissions: vi.fn().mockResolvedValue(0),
@@ -108,6 +109,8 @@ vi.mock('../services/freeGamesService', () => ({
   }),
 }));
 vi.mock('../services/heroCatalogService', () => ({ listLiveHeroCatalogGames: vi.fn().mockResolvedValue([]) }));
+vi.mock('../services/featuredDeveloperGamesService', () => ({ listActiveFeaturedDeveloperGames: vi.fn().mockResolvedValue([]) }));
+vi.mock('../hooks/useGameHeroPlacements', () => ({ useGameHeroPlacements: () => ({ placements: [] }) }));
 vi.mock('../services/developerEmailService', () => ({
   listDeveloperEmailRecipients: vi.fn().mockResolvedValue([]),
   listDeveloperEmailLogs: vi.fn().mockResolvedValue([]),
@@ -228,6 +231,7 @@ describe('AdminDashboard mounted render regression', () => {
     ['pc-games', 'Official PC Games catalog'],
     ['mobile-games', 'Mobile Games'],
     ['submissions', 'Game Submission Review'],
+    ['developer-games', 'Developer Games Catalog'],
     ['featured-games', 'Featured Developer Games (5 Homepage Slots)'],
     ['developer-email', 'Developer Email'],
   ])('renders the authenticated owner dashboard on the %s tab without an ErrorBoundary fallback', async (tab, heading) => {
@@ -263,6 +267,33 @@ describe('AdminDashboard mounted render regression', () => {
     expect(await screen.findByRole('heading', { name: 'Web Arcade catalog' })).toBeTruthy();
     expect(mocks.countNewFeaturedPromotionRequestsForAdmin).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Featured Games/ })).toBeNull();
+  });
+
+  it('shows Developer Games beside Game Submissions only for catalog managers', async () => {
+    renderDashboard('submissions');
+    const developerTab = await screen.findByRole('button', { name: 'Developer Games' });
+    expect(developerTab.className).toContain('min-w-max');
+    expect(developerTab.className).toContain('shrink-0');
+    expect(developerTab.parentElement?.className).toContain('overflow-x-auto');
+    fireEvent.click(developerTab);
+    expect(await screen.findByRole('heading', { name: 'Developer Games Catalog' })).toBeTruthy();
+
+    cleanup();
+    mocks.dataProvider.getAdminAccess.mockResolvedValue({
+      ...access,
+      isOwner: false,
+      scopes: {
+        ...scopes,
+        manage_web_games: false,
+        manage_pc_games: false,
+        manage_mobile_games: false,
+        manage_game_submissions: false,
+      },
+      permissions: { can_add_games: false, can_edit_games: false, can_delete_games: false, can_manage_settings: false, can_manage_tickets: false },
+    });
+    renderDashboard('developer-games');
+    await screen.findByRole('heading', { name: 'PlayForge Administration' });
+    expect(screen.queryByRole('button', { name: 'Developer Games' })).toBeNull();
   });
 
   it('hides the Developer Email tab from delegated moderators until its dedicated scope is granted', async () => {

@@ -15,6 +15,8 @@ import type {
   SupportTicket,
   SupportTicketStatus,
   SupportTicketType,
+  AdminDeveloperGame,
+  DeveloperPublishedGame,
 } from '../types';
 import { generateTitleCover } from '../utils/coverPresets';
 import { compressImageToWebP } from '../utils/imageCompressor';
@@ -190,6 +192,115 @@ async function loadManagedGames(includeHidden = false): Promise<ManagedGameRecor
   if (error) throw error;
   const games = (data ?? []) as ManagedGameRecord[];
   return includeHidden ? games : games.filter((game) => !game.hidden);
+}
+
+function developerSubmissionIdFromManagedGame(game: ManagedGame): string | null {
+  const marker = game.payload?.developerSubmissionId;
+  if (typeof marker === 'string' && marker) return marker;
+  const mobileGame = game.payload?.mobileGame;
+  if (typeof mobileGame === 'object' && mobileGame !== null && !Array.isArray(mobileGame)) {
+    const mobileId = (mobileGame as Record<string, unknown>).id;
+    if (typeof mobileId === 'string' && mobileId.startsWith('submission-')) return mobileId.slice('submission-'.length);
+  }
+  return null;
+}
+
+function managedGameFromPublishedSubmission(submission: DeveloperPublishedGame): ManagedGame {
+  const platformMeta = submission.platform_meta ?? {};
+  const route = /^\/(?:game|pc-game|mobile-games)\/([^/?#]+)$/.exec(submission.published_route ?? '');
+  let slug = submission.id;
+  try {
+    if (route) slug = decodeURIComponent(route[1]);
+  } catch {
+    if (route) slug = route[1];
+  }
+  const titleAr = typeof platformMeta.title_ar === 'string' && platformMeta.title_ar.trim()
+    ? platformMeta.title_ar
+    : submission.title;
+  const summaryAr = typeof platformMeta.summary_ar === 'string' && platformMeta.summary_ar.trim()
+    ? platformMeta.summary_ar
+    : submission.description;
+  const common: ManagedGame = {
+    catalog: submission.platform === 'pc' ? 'pc_official' : submission.platform === 'mobile' ? 'mobile_official' : 'web_arcade',
+    slug,
+    title_en: submission.title,
+    title_ar: titleAr,
+    summary_en: submission.description,
+    summary_ar: summaryAr,
+    genre: submission.genre,
+    tags: submission.tags ?? [],
+    screenshots: [],
+    rating: typeof platformMeta.rating === 'number' ? platformMeta.rating : 4.5,
+    play_url: submission.game_url,
+    cover_url: submission.cover_image_url,
+    featured_hero: false,
+    hidden: false,
+    allow_iframe: false,
+    payload: { developerSubmissionId: submission.id, developer: submission.developer_name },
+  };
+
+  if (submission.platform === 'pc') {
+    const rawStore = typeof platformMeta.store === 'string' ? platformMeta.store : 'Official Site';
+    const platform = rawStore === 'Epic' ? 'Epic Games' : rawStore;
+    return {
+      ...common,
+      payload: {
+        ...common.payload,
+        publisher: submission.developer_name,
+        developer: submission.developer_name,
+        pricing: String(platformMeta.priceLabel ?? 'paid').toLowerCase().includes('free') ? 'free' : 'paid',
+        officialStoreLinks: [{ platform, url: submission.game_url }],
+        developerSubmissionId: submission.id,
+      },
+    };
+  }
+
+  if (submission.platform === 'mobile') {
+    const validPlatforms = ['android', 'ios', 'mobile_web'] as const;
+    const platforms = Array.isArray(platformMeta.platforms)
+      ? platformMeta.platforms.filter((entry): entry is typeof validPlatforms[number] => validPlatforms.includes(entry as typeof validPlatforms[number]))
+      : ['android' as const];
+    const rawLinks = typeof platformMeta.officialLinks === 'object' && platformMeta.officialLinks !== null && !Array.isArray(platformMeta.officialLinks)
+      ? platformMeta.officialLinks as Record<string, unknown>
+      : {};
+    const officialLinks = Object.fromEntries(
+      ['googlePlay', 'appStore', 'webPlay', 'officialSite'].flatMap((key) =>
+        typeof rawLinks[key] === 'string' ? [[key, rawLinks[key]]] : []
+      ),
+    );
+    const mode = platformMeta.mode === 'mobile_web' || platformMeta.mode === 'hybrid' ? platformMeta.mode : 'store';
+    return {
+      ...common,
+      payload: {
+        ...common.payload,
+        developerSubmissionId: submission.id,
+        mobileGame: {
+          id: `submission-${submission.id}`,
+          slug,
+          title: submission.title,
+          developer: submission.developer_name,
+          mode,
+          platforms: platforms.length ? platforms : ['android'],
+          genre: 'arcade_io',
+          orientation: 'both',
+          pricing: platformMeta.pricing === 'free' || platformMeta.pricing === 'freemium' ? platformMeta.pricing : 'paid',
+          offlinePlayable: platformMeta.offlinePlayable === true,
+          multiplayer: platformMeta.multiplayer === true,
+          rating: common.rating,
+          sizeLabel: typeof platformMeta.sizeLabel === 'string' ? platformMeta.sizeLabel : 'See official store',
+          summary_ar: summaryAr,
+          summary_en: submission.description,
+          coverUrl: submission.cover_image_url,
+          officialLinks,
+          controls: Array.isArray(platformMeta.controls) ? platformMeta.controls : [],
+          difficulty: typeof platformMeta.difficulty === 'string' ? platformMeta.difficulty : null,
+          estimated_duration: typeof platformMeta.estimated_duration === 'string' ? platformMeta.estimated_duration : null,
+        },
+      },
+    };
+  }
+
+  return common;
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -1027,6 +1138,39 @@ export const dataProvider = {
       .map((game) => ({ game, source: 'db' as const, isBuiltin: false }));
   },
 
+  async listDeveloperGamesForAdmin(): Promise<AdminDeveloperGame[]> {
+    const access = await this.getAdminAccess();
+    const allowedPlatforms = new Set([
+      ...(access.isOwner || hasAdminScope(access.scopes, 'manage_web_games') ? ['web'] : []),
+      ...(access.isOwner || hasAdminScope(access.scopes, 'manage_pc_games') ? ['pc'] : []),
+      ...(access.isOwner || hasAdminScope(access.scopes, 'manage_mobile_games') ? ['mobile'] : []),
+    ]);
+    if (!supabase || allowedPlatforms.size === 0) {
+      throw new Error('Developer-game management permission is required.');
+    }
+
+    const [publishedResult, managedRows] = await Promise.all([
+      supabase.from('developer_published_game_cards').select('*').order('created_at', { ascending: false }),
+      loadManagedGames(true),
+    ]);
+    if (publishedResult.error) throw publishedResult.error;
+
+    const developerRows = managedRows.filter(isDeveloperSubmittedManagedGame);
+    const submissions = (publishedResult.data ?? []) as DeveloperPublishedGame[];
+    return submissions
+      .filter((submission) => allowedPlatforms.has(submission.platform))
+      .map((submission) => {
+        const managed = developerRows.find((game) =>
+          game.id === submission.published_game_id
+          || developerSubmissionIdFromManagedGame(game) === submission.id
+        );
+        return {
+          submission,
+          game: managed ?? managedGameFromPublishedSubmission(submission),
+        };
+      });
+  },
+
   async listOfficialPcGamesForAdmin(): Promise<AdminCatalogGame[]> {
     const access = await this.getAdminAccess();
     if (!access.isOwner && !hasAdminScope(access.scopes, 'manage_pc_games')) {
@@ -1048,16 +1192,11 @@ export const dataProvider = {
     if (!supabase || (!access.isOwner && (!access.permissions[broadPermission] || !hasAdminScope(access.scopes, sectionScope)))) {
       throw new Error(`Permission to ${mode} games is required.`);
     }
-    const slug = input.slug
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 80);
+    const record = prepareManagedGameSave(input);
+    const slug = record.slug;
     if (mode === 'add' && input.catalog === 'web_arcade' && (await getWebArcadeCatalog()).some((game) => game.slug === slug)) {
       throw new Error('Built-in games require edit permission.');
     }
-    const record = prepareManagedGameSave(input);
     const { data, error } = await supabase.rpc('save_managed_game', {
       p_game: record,
       p_mode: mode,
