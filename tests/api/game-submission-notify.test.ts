@@ -48,6 +48,9 @@ function configureFetch(options: {
   outreachLogs?: Array<{ created_at: string }>;
   polishResult?: { subject: string; bodyText: string };
   supportAccess?: boolean;
+  supportLookupStatus?: number;
+  supportLookupErrorCode?: string;
+  supportLookupErrorMessage?: string;
   reviewedBy?: string;
   resendStatus?: number;
   resendThrow?: boolean;
@@ -115,7 +118,13 @@ function configureFetch(options: {
       const headers = init.headers as Record<string, string> | undefined;
       return headers?.Prefer === 'return=representation' ? Response.json([{ id: developerRightsTicket.id }]) : Response.json({});
     }
-    if (url.includes('/rest/v1/support_tickets?')) return Response.json([options.supportTicket ?? developerRightsTicket]);
+    if (url.includes('/rest/v1/support_tickets?')) {
+      if (options.supportLookupStatus) return Response.json({
+        code: options.supportLookupErrorCode ?? '42501',
+        message: options.supportLookupErrorMessage ?? 'permission denied for table support_tickets',
+      }, { status: options.supportLookupStatus });
+      return Response.json([options.supportTicket ?? developerRightsTicket]);
+    }
     if (url.includes('/rest/v1/featured_promotion_requests?')) {
       if (init?.method === 'PATCH') return Response.json({});
       return Response.json([options.promotionRequest ?? {
@@ -156,6 +165,7 @@ const supportTicketReplyRequest = (mode: 'support_ticket_reply_preview' | 'suppo
     mode,
     supportTicketId: developerRightsTicket.id,
     language: 'en',
+    replyKind: 'review',
     ...(mode === 'support_ticket_reply_preview' ? { draft: 'We will review your request.' } : {
       subject: 'Re: Support / Suggestion Request',
       bodyText: 'Thank you for contacting PlayForge Hub.',
@@ -874,6 +884,7 @@ describe('game-submission-notify handler', () => {
       email: 'private-contact@example.com',
       ticket_type: 'maintenance',
       details: 'Lantern Dynasty team needs help with a maintenance issue.',
+      status: 'new',
     };
     const { calls } = configureFetch({ supportTicket: ticket, polishResult: { subject: 'Model subject', bodyText: 'A polite reply about the maintenance request.' } });
     const writer = responseWriter();
@@ -884,7 +895,7 @@ describe('game-submission-notify handler', () => {
       ok: true,
       preview: true,
       sent: false,
-      subject: 'Re: Support / Suggestion Request',
+      subject: 'Re: Model subject',
       bodyText: 'A polite reply about the maintenance request.',
     });
     expect(JSON.stringify(writer.getBody())).not.toContain('private-contact@example.com');
@@ -893,6 +904,9 @@ describe('game-submission-notify handler', () => {
     expect(geminiRequest.contents[0].parts[0].text).toContain(ticket.details);
     expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
     expect(JSON.stringify(writer.getBody())).not.toContain('gemini-secret');
+    const ticketLookup = calls.find((call) => call.url.includes('/rest/v1/support_tickets?'));
+    expect(new URL(ticketLookup!.url).searchParams.get('select')).toBe('id,name,email,ticket_type,details,status');
+    expect((ticketLookup?.init?.headers as Record<string, string>).Authorization).toBe('Bearer user-session-token');
   });
 
   it('sends an escaped support reply only to the stored ticket email with fixed platform Reply-To', async () => {
@@ -903,6 +917,7 @@ describe('game-submission-notify handler', () => {
       email: 'stored-contact@example.com',
       ticket_type: 'maintenance',
       details: 'Please help with our account.',
+      status: 'new',
     };
     const { calls } = configureFetch({ supportTicket: ticket });
     const writer = responseWriter();
@@ -920,10 +935,99 @@ describe('game-submission-notify handler', () => {
     expect(message.reply_to).toBe('playforgehub@playforgehub.me');
     expect(message.subject).toBe('Re: <script>Help</script>');
     expect(message.html).toContain('dir="ltr"');
+    expect(message.html).toContain('PLAYFORGE HUB · SUPPORT');
+    expect(message.html).toContain('Hello Lantern Dynasty team,');
+    expect(message.html).toContain('Ticket reference:');
+    expect(message.html).toContain('Reply from the PlayForge Hub team');
+    expect(message.html).toContain('Kind regards,');
+    expect(message.html).toContain('Your original message');
     expect(message.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(message.html).not.toContain('<script>');
     expect(message.text).toContain('<script>alert(1)</script>');
+    expect(message.text).toContain('PlayForge Hub · Support');
+    expect(message.text).toContain('Kind regards,');
+    const ticketLookup = calls.find((call) => call.url.includes('/rest/v1/support_tickets?'));
+    expect(new URL(ticketLookup!.url).searchParams.get('select')).toBe('id,name,email,ticket_type,details,status');
+    expect((ticketLookup?.init?.headers as Record<string, string>).Authorization).toBe('Bearer user-session-token');
     expect(JSON.stringify(writer.getBody())).not.toContain('resend-secret');
+  });
+
+  it('sends the branded Arabic resolved template when the admin leaves the reply note empty', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const ticket = {
+      id: developerRightsTicket.id,
+      name: 'فريق الدعم',
+      email: 'stored-contact@example.com',
+      ticket_type: 'complaint',
+      details: 'أرجو المساعدة في الطلب.',
+      status: 'resolved',
+    };
+    const { calls } = configureFetch({ supportTicket: ticket });
+    const writer = responseWriter();
+    await handler(supportTicketReplyRequest('support_ticket_reply_send', {
+      language: 'ar',
+      replyKind: 'resolved',
+      subject: 'رد: شكوى أو طلب',
+      bodyText: '',
+    }), writer.response);
+
+    expect(writer.getStatus()).toBe(200);
+    const resendCall = calls.find((call) => call.url === 'https://api.resend.com/emails');
+    const message = JSON.parse(String(resendCall?.init?.body)) as { html: string; text: string };
+    expect(message.html).toContain('dir="rtl"');
+    expect(message.html).toContain('فريق PlayForge Hub');
+    expect(message.html).toContain('نود إبلاغك بأنه تمت مراجعة طلبك ومعالجته بنجاح.');
+    expect(message.text).toContain('نود إبلاغك بأنه تمت مراجعة طلبك ومعالجته بنجاح.');
+  });
+
+  it('sends the AI-polished preview inside the same branded template after admin review', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'gemini-secret');
+    vi.stubEnv('RESEND_API_KEY', 'resend-secret');
+    const { calls } = configureFetch({
+      polishResult: { subject: 'Support update', bodyText: 'Your request has been reviewed and resolved.' },
+      supportTicket: {
+        id: developerRightsTicket.id,
+        name: 'Lantern Dynasty team',
+        email: 'stored-contact@example.com',
+        ticket_type: 'maintenance',
+        details: 'Please help us with our issue.',
+        status: 'resolved',
+      },
+    });
+    const previewWriter = responseWriter();
+    await handler(supportTicketReplyRequest('support_ticket_reply_preview', {
+      replyKind: 'resolved',
+      draft: 'We fixed it.',
+    }), previewWriter.response);
+    expect(previewWriter.getBody()).toMatchObject({
+      subject: 'Re: Support update',
+      bodyText: 'Your request has been reviewed and resolved.',
+      sent: false,
+    });
+
+    const sendWriter = responseWriter();
+    await handler(supportTicketReplyRequest('support_ticket_reply_send', {
+      replyKind: 'resolved',
+      subject: 'Re: Support update',
+      bodyText: 'Your request has been reviewed and resolved.',
+    }), sendWriter.response);
+    expect(sendWriter.getBody()).toMatchObject({ emailSent: true, recipientEmail: 'stored-contact@example.com' });
+    const resendCall = calls.find((call) => call.url === 'https://api.resend.com/emails');
+    const message = JSON.parse(String(resendCall?.init?.body)) as { html: string; text: string };
+    expect(message.html).toContain('PLAYFORGE HUB · SUPPORT');
+    expect(message.html).toContain('Your request has been reviewed and resolved.');
+    expect(message.html).toContain('Ticket reference:');
+    expect(message.text).toContain('Kind regards,');
+  });
+
+  it('reports the safe upstream database status/code when the authorized ticket read fails', async () => {
+    const { calls } = configureFetch({ supportLookupStatus: 503, supportLookupErrorCode: 'PGRST205', supportLookupErrorMessage: 'Could not find table support_tickets in schema cache' });
+    const writer = responseWriter();
+    await handler(supportTicketReplyRequest('support_ticket_reply_preview'), writer.response);
+
+    expect(writer.getStatus()).toBe(503);
+    expect(writer.getBody()).toEqual({ error: 'SUPPORT_TICKET_LOOKUP_FAILED_PGRST205' });
+    expect(calls.some((call) => call.url === 'https://api.resend.com/emails')).toBe(false);
   });
 
   it('returns a safe delivery failure code when Resend rejects the support reply', async () => {

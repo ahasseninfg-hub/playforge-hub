@@ -33,12 +33,23 @@ describe('SupportTicketReplyComposer', () => {
     serviceMocks.sendSupportTicketReply.mockReset().mockResolvedValue({ recipientEmail: 'contact@example.com' });
   });
 
-  it('defaults to English for English messages and keeps sending disabled until a draft exists', () => {
+  it('defaults to English for meaningful English messages and allows an empty ready-made reply', async () => {
     render(<SupportTicketReplyComposer ticket={makeTicket('Please help our team with an account issue.')} isArabic={false} onCancel={vi.fn()} onSent={vi.fn()} />);
 
     expect(screen.getByRole('button', { name: 'English (EN)' }).getAttribute('aria-pressed')).toBe('true');
-    expect((screen.getByLabelText('Reply text or a quick note') as HTMLTextAreaElement).getAttribute('dir')).toBe('ltr');
-    expect((screen.getByRole('button', { name: 'Send email' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Reply text or a quick note') as HTMLTextAreaElement).getAttribute('dir')).toBe('auto');
+    expect((screen.getByRole('button', { name: 'Send email' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText('Leave blank to send the ready-made template, or add a quick note to merge into it (directly or polished with AI).')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    await waitFor(() => expect(serviceMocks.sendSupportTicketReply).toHaveBeenCalledWith({
+      supportTicketId: '123e4567-e89b-12d3-a456-426614174000',
+      language: 'en',
+      replyKind: 'review',
+      subject: 'Re: Support / Suggestion Request',
+      bodyText: '',
+    }));
+
+    serviceMocks.sendSupportTicketReply.mockClear();
     fireEvent.change(screen.getByLabelText('Reply text or a quick note'), { target: { value: 'I can help with this.' } });
     expect(screen.getByText('21 / 500')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Send email' }) as HTMLButtonElement).disabled).toBe(false);
@@ -49,9 +60,9 @@ describe('SupportTicketReplyComposer', () => {
 
     expect(screen.getByRole('button', { name: 'العربية (AR)' }).getAttribute('aria-pressed')).toBe('true');
     const draft = screen.getByLabelText('Reply text or a quick note') as HTMLTextAreaElement;
-    expect(draft.getAttribute('dir')).toBe('rtl');
+    expect(draft.getAttribute('dir')).toBe('auto');
     fireEvent.click(screen.getByRole('button', { name: 'English (EN)' }));
-    expect(draft.getAttribute('dir')).toBe('ltr');
+    expect(draft.getAttribute('dir')).toBe('auto');
   });
 
   it('uses the message language rather than the contact name to choose the default', () => {
@@ -59,6 +70,13 @@ describe('SupportTicketReplyComposer', () => {
     render(<SupportTicketReplyComposer ticket={ticket} isArabic onCancel={vi.fn()} onSent={vi.fn()} />);
 
     expect(screen.getByRole('button', { name: 'English (EN)' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('does not treat a short random Latin string as meaningful English', () => {
+    const ticket = { ...makeTicket('gh huvt'), name: 'فريق' };
+    render(<SupportTicketReplyComposer ticket={ticket} isArabic onCancel={vi.fn()} onSent={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'العربية (AR)' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('previews with the support context, permits edits, and sends only on explicit click', async () => {
@@ -73,7 +91,13 @@ describe('SupportTicketReplyComposer', () => {
       supportTicketId: ticket.id,
       language: 'en',
       draft: 'We will review this request.',
+      replyKind: 'review',
     });
+    expect(screen.getByText('PlayForge Hub · Customer Support')).toBeTruthy();
+    expect(screen.getByText('Ticket reference:')).toBeTruthy();
+    expect(screen.getByText('Reply from the PlayForge Hub team')).toBeTruthy();
+    expect(screen.getByText('Your original message')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove enhancement / Return to ready-made template' })).toBeTruthy();
     expect(serviceMocks.sendSupportTicketReply).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Reply subject'), { target: { value: 'Re: Updated subject' } });
     fireEvent.change(screen.getByLabelText('Preview and edit reply text'), { target: { value: 'Edited final reply.' } });
@@ -82,6 +106,7 @@ describe('SupportTicketReplyComposer', () => {
     await waitFor(() => expect(serviceMocks.sendSupportTicketReply).toHaveBeenCalledWith({
       supportTicketId: ticket.id,
       language: 'en',
+      replyKind: 'review',
       subject: 'Re: Updated subject',
       bodyText: 'Edited final reply.',
     }));
