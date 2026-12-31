@@ -11,7 +11,7 @@ const serviceMocks = vi.hoisted(() => ({ listActiveFeaturedDeveloperGames: vi.fn
 
 vi.mock('../services/featuredDeveloperGamesService', () => serviceMocks);
 vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: serviceMocks.lang, t: serviceMocks.lang === 'ar' ? ar : en }) }));
-vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, loading: false }) }));
 vi.mock('../services/gameSubmissionService', () => ({ listMyGameSubmissions: vi.fn().mockResolvedValue([]) }));
 vi.mock('../services/featuredPromotionRequestService', () => ({ submitFeaturedPromotionRequest: vi.fn() }));
 

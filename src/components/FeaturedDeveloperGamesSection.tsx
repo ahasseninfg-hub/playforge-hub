@@ -2,16 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { ArrowUpLeft, ArrowUpRight, Gamepad2, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useAuth } from '../contexts/AuthContext';
 import { listActiveFeaturedDeveloperGames } from '../services/featuredDeveloperGamesService';
 import { PromoteGameForm } from './PromoteGameForm';
 import { getActiveFeaturedGames, type FeaturedDeveloperGameSlot } from '../utils/featuredDeveloperGames';
+import { shouldEnableFeaturedSlotTracking } from '../utils/featuredSlotAnalytics';
+import { useFeaturedSlotAnalytics } from '../hooks/useFeaturedSlotAnalytics';
 
 const FeaturedGameCard: React.FC<{
   game: FeaturedDeveloperGameSlot;
   lang: 'ar' | 'en';
+  trackingEnabled: boolean;
   labels: { editorial: string; sponsored: string; featured: string };
-}> = ({ game, lang, labels }) => {
+}> = ({ game, lang, trackingEnabled, labels }) => {
   const [coverLoaded, setCoverLoaded] = useState(Boolean(game.cover_image_url));
+  const { impressionRef, trackClick } = useFeaturedSlotAnalytics(game, lang, trackingEnabled);
   const title = game.title;
   const linkLabel = lang === 'ar' ? `فتح صفحة ${title}` : `Open ${title}`;
   const badgeLabel = game.badge_type === 'sponsored' ? labels.sponsored
@@ -22,7 +27,7 @@ const FeaturedGameCard: React.FC<{
   }, [game.cover_image_url]);
 
   return (
-    <Link to={game.published_route} aria-label={linkLabel} className="group min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition duration-200 hover:-translate-y-1 hover:border-violet-400/40 hover:shadow-xl">
+    <Link ref={impressionRef} onClick={trackClick} to={game.published_route} aria-label={linkLabel} className="group min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition duration-200 hover:-translate-y-1 hover:border-violet-400/40 hover:shadow-xl">
       <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-violet-950/70 via-slate-950 to-slate-900">
         {coverLoaded && <img src={game.cover_image_url} alt="" loading="lazy" decoding="async" onError={() => setCoverLoaded(false)} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
         {!coverLoaded && <div className="flex h-full items-center justify-center text-violet-300/70"><Gamepad2 className="h-9 w-9" /></div>}
@@ -42,8 +47,31 @@ const FeaturedGameCard: React.FC<{
 
 export const FeaturedDeveloperGamesSection: React.FC = () => {
   const { lang, t } = useLanguage();
+  const { user, loading: authLoading } = useAuth();
   const [games, setGames] = useState<FeaturedDeveloperGameSlot[]>([]);
   const [promoteOpen, setPromoteOpen] = useState(false);
+  const [adminCheck, setAdminCheck] = useState<{ userId: string; isAdmin: boolean } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (authLoading) {
+      setAdminCheck(null);
+      return () => { active = false; };
+    }
+    if (!user) {
+      setAdminCheck({ userId: '', isAdmin: false });
+      return () => { active = false; };
+    }
+
+    setAdminCheck(null);
+    void import('../services/dataProvider')
+      .then(({ dataProvider }) => dataProvider.isAdmin())
+      .then((isAdmin) => { if (active) setAdminCheck({ userId: user.id, isAdmin }); })
+      .catch(() => { if (active) setAdminCheck({ userId: user.id, isAdmin: true }); });
+    return () => { active = false; };
+  }, [authLoading, user?.id]);
+
+  const trackingEnabled = shouldEnableFeaturedSlotTracking({ authLoading, userId: user?.id ?? null, adminCheck });
 
   useEffect(() => {
     let active = true;
@@ -89,7 +117,7 @@ export const FeaturedDeveloperGamesSection: React.FC = () => {
       </div>
       {games.length > 0 ? (
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {games.map((game) => <FeaturedGameCard key={game.slot_number} game={game} lang={lang} labels={{ editorial: copy.editorialBadge, sponsored: copy.sponsoredBadge, featured: copy.featuredCardBadge }} />)}
+          {games.map((game) => <FeaturedGameCard key={game.slot_number} game={game} lang={lang} trackingEnabled={trackingEnabled} labels={{ editorial: copy.editorialBadge, sponsored: copy.sponsoredBadge, featured: copy.featuredCardBadge }} />)}
         </div>
       ) : (
         <Link to="/submit-game" className="block rounded-xl border border-dashed border-violet-400/25 bg-white/[0.02] px-4 py-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-violet-400/50 hover:text-[var(--text-primary)]">

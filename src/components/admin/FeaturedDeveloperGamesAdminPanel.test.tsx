@@ -18,6 +18,7 @@ const serviceMocks = vi.hoisted(() => ({
   previewPromotionDecisionEmail: vi.fn(),
   sendPromotionDecisionEmail: vi.fn(),
   recordPromotionDecisionEmailFailure: vi.fn(),
+  listFeaturedSlotAnalytics: vi.fn(),
 }));
 const toastMocks = vi.hoisted(() => ({ showToast: vi.fn() }));
 
@@ -29,6 +30,10 @@ vi.mock('../../services/featuredPromotionRequestService', () => ({
   previewPromotionDecisionEmail: serviceMocks.previewPromotionDecisionEmail,
   sendPromotionDecisionEmail: serviceMocks.sendPromotionDecisionEmail,
   recordPromotionDecisionEmailFailure: serviceMocks.recordPromotionDecisionEmailFailure,
+}));
+vi.mock('../../services/featuredSlotAnalyticsService', () => ({
+  listFeaturedSlotAnalytics: serviceMocks.listFeaturedSlotAnalytics,
+  isFeaturedSlotAnalyticsMigrationMissing: (error: unknown) => Boolean(error && typeof error === 'object' && 'code' in error && ['PGRST205', '42P01', '42703'].includes(String((error as { code: unknown }).code))),
 }));
 vi.mock('../../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'en', t: en }) }));
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => toastMocks }));
@@ -92,6 +97,17 @@ describe('FeaturedDeveloperGamesAdminPanel', () => {
     });
     serviceMocks.sendPromotionDecisionEmail.mockResolvedValue({ emailSent: true, emailStatus: 'sent', logged: true, notificationStatusSaved: true });
     serviceMocks.recordPromotionDecisionEmailFailure.mockResolvedValue(undefined);
+    serviceMocks.listFeaturedSlotAnalytics.mockResolvedValue([]);
+  });
+
+  it('keeps the existing two sub-tabs and adds Click Analytics as the third tab', async () => {
+    render(<FeaturedDeveloperGamesAdminPanel userId="admin-1" />);
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Active Slots (5)', 'Promotion Requests', 'Click Analytics']);
+    fireEvent.click(tabs[2]);
+    expect(await screen.findByText('Tracking is live; no events yet')).toBeTruthy();
+    expect(serviceMocks.listFeaturedSlotAnalytics).toHaveBeenCalled();
   });
 
   afterEach(() => {

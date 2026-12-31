@@ -34,6 +34,7 @@ import {
   type FeaturedDurationChoice,
 } from '../../utils/featuredDeveloperGames';
 import { getSuggestedPromotionBadge, isValidFeaturedPromotionUrl, type FeaturedPromotionStatus, type FeaturedSlotBadgeType } from '../../utils/featuredPromotionRequests';
+import { FeaturedSlotAnalyticsPanel } from './FeaturedSlotAnalyticsPanel';
 
 const SLOT_NUMBERS = [1, 2, 3, 4, 5];
 
@@ -137,7 +138,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
   const [savingSlot, setSavingSlot] = useState<number | null>(null);
   const [savingRequestId, setSavingRequestId] = useState<string | null>(null);
   const [modal, setModal] = useState<SlotModalState | null>(null);
-  const [activePanel, setActivePanel] = useState<'slots' | 'requests'>('slots');
+  const [activePanel, setActivePanel] = useState<'slots' | 'requests' | 'analytics'>('slots');
   const [promotionRequests, setPromotionRequests] = useState<FeaturedPromotionRequest[]>([]);
   const [requestFilter, setRequestFilter] = useState<'all' | FeaturedPromotionStatus>('all');
   const [requestDrafts, setRequestDrafts] = useState<Record<string, PromotionRequestDraft>>({});
@@ -522,6 +523,7 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
           {copy.promotionRequestsTab}
           {newPromotionRequestCount > 0 && <span className="rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[10px] tabular-nums text-rose-200">{newPromotionRequestCount}</span>}
         </button>
+        <button type="button" role="tab" aria-selected={activePanel === 'analytics'} onClick={() => setActivePanel('analytics')} className={`min-h-11 rounded-lg px-3 text-xs font-bold transition ${activePanel === 'analytics' ? 'bg-violet-600 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>{copy.analyticsTab}</button>
       </div>
 
       {loading && <p role="status" className="text-sm text-[var(--text-secondary)]">{isArabic ? 'جارٍ تحميل الخانات والألعاب…' : 'Loading slots and games…'}</p>}
@@ -799,6 +801,8 @@ export const FeaturedDeveloperGamesAdminPanel: React.FC<{ userId: string | null 
           </div>
         )}
       </section>}
+
+      {activePanel === 'analytics' && <FeaturedSlotAnalyticsPanel />}
     </section>
   );
 };

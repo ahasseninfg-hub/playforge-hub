@@ -12,6 +12,10 @@ const isConfigured =
   Boolean(supabaseUrl && supabaseUrl.trim().length > 0 && !supabaseUrl.includes('your-project-id')) &&
   Boolean(supabaseKey && supabaseKey.trim().length > 0 && !supabaseKey.includes('your-public-anon-key'));
 
+export const supabasePublicConfig = isConfigured
+  ? { url: supabaseUrl!, anonKey: supabaseKey!.trim() }
+  : null;
+
 export const supabase: SupabaseClient | null = isConfigured
   ? createClient(supabaseUrl!, supabaseKey!.trim(), {
       auth: {
