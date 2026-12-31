@@ -42,6 +42,7 @@ vi.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: lang
     tabs: { bookmarks: 'Saved Games' },
     stats: { bookmarks: 'Saved Games' },
     savedGamesHeading: 'Saved Games',
+    requestSpotlight: 'Request Spotlight',
     savedGameFilters: { all: 'All', web: 'Web', pc: 'PC', mobile: 'Mobile' },
     savedGameCatalogs: { web: 'Web', pc: 'PC', mobile: 'Mobile' },
     savedLoadFailed: 'Could not load saved games.', retrySavedGames: 'Retry',
@@ -157,6 +158,17 @@ describe('UserProfilePage saved-games privacy and integration', () => {
     expect(screen.getByText(arabicBadge)).toBeTruthy();
     fireEvent.click(arabicViewLink);
     await waitFor(() => expect(screen.getByTestId('profile-location').textContent).toBe(route));
+  });
+
+  it('keeps the prefilled promotion form link usable while marking it nofollow', async () => {
+    listDeveloperPublishedGames.mockResolvedValue([developerGame('pc', '/pc-game/deep-signal')]);
+    renderProfile();
+
+    const promotionLink = await screen.findByRole('link', { name: 'Request Spotlight' });
+    expect(promotionLink.getAttribute('href')).toContain('/promote?');
+    expect(promotionLink.getAttribute('href')).toContain('title=Deep+Signal');
+    expect(promotionLink.getAttribute('href')).toContain('url=https%3A%2F%2Fwww.playforgehub.me%2Fpc-game%2Fdeep-signal');
+    expect(promotionLink.getAttribute('rel')).toBe('nofollow');
   });
 
   it('resolves a missing published route from the live catalog using its ID and platform', async () => {

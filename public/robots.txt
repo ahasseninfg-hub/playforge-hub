@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /developer-rights?*
+Disallow: /promote?*
 Disallow: /forge-admin
 Disallow: /auth
 Disallow: /profile

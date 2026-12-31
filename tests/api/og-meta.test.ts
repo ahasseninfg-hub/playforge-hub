@@ -136,6 +136,16 @@ describe('dynamic social metadata handler', () => {
     expect(response.body).toContain('property="og:image:width" content="1200"');
   });
 
+  it('keeps until-you-fall self-canonical in the crawler-rendered PC game response', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+    const response = await invoke({ route: '/pc-game/until-you-fall', lang: 'en' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('<link rel="canonical" href="https://www.playforgehub.me/pc-game/until-you-fall">');
+    expect(response.body).toContain('<meta property="og:url" content="https://www.playforgehub.me/pc-game/until-you-fall">');
+    expect(response.body).not.toContain('canonical" href="https://www.playforgehub.me/"');
+  });
+
   it('creates safe bilingual-compatible metadata for mobile game detail slugs', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
       if (String(input).includes('/rest/v1/managed_games')) return new Response('[]', { status: 200 });

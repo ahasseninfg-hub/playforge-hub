@@ -6,12 +6,12 @@ import { Navbar } from './components/Navbar';
 import { PwaStatusBar } from './components/PwaStatusBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { RouteScrollReset } from './components/RouteScrollReset';
+import { RouteMetadataSync } from './components/RouteMetadataSync';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { SiteSettingsProvider } from './contexts/SiteSettingsContext';
-import { getDefaultSeoMetadata, updatePageMetadata } from './utils/seo';
 import { RETIRED_AI_RADAR_ROUTES } from './utils/retiredAiRadarRoutes';
 import { RETIRED_DAILY_ARCADE_ROUTES } from './utils/retiredDailyArcadeRoutes';
 
@@ -134,18 +134,9 @@ const AppShell: React.FC = () => {
   const { authModalOpen } = useAuth();
   const { lang } = useLanguage();
 
-  useEffect(() => {
-    if (location.pathname.startsWith('/game/')) return;
-    const metadata = getDefaultSeoMetadata(lang, `${location.pathname}${location.search}`);
-    updatePageMetadata({
-      path: location.pathname,
-      lang,
-      ...metadata,
-    });
-  }, [location.pathname, location.search, lang]);
-
   return (
     <div className="relative flex min-h-screen w-full flex-col text-[var(--text-primary)]">
+      <RouteMetadataSync />
       <RouteScrollReset />
       <DeferredBackground theme={theme} />
 

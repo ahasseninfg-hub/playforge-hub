@@ -475,7 +475,7 @@ export const UserProfilePage: React.FC = () => {
                 {destination?.kind === 'internal' && <Link to={destination.href} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)]">{lang === 'ar' ? 'عرض اللعبة' : 'View game'}</Link>}
                 {destination?.kind === 'external' && <a href={destination.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-[var(--accent)]">{lang === 'ar' ? 'عرض اللعبة' : 'View game'}</a>}
                 {!destination && <span className="inline-flex min-h-11 items-center text-xs text-slate-500 dark:text-slate-400">{lang === 'ar' ? 'اللعبة غير متاحة حالياً' : 'Game currently unavailable'}</span>}
-                {isOwner && destination?.kind === 'internal' && <Link to={buildFeaturedPromotionProfileLink({ id: game.id, title: game.title, published_route: destination.href })} className="inline-flex min-h-11 items-center font-semibold text-violet-400 hover:text-violet-300">{t.profile.requestSpotlight}</Link>}
+                {isOwner && destination?.kind === 'internal' && <Link to={buildFeaturedPromotionProfileLink({ id: game.id, title: game.title, published_route: destination.href })} rel="nofollow" className="inline-flex min-h-11 items-center font-semibold text-violet-400 hover:text-violet-300">{t.profile.requestSpotlight}</Link>}
               </div>
             </div>
           </article>;

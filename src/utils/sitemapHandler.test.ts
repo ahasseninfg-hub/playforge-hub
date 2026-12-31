@@ -98,6 +98,18 @@ describe('sitemap serverless handler', () => {
         expect(headers.get('authorization')).toBe('Bearer public-anon-key');
         return new Response(JSON.stringify([{ catalog: 'web_arcade', slug: 'krunker-io' }]));
       }
+      if (requestUrl.includes('/rest/v1/developer_published_game_cards?')) {
+        const headers = new Headers(init?.headers);
+        expect(headers.get('apikey')).toBe('public-anon-key');
+        expect(requestUrl).toContain('select=published_route,profile_username');
+        expect(requestUrl).not.toContain('contact_email');
+        expect(requestUrl).not.toContain('user_id');
+        expect(headers.get('range')).toBe('0-999');
+        return new Response(JSON.stringify([
+          { published_route: '/pc-game/until-you-fall', profile_username: 'dev_owner' },
+          { published_route: '/game/unsafe?param=true', profile_username: '../other' },
+        ]));
+      }
       const slugs = requestUrl.includes('web-games') ? [{ slug: 'krunker-io' }] : requestUrl.includes('pc-games') ? [{ slug: 'catalog-pc-game' }] : [{ slug: 'catalog-mobile-game' }];
       return new Response(JSON.stringify(slugs));
     });
@@ -113,8 +125,12 @@ describe('sitemap serverless handler', () => {
     expect(response.body).toContain('https://www.playforgehub.me/game/custom-browser-game');
     expect(response.body).toContain('https://www.playforgehub.me/pc-game/custom-pc-game');
     expect(response.body).toContain('https://www.playforgehub.me/mobile-games/custom-mobile-game');
+    expect(response.body).toContain('https://www.playforgehub.me/pc-game/until-you-fall');
+    expect(response.body).toContain('https://www.playforgehub.me/u/dev_owner');
+    expect(response.body).not.toContain('https://www.playforgehub.me/u/other');
     expect(response.body).not.toContain('https://www.playforgehub.me/game/krunker-io');
-    expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(response.body).not.toMatch(/<loc>[^<]*\?/);
+    expect(fetcher).toHaveBeenCalledTimes(6);
   });
 
   it('rejects non-GET requests', async () => {

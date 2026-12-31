@@ -23,6 +23,11 @@ interface ManagedGameSitemapEntry {
   slug: string;
 }
 
+interface DeveloperSitemapEntry {
+  publishedRoute: string;
+  profileUsername: string;
+}
+
 function getRuntimeEnvironment(): Record<string, string | undefined> {
   return (globalThis as typeof globalThis & RuntimeEnvironment).process?.env ?? {};
 }
@@ -78,6 +83,7 @@ function buildSitemapPaths(
   catalogs: { web: string[]; pc: string[]; mobile: string[] },
   visible: ManagedGameSitemapEntry[],
   hidden: ManagedGameSitemapEntry[],
+  developerEntries: DeveloperSitemapEntry[] = [],
 ): string[] {
   const result = new Set(STATIC_PATHS);
   const routeFor = (catalog: ManagedGameSitemapEntry['catalog'], slug: string) => {
@@ -93,7 +99,49 @@ function buildSitemapPaths(
   const hiddenKeys = new Set(hidden.map((game) => `${game.catalog}:${game.slug}`));
   for (const game of catalogEntries) if (!hiddenKeys.has(`${game.catalog}:${game.slug}`)) result.add(routeFor(game.catalog, game.slug));
   for (const game of visible) result.add(routeFor(game.catalog, game.slug));
+  for (const entry of developerEntries) {
+    result.add(entry.publishedRoute);
+    result.add(`/u/${encodeURIComponent(entry.profileUsername)}`);
+  }
   return [...result].sort();
+}
+
+async function fetchDeveloperSitemapEntries(
+  supabaseUrl: string,
+  anonKey: string,
+): Promise<DeveloperSitemapEntry[]> {
+  const headers = {
+    apikey: anonKey,
+    Authorization: `Bearer ${anonKey}`,
+    Accept: 'application/json',
+  };
+  const baseUrl = supabaseUrl.replace(/\/+$/, '');
+  const entries: DeveloperSitemapEntry[] = [];
+  const pageSize = 1000;
+
+  for (let offset = 0; ; offset += pageSize) {
+    const response = await fetch(`${baseUrl}/rest/v1/developer_published_game_cards?select=published_route,profile_username`, {
+      headers: { ...headers, Range: `${offset}-${offset + pageSize - 1}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`Developer sitemap query failed with status ${response.status}.`);
+    const rows: unknown = await response.json();
+    if (!Array.isArray(rows)) throw new Error('Supabase returned invalid developer sitemap data.');
+
+    for (const row of rows) {
+      if (typeof row !== 'object' || row === null) continue;
+      const record = row as { published_route?: unknown; profile_username?: unknown };
+      const publishedRoute = typeof record.published_route === 'string' ? record.published_route : '';
+      const profileUsername = typeof record.profile_username === 'string' ? record.profile_username.trim().toLowerCase() : '';
+      if (!/^\/(?:game|pc-game|mobile-games)\/[A-Za-z0-9_%.-]+$/.test(publishedRoute)) continue;
+      if (!/^[a-z0-9_]{3,128}$/.test(profileUsername)) continue;
+      entries.push({ publishedRoute, profileUsername });
+    }
+
+    if (rows.length < pageSize) break;
+  }
+
+  return entries;
 }
 
 function getStaticSitemapXml(): string {
@@ -179,7 +227,8 @@ export default async function handler(
   try {
     const catalogs = await fetchStaticCatalogPaths();
     const { visible, hidden } = await fetchManagedGames(supabaseUrl, anonKey);
-    const paths = buildSitemapPaths(catalogs, visible, hidden);
+    const developerEntries = await fetchDeveloperSitemapEntries(supabaseUrl, anonKey).catch(() => []);
+    const paths = buildSitemapPaths(catalogs, visible, hidden, developerEntries);
     respondWithXml(response, renderSitemapXml(paths), 'supabase');
   } catch (error) {
     console.error('Dynamic sitemap query failed; serving the static catalog fallback.', error);
