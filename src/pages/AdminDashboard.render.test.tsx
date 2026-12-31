@@ -57,6 +57,7 @@ const mocks = vi.hoisted(() => {
     sendDeveloperRightsDecisionEmail: vi.fn().mockResolvedValue({ sent: true, emailStatus: 'sent' }),
     previewSupportTicketReply: vi.fn(),
     sendSupportTicketReply: vi.fn(),
+    triggerSeoRebuild: vi.fn(),
     realtimeHandlers,
     channel,
     supabase: {
@@ -123,6 +124,7 @@ vi.mock('../services/developerEmailService', () => ({
   polishDeveloperEmailDraft: vi.fn(),
   sendDeveloperOutreach: vi.fn(),
 }));
+vi.mock('../services/seoRebuildService', () => ({ triggerSeoRebuild: mocks.triggerSeoRebuild }));
 
 class RenderErrorBoundary extends React.Component<React.PropsWithChildren, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
@@ -226,6 +228,7 @@ describe('AdminDashboard mounted render regression', () => {
     mocks.sendDeveloperRightsDecisionEmail.mockResolvedValue({ sent: true, emailStatus: 'sent' });
     mocks.previewSupportTicketReply.mockResolvedValue({ subject: 'Re: Support request', bodyText: 'Thank you for contacting PlayForge Hub.' });
     mocks.sendSupportTicketReply.mockResolvedValue({ recipientEmail: 'contact@example.com' });
+    mocks.triggerSeoRebuild.mockResolvedValue({ triggered: false, reason: 'DEPLOY_HOOK_NOT_CONFIGURED' });
   });
 
   afterEach(() => {
@@ -275,6 +278,19 @@ describe('AdminDashboard mounted render regression', () => {
     expect(await screen.findByRole('heading', { name: 'Web Arcade catalog' })).toBeTruthy();
     expect(mocks.countNewFeaturedPromotionRequestsForAdmin).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Featured Games/ })).toBeNull();
+  });
+
+  it('offers the manual SEO rebuild from Site Settings and reports configured or missing-hook results', async () => {
+    renderDashboard('settings');
+    const rebuild = await screen.findByRole('button', { name: 'Rebuild SEO Pages Now' });
+    fireEvent.click(rebuild);
+    await waitFor(() => expect(mocks.triggerSeoRebuild).toHaveBeenCalledWith({ reason: 'manual', force: true }));
+    const hookSetting = ['VERCEL', 'DEPLOY', 'HOOK', 'URL'].join('_');
+    expect(mocks.showToast).toHaveBeenCalledWith(expect.stringContaining(`${hookSetting} is not configured`), 'error');
+
+    mocks.triggerSeoRebuild.mockResolvedValueOnce({ triggered: true, jobId: 'vercel-job' });
+    fireEvent.click(rebuild);
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith('Rebuild request sent to Vercel.', 'success'));
   });
 
   it('shows Developer Games beside Game Submissions only for catalog managers', async () => {

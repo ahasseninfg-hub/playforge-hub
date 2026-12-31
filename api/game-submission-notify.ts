@@ -144,6 +144,18 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const OUTREACH_EMAIL_PATTERN = /^[^\s@,;\r\n]+@[^\s@,;\r\n]+\.[^\s@,;\r\n]+$/;
 const OUTREACH_TEMPLATES = ['spotlight_invite', 'promotion_followup', 'developer_update', 'custom'];
 const OUTREACH_TONES = ['friendly_professional', 'concise_direct', 'collaboration_pitch'];
+const SEO_REBUILD_COOLDOWN_MS = 120_000;
+const SEO_REBUILD_REASONS = [
+  'submission-approved',
+  'developer-game-saved',
+  'developer-game-visibility',
+  'web-game-saved',
+  'web-game-visibility',
+  'web-game-deleted',
+  'manual',
+] as const;
+let lastSeoRebuildTriggeredAt = 0;
+let seoRebuildInFlight = false;
 
 function cleanEmailHeader(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -179,6 +191,141 @@ async function checkDeveloperEmailAccess(
   });
   const owner = ownerResponse.ok && await ownerResponse.json() === true;
   return { allowed: true, owner, unavailable: false };
+}
+
+async function checkSeoRebuildAccess(
+  base: string,
+  publicKey: string,
+  accessToken: string,
+  force: boolean,
+): Promise<'allowed' | 'forbidden' | 'unavailable'> {
+  const headers = { apikey: publicKey, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json', Accept: 'application/json' };
+  let ownerResponse: Response;
+  try {
+    ownerResponse = await fetchWithTimeout(`${base}/rest/v1/rpc/is_platform_owner`, {
+      method: 'POST', headers, body: JSON.stringify({}),
+    });
+  } catch {
+    return 'unavailable';
+  }
+  if (!ownerResponse.ok) return 'unavailable';
+  let owner: unknown;
+  try { owner = await ownerResponse.json(); } catch { return 'unavailable'; }
+  if (owner === true) return 'allowed';
+  if (owner !== false) return 'unavailable';
+
+  const scopes = force
+    ? ['manage_settings']
+    : ['manage_game_submissions', 'manage_web_games', 'manage_pc_games', 'manage_mobile_games'];
+  let scopeCheckUnavailable = false;
+  for (const requiredScope of scopes) {
+    try {
+      const scopeResponse = await fetchWithTimeout(`${base}/rest/v1/rpc/has_admin_scope`, {
+        method: 'POST', headers, body: JSON.stringify({ required_scope: requiredScope }),
+      });
+      if (!scopeResponse.ok) {
+        scopeCheckUnavailable = true;
+        continue;
+      }
+      const allowed: unknown = await scopeResponse.json();
+      if (allowed === true) return 'allowed';
+      if (allowed !== false) scopeCheckUnavailable = true;
+    } catch {
+      scopeCheckUnavailable = true;
+    }
+  }
+  return scopeCheckUnavailable ? 'unavailable' : 'forbidden';
+}
+
+async function handleSeoRebuildTrigger(
+  base: string,
+  publicKey: string,
+  accessToken: string,
+  body: JsonRecord,
+  response: NotifyResponse,
+): Promise<void> {
+  const reason = body.reason;
+  const force = body.force === true;
+  if (body.force !== undefined && typeof body.force !== 'boolean') {
+    respond(response, 400, { ok: false, error: 'INVALID_DEPLOY_HOOK_REQUEST' });
+    return;
+  }
+  if (typeof reason !== 'string' || !(SEO_REBUILD_REASONS as readonly string[]).includes(reason)
+    || (force && reason !== 'manual') || (reason === 'manual' && !force)) {
+    respond(response, 400, { ok: false, error: 'INVALID_DEPLOY_HOOK_REQUEST' });
+    return;
+  }
+
+  const access = await checkSeoRebuildAccess(base, publicKey, accessToken, force);
+  if (access === 'unavailable') {
+    respond(response, 503, { ok: false, error: 'ADMIN_AUTHORIZATION_UNAVAILABLE' });
+    return;
+  }
+  if (access === 'forbidden') {
+    respond(response, 403, { ok: false, error: 'ADMIN_SCOPE_REQUIRED' });
+    return;
+  }
+
+  const hookValue = env('VERCEL_DEPLOY_HOOK_URL');
+  if (!hookValue) {
+    respond(response, 200, { ok: true, triggered: false, reason: 'DEPLOY_HOOK_NOT_CONFIGURED' });
+    return;
+  }
+  let hookUrl: URL;
+  try {
+    hookUrl = new URL(hookValue);
+  } catch {
+    respond(response, 500, { ok: false, error: 'DEPLOY_HOOK_URL_INVALID' });
+    return;
+  }
+  if (hookUrl.protocol !== 'https:' || hookUrl.hostname !== 'api.vercel.com'
+    || !hookUrl.pathname.startsWith('/v1/integrations/deploy/')
+    || hookUrl.username || hookUrl.password || hookUrl.port || hookUrl.search || hookUrl.hash) {
+    respond(response, 500, { ok: false, error: 'DEPLOY_HOOK_URL_INVALID' });
+    return;
+  }
+
+  const now = Date.now();
+  const elapsed = now - lastSeoRebuildTriggeredAt;
+  if (!force && (seoRebuildInFlight || (lastSeoRebuildTriggeredAt > 0 && elapsed < SEO_REBUILD_COOLDOWN_MS))) {
+    const retryAfterSec = seoRebuildInFlight
+      ? 5
+      : Math.max(1, Math.ceil((SEO_REBUILD_COOLDOWN_MS - elapsed) / 1000));
+    respond(response, 200, { ok: true, triggered: false, reason: 'COOLDOWN_ACTIVE', retryAfterSec });
+    return;
+  }
+
+  seoRebuildInFlight = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
+    const hookResponse = await fetch(hookUrl, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      redirect: 'error',
+      signal: controller.signal,
+    });
+    if (!hookResponse.ok) {
+      respond(response, 502, { ok: false, triggered: false, error: 'VERCEL_DEPLOY_HOOK_FAILED', upstreamStatus: hookResponse.status });
+      return;
+    }
+    let payload: unknown = null;
+    try { payload = await hookResponse.json(); } catch { /* Vercel may return an empty success body. */ }
+    const job = isRecord(payload) && isRecord(payload.job) ? payload.job : isRecord(payload) ? payload : {};
+    const jobId = typeof job.id === 'string' && /^[A-Za-z0-9._-]{1,200}$/.test(job.id) ? job.id : undefined;
+    lastSeoRebuildTriggeredAt = Date.now();
+    respond(response, 200, { ok: true, triggered: true, ...(jobId ? { jobId } : {}) });
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === 'AbortError';
+    respond(response, timedOut ? 504 : 502, {
+      ok: false,
+      triggered: false,
+      error: timedOut ? 'DEPLOY_HOOK_TIMEOUT' : 'DEPLOY_HOOK_REQUEST_FAILED',
+    });
+  } finally {
+    clearTimeout(timeout);
+    seoRebuildInFlight = false;
+  }
 }
 
 async function writeDeveloperEmailLog(
@@ -1496,6 +1643,7 @@ export default async function handler(request: NotifyRequest, response: NotifyRe
   const decision = body.decision;
   const notificationAction = body.action === 'featured_game_added' || body.action === 'featured_game_preview';
   const submissionEmailAction = body.action === 'submission_email_send' || body.action === 'submission_email_preview';
+  const seoRebuildAction = body.mode === 'seo_rebuild_trigger';
   const adminOutreachAction = body.mode === 'admin_outreach';
   const polishEmailDraftAction = body.mode === 'polish_email_draft';
   const promotionDecisionAction = body.mode === 'promotion_decision_notify';
@@ -1505,7 +1653,7 @@ export default async function handler(request: NotifyRequest, response: NotifyRe
     respond(response, 400, { error: 'INVALID_SUPPORT_REPLY_REQUEST' });
     return;
   }
-  if (!supportTicketReplyAction && !adminOutreachAction && !polishEmailDraftAction && !promotionDecisionAction && (isDeveloperRightsDecision
+  if (!supportTicketReplyAction && !seoRebuildAction && !adminOutreachAction && !polishEmailDraftAction && !promotionDecisionAction && (isDeveloperRightsDecision
     ? !/^[0-9a-f-]{36}$/i.test(supportTicketId) || !['claim', 'remove', 'reject'].includes(String(decision))
     : !/^[0-9a-f-]{36}$/i.test(submissionId))) {
     respond(response, 400, { error: 'INVALID_REQUEST' });
@@ -1530,6 +1678,11 @@ export default async function handler(request: NotifyRequest, response: NotifyRe
 
     if (adminOutreachAction) {
       await handleAdminDeveloperOutreach(supabase, serviceKey, publicKey, tokenMatch[1], user.id, body, response);
+      return;
+    }
+
+    if (seoRebuildAction) {
+      await handleSeoRebuildTrigger(supabase, publicKey, tokenMatch[1], body, response);
       return;
     }
 

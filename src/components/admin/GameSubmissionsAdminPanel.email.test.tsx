@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   send: vi.fn(),
   saveManagedGame: vi.fn(),
   audit: vi.fn(),
+  triggerSeoRebuild: vi.fn(),
 }));
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'admin-id' } }) }));
@@ -37,6 +38,7 @@ vi.mock('../../services/dataProvider', () => ({ dataProvider: {
   saveManagedGame: mocks.saveManagedGame,
 } }));
 vi.mock('../../services/adminAuditService', () => ({ logAdminActivity: mocks.audit }));
+vi.mock('../../services/seoRebuildService', () => ({ triggerSeoRebuild: mocks.triggerSeoRebuild }));
 vi.mock('../../utils/gameSubmission', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/gameSubmission')>();
   return { ...actual, validateGameSubmission: vi.fn(() => null) };
@@ -119,6 +121,7 @@ describe('Game Submissions email composer', () => {
       bodyAfterNote: '\nRegards.', editableNote: 'Please use the official link.', aiPolished: true, fallbackUsed: false,
     });
     mocks.send.mockResolvedValue({ emailSent: true, emailStatus: 'sent', aiPolished: true });
+    mocks.triggerSeoRebuild.mockResolvedValue({ triggered: false, reason: 'DEPLOY_HOOK_NOT_CONFIGURED' });
   });
 
   afterEach(() => {
@@ -140,6 +143,7 @@ describe('Game Submissions email composer', () => {
     expect(screen.getByText('0 / 500')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: en.adminSubmissionEmail.approve }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(pendingSubmission.id, expect.objectContaining({ status: 'approved' })));
+    await waitFor(() => expect(mocks.triggerSeoRebuild).toHaveBeenCalledWith({ reason: 'submission-approved' }));
     await waitFor(() => expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({
       submissionId: pendingSubmission.id, platform: 'web', decision: 'approved', language: 'en', skipEmail: false,
     })));

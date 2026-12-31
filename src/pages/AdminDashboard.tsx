@@ -82,6 +82,7 @@ import { isSafeDeveloperRightsGamePageUrl, parseDeveloperRightsTicket } from '..
 import { useGameHeroPlacements } from '../hooks/useGameHeroPlacements';
 import { getGameHeroPlacement, type HeroCatalogGame } from '../utils/gameHeroPlacements';
 import { setGameHeroPlacement } from '../services/gameHeroPlacementService';
+import { triggerSeoRebuild } from '../services/seoRebuildService';
 import { normalizeUnifiedCategory, preserveLegacyGenreAsTag } from '../utils/unifiedCategories';
 import { UnifiedCategorySelect } from '../components/UnifiedCategorySelect';
 
@@ -245,6 +246,7 @@ export const AdminDashboard: React.FC = () => {
   const [gameDetails, setGameDetails] = useState<OptionalGameDetails>(emptyOptionalGameDetails);
   const [editingEntry, setEditingEntry] = useState<AdminCatalogGame | null>(null);
   const [saving, setSaving] = useState(false);
+  const [seoRebuildBusy, setSeoRebuildBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadingScreenshots, setUploadingScreenshots] = useState(false);
   const [compression, setCompression] = useState<CompressionStats | null>(null);
@@ -689,6 +691,11 @@ export const AdminDashboard: React.FC = () => {
         },
         editingEntry ? 'edit' : 'add'
       );
+      if (form.catalog === 'web_arcade') {
+        void triggerSeoRebuild({ reason: 'web-game-saved' }).then((result) => {
+          if (result.triggered) showToast(txt('تمت جدولة تحديث صفحات SEO وخريطة الموقع تلقائياً (خلال دقيقة).', 'Static SEO pages & sitemap rebuild queued (~1 min).'), 'info');
+        });
+      }
       const placementsToSync: Array<{ placement: 'homepage' | 'section'; allowed: boolean; previous: boolean; next: boolean }> = [
         { placement: 'homepage', allowed: canManageHomepageHero, previous: previousHomepage, next: homepageHeroEnabled },
         { placement: 'section', allowed: canManageSectionHero, previous: previousSection, next: sectionHeroEnabled },
@@ -826,6 +833,11 @@ export const AdminDashboard: React.FC = () => {
     try {
       if (isBuiltin) {
         await dataProvider.saveManagedGame({ ...game, hidden: !game.hidden }, 'edit');
+        if (game.catalog === 'web_arcade') {
+          void triggerSeoRebuild({ reason: 'web-game-visibility' }).then((result) => {
+            if (result.triggered) showToast(txt('تمت جدولة تحديث صفحات SEO وخريطة الموقع تلقائياً (خلال دقيقة).', 'Static SEO pages & sitemap rebuild queued (~1 min).'), 'info');
+          });
+        }
         void logAdminActivity({ section: game.catalog === 'web_arcade' ? 'web_games' : 'pc_games', action: game.hidden ? 'unhide' : 'hide', targetId: game.id ?? game.slug, targetTitle: game.title_en });
         await refreshGames();
         showToast(
@@ -834,6 +846,11 @@ export const AdminDashboard: React.FC = () => {
         );
       } else {
         const result = await dataProvider.deleteManagedGame(game);
+        if (game.catalog === 'web_arcade') {
+          void triggerSeoRebuild({ reason: 'web-game-deleted' }).then((rebuild) => {
+            if (rebuild.triggered) showToast(txt('تمت جدولة تحديث صفحات SEO وخريطة الموقع تلقائياً (خلال دقيقة).', 'Static SEO pages & sitemap rebuild queued (~1 min).'), 'info');
+          });
+        }
         void logAdminActivity({ section: game.catalog === 'web_arcade' ? 'web_games' : 'pc_games', action: 'delete', targetId: game.id ?? game.slug, targetTitle: game.title_en });
         await refreshGames();
         if (editingEntry?.game.id === game.id) resetForm();
@@ -852,6 +869,11 @@ export const AdminDashboard: React.FC = () => {
   const toggleGameVisibility = async (entry: AdminCatalogGame) => {
     try {
       await dataProvider.saveManagedGame({ ...entry.game, hidden: !entry.game.hidden }, 'edit');
+      if (entry.game.catalog === 'web_arcade') {
+        void triggerSeoRebuild({ reason: 'web-game-visibility' }).then((result) => {
+          if (result.triggered) showToast(txt('تمت جدولة تحديث صفحات SEO وخريطة الموقع تلقائياً (خلال دقيقة).', 'Static SEO pages & sitemap rebuild queued (~1 min).'), 'info');
+        });
+      }
       void logAdminActivity({ section: entry.game.catalog === 'web_arcade' ? 'web_games' : 'pc_games', action: entry.game.hidden ? 'unhide' : 'hide', targetId: entry.game.id ?? entry.game.slug, targetTitle: entry.game.title_en });
       await refreshGames();
       showToast(
@@ -910,6 +932,21 @@ export const AdminDashboard: React.FC = () => {
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not save site settings.', 'error');
     }
+  };
+
+  const rebuildSeoPagesNow = async () => {
+    setSeoRebuildBusy(true);
+    const result = await triggerSeoRebuild({ reason: 'manual', force: true });
+    if (result.triggered) {
+      showToast(txt('تم إرسال طلب التحديث إلى Vercel.', 'Rebuild request sent to Vercel.'), 'success');
+    } else if (result.reason === 'DEPLOY_HOOK_NOT_CONFIGURED') {
+      const hookSetting = ['VERCEL', 'DEPLOY', 'HOOK', 'URL'].join(String.fromCharCode(95));
+      showToast(txt(`متغيّر ${hookSetting} غير مضاف بعد في إعدادات Vercel.`, `${hookSetting} is not configured in Vercel yet.`), 'error');
+    } else {
+      const detail = result.reason ? ` (${result.reason}${result.httpStatus ? ` · HTTP ${result.httpStatus}` : ''})` : '';
+      showToast(`${txt('تعذر إرسال طلب إعادة البناء.', 'Could not request the rebuild.')}${detail}`, 'error');
+    }
+    setSeoRebuildBusy(false);
   };
 
   const addAdmin = async (event: React.FormEvent) => {
@@ -1613,6 +1650,10 @@ export const AdminDashboard: React.FC = () => {
               className="mt-1 min-h-11 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-left text-base sm:text-sm"
             />
           </label>}
+          {(isOwner || canManageSettings) && <button type="button" onClick={() => void rebuildSeoPagesNow()} disabled={seoRebuildBusy} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent)] disabled:opacity-60">
+            <Settings className={`h-4 w-4 ${seoRebuildBusy ? 'animate-spin' : ''}`} />
+            {txt('تحديث صفحات SEO الآن', 'Rebuild SEO Pages Now')}
+          </button>}
           <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)]"><Save className="h-4 w-4" />{txt('حفظ الإعدادات', 'Save settings')}</button>
         </form>
       )}

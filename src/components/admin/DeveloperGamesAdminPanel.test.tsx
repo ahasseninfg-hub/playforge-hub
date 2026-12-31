@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   getSubmissionRoute: vi.fn(),
   submitGameSubmission: vi.fn(),
   updateGameSubmission: vi.fn(),
+  triggerSeoRebuild: vi.fn(),
 }));
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'admin-user' } }) }));
@@ -29,6 +30,7 @@ vi.mock('../../services/gameSubmissionService', () => ({
   submitGameSubmission: mocks.submitGameSubmission,
   updateGameSubmission: mocks.updateGameSubmission,
 }));
+vi.mock('../../services/seoRebuildService', () => ({ triggerSeoRebuild: mocks.triggerSeoRebuild }));
 vi.mock('../../hooks/useGameHeroPlacements', () => ({ useGameHeroPlacements: () => ({ placements: [] }) }));
 vi.mock('../AdminCoverImageField', () => ({
   AdminCoverImageField: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => <label>Cover URL<input aria-label="Cover URL" value={value} onChange={(event) => onChange(event.target.value)} /></label>,
@@ -125,6 +127,7 @@ describe('DeveloperGamesAdminPanel', () => {
       } as GameSubmission,
     }));
     mocks.updateGameSubmission.mockResolvedValue(undefined);
+    mocks.triggerSeoRebuild.mockResolvedValue({ triggered: false, reason: 'DEPLOY_HOOK_NOT_CONFIGURED' });
   });
 
   afterEach(() => {
@@ -160,7 +163,16 @@ describe('DeveloperGamesAdminPanel', () => {
     expect(savedGame.slug).toBe('developer-game');
     expect(savedGame.payload).toMatchObject({ developerSubmissionId: 'submission-1', customField: 'keep' });
     expect(mocks.updateGameSubmission).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.triggerSeoRebuild).toHaveBeenCalledWith({ reason: 'developer-game-saved' }));
     expect(showToast).toHaveBeenCalledWith('Developer game updated.', 'success');
+  });
+
+  it('queues an SEO rebuild only after the developer-game visibility save succeeds', async () => {
+    renderPanel();
+    await screen.findByText('Developer Web Game');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Developer Web Game' }));
+    await waitFor(() => expect(mocks.saveManagedGame).toHaveBeenCalledWith(expect.objectContaining({ hidden: true }), 'edit'));
+    await waitFor(() => expect(mocks.triggerSeoRebuild).toHaveBeenCalledWith({ reason: 'developer-game-visibility' }));
   });
 
   it('archives only after confirmation and preserves the submission-linked game record', async () => {
@@ -210,6 +222,7 @@ describe('DeveloperGamesAdminPanel', () => {
       published_route: '/game/new-web-game',
     }));
     await waitFor(() => expect(mocks.saveManagedGame).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.triggerSeoRebuild).toHaveBeenCalledWith({ reason: 'developer-game-saved' }));
     expect(mocks.saveManagedGame).toHaveBeenCalledWith(expect.objectContaining({
       slug: 'new-web-game',
       catalog: 'web_arcade',

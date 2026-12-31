@@ -16,6 +16,7 @@ import { gameFromSubmission } from '../../utils/gameSubmissionPublish';
 import { emptyOptionalGameDetails, optionalDetailsToMetadata, readOptionalGameDetails, type OptionalGameDetails } from '../../utils/gameDetails';
 import { getSubmissionRoute, listGameSubmissionsForReview, listSubmissionReferralSourcesForAdmin, updateGameSubmission } from '../../services/gameSubmissionService';
 import { previewGameSubmissionEmail, sendGameSubmissionEmail } from '../../services/featuredDeveloperGamesService';
+import { triggerSeoRebuild } from '../../services/seoRebuildService';
 import { formatGameSubmissionError, getPendingCountAfterReview } from '../../utils/gameSubmissionErrors';
 import { normalizeUnifiedCategory, preserveLegacyGenreAsTag } from '../../utils/unifiedCategories';
 import { UnifiedCategorySelect } from '../UnifiedCategorySelect';
@@ -319,6 +320,11 @@ export const GameSubmissionsAdminPanel: React.FC<{
         published_game_id: publishedId,
         published_route: publishedRoute,
       });
+      if (decision === 'approved') {
+        void triggerSeoRebuild({ reason: 'submission-approved' }).then((result) => {
+          if (result.triggered) showToast(text('تمت جدولة تحديث صفحات SEO وخريطة الموقع تلقائياً (خلال دقيقة).', 'Static SEO pages & sitemap rebuild queued (~1 min).'), 'info');
+        });
+      }
       const updatedWithReferral = {
         ...updated,
         referral_source: item.referral_source ?? null,

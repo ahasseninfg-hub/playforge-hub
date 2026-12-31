@@ -63,6 +63,8 @@ function configureFetch(options: {
   geminiNote?: string;
   submissionEmailRecord?: Record<string, unknown>;
   promotionRequest?: Record<string, unknown>;
+  deployHookStatus?: number;
+  deployHookThrow?: boolean;
 } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const rows = [{
@@ -139,6 +141,10 @@ function configureFetch(options: {
     if (url === 'https://api.resend.com/emails') {
       if (options.resendThrow) throw new Error('simulated provider network failure');
       return Response.json({ id: 'email-id' }, { status: options.resendStatus ?? 200 });
+    }
+    if (url.startsWith('https://api.vercel.com/v1/integrations/deploy/')) {
+      if (options.deployHookThrow) throw new DOMException('Aborted', 'AbortError');
+      return Response.json({ job: { id: 'deployment-job-123', state: 'PENDING' } }, { status: options.deployHookStatus ?? 200 });
     }
     return Response.json({});
   });
@@ -254,6 +260,89 @@ describe('game-submission-notify handler', () => {
     await handler({ ...request, headers: {} }, writer.response);
     expect(writer.getStatus()).toBe(401);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('safely skips the SEO deploy trigger when VERCEL_DEPLOY_HOOK_URL is not configured', async () => {
+    configureFetch();
+    const writer = responseWriter();
+    await handler({ ...request, body: { mode: 'seo_rebuild_trigger', reason: 'web-game-saved', force: false } }, writer.response);
+    expect(writer.getStatus()).toBe(200);
+    expect(writer.getBody()).toEqual({ ok: true, triggered: false, reason: 'DEPLOY_HOOK_NOT_CONFIGURED' });
+  });
+
+  it('accepts deploy-trigger requests only through POST', async () => {
+    configureFetch();
+    const writer = responseWriter();
+    await handler({ ...request, method: 'GET', body: { mode: 'seo_rebuild_trigger', reason: 'web-game-saved' } }, writer.response);
+    expect(writer.getStatus()).toBe(405);
+    expect(writer.getBody()).toEqual({ error: 'METHOD_NOT_ALLOWED' });
+  });
+
+  it('requires an authenticated admin scope for an SEO deploy trigger', async () => {
+    configureFetch({ scope: false });
+    const writer = responseWriter();
+    await handler({ ...request, headers: {}, body: { mode: 'seo_rebuild_trigger', reason: 'web-game-saved' } }, writer.response);
+    expect(writer.getStatus()).toBe(401);
+
+    const denied = responseWriter();
+    await handler({ ...request, body: { mode: 'seo_rebuild_trigger', reason: 'web-game-saved' } }, denied.response);
+    expect(denied.getStatus()).toBe(403);
+    expect(denied.getBody()).toMatchObject({ error: 'ADMIN_SCOPE_REQUIRED' });
+  });
+
+  it('rejects a non-Vercel deploy hook URL without echoing its secret value', async () => {
+    const secretUrl = 'https://attacker.example/v1/integrations/deploy/private-token';
+    vi.stubEnv('VERCEL_DEPLOY_HOOK_URL', secretUrl);
+    const { calls } = configureFetch();
+    const writer = responseWriter();
+    await handler({ ...request, body: { mode: 'seo_rebuild_trigger', reason: 'web-game-saved' } }, writer.response);
+    expect(writer.getStatus()).toBe(500);
+    expect(writer.getBody()).toEqual({ ok: false, error: 'DEPLOY_HOOK_URL_INVALID' });
+    expect(JSON.stringify(writer.getBody())).not.toContain(secretUrl);
+    expect(calls.some((call) => call.url === secretUrl)).toBe(false);
+  });
+
+  it('returns sanitized deploy-hook failure and timeout responses', async () => {
+    const hookUrl = 'https://api.vercel.com/v1/integrations/deploy/project-id/private-hook-token';
+    vi.stubEnv('VERCEL_DEPLOY_HOOK_URL', hookUrl);
+    configureFetch({ deployHookStatus: 503 });
+    const failed = responseWriter();
+    await handler({ ...request, body: { mode: 'seo_rebuild_trigger', reason: 'web-game-saved' } }, failed.response);
+    expect(failed.getStatus()).toBe(502);
+    expect(failed.getBody()).toEqual({ ok: false, triggered: false, error: 'VERCEL_DEPLOY_HOOK_FAILED', upstreamStatus: 503 });
+    expect(JSON.stringify(failed.getBody())).not.toContain(hookUrl);
+
+    configureFetch({ deployHookThrow: true });
+    const timedOut = responseWriter();
+    await handler({ ...request, body: { mode: 'seo_rebuild_trigger', reason: 'web-game-saved' } }, timedOut.response);
+    expect(timedOut.getStatus()).toBe(504);
+    expect(timedOut.getBody()).toEqual({ ok: false, triggered: false, error: 'DEPLOY_HOOK_TIMEOUT' });
+  });
+
+  it('triggers an allowlisted Vercel hook, cools down automatic repeats, and permits an authorized forced manual rebuild', async () => {
+    const hookUrl = 'https://api.vercel.com/v1/integrations/deploy/project-id/private-hook-token';
+    vi.stubEnv('VERCEL_DEPLOY_HOOK_URL', hookUrl);
+    const { calls } = configureFetch();
+    const autoRequest = { ...request, body: { mode: 'seo_rebuild_trigger', reason: 'web-game-saved', force: false } };
+    const first = responseWriter();
+    await handler(autoRequest, first.response);
+    expect(first.getStatus()).toBe(200);
+    expect(first.getBody()).toEqual({ ok: true, triggered: true, jobId: 'deployment-job-123' });
+    const hookCall = calls.find((call) => call.url === hookUrl);
+    expect(hookCall?.init?.method).toBe('POST');
+    expect(hookCall?.init?.redirect).toBe('error');
+    expect((hookCall?.init?.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(JSON.stringify(first.getBody())).not.toContain(hookUrl);
+
+    const repeated = responseWriter();
+    await handler(autoRequest, repeated.response);
+    expect(repeated.getBody()).toMatchObject({ ok: true, triggered: false, reason: 'COOLDOWN_ACTIVE', retryAfterSec: 120 });
+    expect(calls.filter((call) => call.url === hookUrl)).toHaveLength(1);
+
+    const forced = responseWriter();
+    await handler({ ...request, body: { mode: 'seo_rebuild_trigger', reason: 'manual', force: true } }, forced.response);
+    expect(forced.getBody()).toMatchObject({ ok: true, triggered: true, jobId: 'deployment-job-123' });
+    expect(calls.filter((call) => call.url === hookUrl)).toHaveLength(2);
   });
 
   it('safely skips email when optional Resend credentials are absent', async () => {

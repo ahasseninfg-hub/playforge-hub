@@ -24,6 +24,7 @@ import { validateMobileGameLinks } from '../../utils/mobileGameAdmin';
 import { managedMobileGameToMetadata } from '../../utils/mobileGameAdmin';
 import { OFFICIAL_STORE_PLATFORMS, normalizeOfficialStoreLinks, validateOfficialStoreLinks } from '../../utils/pcGameCatalog';
 import { getSubmissionContactEmail, getSubmissionRoute, submitGameSubmission, updateGameSubmission } from '../../services/gameSubmissionService';
+import { triggerSeoRebuild } from '../../services/seoRebuildService';
 
 type DeveloperPlatform = GameSubmissionPlatform;
 type PlatformFilter = 'all' | DeveloperPlatform | 'hidden';
@@ -192,6 +193,11 @@ export const DeveloperGamesAdminPanel: React.FC<{
   const [searchParams, setSearchParams] = useSearchParams();
   const { placements } = useGameHeroPlacements();
   const text = useCallback((ar: string, en: string) => isArabic ? ar : en, [isArabic]);
+  const queueSeoRebuild = (reason: 'developer-game-saved' | 'developer-game-visibility') => {
+    void triggerSeoRebuild({ reason }).then((result) => {
+      if (result.triggered) showToast(text('تمت جدولة تحديث صفحات SEO وخريطة الموقع تلقائياً (خلال دقيقة).', 'Static SEO pages & sitemap rebuild queued (~1 min).'), 'info');
+    });
+  };
   const defaultAddPlatform = (['web', 'mobile', 'pc'] as const).find((platform) => platformAccess[platform].canAdd)
     ?? (['web', 'mobile', 'pc'] as const).find((platform) => platformAccess[platform].canEdit)
     ?? 'web';
@@ -515,9 +521,11 @@ export const DeveloperGamesAdminPanel: React.FC<{
       const record = getPreparedGame(editing?.submission.id);
       if (editing) {
         await dataProvider.saveManagedGame(record, record.id ? 'edit' : 'add');
+        queueSeoRebuild('developer-game-saved');
         showToast(text('تم تحديث لعبة المطور.', 'Developer game updated.'), 'success');
       } else {
         await createSubmission({ ...record, slug: cleanSlug });
+        queueSeoRebuild('developer-game-saved');
         showToast(text('تم إنشاء اللعبة ونشرها في ألعاب المطورين.', 'Developer game created and published.'), 'success');
       }
       await refresh();
@@ -537,6 +545,7 @@ export const DeveloperGamesAdminPanel: React.FC<{
     try {
       const record = { ...entry.game, hidden };
       await dataProvider.saveManagedGame(record, record.id ? 'edit' : 'add');
+      queueSeoRebuild('developer-game-visibility');
       showToast(hidden
         ? text('تم إخفاء لعبة المطور دون حذف بياناتها.', 'Developer game hidden; its data was preserved.')
         : text('تم إظهار لعبة المطور.', 'Developer game is visible again.'), 'success');
