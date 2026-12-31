@@ -179,8 +179,9 @@ export const PcGameDetailPage: React.FC = () => {
       title: game ? `${isArabic ? game.titleAr : game.titleEn} — PlayForge Hub` : metadata.title,
       description: game ? (isArabic ? game.summaryAr : game.summaryEn) || metadata.description : metadata.description,
       image: game?.coverUrl,
+      robots: loading ? 'index, follow' : game ? 'index, follow' : 'noindex, nofollow',
     });
-  }, [game, isArabic, lang, slug]);
+  }, [game, isArabic, lang, loading, slug]);
 
   useEffect(() => {
     let active = true;

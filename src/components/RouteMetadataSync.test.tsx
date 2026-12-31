@@ -34,4 +34,16 @@ describe('RouteMetadataSync', () => {
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(expectedCanonical);
     expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe(expectedCanonical);
   });
+
+  it.each(['/admin', '/forge-admin', '/auth', '/profile/saved', '/play/community-game'])('marks private or non-indexable routes as noindex (%s)', (entry) => {
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <LanguageProvider>
+          <RouteMetadataSync />
+        </LanguageProvider>
+      </MemoryRouter>,
+    );
+
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex, nofollow');
+  });
 });

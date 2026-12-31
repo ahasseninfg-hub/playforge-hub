@@ -35,6 +35,7 @@ import { DeveloperRightsNotice } from '../components/DeveloperRightsNotice';
 import { DeveloperGameRankNotice } from '../components/DeveloperGameRankNotice';
 import { getUnifiedCategoryLabel } from '../utils/unifiedCategories';
 import { useAuth } from '../contexts/AuthContext';
+import { createWebGameSeoMetadata } from '../utils/webGameSeo';
 
 function fromPublishedWebGame(game: DeveloperPublishedGame, slug: string, route: string): ExternalGame | null {
   if (game.platform !== 'web' || game.published_route !== route || !/^\/game\/[A-Za-z0-9_%.-]+$/.test(route)) {
@@ -106,21 +107,22 @@ export const ExternalGameDetailPage: React.FC = () => {
 
   useEffect(() => {
     const path = `/game/${encodeURIComponent(slug ?? '')}`;
-    const defaultMetadata = getDefaultSeoMetadata(lang);
-    const title = externalGame
-      ? `${lang === 'ar' ? externalGame.title_ar : externalGame.title_en} — PlayForge Hub`
-      : `${slug || (lang === 'ar' ? 'لعبة' : 'Game')} — PlayForge Hub`;
-    const description = externalGame
-      ? lang === 'ar' ? externalGame.summary_ar : externalGame.summary_en
-      : defaultMetadata.description;
+    if (!externalGame) {
+      updatePageMetadata({
+        path,
+        lang,
+        ...getDefaultSeoMetadata(lang, path),
+        robots: loading ? 'index, follow' : 'noindex, nofollow',
+      });
+      return;
+    }
+    const metadata = createWebGameSeoMetadata(externalGame, lang);
     updatePageMetadata({
       path,
       lang,
-      title,
-      description,
-      image: externalGame?.cover_url,
+      ...metadata,
     });
-  }, [slug, externalGame, lang]);
+  }, [slug, externalGame, lang, loading]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });

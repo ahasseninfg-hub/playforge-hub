@@ -170,51 +170,61 @@
     },
     {
       "source": "/play/:slug",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/play/:slug&slug=:slug"
     },
     {
+      "source": "/game/:slug",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/game/:slug&slug=:slug"
+    },
+    {
+      "source": "/web-arcade",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "destination": "/api/og-meta?route=/web-arcade"
+    },
+    {
       "source": "/pc-game/:slug",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/pc-game/:slug&slug=:slug"
     },
     {
       "source": "/pc-games",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/pc-games"
     },
     {
       "source": "/mobile-games",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/mobile-games"
     },
     {
       "source": "/mobile-games/:slug",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/mobile-games/:slug&slug=:slug"
     },
     {
       "source": "/daily-trivia",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/daily-trivia"
     },
     {
       "source": "/free-games",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/free-games"
     },
     {
       "source": "/developer-games",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/developer-games"
     },
     {
       "source": "/submit-game",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(Googlebot|Google-InspectionTool|GoogleOther|WhatsApp|Discordbot|Twitterbot|facebookexternalhit|Facebot|TelegramBot|Slackbot|LinkedInBot|Embedly|SkypeUriPreview).*" }],
       "destination": "/api/og-meta?route=/submit-game"
     },
     {
-      "source": "/:path((?!api/|robots\\.txt$|sitemap\\.xml$).*)",
+      "source": "/:path((?!api/|robots\\.txt$|sitemap\\.xml$|sitemap-base\\.xml$).*)",
       "destination": "/index.html"
     }
   ],

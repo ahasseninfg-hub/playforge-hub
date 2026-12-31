@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Users } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { GameCarouselShelf } from '../components/GameCarouselShelf';
@@ -26,6 +26,7 @@ import { CATALOG_UPDATED_EVENT, clearLiveCatalogCaches } from '../services/catal
 import { listLiveHeroCatalogGames } from '../services/heroCatalogService';
 import { heroGamesToSlides, selectHeroGames, type HeroCatalogGame } from '../utils/gameHeroPlacements';
 import { getUnifiedCategoryLabel, legacyCategoryParam, normalizeUnifiedCategory, UNIFIED_CATEGORIES, type UnifiedCategoryKey } from '../utils/unifiedCategories';
+import { CANONICAL_ORIGIN, getDefaultSeoMetadata, updatePageMetadata } from '../utils/seo';
 
 interface ExplorePageProps {
   showHero?: boolean;
@@ -47,6 +48,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
   const { settings: siteSettings } = useSiteSettings();
   const { favoriteIds } = useFavorites();
   const savedGames = useSavedGames();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [externalGames, setExternalGames] = useState<ExternalGame[]>([]);
@@ -213,6 +215,33 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({ showHero = true }) => 
       return b.created_at.localeCompare(a.created_at);
     });
   }, [externalGames, sortBy, lang]);
+
+  useEffect(() => {
+    if (location.pathname !== '/web-arcade') return;
+    const metadata = getDefaultSeoMetadata(lang, '/web-arcade');
+    updatePageMetadata({
+      path: location.pathname,
+      lang,
+      ...metadata,
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: metadata.title,
+        description: metadata.description,
+        url: `${CANONICAL_ORIGIN}/web-arcade`,
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: externalGames.length,
+          itemListElement: sortedExternalCatalog.map((game, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            name: lang === 'ar' ? game.title_ar : game.title_en,
+            url: `${CANONICAL_ORIGIN}/game/${encodeURIComponent(game.slug)}`,
+          })),
+        },
+      },
+    });
+  }, [externalGames, lang, location.pathname, sortedExternalCatalog]);
 
   const filteredExternal = useMemo(() => {
     const baseList = search.trim() ? searchMatches.external : externalGames;

@@ -29,3 +29,4 @@ temp-*.mjs
 *.p12
 *.pfx
 .DS_Store
+public/sitemap-base.xml

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PcGameDetail } from '../types/pcGame';
@@ -41,6 +41,7 @@ vi.mock('../components/DeveloperGameRankNotice', () => ({ DeveloperGameRankNotic
 vi.mock('../utils/seo', () => ({ getDefaultSeoMetadata: () => ({ title: 'PC', description: 'PC game' }), updatePageMetadata: vi.fn() }));
 
 import { PcGameDetailPage } from './PcGameDetailPage';
+import { updatePageMetadata } from '../utils/seo';
 
 const pcGame: PcGameDetail = {
   id: 'submission-pc-1',
@@ -80,5 +81,17 @@ describe('PcGameDetailPage developer editor link', () => {
 
     const editLink = await screen.findByRole('link', { name: 'Edit in Admin' });
     expect(editLink.getAttribute('href')).toBe('/forge-admin?tab=developer-games&edit=submission-pc-1');
+  });
+
+  it('marks a missing PC game detail route noindex after loading completes', async () => {
+    mocks.getPcGameCatalog.mockResolvedValue([]);
+    vi.mocked(updatePageMetadata).mockClear();
+    render(<MemoryRouter initialEntries={['/pc-game/missing-game']}><Routes><Route path="/pc-game/:slug" element={<PcGameDetailPage />} /></Routes></MemoryRouter>);
+
+    await screen.findByRole('heading', { name: 'PC game not found' });
+    await waitFor(() => expect(updatePageMetadata).toHaveBeenLastCalledWith(expect.objectContaining({
+      path: '/pc-game/missing-game',
+      robots: 'noindex, nofollow',
+    })));
   });
 });

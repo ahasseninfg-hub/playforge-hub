@@ -51,6 +51,12 @@ describe('canonical URLs', () => {
     expect(getDefaultSeoMetadata('en', '/mobile-games/rocket-league-sideswipe').title).toContain('rocket league sideswipe');
   });
 
+  it('uses a dedicated bilingual Browser Arcade listing and safe game-slug fallback', () => {
+    expect(getDefaultSeoMetadata('en', '/web-arcade').title).toContain('Browser Arcade');
+    expect(getDefaultSeoMetadata('ar', '/web-arcade').title).toContain('صالة المتصفح');
+    expect(getDefaultSeoMetadata('en', '/game/krunker-io?source=share').title).toContain('krunker io');
+  });
+
   it('does not expose dedicated metadata for retired Daily Arcade routes', () => {
     expect(getDefaultSeoMetadata('en', '/play/retired-title').title).not.toContain('Daily Arcade');
     expect(getDefaultSeoMetadata('ar', '/play/legacy-title').title).toContain('PlayForge Hub');

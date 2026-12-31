@@ -15,7 +15,7 @@ interface RuntimeEnvironment {
 }
 
 const CANONICAL_ORIGIN = 'https://www.playforgehub.me';
-const SITEMAP_CACHE_CONTROL = 'no-store, max-age=0';
+const SITEMAP_CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400';
 const STATIC_PATHS = ['/', '/explore', '/web-arcade', '/pc-games', '/free-games', '/mobile-games', '/developer-games', '/submit-game', '/daily-trivia'];
 
 interface ManagedGameSitemapEntry {
@@ -42,11 +42,21 @@ function parseManagedGameRows(value: unknown, label: string): ManagedGameSitemap
       !('slug' in row) ||
       typeof row.catalog !== 'string' ||
       typeof row.slug !== 'string' ||
-      row.slug.trim() === ''
+      !/^[A-Za-z0-9._-]{1,120}$/.test(row.slug) ||
+      row.slug === '.' ||
+      row.slug === '..'
     ) {
       throw new Error(`Supabase returned an invalid game in ${label}.`);
     }
     if (row.catalog !== 'web_arcade' && row.catalog !== 'pc_official' && row.catalog !== 'mobile_official') return [];
+    const payload = 'payload' in row && typeof row.payload === 'object' && row.payload !== null && !Array.isArray(row.payload)
+      ? row.payload as Record<string, unknown>
+      : {};
+    const mobileGame = typeof payload.mobileGame === 'object' && payload.mobileGame !== null && !Array.isArray(payload.mobileGame)
+      ? payload.mobileGame as Record<string, unknown>
+      : {};
+    if (typeof payload.developerSubmissionId === 'string'
+      || (typeof mobileGame.id === 'string' && mobileGame.id.startsWith('submission-'))) return [];
     return [{ catalog: row.catalog, slug: row.slug }];
   });
 }
@@ -63,16 +73,17 @@ function escapeXml(value: string): string {
 function catalogSlugs(value: unknown): string[] {
   if (!Array.isArray(value)) throw new Error('Public catalog file has an invalid format.');
   return value.flatMap((entry: unknown) => {
-    if (typeof entry !== 'object' || entry === null || !('slug' in entry) || typeof entry.slug !== 'string' || !entry.slug.trim()) return [];
+    if (typeof entry !== 'object' || entry === null || !('slug' in entry) || typeof entry.slug !== 'string'
+      || !/^[A-Za-z0-9._-]{1,120}$/.test(entry.slug) || entry.slug === '.' || entry.slug === '..') return [];
     return 'hidden' in entry && entry.hidden === true ? [] : [entry.slug];
   });
 }
 
 async function fetchStaticCatalogPaths(): Promise<{ web: string[]; pc: string[]; mobile: string[] }> {
   const [webResponse, pcResponse, mobileResponse] = await Promise.all([
-    fetch(`${CANONICAL_ORIGIN}/data/web-games.json`, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } }),
-    fetch(`${CANONICAL_ORIGIN}/data/pc-games.json`, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } }),
-    fetch(`${CANONICAL_ORIGIN}/data/mobile-games.json`, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } }),
+    fetch(`${CANONICAL_ORIGIN}/data/web-games.json`, { signal: AbortSignal.timeout(5000), headers: { Accept: 'application/json' } }),
+    fetch(`${CANONICAL_ORIGIN}/data/pc-games.json`, { signal: AbortSignal.timeout(5000), headers: { Accept: 'application/json' } }),
+    fetch(`${CANONICAL_ORIGIN}/data/mobile-games.json`, { signal: AbortSignal.timeout(5000), headers: { Accept: 'application/json' } }),
   ]);
   if (!webResponse.ok || !pcResponse.ok || !mobileResponse.ok) throw new Error('A public catalog could not be loaded for the sitemap.');
   const [web, pc, mobile] = await Promise.all([webResponse.json(), pcResponse.json(), mobileResponse.json()]);
@@ -122,7 +133,7 @@ async function fetchDeveloperSitemapEntries(
   for (let offset = 0; ; offset += pageSize) {
     const response = await fetch(`${baseUrl}/rest/v1/developer_published_game_cards?select=published_route,profile_username`, {
       headers: { ...headers, Range: `${offset}-${offset + pageSize - 1}` },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new Error(`Developer sitemap query failed with status ${response.status}.`);
     const rows: unknown = await response.json();
@@ -133,7 +144,7 @@ async function fetchDeveloperSitemapEntries(
       const record = row as { published_route?: unknown; profile_username?: unknown };
       const publishedRoute = typeof record.published_route === 'string' ? record.published_route : '';
       const profileUsername = typeof record.profile_username === 'string' ? record.profile_username.trim().toLowerCase() : '';
-      if (!/^\/(?:game|pc-game|mobile-games)\/[A-Za-z0-9_%.-]+$/.test(publishedRoute)) continue;
+      if (!/^\/(?:game|pc-game|mobile-games)\/[A-Za-z0-9._-]+$/.test(publishedRoute)) continue;
       if (!/^[a-z0-9_]{3,128}$/.test(profileUsername)) continue;
       entries.push({ publishedRoute, profileUsername });
     }
@@ -144,7 +155,27 @@ async function fetchDeveloperSitemapEntries(
   return entries;
 }
 
-function getStaticSitemapXml(): string {
+async function getStaticSitemapXml(): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const response = await fetch(`${CANONICAL_ORIGIN}/sitemap-base.xml`, {
+      headers: { Accept: 'application/xml, text/xml;q=0.9' },
+      signal: controller.signal,
+    });
+    if (!response.ok) return renderSitemapXml(STATIC_PATHS);
+    const xml = await response.text();
+    const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+    if (xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')
+      && xml.includes('<urlset ')
+      && xml.trimEnd().endsWith('</urlset>')
+      && locations.length > 0
+      && locations.every((url) => url.startsWith(`${CANONICAL_ORIGIN}/`) && !/[?#]/.test(url))) return xml;
+  } catch {
+    // Keep an embedded minimal fallback when the packaged static snapshot is unavailable.
+  } finally {
+    clearTimeout(timeout);
+  }
   return renderSitemapXml(STATIC_PATHS);
 }
 
@@ -166,15 +197,15 @@ async function fetchManagedGames(
   };
   const baseUrl = supabaseUrl.replace(/\/+$/, '');
   const [visibleResponse, hiddenResponse] = await Promise.all([
-    fetch(`${baseUrl}/rest/v1/managed_games?select=catalog,slug&catalog=in.(web_arcade,pc_official,mobile_official)&hidden=eq.false`, {
+    fetch(`${baseUrl}/rest/v1/managed_games?select=catalog,slug,payload&catalog=in.(web_arcade,pc_official,mobile_official)&hidden=eq.false`, {
       headers,
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5000),
     }),
     fetch(`${baseUrl}/rest/v1/rpc/list_hidden_managed_game_slugs`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: '{}',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5000),
     }),
   ]);
 
@@ -215,23 +246,43 @@ export default async function handler(
     environment.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY;
 
   if (!supabaseUrl || !anonKey) {
+    const snapshot = await getStaticSitemapXml();
+    if (snapshot !== renderSitemapXml(STATIC_PATHS)) {
+      respondWithXml(response, snapshot, 'static-snapshot');
+      return;
+    }
     try {
       const catalogs = await fetchStaticCatalogPaths();
       respondWithXml(response, renderSitemapXml(buildSitemapPaths(catalogs, [], [])), 'static-catalog');
     } catch {
-      respondWithXml(response, getStaticSitemapXml(), 'static-fallback');
+      respondWithXml(response, snapshot, 'static-fallback');
     }
     return;
   }
 
+  let catalogs: { web: string[]; pc: string[]; mobile: string[] } = { web: [], pc: [], mobile: [] };
+  let hasCatalogs = false;
   try {
-    const catalogs = await fetchStaticCatalogPaths();
+    catalogs = await fetchStaticCatalogPaths();
+    hasCatalogs = true;
+  } catch (error) {
+    console.error('Bundled catalog sitemap data could not be loaded.', error);
+  }
+
+  try {
     const { visible, hidden } = await fetchManagedGames(supabaseUrl, anonKey);
     const developerEntries = await fetchDeveloperSitemapEntries(supabaseUrl, anonKey).catch(() => []);
     const paths = buildSitemapPaths(catalogs, visible, hidden, developerEntries);
     respondWithXml(response, renderSitemapXml(paths), 'supabase');
   } catch (error) {
-    console.error('Dynamic sitemap query failed; serving the static catalog fallback.', error);
-    respondWithXml(response, getStaticSitemapXml(), 'static-fallback');
+    console.error('Dynamic sitemap query failed; serving the full static sitemap snapshot fallback.', error);
+    const fallbackXml = await getStaticSitemapXml();
+    if (fallbackXml !== renderSitemapXml(STATIC_PATHS)) {
+      respondWithXml(response, fallbackXml, 'static-snapshot-fallback');
+    } else {
+      const source = hasCatalogs ? 'static-catalog-fallback' : 'static-fallback';
+      const paths = hasCatalogs ? buildSitemapPaths(catalogs, [], []) : STATIC_PATHS;
+      respondWithXml(response, renderSitemapXml(paths), source);
+    }
   }
 }

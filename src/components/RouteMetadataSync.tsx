@@ -9,7 +9,13 @@ export const RouteMetadataSync: React.FC = () => {
 
   useLayoutEffect(() => {
     const metadata = getDefaultSeoMetadata(lang, `${location.pathname}${location.search}`);
-    updatePageMetadata({ path: location.pathname, lang, ...metadata });
+    const privateRoute = /^\/(?:admin|forge-admin|auth|profile|play)(?:\/|$)/i.test(location.pathname);
+    updatePageMetadata({
+      path: location.pathname,
+      lang,
+      ...metadata,
+      ...(privateRoute ? { robots: 'noindex, nofollow' } : {}),
+    });
   }, [location.pathname, location.search, lang]);
 
   return null;

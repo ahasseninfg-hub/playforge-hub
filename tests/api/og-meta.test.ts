@@ -17,9 +17,9 @@ function makeResponse() {
   return { result, response };
 }
 
-async function invoke(query: Record<string, string>, method = 'GET') {
+async function invoke(query: Record<string, string>, method = 'GET', headers: Record<string, string> = {}) {
   const { result, response } = makeResponse();
-  await handler({ method, query }, response);
+  await handler({ method, query, headers }, response);
   return result;
 }
 
@@ -100,10 +100,11 @@ describe('dynamic social metadata handler', () => {
       expect(vercelConfig.redirects).toContainEqual({ source, destination: '/', statusCode: 301 });
     }
     const crawlerRules = vercelConfig.rewrites.filter((rule) => rule.destination.startsWith('/api/og-meta'));
-    expect(crawlerRules).toHaveLength(9);
+    expect(vercelConfig.rewrites[vercelConfig.rewrites.length - 1]?.source).toContain('sitemap-base\\.xml$');
+    expect(crawlerRules).toHaveLength(11);
     expect(crawlerRules.map((rule) => rule.source)).toEqual([
-      '/play/:slug', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug', '/daily-trivia',
-      '/free-games', '/developer-games', '/submit-game',
+      '/play/:slug', '/game/:slug', '/web-arcade', '/pc-game/:slug', '/pc-games', '/mobile-games', '/mobile-games/:slug',
+      '/daily-trivia', '/free-games', '/developer-games', '/submit-game',
     ]);
     for (const rule of crawlerRules) {
       const userAgent = rule.has?.find((condition) => condition.type === 'header' && condition.key === 'user-agent')?.value;
@@ -112,6 +113,7 @@ describe('dynamic social metadata handler', () => {
       const matcher = new RegExp(userAgent.replace(/^\(\?i\)/, ''), 'i');
       expect(matcher.test('Mozilla/5.0 Chrome/131 Safari/537.36')).toBe(false);
       expect(matcher.test('Twitterbot')).toBe(true);
+      expect(matcher.test('Googlebot')).toBe(true);
     }
     expect(vercelConfig.rewrites[vercelConfig.rewrites.length - 1]?.destination).toBe('/index.html');
     const appShellIndex = vercelConfig.rewrites.findIndex((rule) => rule.destination === '/index.html');
@@ -126,6 +128,7 @@ describe('dynamic social metadata handler', () => {
     ['/free-games', 'Free Games'],
     ['/mobile-games', 'Mobile Games'],
     ['/pc-games', 'Official PC Games'],
+    ['/web-arcade', 'Browser Arcade'],
     ['/developer-games', 'Developer Games'],
     ['/submit-game', 'Submit Your Game'],
   ])('returns branded route metadata for %s', async (route, title) => {
@@ -137,13 +140,205 @@ describe('dynamic social metadata handler', () => {
   });
 
   it('keeps until-you-fall self-canonical in the crawler-rendered PC game response', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => String(input).includes('/data/pc-games.json')
+      ? new Response(JSON.stringify([{
+        slug: 'until-you-fall', title_en: 'Until You Fall', title_ar: 'حتى تسقط',
+        summary_en: 'A VR action roguelike.', summary_ar: 'لعبة أكشن.', coverUrl: 'https://images.example.test/until.jpg',
+      }]), { status: 200 })
+      : new Response('[]', { status: 200 })));
     const response = await invoke({ route: '/pc-game/until-you-fall', lang: 'en' });
 
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('<link rel="canonical" href="https://www.playforgehub.me/pc-game/until-you-fall">');
     expect(response.body).toContain('<meta property="og:url" content="https://www.playforgehub.me/pc-game/until-you-fall">');
     expect(response.body).not.toContain('canonical" href="https://www.playforgehub.me/"');
+  });
+
+  it('marks unavailable PC and Mobile game routes as noindex', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+
+    const pc = await invoke({ route: '/pc-game/missing-pc-game' });
+    const mobile = await invoke({ route: '/mobile-games/missing-mobile-game' });
+    expect(pc.statusCode).toBe(404);
+    expect(pc.body).toContain('name="robots" content="noindex, nofollow"');
+    expect(mobile.statusCode).toBe(404);
+    expect(mobile.body).toContain('name="robots" content="noindex, nofollow"');
+  });
+
+  it('renders complete, self-canonical Web Game metadata from the curated static catalog', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/data/web-games.json')) {
+        return new Response(JSON.stringify([
+          {
+            slug: 'krunker-io',
+            title_en: 'Krunker.io',
+            title_ar: 'كرونكر (Krunker.io)',
+            summary_en: '<b>Fast FPS</b> browser action.',
+            summary_ar: 'لعبة تصويب سريعة.',
+            genre: 'Action',
+            cover_url: 'https://images.example.test/krunker.jpg',
+            tags: ['free'],
+          },
+          { slug: 'shell-shockers', title_en: 'Shell Shockers', title_ar: 'شيل شوكرز', genre: 'Action', summary_en: 'A browser shooter.', summary_ar: 'لعبة تصويب.', cover_url: 'https://images.example.test/shell.jpg' },
+          { slug: 'hidden-web', title_en: 'Hidden Web', title_ar: 'مخفية', genre: 'Action', hidden: false },
+        ]), { status: 200 });
+      }
+      if (url.includes('/rest/v1/managed_games')) {
+        return new Response(JSON.stringify([
+          { catalog: 'web_arcade', slug: 'admin-added-web', title_en: 'Admin Added Web', title_ar: 'لعبة الإدارة', summary_en: 'Current managed metadata.', summary_ar: 'بيانات حية.', genre: 'Puzzle', cover_url: 'https://images.example.test/admin.jpg', payload: {} },
+          { catalog: 'web_arcade', slug: 'developer-origin-row', title_en: 'Developer Origin Row', payload: { developerSubmissionId: 'submission-id' } },
+        ]), { status: 200 });
+      }
+      if (url.includes('/rest/v1/rpc/list_hidden_managed_game_slugs')) {
+        return new Response(JSON.stringify([{ catalog: 'web_arcade', slug: 'hidden-web' }]), { status: 200 });
+      }
+      if (url.includes('/rest/v1/developer_published_game_cards')) return new Response('[]', { status: 200 });
+      return new Response('[]', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await invoke({ route: '/game/krunker-io' }, 'GET', { 'accept-language': 'en-US,en;q=0.9' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('<title>Krunker.io — Free Browser Game | PlayForge Hub</title>');
+    expect(response.body).toContain('<link rel="canonical" href="https://www.playforgehub.me/game/krunker-io">');
+    expect(response.body).toContain('<meta property="og:url" content="https://www.playforgehub.me/game/krunker-io">');
+    expect(response.body).toContain('<meta property="og:type" content="website">');
+    expect(response.body).toContain('name="robots" content="index, follow"');
+    expect(response.body).toContain('Fast FPS browser action.');
+    expect(response.body).toContain('images.example.test/krunker.jpg');
+    expect(response.body).toContain('gamePlatform":"Web Browser"');
+    expect(response.body).toContain('"price":"0"');
+    expect(response.body).not.toContain('aggregateRating');
+    expect(response.body).toContain('https://www.playforgehub.me/game/shell-shockers');
+    expect(response.body).not.toContain('developer-origin-row');
+  });
+
+  it('prefers the live curated managed-game override for Web metadata', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/data/web-games.json')) return new Response(JSON.stringify([{
+        slug: 'shell-shockers', title_en: 'Old Shell Title', title_ar: 'عنوان قديم',
+        summary_en: 'Old bundled description.', genre: 'Arcade', cover_url: 'https://images.example.test/old.jpg',
+      }]), { status: 200 });
+      if (url.includes('/rest/v1/managed_games')) return new Response(JSON.stringify([{
+        catalog: 'web_arcade', slug: 'shell-shockers', title_en: 'Shell Shockers', title_ar: 'شيل شوكرز',
+        summary_en: 'Live managed description.', summary_ar: 'الوصف الحي.', genre: 'Action',
+        cover_url: 'https://images.example.test/live.jpg', payload: {},
+      }]), { status: 200 });
+      if (url.includes('/rest/v1/rpc/list_hidden_managed_game_slugs')) return new Response('[]', { status: 200 });
+      return new Response('[]', { status: 200 });
+    }));
+
+    const response = await invoke({ route: '/game/shell-shockers', lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('<title>Shell Shockers — Free Browser Game | PlayForge Hub</title>');
+    expect(response.body).toContain('Live managed description.');
+    expect(response.body).toContain('images.example.test/live.jpg');
+    expect(response.body).not.toContain('Old Shell Title');
+    expect(response.body).not.toContain('Old bundled description.');
+  });
+
+  it('keeps approved developer web metadata indexable without leaking private fields', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/data/web-games.json')) return new Response('[]', { status: 200 });
+      if (url.includes('/rest/v1/managed_games')) return new Response(JSON.stringify([{
+        catalog: 'web_arcade', slug: 'developer-game', title_en: 'Should not be curated',
+        payload: { developerSubmissionId: 'private-submission-id' },
+      }]), { status: 200 });
+      if (url.includes('/rest/v1/rpc/list_hidden_managed_game_slugs')) return new Response('[]', { status: 200 });
+      if (url.includes('/rest/v1/developer_published_game_cards')) {
+        expect(url).toContain('select=title%2Cdescription%2Cgenre%2Ccover_image_url%2Cplatform%2Cpublished_route%2Cplatform_meta');
+        expect(url).not.toContain('contact_email');
+        expect(url).not.toContain('user_id');
+        return new Response(JSON.stringify([{
+          title: 'Developer Browser Game', description: 'Approved public description.', genre: 'Action',
+          cover_image_url: 'https://images.example.test/dev.jpg', platform: 'web', published_route: '/game/developer-game',
+          platform_meta: { title_ar: 'لعبة مطوّر', summary_ar: 'الوصف العربي.' },
+        }]), { status: 200 });
+      }
+      return new Response('[]', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await invoke({ route: '/game/developer-game', lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('<title>Developer Browser Game — Free Browser Game | PlayForge Hub</title>');
+    expect(response.body).toContain('Approved public description.');
+    expect(response.body).toContain('name="robots" content="index, follow"');
+    expect(response.body).not.toContain('private-submission-id');
+    expect(response.body).not.toContain('contact_email');
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('exposes visible curated managed Web games in the crawlable listing and omits hidden/developer rows', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/data/web-games.json')) return new Response(JSON.stringify([
+        { slug: 'seed-visible', title_en: 'Seed Visible', title_ar: 'ظاهرة', genre: 'Arcade' },
+        { slug: 'hidden-seed', title_en: 'Hidden Seed', title_ar: 'مخفية', genre: 'Arcade' },
+      ]), { status: 200 });
+      if (url.includes('/rest/v1/managed_games')) return new Response(JSON.stringify([
+        { catalog: 'web_arcade', slug: 'managed-visible', title_en: 'Managed Visible', payload: {} },
+        { catalog: 'web_arcade', slug: 'dev-owned', title_en: 'Dev Owned', payload: { developerSubmissionId: 'submission-id' } },
+      ]), { status: 200 });
+      if (url.includes('/rest/v1/rpc/list_hidden_managed_game_slugs')) return new Response(JSON.stringify([
+        { catalog: 'web_arcade', slug: 'hidden-seed' },
+      ]), { status: 200 });
+      return new Response('[]', { status: 200 });
+    }));
+
+    const response = await invoke({ route: '/web-arcade', lang: 'en' });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('<h1>Browser Arcade — Free Web Games | PlayForge Hub</h1>');
+    expect(response.body).toContain('https://www.playforgehub.me/game/seed-visible');
+    expect(response.body).toContain('https://www.playforgehub.me/game/managed-visible');
+    expect(response.body).not.toContain('game/hidden-seed');
+    expect(response.body).not.toContain('game/dev-owned');
+    expect(response.body).toContain('"@type":"CollectionPage"');
+    expect(response.body).toContain('"@type":"ItemList"');
+  });
+
+  it('marks unavailable curated game routes noindex and gives them a not-found response', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      if (String(input).includes('/data/web-games.json')) return new Response('[]', { status: 200 });
+      return new Response('[]', { status: 200 });
+    }));
+    const response = await invoke({ route: '/game/missing-game' });
+    expect(response.statusCode).toBe(404);
+    expect(response.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(response.body).toContain('name="robots" content="noindex, nofollow"');
+  });
+
+  it('fails closed for bundled Web games when the hidden-state lookup is unavailable', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://supabase.example.test');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'public-key');
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/data/web-games.json')) return new Response(JSON.stringify([
+        { slug: 'possibly-hidden', title_en: 'Possibly Hidden', title_ar: 'قد تكون مخفية', genre: 'Action' },
+      ]), { status: 200 });
+      if (url.includes('/rest/v1/rpc/list_hidden_managed_game_slugs')) return new Response('unavailable', { status: 503 });
+      return new Response('[]', { status: 200 });
+    }));
+
+    const response = await invoke({ route: '/game/possibly-hidden', lang: 'en' });
+    expect(response.statusCode).toBe(404);
+    expect(response.body).not.toContain('Possibly Hidden');
+    expect(response.body).toContain('name="robots" content="noindex, nofollow"');
   });
 
   it('creates safe bilingual-compatible metadata for mobile game detail slugs', async () => {

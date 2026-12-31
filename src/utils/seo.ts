@@ -21,6 +21,25 @@ export function getDefaultSeoMetadata(lang: Language, path = '/'): { title: stri
       ? { title: 'سياسة الخصوصية — PlayForge Hub', description: 'سياسة خصوصية PlayForge Hub، بما في ذلك تسجيل الدخول عبر Google واستخدام البيانات والاحتفاظ بها وحذف الحساب.' }
       : { title: 'Privacy Policy — PlayForge Hub', description: 'PlayForge Hub privacy policy covering Google Sign-In, user data use, retention, and account deletion.' };
   }
+  if (pathname === '/web-arcade' || pathname === '/explore') {
+    return lang === 'ar'
+      ? { title: 'صالة المتصفح — ألعاب مجانية أونلاين | PlayForge Hub', description: 'تصفح ألعاب متصفح مجانية مختارة، مع تصنيفات وروابط مباشرة إلى صفحات ألعاب PlayForge Hub.' }
+      : { title: 'Browser Arcade — Free Web Games | PlayForge Hub', description: 'Browse curated free browser games by category, with direct links to every PlayForge Hub game page.' };
+  }
+  const webGameMatch = /^\/game\/([A-Za-z0-9._-]+)$/.exec(pathname);
+  if (webGameMatch) {
+    const game = webGameMatch[1].replace(/-/g, ' ');
+    return lang === 'ar'
+      ? { title: `${game} — لعبة متصفح مجانية | PlayForge Hub`, description: `اكتشف ${game}، لعبة متصفح من PlayForge Hub.` }
+      : { title: `${game} — Free Browser Game | PlayForge Hub`, description: `Discover ${game}, a browser game on PlayForge Hub.` };
+  }
+  const communityGameMatch = /^\/play\/([A-Za-z0-9._-]+)$/.exec(pathname);
+  if (communityGameMatch) {
+    const game = communityGameMatch[1].replace(/[-_.]/g, ' ');
+    return lang === 'ar'
+      ? { title: `${game} — لعبة مجتمعية | PlayForge Hub`, description: `العب ${game} في مساحة ألعاب المجتمع على PlayForge Hub.` }
+      : { title: `${game} — Community Game | PlayForge Hub`, description: `Play ${game} in the PlayForge Hub community games area.` };
+  }
   if (pathname === '/free-games' || pathname === '/pc-deals' || pathname === '/steam-updates') return FREE_GAMES_SEO[lang];
   if (pathname === '/mobile-games' || pathname.startsWith('/mobile-games/')) {
     const segments = pathname.split('/').filter(Boolean);
@@ -61,6 +80,9 @@ export interface PageMetadata {
   title: string;
   description: string;
   image?: string;
+  ogType?: 'website' | 'video.game';
+  robots?: string;
+  structuredData?: Record<string, unknown>;
 }
 
 export function getCanonicalUrl(path: string): string {
@@ -91,7 +113,7 @@ function getImageContentType(imageUrl: string): string | null {
   return null;
 }
 
-export function updatePageMetadata({ path, lang, title, description, image }: PageMetadata): void {
+export function updatePageMetadata({ path, lang, title, description, image, ogType, robots, structuredData }: PageMetadata): void {
   const canonicalUrl = getCanonicalUrl(path);
   const imageUrl = new URL(image || DEFAULT_SEO_IMAGE, `${CANONICAL_ORIGIN}/`).href;
 
@@ -106,8 +128,9 @@ export function updatePageMetadata({ path, lang, title, description, image }: Pa
   }
   canonical.href = canonicalUrl;
 
-  setMeta('name', 'robots', 'index, follow');
+  setMeta('name', 'robots', robots ?? 'index, follow');
   setMeta('name', 'description', description);
+  setMeta('property', 'og:type', ogType ?? 'website');
   setMeta('property', 'og:title', title);
   setMeta('property', 'og:description', description);
   setMeta('property', 'og:image', imageUrl);
@@ -128,4 +151,17 @@ export function updatePageMetadata({ path, lang, title, description, image }: Pa
   setMeta('name', 'twitter:description', description);
   setMeta('name', 'twitter:image', imageUrl);
   setMeta('name', 'twitter:image:alt', imageAlt);
+
+  let structuredDataScript = document.head.querySelector<HTMLScriptElement>('script#page-structured-data');
+  if (!structuredData) {
+    structuredDataScript?.remove();
+    return;
+  }
+  if (!structuredDataScript) {
+    structuredDataScript = document.createElement('script');
+    structuredDataScript.id = 'page-structured-data';
+    structuredDataScript.type = 'application/ld+json';
+    document.head.append(structuredDataScript);
+  }
+  structuredDataScript.textContent = JSON.stringify(structuredData).replace(/</g, '\\u003c');
 }

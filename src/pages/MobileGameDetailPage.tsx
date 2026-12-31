@@ -85,12 +85,21 @@ export const MobileGameDetailPage: React.FC = () => {
       ? (isArabic ? 'متصفح فوري' : 'Instant mobile web')
       : getMobileGameOriginLabel({}, lang);
   useEffect(() => {
-    if (!game) return;
+    const path = `/mobile-games/${encodeURIComponent(slug)}`;
+    const defaults = getDefaultSeoMetadata(lang, path);
+    if (!game) {
+      updatePageMetadata({
+        path,
+        lang,
+        ...defaults,
+        robots: loading ? 'index, follow' : 'noindex, nofollow',
+      });
+      return;
+    }
     const title = `${game.title} — ${isArabic ? 'ألعاب الهاتف' : 'Mobile Games'} | PlayForge Hub`;
     const description = isArabic ? game.summary_ar : game.summary_en;
-    const defaults = getDefaultSeoMetadata(lang, `/mobile-games/${game.slug}`);
-    updatePageMetadata({ path: `/mobile-games/${game.slug}`, lang, title: title || defaults.title, description: description || defaults.description, image: game.coverUrl });
-  }, [game, isArabic, lang]);
+    updatePageMetadata({ path, lang, title: title || defaults.title, description: description || defaults.description, image: game.coverUrl });
+  }, [game, isArabic, lang, loading, slug]);
 
   const share = async () => {
     if (!game) return;

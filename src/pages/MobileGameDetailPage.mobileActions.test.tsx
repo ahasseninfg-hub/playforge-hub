@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,6 +40,7 @@ vi.mock('../components/DeveloperGameInteractions', () => ({
 vi.mock('../components/DeveloperRightsNotice', () => ({ DeveloperRightsNotice: () => null }));
 
 import { MobileGameDetailPage } from './MobileGameDetailPage';
+import { updatePageMetadata } from '../utils/seo';
 
 const game = {
   id: 'beamrun',
@@ -129,5 +130,17 @@ describe('MobileGameDetailPage mobile parity', () => {
 
     const editLink = await screen.findByRole('link', { name: 'Edit in Admin' });
     expect(editLink.getAttribute('href')).toBe('/forge-admin?tab=developer-games&edit=submission-mobile-1');
+  });
+
+  it('marks a missing Mobile game detail route noindex after loading completes', async () => {
+    mocks.getMobileGameCatalog.mockResolvedValue([]);
+    vi.mocked(updatePageMetadata).mockClear();
+    render(<MemoryRouter initialEntries={['/mobile-games/missing-game']}><Routes><Route path="/mobile-games/:slug" element={<MobileGameDetailPage />} /></Routes></MemoryRouter>);
+
+    await screen.findByRole('heading', { name: 'Game not found' });
+    await waitFor(() => expect(updatePageMetadata).toHaveBeenLastCalledWith(expect.objectContaining({
+      path: '/mobile-games/missing-game',
+      robots: 'noindex, nofollow',
+    })));
   });
 });
